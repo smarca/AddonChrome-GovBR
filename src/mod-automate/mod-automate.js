@@ -1766,9 +1766,11 @@
                                 props.tag = tagEl;
                                 ['Text', 'Own Text', 'number', 'hasnumber', 'value', 'disabled', 'readOnly', 'checked', 'selected', 'hidden', 'id', 'class', 'name', 'role', 'type', 'title', 'aria-label', 'href', 'src', 'placeholder'].forEach((nomeP) => {
                                     try {
-                                        const vP = inst.seletores.obterDetalheElemento(defObj, nomeP, {});
-                                        if (vP !== null && vP !== undefined && String(vP) !== '') {
-                                            props[nomeP] = String(vP);
+                                        const ehDomAttr = ['value', 'disabled', 'readOnly', 'checked', 'selected', 'hidden', 'id', 'class', 'name', 'role', 'type', 'title', 'aria-label', 'href', 'src', 'placeholder'].includes(nomeP);
+                                        const existeNoEl = !ehDomAttr || (el0.hasAttribute && el0.hasAttribute(nomeP === 'readOnly' ? 'readonly' : nomeP)) || (nomeP in el0);
+                                        if (existeNoEl) {
+                                            const vP = inst.seletores.obterDetalheElemento(defObj, nomeP, {});
+                                            props[nomeP] = (vP !== null && vP !== undefined) ? String(vP) : '';
                                         }
                                     } catch (_) { }
                                 });
@@ -1776,8 +1778,8 @@
                                     if (el0.attributes) {
                                         for (let ai = 0; ai < el0.attributes.length; ai++) {
                                             const at = el0.attributes[ai];
-                                            if (at && at.name && props[at.name] === undefined && at.value !== '') {
-                                                props[at.name] = String(at.value);
+                                            if (at && at.name && props[at.name] === undefined) {
+                                                props[at.name] = String(at.value || '');
                                             }
                                         }
                                     }

@@ -6341,24 +6341,39 @@
                 this.navegarPara({ tipo: 'variaveis' });
             };
 
+            const padroesAtributos = new Set(['exists', 'count', 'pagetitle', 'tag', 'Text', 'Own Text', 'number', 'hasnumber', 'disabled', 'readOnly', 'checked', 'selected', 'hidden', 'class', 'title', 'value', 'href', 'src', 'id', 'name', 'aria-label', 'data-id', 'innerHTML']);
+            if (catObjAfe.onlineEncontrado) {
+                ob.capacidadesDetectadas = {
+                    ts: Date.now(),
+                    atributos: catObjAfe.atributos.filter((it) => it && it.valor !== null && it.valor !== undefined).map((it) => it.nome),
+                    funcoes: catObjAfe.funcoes.slice(),
+                    eventos: catObjAfe.eventos.slice()
+                };
+            }
             const mkGrupoAfe = (tituloGrp, corTit, itens, tipoOrig) => {
                 const gBox = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' });
                 gBox.appendChild(dom('span', { fontSize: '10.5px', fontWeight: '700', color: corTit, marginRight: '4px' }, tituloGrp + ':'));
                 itens.forEach((it) => {
                     const nm = typeof it === 'string' ? it : it.nome;
                     const val = (it && typeof it === 'object' && it.valor !== null && it.valor !== undefined) ? String(it.valor) : null;
+                    const inexistenteOnline = catObjAfe.onlineEncontrado && tipoOrig === 'atributo' && val === null;
+                    const novoDetectado = catObjAfe.onlineEncontrado && tipoOrig === 'atributo' && val !== null && !padroesAtributos.has(nm);
                     const ch = dom('span', {
                         padding: '2px 6px',
                         borderRadius: '4px',
-                        background: '#0f172a',
-                        border: '1px solid ' + (val !== null ? '#0f766e' : '#1e293b'),
+                        background: novoDetectado ? '#451a03' : '#0f172a',
+                        border: '1px solid ' + (inexistenteOnline ? '#1e293b' : (novoDetectado ? '#d97706' : (val !== null ? '#0f766e' : '#1e293b'))),
                         fontFamily: 'Consolas, monospace',
                         fontSize: '10px',
-                        color: val !== null ? '#a7f3d0' : '#cbd5e1',
-                        cursor: 'pointer'
-                    }, val !== null ? (nm + ': ' + val.slice(0, 32) + (val.length > 32 ? '...' : '')) : nm);
-                    ch.title = 'Clique para associar uma variável ao ' + tipoOrig + ' "' + nm + '"';
-                    ch.addEventListener('click', () => vincularAfeVar(tipoOrig, nm));
+                        color: inexistenteOnline ? '#475569' : (novoDetectado ? '#fde68a' : (val !== null ? '#a7f3d0' : '#cbd5e1')),
+                        opacity: inexistenteOnline ? '0.4' : '1',
+                        cursor: inexistenteOnline ? 'not-allowed' : 'pointer',
+                        pointerEvents: inexistenteOnline ? 'none' : 'auto'
+                    }, (novoDetectado ? '✨ ' : '') + (val !== null ? (nm + ': ' + (val ? val.slice(0, 32) + (val.length > 32 ? '...' : '') : '""')) : nm));
+                    ch.title = inexistenteOnline
+                        ? ('Não existe neste elemento (' + nm + ')')
+                        : ((novoDetectado ? '✨ Novo atributo detectado no elemento · ' : '') + 'Clique para associar uma variável ao ' + tipoOrig + ' "' + nm + '"');
+                    if (!inexistenteOnline) ch.addEventListener('click', () => vincularAfeVar(tipoOrig, nm));
                     gBox.appendChild(ch);
                 });
                 boxAfe.appendChild(gBox);
