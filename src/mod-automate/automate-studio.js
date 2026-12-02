@@ -6040,8 +6040,8 @@
             linCard.appendChild(dlVarsCard);
             wrapCard.appendChild(lblCard);
             wrapCard.appendChild(linCard);
-            g1.style.gridTemplateColumns = '0.85fr 0.85fr 1.55fr 1fr 1.1fr';
-            g1.appendChild(fId.wrap); g1.appendChild(fSub.wrap); g1.appendChild(wrapCard); g1.appendChild(fFrames.wrap); g1.appendChild(fDesc.wrap);
+            g1.style.gridTemplateColumns = '0.95fr 0.95fr 1.55fr 1.35fr';
+            g1.appendChild(fId.wrap); g1.appendChild(fSub.wrap); g1.appendChild(wrapCard); g1.appendChild(fDesc.wrap);
             box.appendChild(g1);
             const refQualObj = this._obterCaminhoQualificadoObjeto(ctx, ob);
             box.appendChild(dom('div', { fontSize: '10.5px', color: '#94a3b8', marginBottom: '6px' }, '💡 Suporta CSS, XPath e referência no código: ' + refQualObj + '[1], ' + refQualObj + '[2], ' + refQualObj + '[last].'));
@@ -6091,12 +6091,8 @@
                         if (stDetectada && stDetectada.id) {
                             ob.subtelaId = stDetectada.id;
                         }
-                        if (!String(ob.descricao || '').trim()) {
-                            const descSub = stDetectada ? (stDetectada.descricao || stDetectada.nome || '') : '';
-                            const titPag = String(cap.tituloPagina || '').trim();
-                            ob.descricao = String(cap.obsUsuario || '').trim()
-                                || (titPag && descSub && titPag !== descSub ? (titPag + ' · ' + descSub) : (titPag || descSub))
-                                || String(cap.descricao || '').trim();
+                        if (!String(ob.descricao || '').trim() && String(cap.obsUsuario || '').trim()) {
+                            ob.descricao = String(cap.obsUsuario || '').trim();
                         }
                         marcarSujoObj();
                         const infoTela = stDetectada ? (' · Subtela: ' + (stDetectada.nome || stDetectada.id)) : '';
