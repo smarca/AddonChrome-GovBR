@@ -123,6 +123,14 @@
             canvas.appendChild(bannerSite);
 
             const estadoTeste = ide.estadoTesteVivo && ide.estadoTesteVivo[ctx.id];
+            const temTeste = Boolean(estadoTeste && estadoTeste.ts);
+            const subsAtivasTeste = new Set();
+            if (temTeste && Array.isArray(estadoTeste.guias)) {
+                estadoTeste.guias.forEach((g) => {
+                    (g.subtelasAtivas || []).forEach((sn) => subsAtivasTeste.add(String(sn)));
+                    (g.subtelasAtivasIds || []).forEach((sid) => subsAtivasTeste.add(String(sid)));
+                });
+            }
             if (estadoTeste) {
                 const faixaAmb = dom('div', {
                     marginBottom: '10px',
@@ -280,17 +288,19 @@
                 const sid = String((c && c.subtelaId) || '');
                 return !sid || sid === '__contexto__' || !idsSubSetCol1.has(sid);
             });
+            const raizOk = temTeste && Array.isArray(estadoTeste.guias) && estadoTeste.guias.length > 0;
+            const raizErro = temTeste && !raizOk;
             const cardRaizCol1 = dom('div', {
                 padding: '7px 9px',
-                background: '#0f172a',
-                border: '1px solid #38bdf8',
+                background: raizErro ? 'rgba(69, 10, 10, 0.35)' : '#0f172a',
+                border: '1px solid ' + (raizErro ? '#ef4444' : (raizOk ? '#10b981' : '#38bdf8')),
                 borderRadius: '6px',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '5px'
             });
             const topoRaizCol1 = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', flexWrap: 'wrap' });
-            topoRaizCol1.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11px' }, '🏛️ Contexto (Janela Principal)'));
+            topoRaizCol1.appendChild(dom('strong', { color: raizErro ? '#fca5a5' : (raizOk ? '#6ee7b7' : '#38bdf8'), fontSize: '11px' }, '🏛️ Contexto (Janela Principal)'));
             cardRaizCol1.appendChild(topoRaizCol1);
             const badgesRaizCol1 = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' });
             const pFluxRaizCol1 = ide._pill(cmdsRaizCol1.length + ' fluxos', '#1e293b', '#a78bfa');
@@ -313,7 +323,18 @@
                     listaRaizCol1.appendChild(pC);
                 });
                 objsRaizCol1.forEach((idO) => {
-                    const pO = ide._pill('@' + idO, '#020617', '#fde68a');
+                    const hO = (temTeste && estadoTeste.historicoObjs) ? estadoTeste.historicoObjs[idO] : null;
+                    const oOk = Boolean(hO && hO.status === 'ok' && hO.qtd > 0);
+                    const oStale = Boolean(!oOk && hO && hO.status === 'stale');
+                    const pO = temTeste
+                        ? (oOk
+                            ? ide._pill('@' + idO + ' ✓' + hO.qtd, '#064e3b', '#6ee7b7')
+                            : (oStale ? ide._pill('@' + idO + ' ⏱' + hO.ultimoQtd, '#451a03', '#fbbf24') : ide._pill('@' + idO + ' ✕ 0', '#450a0a', '#fca5a5')))
+                        : ide._pill('@' + idO, '#020617', '#fde68a');
+                    if (temTeste) {
+                        pO.style.border = oOk ? '1px solid #10b981' : (oStale ? '1px dashed #d97706' : '1px solid #ef4444');
+                        pO.title = oOk ? (hO.qtd + ' elemento(s) encontrado(s)') : (oStale ? 'Sem retorno agora' : ('Objeto @' + idO + ' não encontrado na guia aberta'));
+                    }
                     pO.style.cursor = 'pointer';
                     pO.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_objeto', idO, idO); });
                     listaRaizCol1.appendChild(pO);
@@ -334,6 +355,8 @@
                     cmds,
                     objs,
                     ampliado: col1Amp,
+                    estadoTeste,
+                    subsAtivasTeste,
                     clickNavega: false,
                     acoesExtra: [
                         ide._microBtn('✎', 'Editar rotas e configurações desta subtela', false, (ev) => {
@@ -472,6 +495,7 @@
             const idsSubSetCol3 = new Set(subtelas.map((s) => s.id));
             const gruposCol3 = [{
                 id: '',
+                nomeBase: '',
                 nome: '🏛️ Contexto (Janela Principal)',
                 ids: Object.keys(objs).sort().filter((id) => {
                     const sid = String((objs[id] && objs[id].subtelaId) || '');
@@ -479,33 +503,38 @@
                 })
             }].concat(subtelas.map((st) => ({
                 id: st.id,
+                nomeBase: st.nome || st.id,
                 nome: (st.tipoContainer === 'iframe' ? '🪟 ' : '🗔 ') + (st.nome || st.id),
                 ids: Object.keys(objs).sort().filter((id) => String((objs[id] && objs[id].subtelaId) || '') === st.id)
             })));
             gruposCol3.forEach((st) => {
                 const idsDaSub = st.ids;
                 if (idsDaSub.length === 0) return;
+                const janOk = temTeste && (st.id === '' ? (Array.isArray(estadoTeste.guias) && estadoTeste.guias.length > 0) : (subsAtivasTeste.has(String(st.id)) || subsAtivasTeste.has(String(st.nomeBase || ''))));
+                const janErro = temTeste && !janOk;
+                const bgBarraJan = janErro ? '#450a0a' : '#1e293b';
+                const corBarraJan = janErro ? '#fca5a5' : (janOk ? '#6ee7b7' : '#e2e8f0');
                 const janela = dom('div', {
-                    background: '#0f172a',
-                    border: '1px solid #334155',
+                    background: janErro ? 'rgba(69, 10, 10, 0.2)' : '#0f172a',
+                    border: '1px solid ' + (janErro ? '#ef4444' : (janOk ? '#059669' : '#334155')),
                     borderRadius: '6px',
                     overflow: 'hidden'
                 });
                 const barraJanela = dom('div', {
                     padding: '4px 8px',
-                    background: '#1e293b',
-                    borderBottom: '1px solid #334155',
+                    background: bgBarraJan,
+                    borderBottom: '1px solid ' + (janErro ? '#991b1b' : (janOk ? '#065f46' : '#334155')),
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
                     fontSize: '10.5px',
                     fontWeight: '700',
-                    color: '#e2e8f0',
+                    color: corBarraJan,
                     cursor: 'pointer'
                 });
-                barraJanela.title = 'Clique no título para editar todos os ' + idsDaSub.length + ' objetos deste painel/janela ao mesmo tempo';
-                barraJanela.addEventListener('mouseenter', () => { barraJanela.style.background = '#27354d'; barraJanela.style.color = '#fcd34d'; });
-                barraJanela.addEventListener('mouseleave', () => { barraJanela.style.background = '#1e293b'; barraJanela.style.color = '#e2e8f0'; });
+                barraJanela.title = (janErro ? 'Janela/Subtela não aberta na guia atual · ' : '') + 'Clique no título para editar todos os ' + idsDaSub.length + ' objetos deste painel/janela ao mesmo tempo';
+                barraJanela.addEventListener('mouseenter', () => { barraJanela.style.background = janErro ? '#7f1d1d' : '#27354d'; barraJanela.style.color = '#fcd34d'; });
+                barraJanela.addEventListener('mouseleave', () => { barraJanela.style.background = bgBarraJan; barraJanela.style.color = corBarraJan; });
                 barraJanela.addEventListener('click', () => {
                     if (typeof ide.abrirEditorObjetosLote === 'function') {
                         ide.abrirEditorObjetosLote(st.id || '__contexto__', idsDaSub, st.nome || st.id);
@@ -539,6 +568,14 @@
                     const sels = ide.normalizarSeletores(o);
                     const sel0 = sels[0] || { tipo: 'CSS', expressao: '' };
                     const varsObj = vinculosPorObj[idObj] || [];
+                    const infoObjVivo = estadoTeste && estadoTeste.historicoObjs && estadoTeste.historicoObjs[idObj];
+                    const objOk = temTeste && Boolean(infoObjVivo && infoObjVivo.status === 'ok' && infoObjVivo.qtd > 0);
+                    const objStale = temTeste && !objOk && Boolean(infoObjVivo && infoObjVivo.status === 'stale');
+                    const objErro = temTeste && !objOk && !objStale;
+                    const bgChip = marcadoLote ? '#064e3b' : (objErro ? 'rgba(69, 10, 10, 0.35)' : (o._editado ? '#451a03' : '#020617'));
+                    const bordaChip = marcadoLote ? '1px solid #34d399' : (objOk ? '1px solid #059669' : (objErro ? '1px solid #ef4444' : (objStale ? '1px dashed #d97706' : (o._editado ? '1px solid #f59e0b' : '1px solid #334155'))));
+                    const corNomeObj = marcadoLote ? '#6ee7b7' : (objErro ? '#fca5a5' : (objOk ? '#6ee7b7' : (objStale ? '#fbbf24' : (o._editado ? '#fde68a' : '#7dd3fc'))));
+                    const sufStatusCompacto = objOk ? (' ✓' + infoObjVivo.qtd) : (objErro ? ' ✕0' : (objStale ? (' ⏱' + infoObjVivo.ultimoQtd) : ''));
                     const chip = col3Amp
                         ? dom('div', {
                             display: 'flex',
@@ -546,8 +583,8 @@
                             gap: '4px',
                             padding: '4px 7px',
                             borderRadius: '4px',
-                            background: marcadoLote ? '#064e3b' : (o._editado ? '#451a03' : '#020617'),
-                            border: '1px solid ' + (marcadoLote ? '#34d399' : (o._editado ? '#f59e0b' : '#334155')),
+                            background: bgChip,
+                            border: bordaChip,
                             fontFamily: 'Consolas, monospace',
                             fontSize: '10.5px',
                             cursor: 'pointer'
@@ -555,14 +592,13 @@
                         : dom('span', {
                             padding: '2px 6px',
                             borderRadius: '4px',
-                            background: marcadoLote ? '#064e3b' : (o._editado ? '#451a03' : '#020617'),
-                            border: '1px solid ' + (marcadoLote ? '#34d399' : (o._editado ? '#f59e0b' : '#334155')),
-                            color: marcadoLote ? '#6ee7b7' : (o._editado ? '#fde68a' : '#7dd3fc'),
+                            background: bgChip,
+                            border: bordaChip,
+                            color: corNomeObj,
                             fontFamily: 'Consolas, monospace',
                             fontSize: '10.5px',
                             cursor: 'pointer'
-                        }, (marcadoLote ? '✓ @' : '@') + idObj + (varsObj.length > 0 ? ' · 🔗' + varsObj.length : ''));
-                    const infoObjVivo = estadoTeste && estadoTeste.historicoObjs && estadoTeste.historicoObjs[idObj];
+                        }, (marcadoLote ? '✓ @' : '@') + idObj + sufStatusCompacto + (varsObj.length > 0 ? ' · 🔗' + varsObj.length : ''));
                     if (col3Amp) {
                         const editandoEste = ide.objEditInline && ide.objEditInline.id === idObj;
                         if (editandoEste) {
@@ -612,17 +648,21 @@
                             chip.appendChild(linEd);
                         } else {
                             const linhaPrin = dom('div', { display: 'grid', gridTemplateColumns: 'auto 44px minmax(70px, 1fr) auto auto', alignItems: 'center', gap: '5px' });
-                            linhaPrin.appendChild(dom('strong', { color: marcadoLote ? '#6ee7b7' : (o._editado ? '#fde68a' : '#7dd3fc'), whiteSpace: 'nowrap' }, (marcadoLote ? '✓ @' : '@') + idObj));
+                            linhaPrin.appendChild(dom('strong', { color: corNomeObj, whiteSpace: 'nowrap' }, (marcadoLote ? '✓ @' : '@') + idObj));
                             linhaPrin.appendChild(dom('span', { color: '#94a3b8', fontSize: '9.5px', textAlign: 'center', background: '#0f172a', borderRadius: '3px', padding: '1px 3px' }, sel0.tipo));
-                            linhaPrin.appendChild(dom('span', { color: '#a7f3d0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '10px' }, sel0.expressao || '(vazio)'));
-                            if (infoObjVivo && infoObjVivo.status === 'ok') {
+                            linhaPrin.appendChild(dom('span', { color: objErro ? '#fca5a5' : '#a7f3d0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '10px' }, sel0.expressao || '(vazio)'));
+                            if (objOk) {
                                 const bOk = dom('span', { color: '#34d399', fontSize: '9.5px', fontWeight: '700' }, '✓' + infoObjVivo.qtd);
                                 bOk.title = infoObjVivo.qtd + ' elemento(s) encontrado(s) na guia aberta';
                                 linhaPrin.appendChild(bOk);
-                            } else if (infoObjVivo && infoObjVivo.status === 'stale') {
+                            } else if (objStale) {
                                 const bSt = dom('span', { color: '#fbbf24', fontSize: '9.5px', borderBottom: '1px dashed #d97706' }, '⏱' + infoObjVivo.ultimoQtd);
                                 bSt.title = 'Não encontrado agora · Último retorno (' + infoObjVivo.ultimoQtd + ') em ' + ide._formatarDataHoraCurta(infoObjVivo.ultimoTs);
                                 linhaPrin.appendChild(bSt);
+                            } else if (objErro) {
+                                const bEr = dom('span', { color: '#fca5a5', fontSize: '9.5px', fontWeight: '700' }, '✕ 0');
+                                bEr.title = 'Objeto não encontrado na guia aberta';
+                                linhaPrin.appendChild(bEr);
                             } else {
                                 linhaPrin.appendChild(dom('span'));
                             }
@@ -637,15 +677,26 @@
                             const linhaVars = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', paddingTop: '3px', borderTop: '1px dashed #1e293b' });
                             varsObj.forEach((v) => {
                                 const detalheV = (v.propriedade || 'Text') + (v.transformacoes ? ' ✂ ' + v.transformacoes : '') + (v.regex ? ' /' + v.regex + '/' : '');
+                                const erroSintaxeV = typeof ide._validarAcoesStringVinculo === 'function' ? ide._validarAcoesStringVinculo(v.transformacoes, v.regex) : null;
                                 const infoV = estadoTeste && estadoTeste.historicoVars && estadoTeste.historicoVars[v.variavel];
+                                const ehErroV = Boolean(erroSintaxeV || (infoV && infoV.status === 'erro'));
                                 let resTxt = '';
                                 let corV = '#22d3ee';
                                 let bordaV = '1px solid #164e63';
-                                let tipV = 'Clique para editar a variável associada this.' + v.variavel;
-                                if (infoV && infoV.status === 'ok') {
-                                    resTxt = ' = ' + JSON.stringify(infoV.atual);
-                                    corV = '#6ee7b7';
+                                let bgV = '#0f172a';
+                                let tipV = 'Clique para editar a variável associada ' + v.variavel;
+                                if (ehErroV) {
+                                    resTxt = ' ⚠ Erro';
+                                    corV = '#fca5a5';
+                                    bordaV = '1px solid #ef4444';
+                                    bgV = 'rgba(69, 10, 10, 0.45)';
+                                    const msgErrV = [erroSintaxeV, (infoV && infoV.status === 'erro' && infoV.erro) ? String(infoV.erro) : ''].filter(Boolean).join(' | ');
+                                    tipV = (msgErrV ? (msgErrV + '\n') : '') + tipV;
+                                } else if (infoV && infoV.status === 'ok') {
+                                    resTxt = infoV.atual === null ? ' = null' : (infoV.atual === '' ? ' = "" (vazio)' : (' = ' + JSON.stringify(infoV.atual)));
+                                    corV = (infoV.atual === null || infoV.atual === '') ? '#94a3b8' : '#6ee7b7';
                                     bordaV = '1px solid #059669';
+                                    tipV = 'Atualizado em ' + ide._formatarDataHoraCurta(infoV.ultimoTs || estadoTeste.ts) + '\n' + tipV;
                                 } else if (infoV && infoV.status === 'stale') {
                                     resTxt = ' ⏱ ' + JSON.stringify(infoV.ultimoValido);
                                     corV = '#fbbf24';
@@ -655,7 +706,7 @@
                                 const pillV = dom('div', {
                                     padding: '2px 6px',
                                     borderRadius: '4px',
-                                    background: '#0f172a',
+                                    background: bgV,
                                     border: bordaV,
                                     color: corV,
                                     fontSize: '10px',
@@ -664,11 +715,11 @@
                                     flexDirection: 'column',
                                     gap: '1px'
                                 });
-                                pillV.appendChild(dom('span', { fontWeight: '700' }, '🔗 this.' + v.variavel + resTxt));
+                                pillV.appendChild(dom('span', { fontWeight: '700' }, '🔗 ' + v.variavel + resTxt));
                                 pillV.appendChild(dom('span', {
                                     fontFamily: '"Arial Narrow", Arial, sans-serif',
                                     fontSize: '8.5px',
-                                    color: '#94a3b8',
+                                    color: ehErroV ? '#fecaca' : '#94a3b8',
                                     lineHeight: '1.1'
                                 }, detalheV));
                                 pillV.title = tipV;
@@ -683,7 +734,7 @@
                             chip.appendChild(linhaVars);
                         }
                     }
-                    const infoVarsTip = varsObj.length > 0 ? ('\nVariáveis: ' + varsObj.map((v) => 'this.' + v.variavel).join(', ')) : '';
+                    const infoVarsTip = varsObj.length > 0 ? ('\nVariáveis: ' + varsObj.map((v) => v.variavel).join(', ')) : '';
                     chip.title = (o.descricao || o.nomeOriginalPad || idObj) + infoVarsTip + '\n(Clique: editar 1 a 1 | Ctrl+Clique: selecionar múltiplos)\n' + sels.map((s) => '[' + s.tipo + '] ' + s.expressao).join('\n');
                     chip.addEventListener('click', (ev) => {
                         if (ev.ctrlKey || ev.metaKey || ev.shiftKey) {
@@ -783,22 +834,27 @@
 
         criarCardSubtelaVisual(opts) {
             const ide = this.ide;
-            const { ctx, st, nivel = 0, mapaNomes, cmds = [], objs = {}, ampliado = false, acoesExtra = [], metaRotasExtra = null, corpoExtra = null, clickNavega = true } = opts;
+            const { ctx, st, nivel = 0, mapaNomes, cmds = [], objs = {}, ampliado = false, estadoTeste = null, subsAtivasTeste = null, acoesExtra = [], metaRotasExtra = null, corpoExtra = null, clickNavega = true } = opts;
             const cmdsSub = cmds.filter((c) => c.subtelaId === st.id);
             const idsObjSub = Object.keys(objs).sort().filter((k) => String((objs[k] && objs[k].subtelaId) || '') === st.id);
-            const corBordaEsq = st.tipoContainer === 'iframe' ? '#818cf8' : (nivel > 0 ? '#0ea5e9' : '#38bdf8');
+            const temTeste = Boolean(estadoTeste && estadoTeste.ts);
+            const subAtiva = temTeste && Boolean(subsAtivasTeste && (subsAtivasTeste.has(String(st.id)) || subsAtivasTeste.has(String(st.nome || ''))));
+            const subErro = temTeste && !subAtiva;
+            const corBordaEsq = subErro ? '#ef4444' : (subAtiva ? '#10b981' : (st.tipoContainer === 'iframe' ? '#818cf8' : (nivel > 0 ? '#0ea5e9' : '#38bdf8')));
+            const corBordaCard = subErro ? '#991b1b' : (subAtiva ? '#065f46' : '#1e293b');
 
             const card = dom('div', {
                 padding: '8px 10px',
                 marginLeft: (nivel * 16) + 'px',
-                background: '#0f172a',
-                border: '1px solid #1e293b',
+                background: subErro ? 'rgba(69, 10, 10, 0.35)' : '#0f172a',
+                border: '1px solid ' + corBordaCard,
                 borderLeft: '3px solid ' + corBordaEsq,
                 borderRadius: '6px',
                 cursor: clickNavega ? 'pointer' : 'default'
             });
-            card.addEventListener('mouseenter', () => { card.style.borderColor = '#38bdf8'; card.style.borderLeftColor = corBordaEsq; });
-            card.addEventListener('mouseleave', () => { card.style.borderColor = '#1e293b'; card.style.borderLeftColor = corBordaEsq; });
+            if (subErro) card.title = 'Subtela "' + (st.nome || st.id) + '" não encontrada / não aberta no teste atual';
+            card.addEventListener('mouseenter', () => { card.style.borderColor = subErro ? '#ef4444' : (subAtiva ? '#10b981' : '#38bdf8'); card.style.borderLeftColor = corBordaEsq; });
+            card.addEventListener('mouseleave', () => { card.style.borderColor = corBordaCard; card.style.borderLeftColor = corBordaEsq; });
             if (clickNavega) {
                 card.addEventListener('click', () => ide.navegarPara({ tipo: 'comandos', filtroSubtela: st.id }));
             }
@@ -806,7 +862,7 @@
             const cabSt = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
             const pref = (nivel > 0 ? '↳ ' : (st.tipoContainer === 'iframe' ? '🪟 ' : '📍 '));
             const nomePai = st.paiSubtelaId && mapaNomes ? (' (' + (mapaNomes.get(st.paiSubtelaId) || st.paiSubtelaId) + ')') : '';
-            cabSt.appendChild(dom('div', { fontWeight: '700', color: '#f8fafc', fontSize: '12px' }, pref + (st.nome || st.id) + nomePai));
+            cabSt.appendChild(dom('div', { fontWeight: '700', color: subErro ? '#fca5a5' : (subAtiva ? '#6ee7b7' : '#f8fafc'), fontSize: '12px' }, pref + (st.nome || st.id) + nomePai));
             const acoesSt = dom('div', { display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' });
             acoesExtra.forEach((btn) => { if (btn) acoesSt.appendChild(btn); });
             cabSt.appendChild(acoesSt);
@@ -850,8 +906,15 @@
                 if (idsObjSub.length > 0) {
                     const linO = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '3px' });
                     idsObjSub.forEach((idO) => {
-                        const co = dom('span', { padding: '1px 5px', borderRadius: '3px', background: '#020617', border: '1px solid #1e3a8a', color: '#93c5fd', fontFamily: 'Consolas, monospace', fontSize: '9.5px', cursor: 'pointer' }, '@' + idO);
-                        co.title = 'Clique para editar o objeto @' + idO;
+                        const hO = (temTeste && estadoTeste.historicoObjs) ? estadoTeste.historicoObjs[idO] : null;
+                        const oOk = Boolean(hO && hO.status === 'ok' && hO.qtd > 0);
+                        const oStale = Boolean(!oOk && hO && hO.status === 'stale');
+                        const bgO = temTeste ? (oOk ? '#064e3b' : (oStale ? '#451a03' : '#450a0a')) : '#020617';
+                        const brdO = temTeste ? (oOk ? '1px solid #10b981' : (oStale ? '1px dashed #d97706' : '1px solid #ef4444')) : '1px solid #1e3a8a';
+                        const corO = temTeste ? (oOk ? '#6ee7b7' : (oStale ? '#fbbf24' : '#fca5a5')) : '#93c5fd';
+                        const sufO = temTeste ? (oOk ? (' ✓' + hO.qtd) : (oStale ? (' ⏱' + hO.ultimoQtd) : ' ✕')) : '';
+                        const co = dom('span', { padding: '1px 5px', borderRadius: '3px', background: bgO, border: brdO, color: corO, fontFamily: 'Consolas, monospace', fontSize: '9.5px', cursor: 'pointer' }, '@' + idO + sufO);
+                        co.title = (temTeste && !oOk && !oStale ? 'Não encontrado na guia aberta · ' : '') + 'Clique para editar o objeto @' + idO;
                         co.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_objeto', idO, idO); });
                         linO.appendChild(co);
                     });

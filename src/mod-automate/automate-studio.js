@@ -3797,7 +3797,10 @@
             const temTeste = Boolean(estadoTeste && estadoTeste.ts);
             const guiasTeste = (estadoTeste && Array.isArray(estadoTeste.guias)) ? estadoTeste.guias : [];
             const subsAtivasTeste = new Set();
-            guiasTeste.forEach((g) => { (g.subtelasAtivas || []).forEach((sn) => subsAtivasTeste.add(String(sn))); });
+            guiasTeste.forEach((g) => {
+                (g.subtelasAtivas || []).forEach((sn) => subsAtivasTeste.add(String(sn)));
+                (g.subtelasAtivasIds || []).forEach((sid) => subsAtivasTeste.add(String(sid)));
+            });
 
             const ids = Object.keys(objs).sort().filter((id) => {
                 const o = objs[id];
@@ -6718,7 +6721,7 @@
                     .map((st) => st.id);
                 const framesAba = await this._obterFramesDaAba(aba.id);
                 const estInjAba = { tentou: false };
-                let adicionouGuia = false;
+                let infoGuiaAba = null;
                 for (let f = 0; f < framesAba.length; f++) {
                     const frId = framesAba[f].frameId;
                     const resp = await this._enviarMensagemFrameComAutoInjecao(
@@ -6728,14 +6731,25 @@
                         estInjAba
                     );
                     if (resp && resp.ok) {
-                        if (!adicionouGuia) {
-                            guiasInfo.push({
+                        if (!infoGuiaAba) {
+                            infoGuiaAba = {
                                 tabId: aba.id,
                                 titulo: resp.titulo || aba.title || '(sem título)',
                                 url: aba.url || resp.url || '',
-                                subtelasAtivas: Array.isArray(resp.subtelasAtivas) ? resp.subtelasAtivas : []
+                                subtelasAtivas: [],
+                                subtelasAtivasIds: []
+                            };
+                            guiasInfo.push(infoGuiaAba);
+                        }
+                        if (Array.isArray(resp.subtelasAtivas)) {
+                            resp.subtelasAtivas.forEach((sn) => {
+                                if (sn && !infoGuiaAba.subtelasAtivas.includes(sn)) infoGuiaAba.subtelasAtivas.push(sn);
                             });
-                            adicionouGuia = true;
+                        }
+                        if (Array.isArray(resp.subtelasAtivasIds)) {
+                            resp.subtelasAtivasIds.forEach((sid) => {
+                                if (sid && !infoGuiaAba.subtelasAtivasIds.includes(sid)) infoGuiaAba.subtelasAtivasIds.push(sid);
+                            });
                         }
                         const errsFrame = (resp.errosVariaveis && typeof resp.errosVariaveis === 'object') ? resp.errosVariaveis : {};
                         if (resp.variaveis && typeof resp.variaveis === 'object') {
@@ -7154,6 +7168,61 @@
             return this.executarPseudoTesteContexto(ctx, false);
         }
 
+        _validarAcoesStringVinculo(acoesStr = '', regexOpc = '') {
+            const cadeia = String(acoesStr || '').trim();
+            const desaspar = (v) => String(v || '').trim().replace(/^["']|["']$/g, '');
+            const simples = new Set([
+                'trim', 'ltrim', 'trimstart', 'rtrim', 'trimend', 'compactar', 'squish',
+                'upper', 'maiusculas', 'lower', 'minusculas', 'capitalizar', 'titulo', 'title',
+                'sem_acentos', 'normalizar', 'inverter', 'reverse', 'tamanho', 'length', 'len',
+                'cnj', 'processo', 'numeros', 'digits', 'letras', 'alpha', 'alfanum', 'alnum'
+            ]);
+            const padroes = [
+                /^(?:palavra|word)\(\s*(-?\d+|last|ultima|última)\s*\)$/i,
+                /^(?:inicio|início|left|esquerda)\(\s*(\d+)\s*\)$/i,
+                /^(?:fim|right|direita)\(\s*(\d+)\s*\)$/i,
+                /^(?:meio|mid|substr)\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)$/i,
+                /^(?:apensar|append|concat|sufixo)\(\s*(.*?)\s*\)$/i,
+                /^(?:prefixo|prepend)\(\s*(.*?)\s*\)$/i,
+                /^(?:remover|remove)\(\s*(.+?)\s*\)$/i,
+                /^(?:depois_ultimo|depois_último|after_last)\(\s*(.+?)\s*\)$/i,
+                /^(?:antes_ultimo|antes_último|before_last)\(\s*(.+?)\s*\)$/i,
+                /^(?:pad_inicio|padstart)\(\s*(\d+)\s*(?:,\s*(.*?)\s*)?\)$/i,
+                /^(?:pad_fim|padend)\(\s*(\d+)\s*(?:,\s*(.*?)\s*)?\)$/i,
+                /^(?:repetir|repeat)\(\s*(\d+)\s*\)$/i,
+                /^(?:palavras|words)\(\s*(\d+)\s*,\s*(\d+|last)\s*\)$/i,
+                /^entre\(\s*(.+?)\s*,\s*(.+?)\s*\)$/i,
+                /^(?:depois|after)\(\s*(.+?)\s*\)$/i,
+                /^(?:antes|before)\(\s*(.+?)\s*\)$/i,
+                /^(?:parte|split)\(\s*(.+?)\s*,\s*(\d+|last)\s*\)$/i,
+                /^(?:sub|replace)\(\s*(.+?)\s*,\s*(.*?)\s*\)$/i,
+                /^slice\(\s*(-?\d+)\s*(?:,\s*(-?\d+)\s*)?\)$/i
+            ];
+            if (cadeia) {
+                const passos = cadeia.split('|').map((s) => s.trim()).filter(Boolean);
+                for (let i = 0; i < passos.length; i++) {
+                    const p = passos[i];
+                    if (simples.has(p.toLowerCase())) continue;
+                    const mRx = p.match(/^regex\(\s*(.+)\s*\)$/i);
+                    if (mRx) {
+                        try { new RegExp(desaspar(mRx[1]), 'i'); } catch (eRx) {
+                            return 'Regex inválida em ação de string "' + p + '": ' + String(eRx && eRx.message ? eRx.message : eRx);
+                        }
+                        continue;
+                    }
+                    if (padroes.some((rx) => rx.test(p))) continue;
+                    return 'Ação de string desconhecida: "' + p + '"';
+                }
+            }
+            const rxStr = String(regexOpc || '').trim();
+            if (rxStr) {
+                try { new RegExp(rxStr, 'i'); } catch (eRxO) {
+                    return 'Regex inválida: ' + String(eRxO && eRxO.message ? eRxO.message : eRxO);
+                }
+            }
+            return null;
+        }
+
         _wsVariaveisEMatrizes(area, ctx) {
             const pac = this._obterPacoteVariaveisContexto(ctx), objsCtx = this.obterObjetosContexto(ctx);
             const vivas = (this.variaveisVivasGuia && this.variaveisVivasGuia.valores) || null;
@@ -7352,6 +7421,8 @@
                 if (!gruposObj.has(chaveObj)) gruposObj.set(chaveObj, []);
                 gruposObj.get(chaveObj).push(b);
             });
+            const estadoCtx = this.estadoTesteVivo && this.estadoTesteVivo[ctx.id];
+            const temTesteGrp = Boolean(estadoCtx && estadoCtx.ts);
             Array.from(gruposObj.keys()).sort((a, b) => String(a || '').localeCompare(String(b || ''), 'pt-BR', { sensitivity: 'base' })).forEach((idObjGrp) => {
                 const listaDoObj = gruposObj.get(idObjGrp).slice().sort((a, b) => String(a.variavel || '').localeCompare(String(b.variavel || ''), 'pt-BR', { sensitivity: 'base' }));
                 const objDef = (idObjGrp && idObjGrp !== '__page__') ? objsCtx[idObjGrp] : null;
@@ -7359,11 +7430,16 @@
                 const sel0Obj = selsObj[0] || null;
                 const subIdGrp = objDef ? (objDef.subtelaId || '') : '';
                 const stGrp = subIdGrp && Array.isArray(ctx.subtelas) ? ctx.subtelas.find((s) => s && s.id === subIdGrp) : null;
+                const histObjGrp = (temTesteGrp && idObjGrp && idObjGrp !== '__page__' && estadoCtx.historicoObjs) ? estadoCtx.historicoObjs[idObjGrp] : null;
+                const objGrpOk = Boolean(histObjGrp && histObjGrp.status === 'ok' && histObjGrp.qtd > 0);
+                const objGrpStale = Boolean(!objGrpOk && histObjGrp && histObjGrp.status === 'stale');
+                const objGrpErro = Boolean(temTesteGrp && idObjGrp && idObjGrp !== '__page__' && !objGrpOk && !objGrpStale);
 
-                const boxGrp = dom('div', { marginBottom: '8px', background: '#0b1120', border: '1px solid #164e63', borderRadius: '6px', overflow: 'hidden' });
-                const hdrGrp = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', padding: '5px 8px', background: '#0f172a', borderBottom: '1px solid #1e293b', fontFamily: 'Consolas, monospace', fontSize: '11px' });
+                const bordaBoxGrp = objGrpErro ? '1px solid #ef4444' : (objGrpOk ? '1px solid #059669' : (objGrpStale ? '1px dashed #d97706' : '1px solid #164e63'));
+                const boxGrp = dom('div', { marginBottom: '8px', background: '#0b1120', border: bordaBoxGrp, borderRadius: '6px', overflow: 'hidden' });
+                const hdrGrp = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', padding: '5px 8px', background: objGrpErro ? 'rgba(127, 29, 29, 0.28)' : '#0f172a', borderBottom: '1px solid ' + (objGrpErro ? '#991b1b' : '#1e293b'), fontFamily: 'Consolas, monospace', fontSize: '11px' });
                 const esqGrp = dom('div', { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: '0' });
-                const lblObjGrp = dom('strong', { color: '#7dd3fc', cursor: objDef ? 'pointer' : 'default' }, idObjGrp === '__page__' ? '🌐 Página / Janela Atual' : ('🧩 @' + idObjGrp));
+                const lblObjGrp = dom('strong', { color: objGrpErro ? '#fca5a5' : (objGrpOk ? '#6ee7b7' : '#7dd3fc'), cursor: objDef ? 'pointer' : 'default' }, idObjGrp === '__page__' ? '🌐 Página / Janela Atual' : ('🧩 @' + idObjGrp));
                 if (objDef) {
                     lblObjGrp.title = 'Clique para editar o objeto @' + idObjGrp;
                     lblObjGrp.addEventListener('click', () => this.abrirItemEmAba('editor_objeto', idObjGrp, idObjGrp));
@@ -7375,7 +7451,21 @@
                     esqGrp.appendChild(pJan);
                 }
                 if (sel0Obj && sel0Obj.expressao) {
-                    esqGrp.appendChild(this._pill(String(sel0Obj.tipo || 'CSS').toUpperCase() + ': ' + sel0Obj.expressao.slice(0, 58), '#020617', '#a7f3d0'));
+                    esqGrp.appendChild(this._pill(String(sel0Obj.tipo || 'CSS').toUpperCase() + ': ' + sel0Obj.expressao.slice(0, 58), '#020617', objGrpErro ? '#fca5a5' : '#a7f3d0'));
+                }
+                if (objGrpOk) {
+                    const pStatusGrp = this._pill('✓ ' + histObjGrp.qtd, '#064e3b', '#6ee7b7');
+                    pStatusGrp.title = histObjGrp.qtd + ' elemento(s) encontrado(s) na guia';
+                    esqGrp.appendChild(pStatusGrp);
+                } else if (objGrpErro) {
+                    const pStatusGrp = this._pill('✕ não encontrado', '#450a0a', '#fca5a5');
+                    pStatusGrp.style.border = '1px solid #ef4444';
+                    pStatusGrp.title = 'Objeto @' + idObjGrp + ' não encontrado na guia aberta';
+                    esqGrp.appendChild(pStatusGrp);
+                } else if (objGrpStale) {
+                    const pStatusGrp = this._pill('⏱ ' + histObjGrp.ultimoQtd, '#451a03', '#fbbf24');
+                    pStatusGrp.title = 'Não encontrado agora · Último retorno em ' + this._formatarDataHoraCurta(histObjGrp.ultimoTs);
+                    esqGrp.appendChild(pStatusGrp);
                 }
                 hdrGrp.appendChild(esqGrp);
                 const btnAddObj = this._microBtn('+ Variável', 'Adicionar nova variável associada a @' + idObjGrp, false, () => {
@@ -7405,33 +7495,39 @@
                     return td;
                 };
                 listaDoObj.forEach((b) => {
-                    const rowB = dom('tr');
-                    const lkVar = dom('strong', { color: '#22d3ee', whiteSpace: 'nowrap', cursor: 'pointer' }, b.variavel + (b.indice ? ' [' + b.indice + ']' : ''));
+                    const erroSintaxe = this._validarAcoesStringVinculo(b.transformacoes, b.regex);
+                    const infoVar = estadoCtx && estadoCtx.historicoVars && estadoCtx.historicoVars[b.variavel];
+                    const ehErroVar = Boolean(erroSintaxe || (infoVar && infoVar.status === 'erro'));
+                    const rowB = dom('tr', ehErroVar ? { background: 'rgba(127, 29, 29, 0.22)' } : null);
+                    const lkVar = dom('strong', { color: ehErroVar ? '#fca5a5' : '#22d3ee', whiteSpace: 'nowrap', cursor: 'pointer' }, b.variavel + (b.indice ? ' [' + b.indice + ']' : ''));
                     lkVar.title = 'Clique para editar o vínculo ' + b.variavel;
                     lkVar.addEventListener('click', () => { this.rascunhoNovoVinculoDom = Object.assign(clonar(b), { _origemEdicao: clonar(b) }); this.renderizar(); });
                     addTd(rowB, lkVar, { whiteSpace: 'nowrap', width: '1%' });
                     const txtOrig = b.origemTipo === 'funcao' ? ('⚙️ ' + (b.funcaoOrigem || 'click')) : (b.origemTipo === 'evento' ? ('⚡ evento:' + (b.eventos || 'click')) : (b.propriedade || 'Text'));
                     const txtProp = txtOrig + (b.transformacoes ? ' ✂ ' + b.transformacoes : '') + (b.regex ? ' /' + b.regex + '/' : '');
-                    addTd(rowB, this._pill(txtProp, '#020617', '#fde68a'), { whiteSpace: 'nowrap', width: '1%' });
+                    const pTxtOrig = this._pill(txtProp, erroSintaxe ? '#450a0a' : '#020617', erroSintaxe ? '#fca5a5' : '#fde68a');
+                    if (erroSintaxe) {
+                        pTxtOrig.style.border = '1px solid #ef4444';
+                        pTxtOrig.title = erroSintaxe;
+                    }
+                    addTd(rowB, pTxtOrig, { whiteSpace: 'nowrap', width: '1%' });
                     addTd(rowB, this._pill('⚡ ' + (b.eventos || 'auto'), '#020617', '#34d399'), { whiteSpace: 'nowrap', width: '1%' });
                     const polErro = b.aoFalhar === 'manter_anterior';
                     const pErr = this._pill(polErro ? '🔒 mantém' : '🧹 zera', '#020617', polErro ? '#fbbf24' : '#94a3b8');
                     pErr.title = polErro ? 'Se o objeto não existir ou ocorrer erro ao obter o dado, mantém o valor anterior' : 'Se o objeto não existir ou ocorrer erro ao obter o dado, zera o valor (null / "" / 0)';
                     addTd(rowB, pErr, { whiteSpace: 'nowrap', width: '1%' });
 
-                    const estadoCtx = this.estadoTesteVivo && this.estadoTesteVivo[ctx.id];
-                    const infoVar = estadoCtx && estadoCtx.historicoVars && estadoCtx.historicoVars[b.variavel];
                     let txtGuia = '';
                     let corGuia = '#64748b';
                     let tipGuia = '';
                     let bordaGuia = 'none';
-                    if (infoVar) {
-                        if (infoVar.status === 'erro') {
-                            txtGuia = '⚠ Erro';
-                            corGuia = '#fca5a5';
-                            bordaGuia = '1px dashed #dc2626';
-                            tipGuia = String(infoVar.erro || 'Erro ao avaliar vínculo DOM na guia.');
-                        } else if (infoVar.status === 'ok') {
+                    if (ehErroVar) {
+                        txtGuia = '⚠ Erro';
+                        corGuia = '#fca5a5';
+                        bordaGuia = '1px dashed #dc2626';
+                        tipGuia = [erroSintaxe, (infoVar && infoVar.status === 'erro' && infoVar.erro) ? String(infoVar.erro) : ''].filter(Boolean).join(' | ') || 'Erro ao avaliar vínculo DOM na guia.';
+                    } else if (infoVar) {
+                        if (infoVar.status === 'ok') {
                             if (infoVar.atual === null) {
                                 txtGuia = '= null';
                                 corGuia = '#94a3b8';

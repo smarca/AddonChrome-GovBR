@@ -1720,6 +1720,7 @@
                                 url: urlAt,
                                 titulo: titAt,
                                 subtelasAtivas,
+                                subtelasAtivasIds: Array.from(subtelasAtivasIds),
                                 objetos: objetosTestados,
                                 variaveis: inst.motorFluxo ? inst.motorFluxo.exportarEstadoVariaveis(ctxIdAlvo) : {},
                                 errosVariaveis: (inst.motorFluxo && inst.motorFluxo._errosVinculosDom) ? Object.assign({}, inst.motorFluxo._errosVinculosDom) : {}

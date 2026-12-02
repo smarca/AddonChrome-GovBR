@@ -495,16 +495,30 @@
                     }
                     m = p.match(/^regex\(\s*(.+)\s*\)$/i);
                     if (m) {
+                        let rx;
                         try {
-                            const rx = new RegExp(desaspar(m[1]), 'i');
-                            const mr = txt.match(rx);
-                            txt = mr ? (mr[1] !== undefined ? mr[1] : mr[0]) : '';
-                        } catch (_) { }
+                            rx = new RegExp(desaspar(m[1]), 'i');
+                        } catch (eRx) {
+                            throw new Error('Regex inválida em ação de string "' + p + '": ' + String(eRx && eRx.message ? eRx.message : eRx));
+                        }
+                        const mr = txt.match(rx);
+                        txt = mr ? (mr[1] !== undefined ? mr[1] : mr[0]) : '';
+                        continue;
                     }
+                    throw new Error('Ação de string desconhecida: "' + p + '"');
                 }
             }
-            if (regexOpc && txt) {
-                try { const m = txt.match(new RegExp(regexOpc, 'i')); txt = m ? (m[1] !== undefined ? m[1] : m[0]) : ''; } catch (_) { }
+            if (regexOpc) {
+                let rxOpc;
+                try {
+                    rxOpc = new RegExp(regexOpc, 'i');
+                } catch (eRxOpc) {
+                    throw new Error('Regex inválida: ' + String(eRxOpc && eRxOpc.message ? eRxOpc.message : eRxOpc));
+                }
+                if (txt) {
+                    const m = txt.match(rxOpc);
+                    txt = m ? (m[1] !== undefined ? m[1] : m[0]) : '';
+                }
             }
             return txt;
         }
@@ -556,7 +570,15 @@
                 let existeObjeto = true;
                 let erroLeitura = false;
                 let msgErroLeitura = '';
+                let msgErroSintaxe = '';
                 let novoVal;
+                if (b.transformacoes || b.regex) {
+                    try {
+                        this._aplicarAcoesStringVinculo('', b.transformacoes, b.regex);
+                    } catch (eSint) {
+                        msgErroSintaxe = String(eSint && eSint.message ? eSint.message : eSint);
+                    }
+                }
                 try {
                     if (!propIndepExiste) {
                         existeObjeto = Boolean(this.seletores.contemElemento(refFinal, variaveisLocais));
@@ -574,6 +596,10 @@
                 } catch (eRead) {
                     erroLeitura = true;
                     msgErroLeitura = 'Erro ao ler vínculo: ' + String(eRead && eRead.message ? eRead.message : eRead);
+                }
+                if (msgErroSintaxe) {
+                    erroLeitura = true;
+                    msgErroLeitura = msgErroLeitura ? (msgErroSintaxe + ' | ' + msgErroLeitura) : msgErroSintaxe;
                 }
                 if (erroLeitura) this._errosVinculosDom[b.variavel] = msgErroLeitura;
                 else delete this._errosVinculosDom[b.variavel];
