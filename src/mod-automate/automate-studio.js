@@ -270,12 +270,36 @@
             });
         }
 
+        _formatarSegmentoUid(seg) {
+            const STOP_PT = new Set(['de', 'da', 'do', 'das', 'dos', 'e', 'em', 'na', 'no', 'nas', 'nos', 'a', 'o', 'as', 'os', 'para', 'por', 'com', 'um', 'uma']);
+            const semAcento = String(seg || '')
+                .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                .trim();
+            if (!semAcento) return '';
+            const tokens = semAcento.split(/\s+/).filter(Boolean);
+            const filtrados = tokens.length > 1
+                ? tokens.filter((t) => !STOP_PT.has(t.toLowerCase()))
+                : tokens;
+            const usar = filtrados.length > 0 ? filtrados : tokens;
+            const norm = usar.map((tok) => {
+                const limpo = tok.replace(/[^A-Za-z0-9$-]/g, '');
+                if (!limpo) return '';
+                return limpo.split('-').filter(Boolean).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('-');
+            }).filter(Boolean);
+            return norm.join('-');
+        }
+
         _sanitizarUid(bruto) {
-            return String(bruto || '').trim().replace(/\s+/g, '_').replace(/[^A-Za-z0-9_$-]/g, '');
+            const raw = String(bruto || '').trim();
+            if (!raw) return '';
+            return raw.split('_')
+                .map((seg) => this._formatarSegmentoUid(seg))
+                .filter(Boolean)
+                .join('_');
         }
 
         _removerPrefixoPadrao(nome) {
-            return String(nome || '').trim().replace(/^(?:Obj|Var|Win|Cmd|v)_+/i, '');
+            return String(nome || '').trim().replace(/^(?:Obj|Var|Win|Cmd|Mat|Dlg|Reg|Est|Glb|v)_+/i, '');
         }
 
         _aplicarPrefixoUid(bruto, tipoPrefixo = '') {
