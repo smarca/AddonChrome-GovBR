@@ -2240,15 +2240,30 @@
                 background: '#0b172a',
                 borderBottom: '1px solid #0d9488',
                 display: 'grid',
-                gridTemplateColumns: '1.1fr 2fr auto',
+                gridTemplateColumns: '0.9fr 1.1fr 2fr auto',
                 gap: '8px',
                 alignItems: 'end'
             });
+            const iUid = this._inputIde('UID do Contexto', ctx.id || '');
             const iNome = this._inputIde('Descrição', ctx.nome || ctx.id);
             const iUrls = this._inputIde('URLs Base separadas por vírgula (rotas relativas /... herdam todos estes domínios)', (ctx.urlsBase || []).join(', '));
             const acoes = dom('div', { display: 'flex', gap: '5px' });
             acoes.appendChild(this._btnIde('💾 Salvar Propriedades', '#059669', '#ffffff', async () => {
-                const novoNome = iNome.input.value.trim() || ctx.nome || ctx.id;
+                const antigoId = ctx.id;
+                const novoUid = iUid.input.value.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+                if (!novoUid) {
+                    this.avisoTexto = 'Informe um UID válido para o contexto.';
+                    this.avisoTipo = 'erro';
+                    this.renderizar();
+                    return;
+                }
+                if (novoUid !== antigoId && (this.obterContextos().some((x) => x && x.id === novoUid))) {
+                    this.avisoTexto = 'Já existe outro contexto com o UID "' + novoUid + '".';
+                    this.avisoTipo = 'erro';
+                    this.renderizar();
+                    return;
+                }
+                const novoNome = iNome.input.value.trim() || ctx.nome || novoUid;
                 const novasUrls = iUrls.input.value.split(',').map((u) => { const s = String(u || '').trim(); if (!s || s === '//') return ''; return (/^https?:\/\//i.test(s) || s.startsWith('//') || s.startsWith('/')) ? s : ('//' + s); }).filter(Boolean);
                 if (novasUrls.length === 0) {
                     this.avisoTexto = 'Informe ao menos 1 URL Base válida para o contexto.';
@@ -2256,22 +2271,31 @@
                     this.renderizar();
                     return;
                 }
-                const idxCu = this.contextosUsuario.findIndex((x) => x && x.id === ctx.id);
+                const idxCu = this.contextosUsuario.findIndex((x) => x && x.id === antigoId);
                 const patch = {
-                    id: ctx.id,
+                    id: novoUid,
                     nome: novoNome,
                     urlsBase: novasUrls,
                     dominiosAutoAtivacao: novasUrls.map((u) => u.replace(/\/+$/, '') + '/*')
                 };
                 if (idxCu >= 0) Object.assign(this.contextosUsuario[idxCu], patch);
                 else this.contextosUsuario.push(patch);
+                if (novoUid !== antigoId) {
+                    ctx.id = novoUid;
+                    if (this.variaveisUsuario && this.variaveisUsuario[antigoId] && !this.variaveisUsuario[novoUid]) {
+                        this.variaveisUsuario[novoUid] = this.variaveisUsuario[antigoId];
+                        delete this.variaveisUsuario[antigoId];
+                    }
+                    if (this.contextoSelecionadoId === antigoId) this.contextoSelecionadoId = novoUid;
+                }
                 this.editandoPropriedadesCtx = false;
-                await this.persistirTudo('Propriedades e URLs Base de "' + ctx.id + '" atualizadas!');
+                await this.persistirTudo('Propriedades e URLs Base de "' + novoUid + '" atualizadas!');
             }));
             acoes.appendChild(this._btnIde('Fechar', '#334155', '#e2e8f0', () => {
                 this.editandoPropriedadesCtx = false;
                 this.renderizar();
             }));
+            box.appendChild(iUid.wrap);
             box.appendChild(iNome.wrap);
             box.appendChild(iUrls.wrap);
             box.appendChild(acoes);
