@@ -8012,7 +8012,7 @@
                     pStatusGrp.title = histObjGrp.qtd + ' elemento(s) encontrado(s) na guia';
                     esqGrp.appendChild(pStatusGrp);
                 } else if (objGrpErro) {
-                    const pStatusGrp = this._pill('✕ não encontrado', '#450a0a', '#fca5a5');
+                    const pStatusGrp = this._pill('⚠ não encontrado', '#450a0a', '#fca5a5');
                     pStatusGrp.style.border = '1px solid #ef4444';
                     pStatusGrp.title = 'Objeto @' + idObjGrp + ' não encontrado na guia aberta';
                     esqGrp.appendChild(pStatusGrp);

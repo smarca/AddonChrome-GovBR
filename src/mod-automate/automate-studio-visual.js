@@ -330,7 +330,7 @@
                     const pO = temTeste
                         ? (oOk
                             ? ide._pill('@' + idO + ' ✓' + hO.qtd, '#064e3b', '#6ee7b7')
-                            : (oStale ? ide._pill('@' + idO + ' ⏱' + hO.ultimoQtd, '#451a03', '#fbbf24') : ide._pill('@' + idO + ' ✕ 0', '#450a0a', '#fca5a5')))
+                            : (oStale ? ide._pill('@' + idO + ' ⏱' + hO.ultimoQtd, '#451a03', '#fbbf24') : ide._pill('@' + idO + ' ⚠ 0', '#450a0a', '#fca5a5')))
                         : ide._pill('@' + idO, '#020617', '#fde68a');
                     if (temTeste) {
                         pO.style.border = oOk ? '1px solid #10b981' : (oStale ? '1px dashed #d97706' : '1px solid #ef4444');
@@ -490,7 +490,7 @@
                     const bgChip = marcadoLote ? '#064e3b' : (objErro ? 'rgba(69, 10, 10, 0.35)' : (o._editado ? '#451a03' : '#020617'));
                     const bordaChip = marcadoLote ? '1px solid #34d399' : (objOk ? '1px solid #059669' : (objErro ? '1px solid #ef4444' : (objStale ? '1px dashed #d97706' : (o._editado ? '1px solid #f59e0b' : '1px solid #334155'))));
                     const corNomeObj = marcadoLote ? '#6ee7b7' : (objErro ? '#fca5a5' : (objOk ? '#6ee7b7' : (objStale ? '#fbbf24' : (o._editado ? '#fde68a' : '#7dd3fc'))));
-                    const sufStatusCompacto = objOk ? (' ✓' + infoObjVivo.qtd) : (objErro ? ' ✕0' : (objStale ? (' ⏱' + infoObjVivo.ultimoQtd) : ''));
+                    const sufStatusCompacto = objOk ? (' ✓' + infoObjVivo.qtd) : (objErro ? ' ⚠ 0' : (objStale ? (' ⏱' + infoObjVivo.ultimoQtd) : ''));
                     const chip = col2Amp
                         ? dom('div', {
                             display: 'flex',
@@ -924,7 +924,7 @@
                         const bgO = temTeste ? (oOk ? '#064e3b' : (oStale ? '#451a03' : '#450a0a')) : '#020617';
                         const brdO = temTeste ? (oOk ? '1px solid #10b981' : (oStale ? '1px dashed #d97706' : '1px solid #ef4444')) : '1px solid #1e3a8a';
                         const corO = temTeste ? (oOk ? '#6ee7b7' : (oStale ? '#fbbf24' : '#fca5a5')) : '#93c5fd';
-                        const sufO = temTeste ? (oOk ? (' ✓' + hO.qtd) : (oStale ? (' ⏱' + hO.ultimoQtd) : ' ✕')) : '';
+                        const sufO = temTeste ? (oOk ? (' ✓' + hO.qtd) : (oStale ? (' ⏱' + hO.ultimoQtd) : ' ⚠')) : '';
                         const co = dom('span', { padding: '1px 5px', borderRadius: '3px', background: bgO, border: brdO, color: corO, fontFamily: 'Consolas, monospace', fontSize: '9.5px', cursor: 'pointer' }, '@' + idO + sufO);
                         co.title = (temTeste && !oOk && !oStale ? 'Não encontrado na guia aberta · ' : '') + 'Clique para editar o objeto @' + idO;
                         co.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_objeto', idO, idO); });
