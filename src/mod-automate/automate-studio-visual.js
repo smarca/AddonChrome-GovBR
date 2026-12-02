@@ -229,9 +229,15 @@
                     const opsSug = [{ valor: '', rotulo: tipoAt === 'iframe' ? '⚡ Selecionar frame aberto (' + sug.itens.length + ')...' : '⚡ Selecionar guia aberta (' + sug.itens.length + ')...' }].concat(sug.itens);
                     const sSug = ide._selectIde('Sugestões online (ou digite manualmente abaixo)', opsSug, '');
                     sSug.select.addEventListener('change', () => {
-                        if (!sSug.select.value) return;
-                        iRt.input.value = sSug.select.value;
-                        rv.rotas = sSug.select.value;
+                        const valSel = sSug.select.value;
+                        if (!valSel) return;
+                        iRt.input.value = valSel;
+                        rv.rotas = valSel;
+                        sSug.select.value = '';
+                        iRt.input.focus();
+                        if (typeof iRt.input.setSelectionRange === 'function') {
+                            try { iRt.input.setSelectionRange(valSel.length, valSel.length); } catch (_) { }
+                        }
                     });
                     fBox.appendChild(sSug.wrap);
                 }

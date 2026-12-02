@@ -3130,9 +3130,15 @@
                         const sSug = this._selectIde('Sugestões online (ou digite manualmente acima)', opsSug, '');
                         sSug.wrap.style.flex = '1.4';
                         sSug.select.addEventListener('change', () => {
-                            if (!sSug.select.value) return;
-                            iRt.input.value = sSug.select.value;
-                            r.rotas = sSug.select.value;
+                            const valSel = sSug.select.value;
+                            if (!valSel) return;
+                            iRt.input.value = valSel;
+                            r.rotas = valSel;
+                            sSug.select.value = '';
+                            iRt.input.focus();
+                            if (typeof iRt.input.setSelectionRange === 'function') {
+                                try { iRt.input.setSelectionRange(valSel.length, valSel.length); } catch (_) { }
+                            }
                         });
                         linha2.appendChild(sSug.wrap);
                     }
