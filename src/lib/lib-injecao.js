@@ -400,7 +400,7 @@
                         const autoExistentes = await this.filtrarArquivosExistentes(ARQUIVOS_MODULO_AUTOMATE, apiChrome);
                         if (autoExistentes.length > 0) {
                             apiChrome.scripting.executeScript({
-                                target: { tabId: tab.id, allFrames: false },
+                                target: { tabId: tab.id, allFrames: true },
                                 files: autoExistentes
                             }).catch(() => { });
                         }

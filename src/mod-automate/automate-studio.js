@@ -6406,15 +6406,16 @@
             for (let i = 0; i < alvos.length; i++) {
                 const aba = alvos[i];
                 const framesAba = await this._obterFramesDaAba(aba.id);
+                const estInjAba = { tentou: false };
                 let adicionouGuia = false;
                 for (let f = 0; f < framesAba.length; f++) {
                     const frId = framesAba[f].frameId;
-                    const resp = await new Promise((res) => chrome.tabs.sendMessage(
+                    const resp = await this._enviarMensagemFrameComAutoInjecao(
                         aba.id,
+                        frId,
                         { acao: 'AUTOMATE_TESTAR_CONTEXTO_VIVO', alvoFrameEspecifico: true, contextoId: ctx.id, abaPertenceContexto: true },
-                        { frameId: frId },
-                        (r) => res(chrome.runtime && chrome.runtime.lastError ? null : r)
-                    ));
+                        estInjAba
+                    );
                     if (resp && resp.ok) {
                         if (!adicionouGuia) {
                             guiasInfo.push({
@@ -6673,6 +6674,37 @@
             }
         }
 
+        async _garantirInjecaoAutomateNaAba(tabId) {
+            if (!tabId || typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return false;
+            try {
+                const r = await new Promise((res) => chrome.runtime.sendMessage(
+                    { acao: 'AUTOMATE_GARANTIR_INJECAO_ABA', tabId },
+                    (resp) => res(chrome.runtime && chrome.runtime.lastError ? null : resp)
+                ));
+                if (r && r.ok) {
+                    await new Promise((res) => setTimeout(res, 180));
+                    return true;
+                }
+            } catch (_) { }
+            return false;
+        }
+
+        async _enviarMensagemFrameComAutoInjecao(tabId, frameId, payload, estadoInjecaoAba) {
+            const enviar = () => new Promise((res) => chrome.tabs.sendMessage(
+                tabId,
+                payload,
+                { frameId },
+                (resp) => res(chrome.runtime && chrome.runtime.lastError ? null : resp)
+            ));
+            let resp = await enviar();
+            if (!resp && estadoInjecaoAba && !estadoInjecaoAba.tentou) {
+                estadoInjecaoAba.tentou = true;
+                const okInj = await this._garantirInjecaoAutomateNaAba(tabId);
+                if (okInj) resp = await enviar();
+            }
+            return resp;
+        }
+
         async _obterFramesDaAba(tabId) {
             if (typeof chrome !== 'undefined' && chrome.webNavigation && typeof chrome.webNavigation.getAllFrames === 'function') {
                 try {
@@ -6764,14 +6796,15 @@
                     if (framesAba.length === 0) framesAba = [{ frameId: 0 }];
                     achouFrameAlvo = true;
                 }
+                const estInjObj = { tentou: false };
                 for (let f = 0; f < framesAba.length; f++) {
                     const frId = framesAba[f].frameId;
-                    const r = await new Promise((res) => chrome.tabs.sendMessage(
+                    const r = await this._enviarMensagemFrameComAutoInjecao(
                         aba.id,
+                        frId,
                         { acao: 'AUTOMATE_INSPECIONAR_OBJETO_AO_VIVO', alvoFrameEspecifico: true, definicaoObjeto: defEnviar },
-                        { frameId: frId },
-                        (resp) => res(chrome.runtime && chrome.runtime.lastError ? null : resp)
-                    ));
+                        estInjObj
+                    );
                     if (r && r.ok) {
                         if (!melhorResp || (r.encontrado && !melhorResp.encontrado)) {
                             melhorResp = Object.assign({}, r, { titulo: r.titulo || aba.title || '', url: aba.url || r.url || '' });
