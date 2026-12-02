@@ -1288,26 +1288,7 @@
             });
             shell.setAttribute('data-jusgov-ignore', 'true');
 
-            if (this.avisoTexto) {
-                const erro = this.avisoTipo === 'erro';
-                const alerta = this.avisoTipo === 'alerta';
-                const fita = dom('div', {
-                    padding: '4px 10px',
-                    background: erro ? '#7f1d1d' : (alerta ? '#78350f' : '#064e3b'),
-                    color: erro ? '#fecaca' : (alerta ? '#fde68a' : '#a7f3d0'),
-                    borderBottom: '1px solid #334155',
-                    fontSize: '11.5px',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center'
-                });
-                fita.appendChild(dom('span', null, ((erro || alerta) ? '⚠ ' : '✓ ') + this.avisoTexto));
-                const bx = dom('button', { background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: '700' }, '×');
-                bx.type = 'button';
-                bx.addEventListener('click', () => { this.avisoTexto = ''; this.renderizar(); });
-                fita.appendChild(bx);
-                shell.appendChild(fita);
-            }
+
 
             shell.addEventListener('contextmenu', (ev) => {
                 const tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : '';
@@ -1391,6 +1372,49 @@
                     shell.appendChild(this._renderizarStatusBarRodape(ctx));
                     shell.appendChild(this._renderizarAlcaResizeVertical(corpo));
                 }
+            }
+
+            if (this.avisoTexto) {
+                const erro = this.avisoTipo === 'erro';
+                const alerta = this.avisoTipo === 'alerta';
+                const ehEmbed = this._ehModoEmbed();
+                const textoAviso = String(this.avisoTexto).trim();
+                const prefixoAviso = /^[✓✅⚠❌]/.test(textoAviso) ? '' : ((erro || alerta) ? '⚠ ' : '✓ ');
+                const fita = dom('div', ehEmbed ? {
+                    padding: '6px 12px',
+                    background: erro ? '#7f1d1d' : (alerta ? '#78350f' : '#064e3b'),
+                    color: erro ? '#fecaca' : (alerta ? '#fde68a' : '#a7f3d0'),
+                    borderTop: '1px solid #334155',
+                    borderRadius: '0 0 8px 8px',
+                    fontSize: '11.5px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px'
+                } : {
+                    position: 'fixed',
+                    bottom: '14px',
+                    right: '18px',
+                    zIndex: '9999',
+                    maxWidth: 'min(560px, calc(100vw - 36px))',
+                    padding: '8px 12px',
+                    background: erro ? '#7f1d1d' : (alerta ? '#78350f' : '#064e3b'),
+                    color: erro ? '#fecaca' : (alerta ? '#fde68a' : '#a7f3d0'),
+                    border: '1px solid ' + (erro ? '#ef4444' : (alerta ? '#f59e0b' : '#10b981')),
+                    borderRadius: '8px',
+                    boxShadow: '0 8px 24px rgba(2, 6, 23, 0.55)',
+                    fontSize: '11.5px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px'
+                });
+                fita.appendChild(dom('span', null, prefixoAviso + textoAviso));
+                const bx = dom('button', { background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontWeight: '700', fontSize: '14px', lineHeight: '1' }, '×');
+                bx.type = 'button';
+                bx.addEventListener('click', () => { this.avisoTexto = ''; this.renderizar(); });
+                fita.appendChild(bx);
+                shell.appendChild(fita);
             }
 
             this.container.appendChild(shell);
