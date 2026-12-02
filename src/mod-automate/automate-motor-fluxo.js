@@ -822,10 +822,22 @@
             if (!s || !s.includes('.')) return undefined;
             const mWin = s.match(/^(?:(?:Win(?:_[A-Za-z0-9$-]+)?)\.)+(Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?)(?:\.([A-Za-z0-9_-]+))?$/i);
             const mObj = !mWin ? s.match(/^(Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?)\.([A-Za-z0-9_-]+)$/i) : null;
-            if (!mWin && !mObj) return undefined;
-            const refObj = mWin ? mWin[1] : mObj[1];
-            const prop = (mWin ? mWin[2] : mObj[2]) || 'Text';
-            return this._extrairValorTipadoDom(refObj, prop, '', variaveisLocais);
+            if (mWin || mObj) {
+                const refObj = mWin ? mWin[1] : mObj[1];
+                const prop = (mWin ? mWin[2] : mObj[2]) || 'Text';
+                return this._extrairValorTipadoDom(refObj, prop, '', variaveisLocais);
+            }
+            const mVar = s.match(/^([A-Za-z_][A-Za-z0-9_-]*)\.([A-Za-z0-9_-]+)$/);
+            if (mVar) {
+                const valVar = (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, mVar[1]))
+                    ? variaveisLocais[mVar[1]]
+                    : this.obterVariavel(mVar[1], undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+                if (typeof valVar === 'string' && /^@?(?:Win(?:_[A-Za-z0-9$-]+)?\.)*Obj_[A-Za-z0-9$-]+/i.test(valVar.trim())) {
+                    const refLimpa = valVar.trim().replace(/^@/, '').replace(/^(?:Win(?:_[A-Za-z0-9$-]+)?\.)+/i, '');
+                    return this._extrairValorTipadoDom(refLimpa, mVar[2], '', variaveisLocais);
+                }
+            }
+            return undefined;
         }
 
         avaliarCondicaoDeclarativa(condicao, variaveisLocais = {}) {
@@ -1157,15 +1169,17 @@
                     if (!this.seletores) return false;
                     const alvoRaw = String(passo.objeto || '').trim();
                     let alvoResolvido = alvoRaw;
-                    if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, alvoRaw)) {
-                        const vAlvo = variaveisLocais[alvoRaw];
+                    const vAlvo = (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, alvoRaw))
+                        ? variaveisLocais[alvoRaw]
+                        : this.obterVariavel(alvoRaw, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+                    if (vAlvo !== undefined && vAlvo !== null) {
                         if (vAlvo && vAlvo.nodeType === 1) {
                             let okEl = false;
                             try { if (typeof vAlvo.click === 'function') { vAlvo.click(); okEl = true; } } catch (_) { }
                             if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, okEl);
                             return okEl;
                         }
-                        if (typeof vAlvo === 'string' && vAlvo.trim()) alvoResolvido = vAlvo.trim();
+                        if (typeof vAlvo === 'string' && vAlvo.trim()) alvoResolvido = vAlvo.trim().replace(/^@/, '');
                     }
                     const okClick = Boolean(this.seletores.clicarElemento(alvoResolvido, variaveisLocais));
                     if (passo.variavelResultado) {
