@@ -785,6 +785,7 @@
         }
 
         navegarPara(novaVisao) {
+            this.avisoTexto = '';
             const snap = clonar(this.visaoAtual);
             snap._rotuloRetorno = this._descreverVisaoCurta(this.visaoAtual);
             this.pilhaHistorico.push(snap);
@@ -1657,16 +1658,10 @@
                 fita.title = 'Clique ou pressione qualquer tecla para fechar';
                 fita.appendChild(dom('span', null, prefixoAviso + textoAviso));
                 if (this._timerAvisoToast) { clearTimeout(this._timerAvisoToast); this._timerAvisoToast = null; }
-                if (this._fnFecharToastTecla && typeof document !== 'undefined') {
-                    document.removeEventListener('keydown', this._fnFecharToastTecla, true);
-                    this._fnFecharToastTecla = null;
-                }
+                if (this._limpadorToastEventos) { try { this._limpadorToastEventos(); } catch (_) { } this._limpadorToastEventos = null; }
                 const fecharToast = () => {
                     if (this._timerAvisoToast) { clearTimeout(this._timerAvisoToast); this._timerAvisoToast = null; }
-                    if (this._fnFecharToastTecla && typeof document !== 'undefined') {
-                        document.removeEventListener('keydown', this._fnFecharToastTecla, true);
-                        this._fnFecharToastTecla = null;
-                    }
+                    if (this._limpadorToastEventos) { try { this._limpadorToastEventos(); } catch (_) { } this._limpadorToastEventos = null; }
                     this.avisoTexto = '';
                     if (fita && fita.parentNode) fita.remove();
                 };
@@ -1678,11 +1673,20 @@
                 shell.appendChild(fita);
                 this._timerAvisoToast = setTimeout(fecharToast, erro ? 8000 : 4500);
                 if (typeof document !== 'undefined') {
-                    this._fnFecharToastTecla = (kev) => {
+                    const fnTecla = (kev) => {
                         if (kev && (kev.key === 'Control' || kev.key === 'Shift' || kev.key === 'Alt' || kev.key === 'Meta')) return;
                         fecharToast();
                     };
-                    document.addEventListener('keydown', this._fnFecharToastTecla, true);
+                    const fnVis = () => { if (document.hidden) fecharToast(); };
+                    const fnBlur = () => fecharToast();
+                    document.addEventListener('keydown', fnTecla, true);
+                    document.addEventListener('visibilitychange', fnVis);
+                    if (typeof window !== 'undefined') window.addEventListener('blur', fnBlur);
+                    this._limpadorToastEventos = () => {
+                        document.removeEventListener('keydown', fnTecla, true);
+                        document.removeEventListener('visibilitychange', fnVis);
+                        if (typeof window !== 'undefined') window.removeEventListener('blur', fnBlur);
+                    };
                 }
             }
 
