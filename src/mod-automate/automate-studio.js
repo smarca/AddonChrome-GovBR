@@ -6083,8 +6083,18 @@
             const refQualObj = this._obterCaminhoQualificadoObjeto(ctx, ob);
             box.appendChild(dom('div', { fontSize: '10.5px', color: '#94a3b8', marginBottom: '6px' }, '💡 Suporta CSS, XPath e referência no código: ' + refQualObj + '[1], ' + refQualObj + '[2], ' + refQualObj + '[last].'));
 
-            const cabSels = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' });
-            cabSels.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11.5px' }, 'Seletores CSS / XPath Limpos (busca do 1º ao último; o 1º encontrado vence)'));
+            const cabSels = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' });
+            const esqCabSels = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
+            esqCabSels.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11.5px' }, 'Seletores CSS / XPath Limpos (busca do 1º ao último; o 1º encontrado vence)'));
+            const badgeOnObj = this._criarBadgeOnlineOffline(
+                !(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false),
+                'Guia compatível aberta - clique para testar este objeto e seus seletores ao vivo',
+                'Offline - clique para verificar guias abertas e tentar ficar Online',
+                ctx
+            );
+            badgeOnObj.addEventListener('click', (ev) => { ev.stopImmediatePropagation(); this.verificarObjetoNaGuia(ctx, ob); }, true);
+            esqCabSels.appendChild(badgeOnObj);
+            cabSels.appendChild(esqCabSels);
             const btnsSel = dom('div', { display: 'flex', gap: '4px' });
             btnsSel.appendChild(this._btnIde('↩ Undo Seletor', '#334155', '#cbd5e1', () => {
                 if (this.historicoUndoSeletor.length > 0) {
@@ -6092,7 +6102,6 @@
                     this.renderizar();
                 }
             }, this.historicoUndoSeletor.length === 0));
-            btnsSel.appendChild(this._btnIde('🔄 Verificar na Guia', '#0f766e', '#ffffff', () => this.verificarObjetoNaGuia(ctx, ob)));
             btnsSel.appendChild(this._btnIde('🎯 Capturar da Guia', '#059669', '#ffffff', async () => {
                 if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
                 const abas = (await chrome.tabs.query({})).filter((a) => a && a.id && /^https?:\/\//i.test(String(a.url || '')));
@@ -7794,10 +7803,7 @@
             esqCabV.appendChild(this._criarBadgeOnlineOffline(!(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false), "", "", ctx));
             cabV.appendChild(esqCabV);
             const acsCabV = dom('div', { display: 'flex', gap: '5px', alignItems: 'center' });
-            const guiaAbV = !(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false);
-            const btnVerV = this._btnIde('🔄 Verificar na Guia', '#0f766e', '#ffffff', () => { if (!guiaAbV) return; this.consultarVariaveisVivasDaGuia(ctx); }, !guiaAbV);
-            if (!guiaAbV) btnVerV.title = 'Abra uma guia do sistema compatível para verificar ao vivo';
-            acsCabV.appendChild(btnVerV);
+
             acsCabV.appendChild(this._btnIde('+ Vínculo DOM', '#0e7490', '#ffffff', () => {
                 const obj0 = Object.keys(objsCtx)[0] || '';
                 const def0 = obj0 ? objsCtx[obj0] : null;
