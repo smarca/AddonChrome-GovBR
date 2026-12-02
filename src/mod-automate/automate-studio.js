@@ -6779,7 +6779,7 @@
                         this.rascunhoNovoVinculoDom = null;
                     }
                     await this.persistirTudo('Vínculo reativo "this.' + nm + '" salvo!' + (continuarMesmoObj ? ' Adicione outro para "' + obAlvo + '".' : ''));
-                    await this.executarPseudoTesteContexto(ctx, false);
+                    await this.executarPseudoTesteContexto(ctx, false, true);
                 };
                 const bv = dom('div', { display: 'flex', gap: '3px' });
                 bv.appendChild(this._btnIde('✓', '#059669', '#fff', () => salvarVinculo(false)));
@@ -6787,8 +6787,8 @@
                 btnMais.title = 'Salvar e adicionar outra variável associada a este mesmo objeto';
                 bv.appendChild(btnMais);
                 bv.appendChild(this._btnIde('✕', '#334155', '#e2e8f0', () => { this.rascunhoNovoVinculoDom = null; this.renderizar(); }));
-                fv.style.gridTemplateColumns = '0.85fr 1.25fr 0.55fr 0.75fr 1fr 0.9fr 0.85fr auto';
-                fv.appendChild(iVn.wrap); fv.appendChild(wrapObCap); fv.appendChild(iIx.wrap); fv.appendChild(sOrigV.wrap); fv.appendChild(sPr.wrap); fv.appendChild(sEv.wrap); fv.appendChild(iRt.wrap); fv.appendChild(bv);
+                fv.style.gridTemplateColumns = '0.85fr 1.25fr 0.55fr 1fr 0.9fr 0.85fr auto';
+                fv.appendChild(iVn.wrap); fv.appendChild(wrapObCap); fv.appendChild(iIx.wrap); fv.appendChild(sPr.wrap); fv.appendChild(sEv.wrap); fv.appendChild(iRt.wrap); fv.appendChild(bv);
                 boxFv.appendChild(fv);
                 boxFv.appendChild(fv2);
                 boxFv.appendChild(presetsBar);
