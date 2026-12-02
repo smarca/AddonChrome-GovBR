@@ -306,7 +306,7 @@
             linhaTopo.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:5px;';
 
             const lblNome = document.createElement('strong');
-            lblNome.style.cssText = 'font-size:10.5px;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
+            lblNome.style.cssText = 'font-size:10.5px;font-weight:400;font-family:"Arial Narrow","Roboto Condensed","Segoe UI",sans-serif;font-stretch:condensed;letter-spacing:-0.2px;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
             lblNome.textContent = (ctx.ativo ? (ctx.pausado ? '⏸ ' : '● ') : '🏛️ ') + (ctx.nomeCurto || ctx.nome || ctx.id);
             lblNome.title = ctx.nome || ctx.id;
             linhaTopo.appendChild(lblNome);
@@ -491,7 +491,8 @@
                 });
                 const rowTopG = document.createElement('div');
                 rowTopG.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;';
-                const topG = document.createElement('strong');
+                const topG = document.createElement('span');
+                topG.style.cssText = 'font-weight:400;font-family:"Arial Narrow","Roboto Condensed","Segoe UI",sans-serif;font-stretch:condensed;letter-spacing:-0.2px;';
                 const tagEsc = tg.escopoExecucao === 'guia_mestre' ? `👑 Guia #${tg.tabOrigemId}` : '🌐 Global';
                 topG.textContent = `${tg.estado === 'pausada' ? '⏸' : '●'} ${tg.contextoId} [${tagEsc}] · ${tg.modo || 'Ativo'} · ⏱ ${formatarDuracaoCurtaPopup(tg.inicioTs)}`;
                 const btnStopRem = document.createElement('button');
@@ -807,7 +808,7 @@
                         infoTema.style.cssText = 'min-width:0;flex:1;display:flex;flex-direction:column;';
 
                         const nomeTema = document.createElement('span');
-                        nomeTema.style.cssText = 'font-size:11px;font-weight:600;color:var(--texto-forte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+                        nomeTema.style.cssText = 'font-size:11px;font-weight:400;font-family:"Arial Narrow","Roboto Condensed","Segoe UI",sans-serif;font-stretch:condensed;letter-spacing:-0.25px;color:var(--texto-forte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
                         nomeTema.textContent = tema.nome || tema.id;
                         nomeTema.title = tema.descricao || tema.nome || '';
 
