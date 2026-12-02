@@ -3104,8 +3104,16 @@
             const topoRaizCtx = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
             const esqRaizCtx = dom('div', { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
             esqRaizCtx.appendChild(dom('strong', { color: '#38bdf8', fontSize: '12px' }, '🏛️ Contexto (Janela Principal)'));
-            esqRaizCtx.appendChild(this._pill(cmdsRaizWs.length + ' fluxos', '#1e293b', '#a78bfa'));
-            esqRaizCtx.appendChild(this._pill(objsRaizWs.length + ' objetos DOM', '#1e293b', '#fcd34d'));
+            const pFluxRaizWs = this._pill(cmdsRaizWs.length + ' fluxos', '#1e293b', '#a78bfa');
+            pFluxRaizWs.style.cursor = 'pointer';
+            pFluxRaizWs.title = 'Clique para ver os ' + cmdsRaizWs.length + ' fluxos associados ao Contexto (Janela Principal)';
+            pFluxRaizWs.addEventListener('click', (ev) => { ev.stopPropagation(); this.navegarPara({ tipo: 'comandos', filtroSubtela: '__contexto__' }); });
+            const pObjRaizWs = this._pill(objsRaizWs.length + ' objetos DOM', '#1e293b', '#fcd34d');
+            pObjRaizWs.style.cursor = 'pointer';
+            pObjRaizWs.title = 'Clique para ver os ' + objsRaizWs.length + ' objetos DOM associados ao Contexto (Janela Principal)';
+            pObjRaizWs.addEventListener('click', (ev) => { ev.stopPropagation(); this.navegarPara({ tipo: 'objetos', filtroSubtela: '__contexto__' }); });
+            esqRaizCtx.appendChild(pFluxRaizWs);
+            esqRaizCtx.appendChild(pObjRaizWs);
             topoRaizCtx.appendChild(esqRaizCtx);
             const acRaizCtx = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap' });
             acRaizCtx.appendChild(this._microBtn('+Objeto', 'Criar novo objeto DOM diretamente no Contexto', false, () => this._iniciarNovoObjeto(ctx, ''), '#34d399'));
@@ -3126,7 +3134,7 @@
                     const pC = this._pill('⚡ ' + (c.nome || c.id), '#1e1b4b', '#c4b5fd');
                     pC.style.cursor = 'pointer';
                     pC.title = 'Abrir fluxo "' + (c.nome || c.id) + '"';
-                    pC.addEventListener('click', () => this.abrirItemEmAba('editor_cmd', c.id, c.nome || c.id));
+                    pC.addEventListener('click', () => this.abrirItemEmAba('editor_comando', c.id, c.nome || c.id));
                     wrapItensRaiz.appendChild(pC);
                 });
                 objsRaizWs.forEach((idO) => {
@@ -3419,7 +3427,11 @@
             const todos = this.obterComandosContexto(ctx).filter((c) => {
                 const ehEv = Boolean(c.gatilho && c.gatilho !== 'manual');
                 if (apenasEventos && !ehEv) return false;
-                if (this.visaoAtual.filtroSubtela !== 'TODAS' && c.subtelaId !== this.visaoAtual.filtroSubtela) return false;
+                if (this.visaoAtual.filtroSubtela === '__contexto__') {
+                    const subsCmdSet = new Set((ctx.subtelas || []).map((s) => s.id));
+                    const sidC = String((c && c.subtelaId) || '');
+                    if (sidC && sidC !== '__contexto__' && subsCmdSet.has(sidC)) return false;
+                } else if (this.visaoAtual.filtroSubtela !== 'TODAS' && c.subtelaId !== this.visaoAtual.filtroSubtela) return false;
                 return true;
             });
 

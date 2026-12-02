@@ -296,15 +296,23 @@
             topoRaizCol1.appendChild(acRaizCol1);
             cardRaizCol1.appendChild(topoRaizCol1);
             const badgesRaizCol1 = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' });
-            badgesRaizCol1.appendChild(ide._pill(cmdsRaizCol1.length + ' fluxos', '#1e293b', '#a78bfa'));
-            badgesRaizCol1.appendChild(ide._pill(objsRaizCol1.length + ' objetos DOM', '#1e293b', '#fcd34d'));
+            const pFluxRaizCol1 = ide._pill(cmdsRaizCol1.length + ' fluxos', '#1e293b', '#a78bfa');
+            pFluxRaizCol1.style.cursor = 'pointer';
+            pFluxRaizCol1.title = 'Clique para ver os ' + cmdsRaizCol1.length + ' fluxos associados ao Contexto (Janela Principal)';
+            pFluxRaizCol1.addEventListener('click', (ev) => { ev.stopPropagation(); ide.navegarPara({ tipo: 'comandos', filtroSubtela: '__contexto__' }); });
+            const pObjRaizCol1 = ide._pill(objsRaizCol1.length + ' objetos DOM', '#1e293b', '#fcd34d');
+            pObjRaizCol1.style.cursor = 'pointer';
+            pObjRaizCol1.title = 'Clique para ver os ' + objsRaizCol1.length + ' objetos DOM associados ao Contexto (Janela Principal)';
+            pObjRaizCol1.addEventListener('click', (ev) => { ev.stopPropagation(); ide.navegarPara({ tipo: 'objetos', filtroSubtela: '__contexto__' }); });
+            badgesRaizCol1.appendChild(pFluxRaizCol1);
+            badgesRaizCol1.appendChild(pObjRaizCol1);
             cardRaizCol1.appendChild(badgesRaizCol1);
             if (cmdsRaizCol1.length > 0 || objsRaizCol1.length > 0) {
                 const listaRaizCol1 = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '3px', paddingTop: '3px', borderTop: '1px dashed #1e293b' });
                 cmdsRaizCol1.forEach((c) => {
                     const pC = ide._pill('⚡ ' + (c.nome || c.id), '#1e1b4b', '#c4b5fd');
                     pC.style.cursor = 'pointer';
-                    pC.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_cmd', c.id, c.nome || c.id); });
+                    pC.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_comando', c.id, c.nome || c.id); });
                     listaRaizCol1.appendChild(pC);
                 });
                 objsRaizCol1.forEach((idO) => {
