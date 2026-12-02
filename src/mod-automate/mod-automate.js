@@ -1719,7 +1719,7 @@
                                 titulo: titAt,
                                 subtelasAtivas,
                                 objetos: objetosTestados,
-                                variaveis: inst.motorFluxo ? inst.motorFluxo.exportarEstadoVariaveis() : {}
+                                variaveis: inst.motorFluxo ? inst.motorFluxo.exportarEstadoVariaveis(ctxIdAlvo) : {}
                             };
                         })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
                         return true;

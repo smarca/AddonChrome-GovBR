@@ -171,8 +171,15 @@
          * Exporta um snapshot profundo de todas as variaveis atuais.
          * @returns {Object}
          */
-        exportarEstadoVariaveis() {
-            return JSON.parse(JSON.stringify(this.variaveis));
+        exportarEstadoVariaveis(ctxIdOpcional = '') {
+            const base = Object.assign({}, this.variaveis || {});
+            const idCtx = String(ctxIdOpcional || this.contextoAtivoId || '').trim();
+            if (idCtx && typeof this.obterEstadoContexto === 'function') {
+                const ec = this.obterEstadoContexto(idCtx);
+                if (ec && ec.variaveis && typeof ec.variaveis === 'object') Object.assign(base, ec.variaveis);
+                if (ec && ec.vars && typeof ec.vars === 'object') Object.assign(base, ec.vars);
+            }
+            return JSON.parse(JSON.stringify(base));
         }
 
         /**
