@@ -172,7 +172,7 @@
                 [{ texto: subtelas.length + ' rotas', dica: 'Gerenciar todas as telas, subtelas e rotas', onClick: () => ide.navegarPara({ tipo: 'subtelas' }) }],
                 () => {
                     ide.rascunhoNovaSubtelaVisual = ide.rascunhoNovaSubtelaVisual ? null : { id: 'sub_' + Date.now().toString(36).slice(-3), nome: '', tipoContainer: 'janela', paiSubtelaId: '', seletorFrame: '', rotas: (sugCacheAtual && sugCacheAtual.urlsSugeridas && sugCacheAtual.urlsSugeridas[0]) || '*' };
-                    if (ide.rascunhoNovaSubtelaVisual && typeof ide.consultarSugestoesOnlineSubtela === 'function') ide.consultarSugestoesOnlineSubtela(ctx, true);
+                    if (ide.rascunhoNovaSubtelaVisual && typeof ide.consultarSugestoesOnlineSubtela === 'function') ide.consultarSugestoesOnlineSubtela(ctx, 'janela', '', true);
                     ide.renderizar();
                 },
                 'Adicionar nova Tela, Subtela ou Rota',
@@ -182,17 +182,66 @@
             const mapaNomesVis = new Map(subtelas.map((s) => [s.id, s.nome || s.id]));
             if (ide.rascunhoNovaSubtelaVisual) {
                 const rv = ide.rascunhoNovaSubtelaVisual;
+                const tipoAt = rv.tipoContainer || 'janela';
+                const paiAt = rv.paiSubtelaId || '';
+                const sugKey = ctx.id + '::' + tipoAt + '::' + paiAt;
+                const sug = (ide.sugestoesOnlineCache && ide.sugestoesOnlineCache[sugKey]) || null;
                 const opPaisVis = [{ valor: '', rotulo: '-- Nenhuma (Tela Raiz) --' }].concat(
                     subtelas.map((s) => ({ valor: s.id, rotulo: s.nome || s.id }))
                 );
                 const fBox = dom('div', { padding: '7px', background: '#020617', border: '1px solid #38bdf8', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '5px' });
                 const iNm = ide._inputIde('UID (único, sem espaços)', rv.nome || '');
+                const sPaiVis = ide._selectIde('Subtela Pai (opcional)', opPaisVis, paiAt);
+                const sTp = ide._selectIde('Tipo', [{ valor: 'janela', rotulo: 'Janela / Guia' }, { valor: 'iframe', rotulo: 'Subframe (iframe)' }], tipoAt);
                 const iRt = ide._inputIde('Rota / URL (*, /rota/* ou https://...)', rv.rotas || '*');
-                const sPaiVis = ide._selectIde('Subtela Pai (opcional)', opPaisVis, rv.paiSubtelaId || '');
-                const lnBt = dom('div', { display: 'flex', gap: '4px', alignItems: 'end' });
-                const sTp = ide._selectIde('Tipo', [{ valor: 'janela', rotulo: 'Janela / Guia' }, { valor: 'iframe', rotulo: 'Subframe (iframe)' }], rv.tipoContainer || 'janela');
-                sTp.wrap.style.flex = '1';
-                lnBt.appendChild(sTp.wrap);
+                const dlVisId = 'dlSugNovaSubVis';
+                iRt.input.setAttribute('list', dlVisId);
+                const dlVis = document.createElement('datalist'); dlVis.id = dlVisId;
+                if (sug && Array.isArray(sug.itens)) {
+                    sug.itens.forEach((it) => {
+                        const op = document.createElement('option');
+                        op.value = it.valor;
+                        op.label = it.rotulo;
+                        dlVis.appendChild(op);
+                    });
+                }
+                iRt.wrap.appendChild(dlVis);
+                iNm.input.addEventListener('input', () => { rv.nome = iNm.input.value; });
+                iRt.input.addEventListener('input', () => { rv.rotas = iRt.input.value; });
+                sPaiVis.select.addEventListener('change', () => {
+                    rv.paiSubtelaId = sPaiVis.select.value;
+                    if (typeof ide.consultarSugestoesOnlineSubtela === 'function') {
+                        ide.consultarSugestoesOnlineSubtela(ctx, rv.tipoContainer || 'janela', rv.paiSubtelaId, true);
+                    }
+                });
+                sTp.select.addEventListener('change', () => {
+                    rv.tipoContainer = sTp.select.value;
+                    if (typeof ide.consultarSugestoesOnlineSubtela === 'function') {
+                        ide.consultarSugestoesOnlineSubtela(ctx, rv.tipoContainer, rv.paiSubtelaId || '', true);
+                    }
+                    ide.renderizar();
+                });
+
+                fBox.appendChild(iNm.wrap);
+                fBox.appendChild(sPaiVis.wrap);
+                fBox.appendChild(sTp.wrap);
+                if (sug && Array.isArray(sug.itens) && sug.itens.length > 0) {
+                    const opsSug = [{ valor: '', rotulo: tipoAt === 'iframe' ? '⚡ Selecionar frame aberto (' + sug.itens.length + ')...' : '⚡ Selecionar guia aberta (' + sug.itens.length + ')...' }].concat(sug.itens);
+                    const sSug = ide._selectIde('Sugestões online (ou digite manualmente abaixo)', opsSug, '');
+                    sSug.select.addEventListener('change', () => {
+                        if (!sSug.select.value) return;
+                        iRt.input.value = sSug.select.value;
+                        rv.rotas = sSug.select.value;
+                    });
+                    fBox.appendChild(sSug.wrap);
+                }
+                fBox.appendChild(iRt.wrap);
+                if (tipoAt === 'iframe') {
+                    const iFrm = ide._inputIde('Seletor do iframe (CSS, opcional, ex: iframe#ngFrame)', rv.seletorFrame || '');
+                    iFrm.input.addEventListener('input', () => { rv.seletorFrame = iFrm.input.value; });
+                    fBox.appendChild(iFrm.wrap);
+                }
+                const lnBt = dom('div', { display: 'flex', gap: '4px', justifyContent: 'flex-end', alignItems: 'center' });
                 lnBt.appendChild(ide._btnIde('Salvar', '#059669', '#ffffff', async () => {
                     const uidVal = typeof ide._sanitizarUid === 'function' ? ide._sanitizarUid(iNm.input.value) : iNm.input.value.trim().replace(/\s+/g, '_');
                     const rotasArr = iRt.input.value.split('|').map((x) => x.trim()).filter(Boolean);
@@ -201,6 +250,9 @@
                         ide.avisoTexto = 'UID "' + uidVal + '" já existe!'; ide.avisoTipo = 'erro'; ide.renderizar(); return;
                     }
                     const nova = { id: uidVal, tipoContainer: sTp.select.value, nome: uidVal, paiSubtelaId: sPaiVis.select.value || undefined, rotas: rotasArr, estadosSubtela: [], subframesRegioes: [] };
+                    if (nova.tipoContainer === 'iframe' && rv.seletorFrame && String(rv.seletorFrame).trim()) {
+                        nova.seletorFrame = String(rv.seletorFrame).trim();
+                    }
                     if (!nova.paiSubtelaId) delete nova.paiSubtelaId;
                     const idxCu = ide.contextosUsuario.findIndex((x) => x && x.id === ctx.id);
                     const subAtualizadas = JSON.parse(JSON.stringify(subtelas)).concat([nova]);
@@ -210,7 +262,7 @@
                     await ide.persistirTudo('Subtela "' + uidVal + '" adicionada!');
                 }));
                 lnBt.appendChild(ide._btnIde('×', '#334155', '#e2e8f0', () => { ide.rascunhoNovaSubtelaVisual = null; ide.renderizar(); }));
-                fBox.appendChild(iNm.wrap); fBox.appendChild(sPaiVis.wrap); fBox.appendChild(iRt.wrap); fBox.appendChild(lnBt);
+                fBox.appendChild(lnBt);
                 colRotas.corpo.appendChild(fBox);
             }
             const idsSubSetCol1 = new Set(subtelas.map((s) => s.id));
@@ -238,6 +290,7 @@
             acRaizCol1.appendChild(ide._microBtn('+Frame', 'Adicionar Subframe (iframe) no Contexto', false, (ev) => {
                 ev.stopPropagation();
                 ide.rascunhoNovaSubtelaVisual = { id: 'frm_' + Date.now().toString(36).slice(-3), nome: '', tipoContainer: 'iframe', paiSubtelaId: '', seletorFrame: '', rotas: '*' };
+                if (typeof ide.consultarSugestoesOnlineSubtela === 'function') ide.consultarSugestoesOnlineSubtela(ctx, 'iframe', '', true);
                 ide.renderizar();
             }, '#38bdf8'));
             topoRaizCol1.appendChild(acRaizCol1);

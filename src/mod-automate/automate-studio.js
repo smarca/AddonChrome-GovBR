@@ -2981,7 +2981,8 @@
                     '#38bdf8',
                     [{ texto: subtelas.length + ' rotas', cor: '#38bdf8' }],
                     () => {
-                        this.rascunhoNovaSubtela = this.rascunhoNovaSubtela ? null : { nome: '', tipoContainer: 'janela', paiSubtelaId: '', rotas: '*' };
+                        this.rascunhoNovaSubtela = this.rascunhoNovaSubtela ? null : { nome: '', tipoContainer: 'janela', paiSubtelaId: '', seletorFrame: '', rotas: '*' };
+                        if (this.rascunhoNovaSubtela) this.consultarSugestoesOnlineSubtela(ctx, 'janela', '', true);
                         this.renderizar();
                     },
                     'Adicionar nova Tela, Subtela ou Rota',
@@ -2993,10 +2994,39 @@
 
             if (this.rascunhoNovaSubtela) {
                 const r = this.rascunhoNovaSubtela;
-                const fb = dom('div', { padding: '8px', marginBottom: '4px', background: '#020617', border: '1px solid #38bdf8', borderRadius: '6px', display: 'grid', gridTemplateColumns: '1.3fr 1.1fr 2fr auto', gap: '6px', alignItems: 'end' });
+                const tipoAt = r.tipoContainer || 'janela';
+                const paiAt = r.paiSubtelaId || '';
+                const sugKey = ctx.id + '::' + tipoAt + '::' + paiAt;
+                const sug = (this.sugestoesOnlineCache && this.sugestoesOnlineCache[sugKey]) || null;
+                const fb = dom('div', { padding: '8px', marginBottom: '4px', background: '#020617', border: '1px solid #38bdf8', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
+                const linha1 = dom('div', { display: 'grid', gridTemplateColumns: '1.1fr 1fr 0.9fr 1.8fr auto', gap: '6px', alignItems: 'end' });
                 const iNm = this._inputIde('UID (único, sem espaços)', r.nome || '');
-                const sPai = this._selectIde('Subtela Pai (opcional)', opcoesPais, r.paiSubtelaId || '');
-                const iRt = this._inputIde('Rotas / URLs (sep. por |)', r.rotas);
+                const sPai = this._selectIde('Subtela Pai (opcional)', opcoesPais, paiAt);
+                const sTp = this._selectIde('Tipo', [{ valor: 'janela', rotulo: 'Janela / Guia' }, { valor: 'iframe', rotulo: 'Subframe (iframe)' }], tipoAt);
+                const iRt = this._inputIde('Rota / URL (*, /rota/* ou https://...)', r.rotas || '*');
+                const dlId = 'dlSugNovaSubWs';
+                iRt.input.setAttribute('list', dlId);
+                const dlSug = document.createElement('datalist'); dlSug.id = dlId;
+                if (sug && Array.isArray(sug.itens)) {
+                    sug.itens.forEach((it) => {
+                        const op = document.createElement('option');
+                        op.value = it.valor;
+                        op.label = it.rotulo;
+                        dlSug.appendChild(op);
+                    });
+                }
+                iRt.wrap.appendChild(dlSug);
+                iNm.input.addEventListener('input', () => { r.nome = iNm.input.value; });
+                iRt.input.addEventListener('input', () => { r.rotas = iRt.input.value; });
+                sPai.select.addEventListener('change', () => {
+                    r.paiSubtelaId = sPai.select.value;
+                    this.consultarSugestoesOnlineSubtela(ctx, r.tipoContainer || 'janela', r.paiSubtelaId, true);
+                });
+                sTp.select.addEventListener('change', () => {
+                    r.tipoContainer = sTp.select.value;
+                    this.consultarSugestoesOnlineSubtela(ctx, r.tipoContainer, r.paiSubtelaId || '', true);
+                    this.renderizar();
+                });
                 const bs = dom('div', { display: 'flex', gap: '4px' });
                 bs.appendChild(this._btnIde('Salvar', '#059669', '#ffffff', async () => {
                     const uidSub = this._sanitizarUid(iNm.input.value);
@@ -3012,10 +3042,13 @@
                     const nova = {
                         id: uidSub,
                         nome: uidSub,
-                        tipoContainer: r.tipoContainer || 'janela',
+                        tipoContainer: sTp.select.value || 'janela',
                         paiSubtelaId: sPai.select.value || undefined,
                         rotas: rotasVal
                     };
+                    if (nova.tipoContainer === 'iframe' && r.seletorFrame && String(r.seletorFrame).trim()) {
+                        nova.seletorFrame = String(r.seletorFrame).trim();
+                    }
                     if (!nova.paiSubtelaId) delete nova.paiSubtelaId;
                     const idxCu = this.contextosUsuario.findIndex((x) => x.id === ctx.id);
                     const subAtualizadas = clonar(subtelas).concat([nova]);
@@ -3025,7 +3058,29 @@
                     await this.persistirTudo('Subtela "' + nova.nome + '" adicionada ao contexto.');
                 }));
                 bs.appendChild(this._btnIde('×', '#334155', '#e2e8f0', () => { this.rascunhoNovaSubtela = null; this.renderizar(); }));
-                fb.appendChild(iNm.wrap); fb.appendChild(sPai.wrap); fb.appendChild(iRt.wrap); fb.appendChild(bs);
+                linha1.appendChild(iNm.wrap); linha1.appendChild(sPai.wrap); linha1.appendChild(sTp.wrap); linha1.appendChild(iRt.wrap); linha1.appendChild(bs);
+                fb.appendChild(linha1);
+                if ((sug && Array.isArray(sug.itens) && sug.itens.length > 0) || tipoAt === 'iframe') {
+                    const linha2 = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'end' });
+                    if (sug && Array.isArray(sug.itens) && sug.itens.length > 0) {
+                        const opsSug = [{ valor: '', rotulo: tipoAt === 'iframe' ? '⚡ Selecionar frame aberto (' + sug.itens.length + ')...' : '⚡ Selecionar guia aberta (' + sug.itens.length + ')...' }].concat(sug.itens);
+                        const sSug = this._selectIde('Sugestões online (ou digite manualmente acima)', opsSug, '');
+                        sSug.wrap.style.flex = '1.4';
+                        sSug.select.addEventListener('change', () => {
+                            if (!sSug.select.value) return;
+                            iRt.input.value = sSug.select.value;
+                            r.rotas = sSug.select.value;
+                        });
+                        linha2.appendChild(sSug.wrap);
+                    }
+                    if (tipoAt === 'iframe') {
+                        const iFrm = this._inputIde('Seletor do iframe (CSS, opcional, ex: iframe#ngFrame)', r.seletorFrame || '');
+                        iFrm.wrap.style.flex = '1';
+                        iFrm.input.addEventListener('input', () => { r.seletorFrame = iFrm.input.value; });
+                        linha2.appendChild(iFrm.wrap);
+                    }
+                    fb.appendChild(linha2);
+                }
                 col.corpo.appendChild(fb);
             }
 
@@ -6507,6 +6562,85 @@
             } catch (_) {
                 this.guiaAbertaPorCtx[ctx.id] = false;
                 return false;
+            }
+        }
+
+        _formatarUrlRelativaOuDominio(ctx, urlBruta) {
+            const raw = String(urlBruta || '').trim();
+            if (!raw) return '';
+            try {
+                const uo = new URL(raw);
+                if (this._urlPertenceBaseContexto(ctx, raw)) {
+                    return (uo.pathname || '/') + (uo.search || '') + (uo.hash || '');
+                }
+                return '//' + uo.host + (uo.pathname || '/') + (uo.search || '') + (uo.hash || '');
+            } catch (_) {
+                return raw;
+            }
+        }
+
+        async consultarSugestoesOnlineSubtela(ctx, tipoContainer = 'janela', paiSubtelaId = '', forcarRender = true) {
+            if (!ctx || !ctx.id) return { online: false, urlsSugeridas: [], itens: [] };
+            if (!this.sugestoesOnlineCache) this.sugestoesOnlineCache = {};
+            const tipo = (typeof tipoContainer === 'string' && tipoContainer) ? tipoContainer : 'janela';
+            const pai = typeof paiSubtelaId === 'string' ? paiSubtelaId : '';
+            const chave = ctx.id + '::' + tipo + '::' + pai;
+            if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') {
+                const vazio = { online: false, urlsSugeridas: [], itens: [], ts: Date.now() };
+                this.sugestoesOnlineCache[chave] = vazio;
+                return vazio;
+            }
+            try {
+                const abas = (await chrome.tabs.query({})).filter((a) => a && a.id && /^https?:\/\//i.test(String(a.url || '')));
+                const subtelas = Array.isArray(ctx.subtelas) ? ctx.subtelas : [];
+                const mapaSub = new Map(subtelas.filter((s) => s && s.id).map((s) => [s.id, s]));
+                let stPai = pai ? (mapaSub.get(pai) || null) : null;
+                let g = 0;
+                while (stPai && stPai.tipoContainer === 'iframe' && stPai.paiSubtelaId && g++ < 10) {
+                    stPai = mapaSub.get(stPai.paiSubtelaId) || null;
+                }
+                const itens = [];
+                const vistos = new Set();
+                const addItem = (urlOrig, tituloGuia, ehFrame) => {
+                    const valor = this._formatarUrlRelativaOuDominio(ctx, urlOrig);
+                    if (!valor || vistos.has(valor)) return;
+                    vistos.add(valor);
+                    const ehRel = !valor.startsWith('//') && !/^https?:\/\//i.test(valor);
+                    const ic = ehFrame ? (ehRel ? '🪟 ' : '🌐🪟 ') : (ehRel ? '📑 ' : '🌐 ');
+                    const suf = tituloGuia ? (' - ' + String(tituloGuia).slice(0, 30)) : '';
+                    itens.push({ valor, rotulo: ic + valor + suf });
+                };
+
+                if (tipo === 'iframe') {
+                    let abasAlvo = abas.filter((a) => stPai
+                        ? this._subtelaCorrespondeUrlETitulo(ctx, stPai, a.url, a.title)
+                        : this._urlPertenceBaseContexto(ctx, a.url));
+                    if (abasAlvo.length === 0) abasAlvo = abas.filter((a) => this._urlPertenceBaseContexto(ctx, a.url));
+                    for (let i = 0; i < abasAlvo.length; i++) {
+                        const aba = abasAlvo[i];
+                        const frs = await this._obterFramesDaAba(aba.id);
+                        frs.forEach((fr) => {
+                            if (fr && fr.frameId !== 0 && /^https?:\/\//i.test(String(fr.url || ''))) {
+                                addItem(fr.url, aba.title || '', true);
+                            }
+                        });
+                    }
+                } else {
+                    const abasCtx = abas.filter((a) => this._urlPertenceBaseContexto(ctx, a.url));
+                    const abasOutras = abas.filter((a) => !this._urlPertenceBaseContexto(ctx, a.url));
+                    abasCtx.forEach((a) => addItem(a.url, a.title || '', false));
+                    abasOutras.forEach((a) => addItem(a.url, a.title || '', false));
+                }
+
+                const res = { online: itens.length > 0, urlsSugeridas: itens.map((x) => x.valor), itens, ts: Date.now() };
+                this.sugestoesOnlineCache[chave] = res;
+                this.sugestoesOnlineCache[ctx.id] = res;
+                if (forcarRender) this.renderizar();
+                return res;
+            } catch (_) {
+                const vazio = { online: false, urlsSugeridas: [], itens: [], ts: Date.now() };
+                this.sugestoesOnlineCache[chave] = vazio;
+                return vazio;
             }
         }
 
