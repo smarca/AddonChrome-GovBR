@@ -1719,7 +1719,8 @@
                                 titulo: titAt,
                                 subtelasAtivas,
                                 objetos: objetosTestados,
-                                variaveis: inst.motorFluxo ? inst.motorFluxo.exportarEstadoVariaveis(ctxIdAlvo) : {}
+                                variaveis: inst.motorFluxo ? inst.motorFluxo.exportarEstadoVariaveis(ctxIdAlvo) : {},
+                                errosVariaveis: (inst.motorFluxo && inst.motorFluxo._errosVinculosDom) ? Object.assign({}, inst.motorFluxo._errosVinculosDom) : {}
                             };
                         })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
                         return true;

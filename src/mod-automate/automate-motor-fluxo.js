@@ -456,8 +456,10 @@
                 }
                 const pLow = String(b.propriedade || 'Text').trim().toLowerCase();
                 const propIndepExiste = (pLow === 'exists' || pLow === 'existe' || pLow === 'count' || pLow === 'quantidade' || pLow === 'pagetitle' || b.objeto === '__page__');
+                if (!this._errosVinculosDom) this._errosVinculosDom = {};
                 let existeObjeto = true;
                 let erroLeitura = false;
+                let msgErroLeitura = '';
                 let novoVal;
                 try {
                     if (!propIndepExiste) {
@@ -465,13 +467,20 @@
                     }
                     if (!existeObjeto) {
                         erroLeitura = true;
+                        msgErroLeitura = 'Objeto "' + refFinal + '" não encontrado na guia.';
                     } else {
                         novoVal = this._extrairValorTipadoDom(refFinal, b.propriedade, b.regex, variaveisLocais, b.transformacoes);
-                        if (novoVal === undefined) erroLeitura = true;
+                        if (novoVal === undefined) {
+                            erroLeitura = true;
+                            msgErroLeitura = 'Propriedade "' + (b.propriedade || 'Text') + '" retornou undefined.';
+                        }
                     }
-                } catch (_) {
+                } catch (eRead) {
                     erroLeitura = true;
+                    msgErroLeitura = 'Erro ao ler vínculo: ' + String(eRead && eRead.message ? eRead.message : eRead);
                 }
+                if (erroLeitura) this._errosVinculosDom[b.variavel] = msgErroLeitura;
+                else delete this._errosVinculosDom[b.variavel];
                 const antVal = this.obterVariavel(b.variavel, undefined, b.contextoId);
                 if (erroLeitura) {
                     if (b.aoFalhar === 'manter_anterior') {

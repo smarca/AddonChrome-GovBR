@@ -6399,6 +6399,8 @@
             const histObjs = prev.historicoObjs || {};
             const guiasInfo = [];
             const varsMescladas = {};
+            const varsOkSet = new Set();
+            const errosVarsMesclados = {};
             const objsMesclados = {};
 
             for (let i = 0; i < alvos.length; i++) {
@@ -6423,13 +6425,24 @@
                             });
                             adicionouGuia = true;
                         }
+                        const errsFrame = (resp.errosVariaveis && typeof resp.errosVariaveis === 'object') ? resp.errosVariaveis : {};
                         if (resp.variaveis && typeof resp.variaveis === 'object') {
                             Object.keys(resp.variaveis).forEach((k) => {
                                 const v = resp.variaveis[k];
+                                const temErroNesteFrame = Boolean(errsFrame[k]);
                                 const temVal = v !== undefined && v !== null && String(v) !== '';
-                                if (varsMescladas[k] === undefined || temVal) varsMescladas[k] = v;
+                                if (!temErroNesteFrame) {
+                                    varsOkSet.add(k);
+                                    delete errosVarsMesclados[k];
+                                } else if (!varsOkSet.has(k)) {
+                                    errosVarsMesclados[k] = errsFrame[k];
+                                }
+                                if (varsMescladas[k] === undefined || temVal || (!temErroNesteFrame && !varsOkSet.has(k))) varsMescladas[k] = v;
                             });
                         }
+                        Object.keys(errsFrame).forEach((k) => {
+                            if (!varsOkSet.has(k) && errsFrame[k]) errosVarsMesclados[k] = errsFrame[k];
+                        });
                         if (resp.objetos && typeof resp.objetos === 'object') {
                             Object.keys(resp.objetos).forEach((idO) => {
                                 const oRes = resp.objetos[idO];
@@ -6447,12 +6460,16 @@
                 const valAt = varsMescladas[k];
                 const temAt = valAt !== undefined && valAt !== null && String(valAt) !== '';
                 const ant = histVars[k] || {};
-                if (temAt) {
+                if (errosVarsMesclados[k]) {
+                    histVars[k] = { status: 'erro', erro: errosVarsMesclados[k], atual: valAt, ultimoValido: ant.ultimoValido, ultimoTs: ant.ultimoTs || agora };
+                } else if (temAt) {
                     histVars[k] = { status: 'ok', atual: valAt, ultimoValido: valAt, ultimoTs: agora };
+                } else if (varsOkSet.has(k)) {
+                    histVars[k] = { status: 'ok', atual: valAt === undefined ? '' : valAt, ultimoValido: valAt === undefined ? '' : valAt, ultimoTs: agora };
                 } else if (ant.ultimoValido !== undefined && ant.ultimoValido !== null && String(ant.ultimoValido) !== '') {
                     histVars[k] = { status: 'stale', atual: '', ultimoValido: ant.ultimoValido, ultimoTs: ant.ultimoTs || agora };
                 } else {
-                    histVars[k] = { status: 'vazio', atual: '', ultimoValido: '', ultimoTs: 0 };
+                    histVars[k] = { status: 'vazio', atual: valAt === null ? null : '', ultimoValido: '', ultimoTs: 0 };
                 }
             });
 
@@ -7023,18 +7040,42 @@
                     let tipGuia = '';
                     let bordaGuia = 'none';
                     if (infoVar) {
-                        if (infoVar.status === 'ok') {
-                            txtGuia = '= ' + JSON.stringify(infoVar.atual);
-                            corGuia = '#6ee7b7';
+                        if (infoVar.status === 'erro') {
+                            txtGuia = '⚠ Erro';
+                            corGuia = '#fca5a5';
+                            bordaGuia = '1px dashed #dc2626';
+                            tipGuia = String(infoVar.erro || 'Erro ao avaliar vínculo DOM na guia.');
+                        } else if (infoVar.status === 'ok') {
+                            if (infoVar.atual === null) {
+                                txtGuia = '= null';
+                                corGuia = '#94a3b8';
+                            } else if (infoVar.atual === '') {
+                                txtGuia = '= "" (vazio)';
+                                corGuia = '#94a3b8';
+                            } else {
+                                txtGuia = '= ' + JSON.stringify(infoVar.atual);
+                                corGuia = '#6ee7b7';
+                            }
+                        } else if (infoVar.status === 'vazio') {
+                            txtGuia = infoVar.atual === null ? '= null' : '= "" (vazio)';
+                            corGuia = '#94a3b8';
                         } else if (infoVar.status === 'stale') {
                             txtGuia = '⏱ ' + JSON.stringify(infoVar.ultimoValido);
                             corGuia = '#fbbf24';
                             bordaGuia = '1px dashed #d97706';
                             tipGuia = 'Sem retorno agora · Último retorno em ' + this._formatarDataHoraCurta(infoVar.ultimoTs);
                         }
-                    } else if (vivas && vivas[b.variavel] !== undefined && String(vivas[b.variavel]) !== '') {
-                        txtGuia = '= ' + JSON.stringify(vivas[b.variavel]);
-                        corGuia = '#6ee7b7';
+                    } else if (vivas && vivas[b.variavel] !== undefined) {
+                        if (vivas[b.variavel] === null) {
+                            txtGuia = '= null';
+                            corGuia = '#94a3b8';
+                        } else if (vivas[b.variavel] === '') {
+                            txtGuia = '= "" (vazio)';
+                            corGuia = '#94a3b8';
+                        } else {
+                            txtGuia = '= ' + JSON.stringify(vivas[b.variavel]);
+                            corGuia = '#6ee7b7';
+                        }
                     }
                     const spGuia = dom('span', { color: corGuia, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderBottom: bordaGuia }, txtGuia);
                     if (tipGuia) spGuia.title = tipGuia;
