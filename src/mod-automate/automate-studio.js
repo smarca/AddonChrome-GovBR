@@ -5809,38 +5809,67 @@
 
             const pacVarsEdObj = this._obterPacoteVariaveisContexto(ctx);
             const varsDoObj = (pacVarsEdObj.vinculosDom || []).filter((v) => v && v.objeto === ob.id);
+            if (!this._varsObjExpandido) this._varsObjExpandido = {};
+            const expVarsObj = this._varsObjExpandido[ob.id] !== undefined ? Boolean(this._varsObjExpandido[ob.id]) : (varsDoObj.length <= 10);
             const boxVarsObj = dom('div', { marginTop: '8px', padding: '7px 9px', background: '#0b1120', border: '1px solid #164e63', borderRadius: '5px', display: 'flex', flexDirection: 'column', gap: '5px' });
-            const cabVarsObj = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center' });
+            const cabVarsObj = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' });
             cabVarsObj.appendChild(dom('strong', { color: '#22d3ee', fontSize: '11px' }, '🔗 Variáveis Associadas a este Objeto (' + varsDoObj.length + ')'));
-            cabVarsObj.appendChild(this._microBtn('+ Associar', 'Adicionar nova variável associada a este objeto', false, async () => {
+            const acVarsObj = dom('div', { display: 'inline-flex', alignItems: 'center', gap: '4px' });
+            acVarsObj.appendChild(this._microBtn(expVarsObj ? '⤡' : '⤢', expVarsObj ? 'Contrair lista de variáveis' : 'Expandir lista de variáveis', false, () => {
+                this._varsObjExpandido[ob.id] = !expVarsObj;
+                this.renderizar();
+            }, '#94a3b8'));
+            acVarsObj.appendChild(this._microBtn('+ Associar', 'Adicionar nova variável associada a este objeto', false, async () => {
                 const salvou = await this._salvarObjetoAtual(ctx, true);
                 if (!salvou) return;
+                const janObj = this._obterNomeJanelaSubtela(ctx, ob.subtelaId);
+                const baseVarObj = this._sugerirNomeComPai('Var_', '', ob.id, janObj);
                 this.abaVariaveisAtiva = 'vinculos';
                 this.rascunhoNovoVinculoDom = {
-                    variavel: 'v_' + ob.id + (varsDoObj.length > 0 ? ('_' + (varsDoObj.length + 1)) : ''),
+                    variavel: baseVarObj + (varsDoObj.length > 0 ? ('_' + (varsDoObj.length + 1)) : ''),
                     objeto: ob.id, indice: ob.indicePadrao || '1', propriedade: 'Text', eventos: 'auto', aoMudarRotina: '', transformacoes: '', regex: ''
                 };
                 this.navegarPara({ tipo: 'variaveis' });
             }, '#34d399'));
+            cabVarsObj.appendChild(acVarsObj);
             boxVarsObj.appendChild(cabVarsObj);
             if (varsDoObj.length === 0) {
                 boxVarsObj.appendChild(dom('span', { color: '#64748b', fontSize: '10.5px', fontStyle: 'italic' }, 'Nenhuma variável associada ainda.'));
-            } else {
-                const wrapChipsV = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '5px' });
+            } else if (expVarsObj) {
+                const tblVo = dom('table', { width: '100%', tableLayout: 'auto', borderCollapse: 'collapse', fontFamily: 'Consolas, monospace', fontSize: '11px' });
+                const vivasEdObj = (this.variaveisVivasGuia && this.variaveisVivasGuia.valores) || null;
+                const estadoCtxVo = this.estadoTesteVivo && this.estadoTesteVivo[ctx.id];
                 varsDoObj.forEach((vO) => {
-                    const formV = (vO.propriedade || 'Text') + (vO.transformacoes ? ' ✂ ' + vO.transformacoes : '') + (vO.regex ? ' /' + vO.regex + '/' : '');
-                    const chipV = dom('div', { padding: '2px 7px', borderRadius: '4px', background: '#0f172a', border: '1px solid #164e63', cursor: 'pointer', display: 'inline-flex', flexDirection: 'column', gap: '1px' });
-                    chipV.title = 'Clique para editar a variável this.' + vO.variavel;
-                    chipV.appendChild(dom('strong', { color: '#22d3ee', fontFamily: 'Consolas, monospace', fontSize: '10.5px' }, 'this.' + vO.variavel + (vO.indice ? '[' + vO.indice + ']' : '')));
-                    chipV.appendChild(dom('span', { color: '#94a3b8', fontFamily: '"Arial Narrow", Arial, sans-serif', fontSize: '9px' }, formV));
-                    chipV.addEventListener('click', () => {
-                        this.abaVariaveisAtiva = 'vinculos';
-                        this.rascunhoNovoVinculoDom = clonar(vO);
-                        this.navegarPara({ tipo: 'variaveis' });
-                    });
-                    wrapChipsV.appendChild(chipV);
+                    const trV = dom('tr');
+                    const tdV = (el, css = {}) => { const td = dom('td', Object.assign({ padding: '4px 6px', verticalAlign: 'middle', borderTop: '1px solid #1e293b' }, css)); td.appendChild(el); trV.appendChild(td); };
+                    const lkV = dom('strong', { color: '#22d3ee', whiteSpace: 'nowrap', cursor: 'pointer' }, 'this.' + vO.variavel + (vO.indice ? ' [' + vO.indice + ']' : ''));
+                    lkV.title = 'Clique para editar a variável this.' + vO.variavel;
+                    lkV.addEventListener('click', () => { this.abaVariaveisAtiva = 'vinculos'; this.rascunhoNovoVinculoDom = clonar(vO); this.navegarPara({ tipo: 'variaveis' }); });
+                    tdV(lkV, { whiteSpace: 'nowrap', width: '1%' });
+                    const txtOrigV = vO.origemTipo === 'funcao' ? ('⚙️ ' + (vO.funcaoOrigem || 'click')) : (vO.origemTipo === 'evento' ? ('⚡ evento:' + (vO.eventos || 'click')) : (vO.propriedade || 'Text'));
+                    const txtPropV = txtOrigV + (vO.transformacoes ? ' ✂ ' + vO.transformacoes : '') + (vO.regex ? ' /' + vO.regex + '/' : '');
+                    tdV(this._pill(txtPropV, '#020617', '#fde68a'), { whiteSpace: 'nowrap', width: '1%' });
+                    tdV(this._pill('⚡ ' + (vO.eventos || 'auto'), '#020617', '#34d399'), { whiteSpace: 'nowrap', width: '1%' });
+                    const polErroV = vO.aoFalhar === 'manter_anterior';
+                    tdV(this._pill(polErroV ? '🔒 mantém' : '🧹 zera', '#020617', polErroV ? '#fbbf24' : '#94a3b8'), { whiteSpace: 'nowrap', width: '1%' });
+                    const infoV = estadoCtxVo && estadoCtxVo.historicoVars && estadoCtxVo.historicoVars[vO.variavel];
+                    let txtResV = '', corResV = '#64748b', tipResV = '', bordaResV = 'none';
+                    if (infoV) {
+                        if (infoV.status === 'erro') { txtResV = '⚠ Erro'; corResV = '#fca5a5'; bordaResV = '1px dashed #dc2626'; tipResV = String(infoV.erro || 'Erro ao avaliar vínculo DOM.'); }
+                        else if (infoV.status === 'ok') { txtResV = infoV.atual === null ? '= null' : (infoV.atual === '' ? '= "" (vazio)' : ('= ' + JSON.stringify(infoV.atual))); corResV = (infoV.atual === null || infoV.atual === '') ? '#94a3b8' : '#6ee7b7'; }
+                        else if (infoV.status === 'vazio') { txtResV = infoV.atual === null ? '= null' : '= "" (vazio)'; corResV = '#94a3b8'; }
+                        else if (infoV.status === 'stale') { txtResV = '⏱ ' + JSON.stringify(infoV.ultimoValido); corResV = '#fbbf24'; bordaResV = '1px dashed #d97706'; tipResV = 'Sem retorno agora · Último retorno em ' + this._formatarDataHoraCurta(infoV.ultimoTs); }
+                    } else if (vivasEdObj && vivasEdObj[vO.variavel] !== undefined) {
+                        txtResV = vivasEdObj[vO.variavel] === null ? '= null' : (vivasEdObj[vO.variavel] === '' ? '= "" (vazio)' : ('= ' + JSON.stringify(vivasEdObj[vO.variavel])));
+                        corResV = (vivasEdObj[vO.variavel] === null || vivasEdObj[vO.variavel] === '') ? '#94a3b8' : '#6ee7b7';
+                    }
+                    const spResV = dom('span', { color: corResV, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderBottom: bordaResV }, txtResV);
+                    if (tipResV) spResV.title = tipResV;
+                    tdV(spResV, { maxWidth: '340px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+                    tdV(this._microBtn('✎', 'Editar vínculo', false, () => { this.abaVariaveisAtiva = 'vinculos'; this.rascunhoNovoVinculoDom = clonar(vO); this.navegarPara({ tipo: 'variaveis' }); }, '#38bdf8'), { width: '1%', whiteSpace: 'nowrap' });
+                    tblVo.appendChild(trV);
                 });
-                boxVarsObj.appendChild(wrapChipsV);
+                boxVarsObj.appendChild(tblVo);
             }
             box.appendChild(boxVarsObj);
 
@@ -7026,6 +7055,9 @@
                     ? ('Objeto "@' + ob.id + '" localizado na guia (' + melhorResp.qtd + ' elemento(s))!')
                     : ('⚪ Objeto "@' + ob.id + '" não encontrado na guia "' + (melhorResp.titulo || '') + '".');
                 this.avisoTipo = melhorResp.encontrado ? 'ok' : 'alerta';
+                if (melhorResp.encontrado) {
+                    try { await this.executarPseudoTesteContexto(ctx, false, true); } catch (_) { }
+                }
             } else {
                 this.avisoTexto = 'Recarregue a guia do sistema para habilitar a verificação ao vivo.';
                 this.avisoTipo = 'alerta';
