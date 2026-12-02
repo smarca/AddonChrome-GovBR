@@ -851,27 +851,33 @@
                 background: on ? '#064e3b' : '#1e293b',
                 color: on ? '#6ee7b7' : '#94a3b8',
                 border: '1px solid ' + (on ? '#059669' : '#475569'),
-                cursor: on ? 'default' : 'pointer',
+                cursor: 'pointer',
                 userSelect: 'none'
             }, on ? '● Online' : '○ Offline');
             pill.title = on
-                ? (tipOn || 'Guia compatível aberta - validações e sugestões ao vivo ativas')
+                ? (tipOn || 'Online - clique para executar teste ao vivo nos itens')
                 : (tipOff || 'Offline - clique para verificar guias abertas e tentar ficar Online');
-            if (!on) {
-                pill.addEventListener('click', async (ev) => {
-                    ev.stopPropagation();
-                    const ctxAlvo = ctxRef || (typeof this.obterContextoAtual === 'function' ? this.obterContextoAtual() : null);
-                    if (!ctxAlvo) return;
+            pill.addEventListener('click', async (ev) => {
+                ev.stopPropagation();
+                const ctxAlvo = ctxRef || (typeof this.obterContextoAtual === 'function' ? this.obterContextoAtual() : null);
+                if (!ctxAlvo) return;
+                if (on) {
+                    pill.textContent = '↻ Testando...';
+                    pill.style.color = '#fcd34d';
+                    await this.executarPseudoTesteContexto(ctxAlvo, false, false);
+                } else {
                     pill.textContent = '↻ Verificando...';
                     pill.style.color = '#fcd34d';
                     const ficouOn = await this.atualizarPresencaGuiaCtx(ctxAlvo, true);
-                    this.avisoTexto = ficouOn
-                        ? 'Conectado Online com guia compatível!'
-                        : 'Nenhuma guia compatível aberta encontrada.';
-                    this.avisoTipo = ficouOn ? 'ok' : 'info';
-                    this.renderizar();
-                });
-            }
+                    if (ficouOn) {
+                        await this.executarPseudoTesteContexto(ctxAlvo, false, false);
+                    } else {
+                        this.avisoTexto = 'Nenhuma guia compatível aberta encontrada.';
+                        this.avisoTipo = 'info';
+                        this.renderizar();
+                    }
+                }
+            });
             return pill;
         }
 
@@ -3666,10 +3672,10 @@
                     row.appendChild(dom('span', { color: '#38bdf8', fontFamily: 'Consolas, monospace', fontSize: '10.5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, c.gatilho || 'manual'));
                     row.appendChild(dom('span', { color: '#cbd5e1', fontFamily: 'Consolas, monospace', fontSize: '10.5px' }, qtdLinhas + ' nós'));
                     row.appendChild(btnTipo);
-                    row.appendChild(this._btnIde('Abrir Studio ➔', '#334155', '#f8fafc', (ev) => {
+                    row.appendChild(this._microBtn('✎', 'Abrir editor avançado do fluxo', false, (ev) => {
                         ev.stopPropagation();
                         this.abrirItemEmAba('editor_comando', c.id, c.nome || c.id);
-                    }));
+                    }, '#38bdf8'));
                     lista.appendChild(row);
 
                     if (estaExpandido && podeExpandir) {
@@ -3702,16 +3708,22 @@
 
             const dir = dom('div', { display: 'flex', gap: '6px' });
             dir.appendChild(inp);
-            dir.appendChild(this._btnIde('✎ Editar em Lote', '#78350f', '#fde68a', () => { const ssL = new Set((ctx.subtelas || []).map((s) => s.id)); const idsL = Object.keys(objs).sort().filter((id) => { const sid = String((objs[id] && objs[id].subtelaId) || ''); if (this.visaoAtual.filtroSubtela === '__contexto__') return !sid || sid === '__contexto__' || !ssL.has(sid); return this.visaoAtual.filtroSubtela === 'TODAS' || sid === this.visaoAtual.filtroSubtela; }); this.abrirEditorObjetosLote(this.visaoAtual.filtroSubtela, idsL, 'Objetos (' + idsL.length + ')'); }));
-            dir.appendChild(this._btnIde('🧭 Mapeamento XPath/CSS', '#1e3a8a', '#bfdbfe', () => this.abrirMapeamentoManualAvancado(ctx, this.visaoAtual.filtroSubtela !== 'TODAS' ? this.visaoAtual.filtroSubtela : '')));
             dir.appendChild(this._btnIde('+ Novo Objeto', '#0369a1', '#ffffff', () => this._iniciarNovoObjeto(ctx)));
             topo.appendChild(dir);
             area.appendChild(topo);
 
             const q = this.buscaLista.trim().toLowerCase();
+            const subtelasCtx = Array.isArray(ctx.subtelas) ? ctx.subtelas : [];
+            const opSubsInline = [{ valor: '', rotulo: '🏛️ Contexto' }].concat(subtelasCtx.map((s) => ({ valor: s.id, rotulo: (s.tipoContainer === 'iframe' ? '🪟 ' : '📌 ') + (s.nome || s.id) })));
+            const estadoTeste = this.estadoTesteVivo && this.estadoTesteVivo[ctx.id];
+            const temTeste = Boolean(estadoTeste && estadoTeste.ts);
+            const guiasTeste = (estadoTeste && Array.isArray(estadoTeste.guias)) ? estadoTeste.guias : [];
+            const subsAtivasTeste = new Set();
+            guiasTeste.forEach((g) => { (g.subtelasAtivas || []).forEach((sn) => subsAtivasTeste.add(String(sn))); });
+
             const ids = Object.keys(objs).sort().filter((id) => {
                 const o = objs[id];
-                const subsListaSet = new Set((ctx.subtelas || []).map((s) => s.id));
+                const subsListaSet = new Set(subtelasCtx.map((s) => s.id));
                 const sIdObj = String(o.subtelaId || '');
                 if (this.visaoAtual.filtroSubtela === '__contexto__') { if (sIdObj && sIdObj !== '__contexto__' && subsListaSet.has(sIdObj)) return false; }
                 else if (this.visaoAtual.filtroSubtela !== 'TODAS' && sIdObj !== this.visaoAtual.filtroSubtela) return false;
@@ -3722,59 +3734,137 @@
                     sels.some((s) => s.expressao.toLowerCase().includes(q));
             });
 
+            const salvarInlineObj = async (idAlvo, oBase, selsBase, patchObj, msgAviso) => {
+                const selsLimpos = selsBase.map((s) => ({ tipo: String(s.tipo || 'CSS').toLowerCase(), expressao: String(s.expressao || '').trim(), desabilitado: Boolean(s.desabilitado) })).filter((s) => s.expressao);
+                this.objetosUsuario[idAlvo] = Object.assign({}, clonar(oBase), {
+                    contextoId: ctx.id,
+                    subtelaId: oBase.subtelaId || '',
+                    seletor: selsLimpos[0] ? selsLimpos[0].expressao : (oBase.seletor || ''),
+                    tipo: selsLimpos[0] ? selsLimpos[0].tipo.toUpperCase() : (oBase.tipo || 'CSS'),
+                    seletores: selsLimpos
+                }, patchObj);
+                delete this.objetosUsuario[idAlvo]._id;
+                delete this.objetosUsuario[idAlvo]._origem;
+                delete this.objetosUsuario[idAlvo]._editado;
+                delete this.cacheRascunhosObj[idAlvo];
+                await this.persistirTudo(msgAviso || ('Objeto "' + idAlvo + '" atualizado.'));
+            };
+
             const lista = dom('div', { display: 'flex', flexDirection: 'column', gap: '3px' });
             ids.forEach((id) => {
                 const o = objs[id];
                 const estaDesabObj = Boolean(o.desabilitado || o.desativado);
                 const sels = this.normalizarSeletores(o);
-                const usos = refs[id] || [];
-                const sel1 = sels[0] ? '[' + sels[0].tipo + '] ' + sels[0].expressao : '(vazio)';
+                const sel0 = sels[0] || { tipo: 'CSS', expressao: '' };
+                const stObj = o.subtelaId ? subtelasCtx.find((s) => s && s.id === o.subtelaId) : null;
+                const janelaOk = !temTeste ? null : (!o.subtelaId
+                    ? guiasTeste.length > 0
+                    : (subsAtivasTeste.has(o.subtelaId) || (stObj && subsAtivasTeste.has(stObj.nome))));
+                const histObj = (estadoTeste && estadoTeste.historicoObjs) ? estadoTeste.historicoObjs[id] : null;
+                const objOk = (!temTeste || !janelaOk) ? null : Boolean(histObj && histObj.status === 'ok' && histObj.qtd > 0);
 
                 const row = dom('div', {
                     display: 'grid',
-                    gridTemplateColumns: '160px 125px minmax(180px, 1fr) 74px auto auto',
+                    gridTemplateColumns: '145px 140px 64px minmax(170px, 1.4fr) 54px minmax(100px, 0.8fr) auto auto',
                     alignItems: 'center',
-                    gap: '6px',
+                    gap: '5px',
                     padding: '4px 8px',
                     background: '#1e293b',
                     border: '1px solid #334155',
                     borderRadius: '4px',
-                    cursor: 'pointer',
                     opacity: estaDesabObj ? '0.52' : '1',
                     fontFamily: 'Consolas, monospace',
                     fontSize: '11px'
                 });
-                row.addEventListener('click', () => this.abrirItemEmAba('editor_objeto', id, id));
 
-                const cSel = dom('span', { color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, sel1);
-                cSel.title = sels.map((s) => '[' + s.tipo + '] ' + s.expressao).join('\n');
+                const selSub = document.createElement('select');
+                Object.assign(selSub.style, {
+                    padding: '2.5px 4px', borderRadius: '4px', background: '#020617',
+                    color: janelaOk === true ? '#6ee7b7' : (janelaOk === false ? '#fca5a5' : '#cbd5e1'),
+                    border: '1px solid ' + (janelaOk === true ? '#10b981' : (janelaOk === false ? '#ef4444' : '#334155')),
+                    fontSize: '10.5px', fontFamily: 'Consolas, monospace', width: '100%'
+                });
+                selSub.title = janelaOk === true ? 'Janela/Subtela aberta (Online)' : (janelaOk === false ? 'Janela/Subtela não aberta (Offline)' : 'Janela / Subtela do objeto');
+                opSubsInline.forEach((op) => {
+                    const elO = dom('option', null, op.rotulo);
+                    elO.value = op.valor;
+                    if (op.valor === String(o.subtelaId || '')) elO.selected = true;
+                    selSub.appendChild(elO);
+                });
+                selSub.addEventListener('change', async (ev) => {
+                    ev.stopPropagation();
+                    await salvarInlineObj(id, o, sels, { subtelaId: selSub.value }, 'Janela do objeto "' + id + '" atualizada.');
+                });
 
-                row.appendChild(dom('strong', { color: estaDesabObj ? '#94a3b8' : (o._editado ? '#fbbf24' : '#38bdf8'), textDecoration: estaDesabObj ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, (estaDesabObj ? '🚫 ' : '') + id));
-                row.appendChild(dom('span', { color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, o.subtelaId || '🏛️ Contexto'));
-                row.appendChild(cSel);
-                row.appendChild(dom('span', { color: usos.length > 0 ? '#fca5a5' : '#64748b' }, usos.length > 0 ? 'uso: ' + usos.length : 'livre'));
-                row.appendChild(this._microBtn(estaDesabObj ? '✓' : '🚫', estaDesabObj ? 'Reativar objeto' : 'Desabilitar objeto (suspende linhas que o utilizam)', false, async (ev) => {
+                const lblUid = dom('strong', {
+                    color: estaDesabObj ? '#94a3b8' : (objOk === true ? '#6ee7b7' : (objOk === false ? '#fca5a5' : (o._editado ? '#fbbf24' : '#38bdf8'))),
+                    textDecoration: estaDesabObj ? 'line-through' : 'none',
+                    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer'
+                }, id);
+                lblUid.title = objOk === true ? ('Encontrado na guia (' + (histObj.qtd || 1) + 'x) - clique para abrir editor avançado') : (objOk === false ? 'Não encontrado na guia - clique para abrir editor avançado' : 'Clique para abrir editor avançado');
+                lblUid.addEventListener('click', () => this.abrirItemEmAba('editor_objeto', id, id));
+
+                const selTp = document.createElement('select');
+                Object.assign(selTp.style, { padding: '2.5px 3px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '10.5px', fontFamily: 'Consolas, monospace' });
+                ['CSS', 'XPATH'].forEach((t) => { const elO = dom('option', null, t); elO.value = t; if (t === String(sel0.tipo || 'CSS').toUpperCase()) elO.selected = true; selTp.appendChild(elO); });
+                selTp.addEventListener('change', async (ev) => {
+                    ev.stopPropagation();
+                    const novaLista = sels.length > 0 ? sels.map((s, idx) => idx === 0 ? Object.assign({}, s, { tipo: selTp.value }) : s) : [{ tipo: selTp.value, expressao: '' }];
+                    await salvarInlineObj(id, o, novaLista, { tipo: selTp.value }, 'Tipo do seletor de "' + id + '" atualizado.');
+                });
+
+                const inpSel = document.createElement('input');
+                inpSel.type = 'text';
+                inpSel.value = sel0.expressao || '';
+                inpSel.placeholder = 'Seletor CSS / XPath...';
+                Object.assign(inpSel.style, {
+                    padding: '2.5px 6px', borderRadius: '4px', background: '#020617',
+                    color: objOk === true ? '#6ee7b7' : (objOk === false ? '#fca5a5' : '#e2e8f0'),
+                    border: '1px solid ' + (objOk === true ? '#10b981' : (objOk === false ? '#ef4444' : '#334155')),
+                    fontSize: '11px', fontFamily: 'Consolas, monospace', width: '100%'
+                });
+                inpSel.title = sels.map((s) => '[' + s.tipo + '] ' + s.expressao).join('\n');
+                inpSel.addEventListener('change', async (ev) => {
+                    ev.stopPropagation();
+                    const novoExp = inpSel.value.trim();
+                    const novaLista = sels.length > 0 ? sels.map((s, idx) => idx === 0 ? Object.assign({}, s, { expressao: novoExp }) : s) : [{ tipo: selTp.value, expressao: novoExp }];
+                    await salvarInlineObj(id, o, novaLista, { seletor: novoExp }, 'Seletor de "' + id + '" atualizado.');
+                });
+
+                const selCard = document.createElement('select');
+                Object.assign(selCard.style, { padding: '2.5px 2px', borderRadius: '4px', background: '#020617', color: '#cbd5e1', border: '1px solid #334155', fontSize: '10px', fontFamily: 'Consolas, monospace' });
+                [{ v: 'unico', r: '1:1' }, { v: 'multiplo', r: '1:N' }].forEach((cOp) => { const elO = dom('option', null, cOp.r); elO.value = cOp.v; if ((o.cardinalidade || 'unico') === cOp.v) elO.selected = true; selCard.appendChild(elO); });
+                selCard.title = 'Cardinalidade (1:1 Único ou 1:N Múltiplo)';
+                selCard.addEventListener('change', async (ev) => {
+                    ev.stopPropagation();
+                    await salvarInlineObj(id, o, sels, { cardinalidade: selCard.value }, 'Cardinalidade de "' + id + '" atualizada.');
+                });
+
+                const inpDesc = document.createElement('input');
+                inpDesc.type = 'text';
+                inpDesc.value = o.descricao || '';
+                inpDesc.placeholder = 'Descrição...';
+                Object.assign(inpDesc.style, { padding: '2.5px 6px', borderRadius: '4px', background: '#020617', color: '#cbd5e1', border: '1px solid #334155', fontSize: '10.5px', width: '100%' });
+                inpDesc.addEventListener('change', async (ev) => {
+                    ev.stopPropagation();
+                    await salvarInlineObj(id, o, sels, { descricao: inpDesc.value.trim() }, 'Descrição de "' + id + '" atualizada.');
+                });
+
+                row.appendChild(selSub);
+                row.appendChild(lblUid);
+                row.appendChild(selTp);
+                row.appendChild(inpSel);
+                row.appendChild(selCard);
+                row.appendChild(inpDesc);
+                row.appendChild(this._microBtn(estaDesabObj ? '🚫' : '✓', estaDesabObj ? 'Desabilitado - clique para reativar objeto' : 'Ativo - clique para desabilitar objeto', false, async (ev) => {
                     ev.stopPropagation();
                     const novoDesab = !estaDesabObj;
-                    const selsLimpos = sels.map((s) => ({ tipo: String(s.tipo || 'CSS').toLowerCase(), expressao: String(s.expressao || '').trim() })).filter((s) => s.expressao);
-                    this.objetosUsuario[id] = Object.assign({}, clonar(o), {
-                        contextoId: ctx.id,
-                        subtelaId: o.subtelaId || 'painel_tarefas',
-                        desabilitado: novoDesab,
-                        seletor: selsLimpos[0] ? selsLimpos[0].expressao : (o.seletor || ''),
-                        tipo: selsLimpos[0] ? selsLimpos[0].tipo.toUpperCase() : (o.tipo || 'CSS'),
-                        seletores: selsLimpos
-                    });
-                    delete this.objetosUsuario[id]._id;
-                    delete this.objetosUsuario[id]._origem;
-                    delete this.objetosUsuario[id]._editado;
-                    delete this.cacheRascunhosObj[id];
-                    await this.persistirTudo('Objeto "' + id + '" ' + (novoDesab ? 'desabilitado (linhas suspensas).' : 'reativado.'));
-                }, estaDesabObj ? '#34d399' : '#fbbf24'));
-                row.appendChild(this._btnIde('Editar ➔', '#334155', '#f8fafc', (ev) => {
+                    await salvarInlineObj(id, o, sels, { desabilitado: novoDesab }, 'Objeto "' + id + '" ' + (novoDesab ? 'desabilitado.' : 'reativado.'));
+                }, estaDesabObj ? '#f87171' : '#34d399'));
+                row.appendChild(this._microBtn('✎', 'Abrir editor avançado do objeto', false, (ev) => {
                     ev.stopPropagation();
                     this.abrirItemEmAba('editor_objeto', id, id);
-                }));
+                }, '#38bdf8'));
                 lista.appendChild(row);
             });
 
