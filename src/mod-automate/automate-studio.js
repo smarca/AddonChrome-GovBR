@@ -5702,12 +5702,24 @@
                 } else {
                     const sOp = this._selectIde('Operador', OPERADORES.map((o) => ({ valor: o, rotulo: o })), passo.condicao.operador || 'igual');
                     sOp.select.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.operador = sOp.select.value; }));
-                    const iCv = this._inputIde('Variável / Texto', passo.condicao.variavel || passo.condicao.texto || '');
-                    iCv.input.addEventListener('change', () => mutar(() => {
-                        delete passo.fx;
-                        if (String(passo.condicao.operador || '').startsWith('pagina')) passo.condicao.texto = iCv.input.value;
-                        else passo.condicao.variavel = iCv.input.value;
-                    }));
+                    const ehPagOp = String(passo.condicao.operador || '').startsWith('pagina');
+                    const pacVIf = this._obterPacoteVariaveisContexto(ctx);
+                    const todasVarsIf = Array.from(new Set([].concat(
+                        Object.keys(pacVIf.escalares || {}),
+                        (pacVIf.vinculosDom || []).map((v) => v && v.variavel).filter(Boolean)
+                    ))).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
+                    let iCv;
+                    if (ehPagOp) {
+                        iCv = this._inputIde('Texto na Página', passo.condicao.texto || '');
+                        iCv.input.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.texto = iCv.input.value; }));
+                    } else {
+                        const valAtIf = passo.condicao.variavel || '';
+                        const opsVarsIf = (todasVarsIf.length > 0 ? [] : [{ valor: '', rotulo: '-- Nenhuma variável (crie em Variáveis) --' }])
+                            .concat(todasVarsIf.map((vn) => ({ valor: vn, rotulo: vn })));
+                        if (valAtIf && !todasVarsIf.includes(valAtIf)) opsVarsIf.unshift({ valor: valAtIf, rotulo: valAtIf + ' (não declarada)' });
+                        iCv = this._selectIde('Variável', opsVarsIf, valAtIf);
+                        iCv.select.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.variavel = iCv.select.value; }));
+                    }
                     const iCd = this._inputIde('Comparar com', passo.condicao.direita !== undefined ? String(passo.condicao.direita) : '');
                     iCd.input.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.direita = iCd.input.value; }));
                     box.appendChild(sOp.wrap); box.appendChild(iCv.wrap); box.appendChild(iCd.wrap);
