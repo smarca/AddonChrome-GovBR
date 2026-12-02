@@ -421,7 +421,11 @@
                     } else if (hostParam) {
                         baseInicial = 'https://' + hostParam + '/';
                     }
-                    const idSugerido = (hostParam || 'novo_site').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || ('ctx_' + Date.now().toString(36).slice(-4));
+                    const TLD_IGNORAR = new Set(['www', 'com', 'br', 'gov', 'jus', 'org', 'net', 'edu', 'mil', 'leg', 'mp', 'def', 'cloud', 'io', 'app', 'dev', 'co', 'uk', 'us', 'es', 'pt']);
+                    const partesHost = String(hostParam || '').toLowerCase().split('.').map((x) => x.trim()).filter((x) => x && !TLD_IGNORAR.has(x));
+                    const paresDom = (partesHost.length > 0 ? partesHost.slice(0, 2) : ['Novo', 'Site'])
+                        .map((seg) => seg.charAt(0).toUpperCase() + seg.slice(1).replace(/[^a-z0-9-]/gi, ''));
+                    const idSugerido = paresDom.filter(Boolean).join('-').slice(0, 28) || ('Ctx-' + Date.now().toString(36).slice(-4));
                     this.contextoAbertoId = null;
                     this.rascunhoNovoContexto = {
                         id: idSugerido,
@@ -1856,7 +1860,7 @@
             const box = dom('div', { padding: '10px', marginBottom: '10px', background: '#1e293b', border: '1px solid #3b82f6', borderRadius: '6px' });
             box.appendChild(dom('div', { fontWeight: '700', color: '#93c5fd', marginBottom: '6px' }, '✨ Criar Novo Contexto Fechado de Site'));
             const g = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1.5fr 2fr auto', gap: '6px', alignItems: 'end' });
-            const iId = this._inputIde('UID (único, ex: sei_trf1)', r.id);
+            const iId = this._inputIde('UID (único)', r.id);
             const iNome = this._inputIde('Descrição', r.nome);
             const iUrls = this._inputIde('URLs Base separadas por vírgula (sem https:// usa // para http/https)', r.urlsBase);
             const botoes = dom('div', { display: 'flex', gap: '4px' });
@@ -6209,6 +6213,30 @@
                 menu.appendChild(it);
             };
 
+            const textoSelMenu = (typeof window !== 'undefined' && window.getSelection) ? String(window.getSelection() || '').trim() : '';
+            if (textoSelMenu) {
+                addSec('Seleção');
+                addItem('📋 Copiar Seleção', async () => {
+                    try {
+                        await navigator.clipboard.writeText(textoSelMenu);
+                    } catch (_) {
+                        try {
+                            const ta = document.createElement('textarea');
+                            ta.value = textoSelMenu;
+                            ta.style.position = 'fixed';
+                            ta.style.opacity = '0';
+                            document.body.appendChild(ta);
+                            ta.select();
+                            document.execCommand('copy');
+                            ta.remove();
+                        } catch (_) { }
+                    }
+                    this.avisoTexto = 'Texto selecionado copiado!';
+                    this.avisoTipo = 'ok';
+                    this.renderizar();
+                }, '#6ee7b7');
+            }
+
             if (!ctx) {
                 addSec('Básicas · Raiz do Studio');
                 addItem('✨ + Novo Contexto de Site', () => { this.rascunhoNovoContexto = { id: 'ctx_' + Date.now().toString(36).slice(-4), nome: '', urlsBase: '//' }; this.renderizar(); }, '#93c5fd');
@@ -6220,7 +6248,7 @@
                 addSec('Básicas · Criação & Navegação');
                 addItem('🧩 + Novo Objeto DOM', () => this._iniciarNovoObjeto(ctx), '#7dd3fc');
                 addItem('⚡ + Novo Comando / Evento', () => this._iniciarNovoComando(ctx), '#93c5fd');
-                addItem('🎯 + Novo Vínculo DOM', () => { this.abaVariaveisAtiva = 'vinculos'; this.rascunhoNovoVinculoDom = { variavel: 'v_Nova', objeto: Object.keys(this.obterObjetosContexto(ctx))[0] || '', indice: '1', propriedade: 'Text', eventos: 'auto', aoFalhar: 'zerar', aoMudarRotina: '', transformacoes: '', regex: '' }; this.navegarPara({ tipo: 'variaveis' }); }, '#22d3ee');
+                addItem('🎯 + Novo Vínculo DOM', () => { this.abaVariaveisAtiva = 'vinculos'; this.rascunhoNovoVinculoDom = { variavel: 'Var_Nova', objeto: Object.keys(this.obterObjetosContexto(ctx))[0] || '', indice: '1', propriedade: 'Text', eventos: 'auto', aoFalhar: 'zerar', aoMudarRotina: '', transformacoes: '', regex: '' }; this.navegarPara({ tipo: 'variaveis' }); }, '#22d3ee');
                 addItem('🔎 Procurar Global no Contexto', () => { this.painelBuscaGlobalAberto = !this.painelBuscaGlobalAberto; this.renderizar(); });
                 addSec('Intermediárias · Captura & Telas');
                 addItem('🎯 Captura Avançada (Guias/Índices)', () => this._abrirModalCapturaAvancadaGuia(ctx), '#5eead4');
