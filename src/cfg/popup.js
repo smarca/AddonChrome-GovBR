@@ -1029,6 +1029,12 @@
         const ativo = Boolean(e.target.checked);
         if (!ativo) {
             atualizarIconeBotaoBarraAutomatePopup(false);
+            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            }
+            if (typeof consultarEstadoBarraAutomateAbaAtiva === 'function') {
+                setTimeout(consultarEstadoBarraAutomateAbaAtiva, 150);
+            }
         }
         atualizarVisibilidadeAutomatePopup(ativo, false);
         salvarPreferenciaPopupDiferida({ automatePjeAtivo: ativo });

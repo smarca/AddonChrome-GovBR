@@ -196,6 +196,8 @@
         definirAtivo(novoEstado, opcoes = {}) {
             this.ativo = Boolean(novoEstado);
             if (!this.ativo) {
+                this._escopoForcadoSessao = '';
+                this._papelGuiaAutomate = '';
                 this.abortarExecucao();
                 this.fechadaNaAba = true;
             } else {
@@ -236,6 +238,9 @@
                 this.dialogos.fecharDialogoAtivo();
             }
             if (this.motorFluxo) {
+                if (typeof this.motorFluxo.cancelarArvoreTarefasParalelas === 'function') {
+                    this.motorFluxo.cancelarArvoreTarefasParalelas();
+                }
                 this.motorFluxo.emExecucao = false;
             }
         }
@@ -644,8 +649,8 @@
             return { pausado: pausadoFinal };
         }
 
-        pararAutomacaoContexto(contextoId = '') {
-            if (typeof window !== 'undefined' && window === window.top && typeof this.enviarComandoBackground === 'function') {
+        pararAutomacaoContexto(contextoId = '', opcoes = {}) {
+            if (!(opcoes && opcoes.origemBackground === true) && typeof window !== 'undefined' && window === window.top && typeof this.enviarComandoBackground === 'function') {
                 this.enviarComandoBackground('AUTOMATE_ENCERRAR_SESSAO', { contextoId: contextoId || '' }).catch(() => { });
             }
             if (contextoId && this.execucoesPorContexto[contextoId]) {
@@ -1783,13 +1788,17 @@
                         sendResponse(Object.assign({ ok: true, sucesso: true }, r));
                         return false;
                     }
-                    if (msg.acao === 'AUTOMATE_PARAR_CONTEXTO' && window === window.top) {
-                        inst.pararAutomacaoContexto(msg.contextoId || '');
-                        if (!inst.possuiExecucaoAtiva()) {
+                    if (msg.acao === 'AUTOMATE_PARAR_CONTEXTO') {
+                        if (window === window.top) {
+                            inst.pararAutomacaoContexto(msg.contextoId || '', { origemBackground: Boolean(msg.origemBackground) });
+                            if (!inst.possuiExecucaoAtiva()) {
+                                inst.abortarExecucao();
+                                inst.minimizado = false;
+                                inst.atualizarStatusBarra('Parado', 'Automação interrompida pelo usuário');
+                                inst.renderizarOuRemoverBarraControlePje(true);
+                            }
+                        } else {
                             inst.abortarExecucao();
-                            inst.minimizado = false;
-                            inst.atualizarStatusBarra('Parado', 'Automação interrompida pelo usuário');
-                            inst.renderizarOuRemoverBarraControlePje(true);
                         }
                         sendResponse({ ok: true, sucesso: true, executandoAlgum: inst.possuiExecucaoAtiva() });
                         return false;

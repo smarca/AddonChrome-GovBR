@@ -357,6 +357,9 @@ chrome.storage.onChanged.addListener(async (changes, namespace) => {
         if (!instanciaConfig || instanciaConfig.houveMudancaDeConfiguracao(changes)) {
             await sincronizarEstado();
         }
+        if ((changes.automatePjeAtivo && changes.automatePjeAtivo.newValue === false) || (changes.ativo && changes.ativo.newValue === false)) {
+            encerrarSessoesAutomate({ escopo: 'todas' }).catch(() => { });
+        }
         if (instanciaModuloProdutividade && (
             changes.tempoTrabalhoCorridoAtivo || changes.tempoTrabalhoCorridoHoras ||
             changes.tempoTrabalhoAtivoAtivo || changes.tempoTrabalhoAtivoHoras ||
@@ -383,12 +386,17 @@ chrome.storage.onChanged.addListener(async (changes, namespace) => {
             })().catch(() => { });
         }
     } else if (namespace === 'local') {
-        if ((changes.perfilAtivoId || changes.jusgovConfigSyncPendente) && instanciaModuloProdutividade) {
+        if (changes.perfilAtivoId || changes.jusgovConfigSyncPendente) {
             obterConfiguracoesGerais().then(async (cfg) => {
-                if (!cfg || !cfg.pomodoroAtivo) {
-                    await instanciaModuloProdutividade.fecharModalProdutividadeEmTodasJanelas();
+                if (!cfg || !cfg.automatePjeAtivo || cfg.ativo === false) {
+                    await encerrarSessoesAutomate({ escopo: 'todas' }).catch(() => { });
                 }
-                await instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfg, null, 'todas');
+                if (instanciaModuloProdutividade) {
+                    if (!cfg || !cfg.pomodoroAtivo) {
+                        await instanciaModuloProdutividade.fecharModalProdutividadeEmTodasJanelas();
+                    }
+                    await instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfg, null, 'todas');
+                }
             }).catch(() => { });
         }
     }
@@ -708,6 +716,7 @@ function resolverAutorizacaoSessaoGuia(tabId, contextoId, escopoCfg = 'global_br
 async function encerrarSessoesAutomate(filtro = {}) {
     await garantirHidratacaoGenealogiaESessoes();
     const abasNotificar = new Set();
+    let notificarTodasAbas = (filtro.escopo === 'todas');
     Array.from(sessoesAutomateAtivas.entries()).forEach(([ch, ses]) => {
         if (!ses) return;
         const casaCtx = !filtro.contextoId || ses.contextoId === filtro.contextoId;
@@ -715,6 +724,8 @@ async function encerrarSessoesAutomate(filtro = {}) {
         const casaTab = !filtro.tabMestreId || Number(ses.tabMestreId) === Number(filtro.tabMestreId) || obterAncestralidadeGuia(filtro.tabMestreId).includes(Number(ses.tabMestreId));
         if (casaCtx && casaEscopo && casaTab) {
             sessoesAutomateAtivas.delete(ch);
+            if (ses.escopoExecucao === 'global_browser') notificarTodasAbas = true;
+            if (ses.tabOrigemId) abasNotificar.add(ses.tabOrigemId);
             if (ses.tabMestreId) {
                 abasNotificar.add(ses.tabMestreId);
                 obterDescendentesRecursivosGuia(ses.tabMestreId).forEach((d) => abasNotificar.add(d.tabId));
@@ -722,12 +733,33 @@ async function encerrarSessoesAutomate(filtro = {}) {
         }
     });
     persistirSessoesAutomate();
-    if (filtro.escopo === 'todas' && chrome.tabs && chrome.tabs.query) {
+    try {
+        const instAutoSw = (typeof instanciaModuloAutomate !== 'undefined') ? instanciaModuloAutomate : null;
+        if (instAutoSw && instAutoSw._tarefasGlobaisAtivas instanceof Map) {
+            Array.from(instAutoSw._tarefasGlobaisAtivas.entries()).forEach(([k, t]) => {
+                if (!t) {
+                    instAutoSw._tarefasGlobaisAtivas.delete(k);
+                    return;
+                }
+                const casaCtxT = !filtro.contextoId || t.contextoId === filtro.contextoId;
+                const casaTabT = notificarTodasAbas || !filtro.tabMestreId || Number(t.tabOrigemId) === Number(filtro.tabMestreId);
+                if (casaCtxT && casaTabT) {
+                    instAutoSw._tarefasGlobaisAtivas.delete(k);
+                    if (t.escopoExecucao === 'global_browser') notificarTodasAbas = true;
+                    if (t.tabOrigemId) abasNotificar.add(t.tabOrigemId);
+                }
+            });
+            if (typeof instAutoSw._persistirTarefasGlobaisSessao === 'function') {
+                instAutoSw._persistirTarefasGlobaisSessao();
+            }
+        }
+    } catch (_) { }
+    if (notificarTodasAbas && chrome.tabs && chrome.tabs.query) {
         const todas = await chrome.tabs.query({}).catch(() => []);
         todas.forEach((a) => { if (a && a.id) abasNotificar.add(a.id); });
     }
     abasNotificar.forEach((idAba) => {
-        chrome.tabs.sendMessage(idAba, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: filtro.contextoId || '' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+        chrome.tabs.sendMessage(idAba, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: filtro.contextoId || '', origemBackground: true }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
     });
     return { ok: true, notificadas: abasNotificar.size };
 }

@@ -384,6 +384,9 @@
             chk.addEventListener('change', () => {
                 const v = Boolean(chk.checked);
                 chrome.storage.sync.set({ automatePjeAtivo: v });
+                if (!v && typeof chrome.runtime !== 'undefined' && typeof chrome.runtime.sendMessage === 'function') {
+                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                }
             });
             if (chrome.storage.onChanged) {
                 chrome.storage.onChanged.addListener((ch, area) => {
@@ -2439,7 +2442,11 @@
             const cardEst = dom('div', { padding: '10px', background: '#0f172a', border: '1px solid #334155', borderRadius: '6px', display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' });
             const grpToggles = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' });
             grpToggles.appendChild(this._btnIde(ctxHabAtual ? '✅ Contexto Habilitado' : '⛔ Contexto Desabilitado', ctxHabAtual ? '#065f46' : '#475569', ctxHabAtual ? '#6ee7b7' : '#e2e8f0', () => {
-                salvarCampoCtx({ habilitado: !ctxHabAtual }, 'Contexto "' + (ctx.nome || ctx.id) + '" ' + (!ctxHabAtual ? 'habilitado.' : 'desabilitado.'));
+                const novoHab = !ctxHabAtual;
+                if (!novoHab && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: ctx.id, escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                }
+                salvarCampoCtx({ habilitado: novoHab }, 'Contexto "' + (ctx.nome || ctx.id) + '" ' + (novoHab ? 'habilitado.' : 'desabilitado.'));
             }));
             grpToggles.appendChild(this._btnIde(permParalelo ? '⚡ Múltiplas Execuções Paralelas: SIM' : '🔒 Execução Única (Sem Paralelismo)', permParalelo ? '#0369a1' : '#334155', '#ffffff', () => {
                 salvarCampoCtx({ permitirExecucoesParalelas: !permParalelo }, 'Execuções paralelas ' + (!permParalelo ? 'permitidas' : 'desativadas') + ' para "' + (ctx.nome || ctx.id) + '".');
