@@ -3305,6 +3305,20 @@
                     ampliado
                 )
                 : { wrap: area, corpo: area };
+            if (col && col.wrap !== area && col.wrap.firstChild) {
+                const badgeOnSub = this._criarBadgeOnlineOffline(
+                    !(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false),
+                    'Guia compatível aberta - clique para testar todos os elementos ao vivo',
+                    'Offline - clique para verificar guias abertas e tentar ficar Online',
+                    ctx
+                );
+                const dirCabCol = col.wrap.firstChild.lastChild;
+                if (dirCabCol && dirCabCol !== col.wrap.firstChild.firstChild) {
+                    dirCabCol.insertBefore(badgeOnSub, dirCabCol.firstChild);
+                } else {
+                    col.wrap.firstChild.appendChild(badgeOnSub);
+                }
+            }
             if (col.wrap !== area) area.appendChild(col.wrap);
 
             if (this.rascunhoNovaSubtela) {
