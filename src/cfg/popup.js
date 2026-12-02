@@ -66,7 +66,7 @@
  *   com 1 clique.
  *
  * 4. OCULTACAO INTELIGENTE DA OPCAO "PJE TURBO":
- * - A funcionalidade Anti-Ampulhetas so faz sentido no PJe. O controle
+ * - Estilos e Temas Personalizados sao exibidos apenas quando ha tema/regra compativel com a aba ativa.
  *   permanece oculto (display: none) a menos que a URL atual contenha "pje"
  *   ou ".jus.br", simplificando a interface em outros sites.
  *
@@ -98,6 +98,11 @@
     const containerAmpuletas = document.getElementById('containerAmpuletas');
     const tituloAmpuletas = document.getElementById('tituloAmpuletas');
     const subtituloAmpuletas = document.getElementById('subtituloAmpuletas');
+    const resumoTemasCabecalhoPopup = document.getElementById('resumoTemasCabecalhoPopup');
+    const listaTemasPopup = document.getElementById('listaTemasPopup');
+    const motorEstilosPopup = (typeof JusGovModEstilosTemas === 'function') ? new JusGovModEstilosTemas({ ativo: true }) : null;
+    let estadoEstilosPopup = null;
+    let seqAtualizacaoEstilosPopup = 0;
     const containerAutomatePje = document.getElementById('containerAutomatePje');
     const subtituloAutomatePopup = document.getElementById('subtituloAutomatePopup');
     const checkAutomatePje = document.getElementById('checkAutomatePje');
@@ -705,35 +710,9 @@
             barraDominioAtual.style.display = (modoOperacionalAtual === 'url' || modoOperacionalAtual === 'global') ? 'flex' : 'none';
         }
 
-        /* Passo 2.5: Deteccao multi-sistema judicial (PJe, Eproc, PDPJ, Projudi, SAJ, Creta, SEEU ou *.jus.br) */
-        if (containerAmpuletas) {
-            const strHost = hostnameAbaAtual.toLowerCase();
-            const strAlvoSistema = `${urlAbaAtual || ''} ${strHost}`.toLowerCase();
-            const matrizSistemas = [
-                { nome: 'PJe', padrao: /\bpje\b|pje\.|\.jus\.br\/pje|frontend\.prd\.cnj\.cloud|sso\.cloud\.pje\.jus\.br/i },
-                { nome: 'Eproc', padrao: /\beproc\b|eproc\./i },
-                { nome: 'PDPJ', padrao: /\bpdpj\b|\bprevjud\b|stf\.jus\.br|stj\.jus\.br/i },
-                { nome: 'Projudi', padrao: /\bprojudi\b|projudi\./i },
-                { nome: 'SAJ', padrao: /\besaj\b|\bsaj\b|esaj\./i },
-                { nome: 'Creta', padrao: /\bcreta\b|creta\./i },
-                { nome: 'SEEU', padrao: /\bseeu\b|seeu\./i }
-            ];
-            const sisMatch = matrizSistemas.find((s) => s.padrao.test(strAlvoSistema));
-            if (sisMatch || strHost.includes('.jus.br')) {
-                let nomeSistema = sisMatch ? sisMatch.nome : '';
-                if (!nomeSistema) {
-                    const mTrib = strHost.match(/([a-z0-9-]+)\.jus\.br$/i);
-                    nomeSistema = (mTrib && mTrib[1]) ? mTrib[1].toUpperCase() : 'Jus.br';
-                }
-                if (tituloAmpuletas) tituloAmpuletas.textContent = `Sistema Judicial Turbo (${nomeSistema})`;
-                if (subtituloAmpuletas) subtituloAmpuletas.textContent = 'Minimiza telas de bloqueios.';
-                containerAmpuletas.style.display = 'flex';
-            } else {
-                containerAmpuletas.style.display = 'none';
-            }
-            // Subtitulo atualizado dinamicamente por consultarEstadoBarraAutomateAbaAtiva() conforme contextos reais da pagina
-            atualizarVisibilidadeAutomatePopup(Boolean(checkAutomatePje && checkAutomatePje.checked), false);
-        }
+        /* Passo 2.5: Exibicao e controle individual de Estilos e Temas Personalizados compativeis com a aba */
+        atualizarCartaoEstilosTemasPopup(urlAbaAtual);
+        atualizarVisibilidadeAutomatePopup(Boolean(checkAutomatePje && checkAutomatePje.checked), false);
 
         const listaAtiva = (modoOperacionalAtual === 'global') ? cacheUrlsTurboExcecoes : cacheUrlsTurbo;
         const jaEstaNaLista = listaAtiva.some(u => {
@@ -756,6 +735,112 @@
      * OBJETIVO DE RECONSTRUCAO: Ler configuracoes do chrome.storage.sync e
      * identificar a URL da aba ativa na janela atual.
      */
+    async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) {
+        if (!containerAmpuletas) return;
+        if (!motorEstilosPopup || !urlAlvo) {
+            containerAmpuletas.style.display = 'none';
+            return;
+        }
+        const seq = ++seqAtualizacaoEstilosPopup;
+        try {
+            if (forcarRecarga || !estadoEstilosPopup) {
+                estadoEstilosPopup = await motorEstilosPopup.carregarEstadoCompleto();
+            }
+            if (seq !== seqAtualizacaoEstilosPopup) return;
+            const info = motorEstilosPopup.obterTemasAplicaveisParaUrl(urlAlvo);
+            const compativeis = Array.isArray(info && info.compativeis) ? info.compativeis : [];
+            const aplicaveis = Array.isArray(info && info.aplicaveis) ? info.aplicaveis : [];
+            const regrasAvulsas = Number((info && info.regrasAvulsasCount) || 0);
+
+            if (compativeis.length === 0 && regrasAvulsas === 0) {
+                containerAmpuletas.style.display = 'none';
+                if (listaTemasPopup) listaTemasPopup.replaceChildren();
+                return;
+            }
+
+            if (tituloAmpuletas) tituloAmpuletas.textContent = 'Estilos e Temas Personalizados';
+            if (resumoTemasCabecalhoPopup) {
+                if (compativeis.length === 1) {
+                    resumoTemasCabecalhoPopup.textContent = compativeis[0].nome || compativeis[0].id;
+                    resumoTemasCabecalhoPopup.title = compativeis[0].nome || compativeis[0].id;
+                } else if (compativeis.length > 1) {
+                    const primeiroAtivo = aplicaveis[0] || compativeis[0];
+                    resumoTemasCabecalhoPopup.textContent = (aplicaveis.length === 1 && primeiroAtivo)
+                        ? (primeiroAtivo.nome || '1 tema ativo')
+                        : `${aplicaveis.length}/${compativeis.length} temas`;
+                    resumoTemasCabecalhoPopup.title = compativeis.map((t) => `${t.ativo !== false ? '✅' : '⏸️'} ${t.nome}`).join('\n');
+                } else {
+                    resumoTemasCabecalhoPopup.textContent = `${regrasAvulsas} regra(s)`;
+                    resumoTemasCabecalhoPopup.title = '';
+                }
+            }
+            if (subtituloAmpuletas) {
+                if (compativeis.length === 1) {
+                    subtituloAmpuletas.textContent = `Tema: ${compativeis[0].nome || compativeis[0].id}`;
+                    subtituloAmpuletas.title = compativeis[0].descricao || compativeis[0].nome || '';
+                } else if (compativeis.length > 1) {
+                    subtituloAmpuletas.textContent = `${aplicaveis.length} de ${compativeis.length} temas ativos nesta página`;
+                    subtituloAmpuletas.title = compativeis.map((t) => `${t.ativo !== false ? '✅' : '⏸️'} ${t.nome}`).join('\n');
+                } else {
+                    subtituloAmpuletas.textContent = `${regrasAvulsas} regra(s) de estilo ativa(s) nesta página`;
+                    subtituloAmpuletas.title = '';
+                }
+            }
+
+            const globalAtivo = Boolean(!checkAmpuletas || checkAmpuletas.checked);
+            const operacional = globalAtivo && (aplicaveis.length > 0 || regrasAvulsas > 0);
+            aplicarIndicadorDiscreto(iconeStatusAmpuletas, operacional, operacional ? 'Operacional' : 'Inoperacional');
+
+            if (listaTemasPopup) {
+                listaTemasPopup.replaceChildren();
+                if (compativeis.length > 0) {
+                    listaTemasPopup.style.display = 'flex';
+                    compativeis.forEach((tema) => {
+                        const linha = document.createElement('div');
+                        linha.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;opacity:' + (globalAtivo ? '1' : '0.6') + ';';
+
+                        const infoTema = document.createElement('div');
+                        infoTema.style.cssText = 'min-width:0;flex:1;display:flex;flex-direction:column;';
+
+                        const nomeTema = document.createElement('span');
+                        nomeTema.style.cssText = 'font-size:11px;font-weight:600;color:var(--texto-forte);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+                        nomeTema.textContent = tema.nome || tema.id;
+                        nomeTema.title = tema.descricao || tema.nome || '';
+
+                        infoTema.appendChild(nomeTema);
+
+                        const lblSw = document.createElement('label');
+                        lblSw.className = 'switch';
+                        lblSw.title = `${tema.ativo !== false ? 'Desativar' : 'Ativar'} tema "${tema.nome || tema.id}"`;
+
+                        const chkTema = document.createElement('input');
+                        chkTema.type = 'checkbox';
+                        chkTema.checked = tema.ativo !== false;
+                        chkTema.addEventListener('change', async () => {
+                            if (!estadoEstilosPopup || !Array.isArray(estadoEstilosPopup.temas)) return;
+                            const alvo = estadoEstilosPopup.temas.find((t) => t && t.id === tema.id);
+                            if (alvo) alvo.ativo = chkTema.checked;
+                            await motorEstilosPopup.salvarEstadoUsuario(estadoEstilosPopup);
+                            await atualizarCartaoEstilosTemasPopup(urlAbaAtual, true);
+                        });
+
+                        const sld = document.createElement('span');
+                        sld.className = 'slider';
+                        lblSw.append(chkTema, sld);
+                        linha.append(infoTema, lblSw);
+                        listaTemasPopup.appendChild(linha);
+                    });
+                } else {
+                    listaTemasPopup.style.display = 'none';
+                }
+            }
+
+            containerAmpuletas.style.display = 'flex';
+        } catch (_) {
+            containerAmpuletas.style.display = 'none';
+        }
+    }
+
     function carregarEstadoInicial() {
         /* Passo 3.1: Ler chaves salvas na nuvem com sobreposicao local pendente (anti-cota) */
         if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
@@ -900,11 +985,16 @@
         });
     });
 
-    /* Passo 4.4: Evento do switch "PJe Turbo (Anti-Ampulhetas)" */
+    /* Passo 4.4: Evento do switch mestre "Estilos e Temas Personalizados" */
     adicionarOuvinteSeguro(checkAmpuletas, 'change', (e) => {
         const ativoAmp = Boolean(e.target.checked);
         aplicarIndicadorDiscreto(iconeStatusAmpuletas, ativoAmp, ativoAmp ? 'Operacional' : 'Inoperacional');
-        salvarPreferenciaPopupDiferida({ ativoAmpuletas: ativoAmp });
+        salvarPreferenciaPopupDiferida({ ativoAmpuletas: ativoAmp }, () => {
+            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                chrome.runtime.sendMessage({ acao: 'estilosTemasAtualizados' }).catch(() => { });
+            }
+            atualizarCartaoEstilosTemasPopup(urlAbaAtual, true);
+        });
     });
 
     /* Passo 4.4.1: Eventos do switch e botoes "Automação de Tarefas" com sincronizacao online na aba ativa */
@@ -1016,7 +1106,10 @@
                 if (changes.ativoAmpuletas !== undefined) {
                     const ativoAmp = (changes.ativoAmpuletas.newValue !== false);
                     if (checkAmpuletas) checkAmpuletas.checked = ativoAmp;
-                    aplicarIndicadorDiscreto(iconeStatusAmpuletas, ativoAmp, ativoAmp ? 'Operacional' : 'Inoperacional');
+                    atualizarCartaoEstilosTemasPopup(urlAbaAtual, true);
+                }
+                if (changes.regrasMapeamentoElementos !== undefined) {
+                    atualizarCartaoEstilosTemasPopup(urlAbaAtual, true);
                 }
                 if (changes.automatePjeAtivo !== undefined) {
                     atualizarVisibilidadeAutomatePopup(Boolean(changes.automatePjeAtivo.newValue), false);
@@ -1032,6 +1125,8 @@
                 ) {
                     atualizarContadoresProdutividadePopup();
                 }
+            } else if (area === 'local' && changes.estilosTemasPersonalizados) {
+                atualizarCartaoEstilosTemasPopup(urlAbaAtual, true);
             } else if (area === 'local' && (changes.jusgovTrabalhoEstado || changes.jusgovProdNuvemMeta || changes.jusgovPomodoroBarraEstadoGlobal)) {
                 atualizarContadoresProdutividadePopup();
             } else if (area === 'local' && (changes.jusgovConfigSyncPendente || changes.perfilAtivoId)) {

@@ -53,7 +53,7 @@
         salvarEstadoUsuario: async () => false,
         restaurarPadroesFabrica: async () => false,
         obterEstadoConsolidadoSincrono: () => ({ estilos: [], temas: [], seletoresProtecaoLote: [] }),
-        obterTemasAplicaveisParaUrl: () => ({ totalTemas: 0, aplicaveis: [] }),
+        obterTemasAplicaveisParaUrl: () => ({ totalTemas: 0, compativeis: [], aplicaveis: [] }),
         urlCorrespondePadroes: () => false,
         possuiOperacaoLoteEmAndamento: () => false,
         aplicarNoDocumento: () => false
@@ -354,10 +354,12 @@
         obterTemasAplicaveisParaUrl(urlAtual) {
             const est = this.obterEstadoConsolidadoSincrono();
             const temasValidos = (est.temas || []).filter((t) => t && Array.isArray(t.regras) && t.regras.length > 0);
-            const aplicaveis = temasValidos.filter((t) => t.ativo !== false && this.urlCorrespondePadroes(urlAtual, t.urlsAplicaveis || ['*']));
+            const compativeis = temasValidos.filter((t) => this.urlCorrespondePadroes(urlAtual, t.urlsAplicaveis || ['*']));
+            const aplicaveis = compativeis.filter((t) => t.ativo !== false);
             const regrasAvulsasComEstilo = (est.regrasMapeamento || []).filter((r) => r && r.ativo !== false && r.estiloId && this.urlCorrespondePadroes(urlAtual, r.urlsAplicaveis || ['*']));
             return {
                 totalTemas: temasValidos.length,
+                compativeis,
                 aplicaveis,
                 regrasAvulsasCount: regrasAvulsasComEstilo.length
             };

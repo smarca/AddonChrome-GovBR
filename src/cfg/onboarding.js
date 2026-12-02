@@ -16,7 +16,7 @@
             cor: '#10b981',
             bg: 'rgba(16, 185, 129, 0.16)',
             path: 'M3 5.2h10v7.6H3zM5.8 3.2h4.4v2H5.8z',
-            desc: 'Ativa PJe Turbo, cabeçalhos id/pg, validação matemática, marcadores de cópia e todo o pacote Produtividade & Pomodoro.'
+            desc: 'Ativa Estilos e Temas Personalizados, cabeçalhos id/pg, validação matemática, marcadores de cópia e todo o pacote Produtividade & Pomodoro.'
         },
         casa: {
             cor: '#38bdf8',
