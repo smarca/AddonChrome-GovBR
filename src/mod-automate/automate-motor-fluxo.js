@@ -879,12 +879,20 @@
 
             const ladoEsqBruto = condicao.esquerdo !== undefined ? condicao.esquerdo : condicao.esquerda;
             const ladoDirBruto = condicao.direito !== undefined ? condicao.direito : condicao.direita;
+            const resolverVarCond = (nomeVar) => {
+                if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nomeVar)) {
+                    return variaveisLocais[nomeVar];
+                }
+                return this.obterVariavel(nomeVar);
+            };
             const esq = condicao.variavel
-                ? this.obterVariavel(condicao.variavel)
+                ? resolverVarCond(condicao.variavel)
                 : this.interpolarTexto(String(ladoEsqBruto || ''), variaveisLocais);
-            const dir = (typeof ladoDirBruto === 'string')
-                ? this.interpolarTexto(ladoDirBruto, variaveisLocais)
-                : ladoDirBruto;
+            const dir = condicao.direitaVariavel
+                ? resolverVarCond(condicao.direitaVariavel)
+                : ((typeof ladoDirBruto === 'string')
+                    ? this.interpolarTexto(ladoDirBruto, variaveisLocais)
+                    : ladoDirBruto);
 
             if (op === 'truthy' || op === 'nao_vazio') return Boolean(esq && String(esq).trim() !== '');
             if (op === 'falsy' || op === 'vazio') return !esq || String(esq).trim() === '';

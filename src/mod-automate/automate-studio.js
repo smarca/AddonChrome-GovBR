@@ -5732,7 +5732,12 @@
                     sOp.select.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.operador = sOp.select.value; }));
                     const ehPagOp = String(passo.condicao.operador || '').startsWith('pagina');
                     const pacVIf = this._obterPacoteVariaveisContexto(ctx);
+                    const varsLocaisCmd = String((cmd && cmd.parametrosEntrada) || '')
+                        .split(',')
+                        .map((p) => p.split('=')[0].trim())
+                        .filter(Boolean);
                     const todasVarsIf = Array.from(new Set([].concat(
+                        varsLocaisCmd,
                         Object.keys(pacVIf.escalares || {}),
                         (pacVIf.vinculosDom || []).map((v) => v && v.variavel).filter(Boolean)
                     ))).sort((a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }));
@@ -5743,14 +5748,38 @@
                     } else {
                         const valAtIf = passo.condicao.variavel || '';
                         const opsVarsIf = (todasVarsIf.length > 0 ? [] : [{ valor: '', rotulo: '-- Nenhuma variável (crie em Variáveis) --' }])
-                            .concat(todasVarsIf.map((vn) => ({ valor: vn, rotulo: vn })));
+                            .concat(todasVarsIf.map((vn) => ({ valor: vn, rotulo: varsLocaisCmd.includes(vn) ? vn + ' (local)' : vn })));
                         if (valAtIf && !todasVarsIf.includes(valAtIf)) opsVarsIf.unshift({ valor: valAtIf, rotulo: valAtIf + ' (não declarada)' });
                         iCv = this._selectIde('Variável', opsVarsIf, valAtIf);
                         iCv.select.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.variavel = iCv.select.value; }));
                     }
-                    const iCd = this._inputIde('Comparar com', passo.condicao.direita !== undefined ? String(passo.condicao.direita) : '');
-                    iCd.input.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.direita = iCd.input.value; }));
-                    box.appendChild(sOp.wrap); box.appendChild(iCv.wrap); box.appendChild(iCd.wrap);
+                    const dirEhVar = Boolean(passo.condicao.direitaVariavel);
+                    const sTipoDir = this._selectIde('Tipo Comparação', [
+                        { valor: 'valor', rotulo: 'Valor' },
+                        { valor: 'variavel', rotulo: 'Variável' }
+                    ], dirEhVar ? 'variavel' : 'valor');
+                    sTipoDir.select.addEventListener('change', () => mutar(() => {
+                        delete passo.fx;
+                        if (sTipoDir.select.value === 'variavel') {
+                            passo.condicao.direitaVariavel = todasVarsIf[0] || '';
+                            delete passo.condicao.direita;
+                        } else {
+                            delete passo.condicao.direitaVariavel;
+                        }
+                    }));
+                    let iCd;
+                    if (dirEhVar) {
+                        const valDirVar = passo.condicao.direitaVariavel || '';
+                        const opsDirVar = (todasVarsIf.length > 0 ? [] : [{ valor: '', rotulo: '-- Nenhuma variável --' }])
+                            .concat(todasVarsIf.map((vn) => ({ valor: vn, rotulo: varsLocaisCmd.includes(vn) ? vn + ' (local)' : vn })));
+                        if (valDirVar && !todasVarsIf.includes(valDirVar)) opsDirVar.unshift({ valor: valDirVar, rotulo: valDirVar + ' (não declarada)' });
+                        iCd = this._selectIde('Comparar com (Variável)', opsDirVar, valDirVar);
+                        iCd.select.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.direitaVariavel = iCd.select.value; }));
+                    } else {
+                        iCd = this._inputIde('Comparar com (Valor)', passo.condicao.direita !== undefined ? String(passo.condicao.direita) : '');
+                        iCd.input.addEventListener('change', () => mutar(() => { delete passo.fx; passo.condicao.direita = iCd.input.value; }));
+                    }
+                    box.appendChild(sOp.wrap); box.appendChild(iCv.wrap); box.appendChild(sTipoDir.wrap); box.appendChild(iCd.wrap);
                 }
                 if (ac === 'LOOP_WHILE') {
                     const iMax = this._inputIde('Máx Iterações', String(passo.maxIteracoes || 15));
