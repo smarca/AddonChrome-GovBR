@@ -1127,8 +1127,9 @@
                     trilha.appendChild(this._renderizarNoSimplesVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
                 }
 
-                // Se este no estiver selecionado para edicao, mostra o inspetor logo abaixo dele no proprio fluxograma
-                if (selecionado) {
+                const ehBlocoContainer = (tipo === 'IF_CONDITION' || tipo === 'LOOP_WHILE' || tipo === 'LOOP_FOREACH' || tipo === 'TRY_CATCH' || tipo === 'ERROR_BLOCK' || tipo === 'PARALLEL');
+                // Para blocos simples, mostra o inspetor logo abaixo do card; blocos container exibem o inspetor internamente apos o cabecalho
+                if (selecionado && !ehBlocoContainer) {
                     const wrapInsp = dom('div', { width: '100%', maxWidth: '580px', marginTop: '4px' });
                     wrapInsp.appendChild(ide._renderizarInspetorLinha(passo, objsCtx, ctx));
                     trilha.appendChild(wrapInsp);
@@ -1237,6 +1238,7 @@
             const expr = dom('div', { marginTop: '4px', fontFamily: 'Consolas, monospace', fontSize: '11px' });            expr.appendChild(ide._formatarExpressaoLinha(passo, 'IF_CONDITION', ctx, objsCtx));
             cabDecisao.appendChild(expr);
             containerIf.appendChild(cabDecisao);
+            if (selecionado) { const wi = dom('div', { width: '100%', maxWidth: '640px', margin: '6px 0' }); wi.appendChild(ide._renderizarInspetorLinha(passo, objsCtx, ctx)); containerIf.appendChild(wi); }
 
             // Duas Colunas Paralelas Lado a Lado: VERDADEIRO (ENTAO) | FALSO (SENAO)
             const gradeRamos = dom('div', {
@@ -1322,6 +1324,7 @@
             const expr = dom('div', { marginTop: '4px', fontFamily: 'Consolas, monospace', fontSize: '11px' });            expr.appendChild(ide._formatarExpressaoLinha(passo, tipo, ctx, objsCtx));
             cabLoop.appendChild(expr);
             containerLoop.appendChild(cabLoop);
+            if (selecionado) { const wi = dom('div', { width: '100%', maxWidth: '640px', margin: '6px 0' }); wi.appendChild(ide._renderizarInspetorLinha(passo, objsCtx, ctx)); containerLoop.appendChild(wi); }
 
             containerLoop.appendChild(this._renderizarSetaComInserir(passo.passos, 0, caminhoAtual.concat(['passos'])));
             containerLoop.appendChild(this._renderizarSequenciaNosVisuais(passo.passos, caminhoAtual.concat(['passos']), cmdRaiz, objsCtx, ctx));
@@ -1354,6 +1357,7 @@
             topo.appendChild(this._barraBotoesNoVisual(passo, idx, listaPai, caminhoAtual, cmdRaiz, objsCtx, ctx));
             cab.appendChild(topo);
             box.appendChild(cab);
+            if (selecionado) { const wi = dom('div', { width: '100%', maxWidth: '640px', margin: '6px 0' }); wi.appendChild(ide._renderizarInspetorLinha(passo, objsCtx, ctx)); box.appendChild(wi); }
             const grade = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', width: '100%', marginTop: '10px' });
             const cTry = dom('div', { display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 6px', borderRadius: '6px', background: 'rgba(6, 78, 59, 0.16)', border: '1px solid rgba(52, 211, 153, 0.35)' });
             cTry.appendChild(dom('div', { fontSize: '10.5px', fontWeight: '800', color: '#34d399', marginBottom: '4px' }, '🛡️ TENTAR (TRY)'));
@@ -1401,6 +1405,7 @@
             topo.appendChild(acoesTopo);
             cab.appendChild(topo);
             box.appendChild(cab);
+            if (selecionado) { const wi = dom('div', { width: '100%', maxWidth: '640px', margin: '6px 0' }); wi.appendChild(ide._renderizarInspetorLinha(passo, objsCtx, ctx)); box.appendChild(wi); }
             const grade = dom('div', {
                 display: 'grid',
                 gridTemplateColumns: 'repeat(' + Math.max(1, passo.ramos.length) + ', minmax(200px, 1fr))',
