@@ -1260,6 +1260,11 @@
         // =====================================================================
         renderizar() {
             if (!this.container) return;
+            try {
+                const chkTopo = document.getElementById('chkStudioAutomateAtivo');
+                const wrapTopo = chkTopo && chkTopo.closest ? chkTopo.closest('.studio-controles-topo') : null;
+                if (wrapTopo) wrapTopo.style.display = this.contextoAbertoId ? 'none' : '';
+            } catch (_) { }
 
             // Captura foco atual para nao interromper digitacao nos filtros
             const elAtivo = document.activeElement;
