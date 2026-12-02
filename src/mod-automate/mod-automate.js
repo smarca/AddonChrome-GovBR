@@ -1660,25 +1660,51 @@
                             const urlAt = (typeof location !== 'undefined' && location.href) || '';
                             const titAt = (inst.seletores && inst.seletores.obterTituloPagina()) || String(document.title || '');
                             const subtelasAtivas = [];
+                            const subtelasAtivasIds = new Set();
+                            const mapaSubtelasCtx = new Map();
                             const objetosTestados = {};
+                            let pertenceBaseCtx = true;
                             if (ctxIdAlvo) {
                                 const todosCtx = typeof inst.listarTodosContextosDeclarados === 'function' ? inst.listarTodosContextosDeclarados() : [];
                                 const ctxObj = todosCtx.find((c) => c && c.id === ctxIdAlvo);
-                                if (ctxObj && Array.isArray(ctxObj.subtelas) && typeof inst._subtelaCorrespondePagina === 'function') {
+                                if (ctxObj) {
                                     let camRel = urlAt;
                                     try { const uo = new URL(urlAt); camRel = (uo.pathname || '/') + (uo.search || '') + (uo.hash || ''); } catch (_) { }
                                     const bases = Array.isArray(ctxObj.urlsBase) ? ctxObj.urlsBase : [];
-                                    const pert = bases.some((b) => { const bl = String(b || '').trim().replace(/\/+$/, '').toLowerCase(); return bl && urlAt.toLowerCase().startsWith(bl); });
-                                    ctxObj.subtelas.forEach((st) => {
-                                        if (inst._subtelaCorrespondePagina(st, urlAt, camRel, titAt, pert, bases)) {
-                                            subtelasAtivas.push(st.nome || st.id);
-                                        }
+                                    const urlSemProtoLow = urlAt.replace(/^https?:/i, '').toLowerCase();
+                                    pertenceBaseCtx = bases.length === 0 ? true : bases.some((b) => {
+                                        const bl = String(b || '').trim().replace(/\/+$/, '').toLowerCase();
+                                        if (!bl) return false;
+                                        if (bl === '*' || bl === '<all_urls>' || bl === '*://*/*') return true;
+                                        return bl.startsWith('//') ? urlSemProtoLow.startsWith(bl) : urlAt.toLowerCase().startsWith(bl);
                                     });
+                                    if (Array.isArray(ctxObj.subtelas)) {
+                                        ctxObj.subtelas.forEach((st) => {
+                                            if (st && st.id) mapaSubtelasCtx.set(st.id, st);
+                                            if (typeof inst._subtelaCorrespondePagina === 'function' && inst._subtelaCorrespondePagina(st, urlAt, camRel, titAt, pertenceBaseCtx, bases)) {
+                                                subtelasAtivas.push(st.nome || st.id);
+                                                if (st && st.id) subtelasAtivasIds.add(st.id);
+                                            }
+                                        });
+                                    }
                                 }
+                                const ehTopFrame = (typeof window !== 'undefined' && window === window.top);
                                 const repoObjs = (inst.seletores && inst.seletores.repositorioObjetos) || {};
                                 Object.keys(repoObjs).forEach((idO) => {
                                     const defO = repoObjs[idO];
                                     if (!defO || (defO.contextoId && defO.contextoId !== ctxIdAlvo)) return;
+                                    const subIdO = String(defO.subtelaId || '').trim();
+                                    if (subIdO && mapaSubtelasCtx.has(subIdO)) {
+                                        const stDef = mapaSubtelasCtx.get(subIdO);
+                                        const exigeIframe = Boolean(stDef && stDef.tipoContainer === 'iframe');
+                                        if (!subtelasAtivasIds.has(subIdO) || (exigeIframe && ehTopFrame) || (!exigeIframe && !ehTopFrame && (!Array.isArray(defO.frames) || defO.frames.length === 0))) {
+                                            objetosTestados[idO] = { encontrado: false, qtd: 0 };
+                                            return;
+                                        }
+                                    } else if (!subIdO && (!Array.isArray(defO.frames) || defO.frames.length === 0) && (!ehTopFrame || !pertenceBaseCtx)) {
+                                        objetosTestados[idO] = { encontrado: false, qtd: 0 };
+                                        return;
+                                    }
                                     try {
                                         const els = inst.seletores.localizarTodosElementos(idO, {});
                                         objetosTestados[idO] = { encontrado: els.length > 0, qtd: els.length };

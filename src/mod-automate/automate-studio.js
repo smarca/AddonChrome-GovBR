@@ -5746,12 +5746,45 @@
             );
         }
 
-        _identificarSubtelaPorUrlETitulo(ctx, urlPagina, tituloPagina) {
-            const subtelas = Array.isArray(ctx && ctx.subtelas) ? ctx.subtelas : [];
-            if (subtelas.length === 0) return null;
+        _urlPertenceBaseContexto(ctx, urlPagina) {
+            const url = String(urlPagina || '').trim().toLowerCase();
+            if (!url) return false;
+            const urlNorm = url.replace(/^https?:/i, '');
+            const bases = Array.isArray(ctx && ctx.urlsBase) ? ctx.urlsBase : [];
+            return bases.some((b) => {
+                const bruto = String(b || '').trim().toLowerCase();
+                if (!bruto) return false;
+                if (bruto === '*' || bruto === '<all_urls>' || bruto === '*://*/*') return true;
+                const pref = bruto.replace(/^https?:\/\//i, '//').replace(/^\*:\/\//i, '//').replace(/\/?\*+$/, '').replace(/\/+$/, '');
+                return Boolean(pref) && urlNorm.startsWith(pref);
+            });
+        }
+
+        _casarPadraoSubtelaFlex(texto, padrao) {
+            const p = String(padrao || '').trim();
+            if (!p) return false;
+            if (p === '*' || p === '/*') return true;
+            if (/^\/.+\/[a-z]*$/i.test(p)) {
+                try {
+                    const ult = p.lastIndexOf('/');
+                    return new RegExp(p.slice(1, ult), p.slice(ult + 1)).test(texto);
+                } catch (_) { return false; }
+            }
+            if (/^\^|\$$|\\[dwsbDWBS]|[\(\)\[\]\{\}+|]/.test(p)) {
+                try { return new RegExp(p, 'i').test(texto); } catch (_) { return false; }
+            }
+            const rxStr = '^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$';
+            try { return new RegExp(rxStr, 'i').test(texto); } catch (_) { return false; }
+        }
+
+        _avaliarMatchSubtela(ctx, st, urlPagina, tituloPagina) {
+            if (!st) return { ok: false, maxPesoRota: 0, temTitulo: false };
             const url = String(urlPagina || '').trim();
             const tit = String(tituloPagina || '').trim();
-            if (!url && !tit) return null;
+            const rotas = (Array.isArray(st.rotas) ? st.rotas : []).map((r) => String(r || '').trim()).filter(Boolean);
+            const tits = (Array.isArray(st.titulos) ? st.titulos : (st.tituloPadrao ? [st.tituloPadrao] : [])).map((t) => String(t || '').trim()).filter(Boolean);
+            if (rotas.length === 0 && tits.length === 0) return { ok: false, maxPesoRota: 0, temTitulo: false };
+            if (!url && !tit) return { ok: false, maxPesoRota: 0, temTitulo: false };
 
             let caminhoRel = '';
             try {
@@ -5760,47 +5793,53 @@
             } catch (_) {
                 caminhoRel = url;
             }
+            const urlSemProto = url.replace(/^https?:/i, '');
             const bases = Array.isArray(ctx && ctx.urlsBase) ? ctx.urlsBase : [];
-            const pertenceBase = bases.some((b) => {
-                const bl = String(b || '').trim().replace(/\/+$/, '').toLowerCase();
-                return bl && url.toLowerCase().startsWith(bl);
-            });
-
-            const casarFlex = (texto, padrao) => {
-                const p = String(padrao || '').trim();
-                if (!p) return false;
-                if (p === '*' || p === '/*') return true;
-                if (/^\/.+\/[a-z]*$/i.test(p)) {
-                    try {
-                        const ult = p.lastIndexOf('/');
-                        return new RegExp(p.slice(1, ult), p.slice(ult + 1)).test(texto);
-                    } catch (_) { return false; }
-                }
-                if (/^\^|\$$|\\[dwsbDWBS]|[\(\)\[\]\{\}+|]/.test(p)) {
-                    try { return new RegExp(p, 'i').test(texto); } catch (_) { return false; }
-                }
-                const rxStr = '^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$';
-                try { return new RegExp(rxStr, 'i').test(texto); } catch (_) { return false; }
-            };
+            const pertenceBase = bases.length === 0 ? true : this._urlPertenceBaseContexto(ctx, url);
 
             const casarRota = (padraoBruto) => {
                 const p = String(padraoBruto || '').trim();
                 if (!p) return { ok: false, peso: 0 };
-                if (p === '*' || p === '/*') return { ok: Boolean(pertenceBase || !bases.length), peso: 1 };
+                if (p === '*' || p === '/*') return { ok: Boolean(pertenceBase || st.tipoContainer === 'iframe'), peso: 1 };
+                if (p.startsWith('//')) {
+                    return { ok: this._casarPadraoSubtelaFlex(urlSemProto, p), peso: p.replace(/\*+$/, '').length + 25 };
+                }
                 if (/^https?:\/\//i.test(p)) {
-                    return { ok: casarFlex(url, p), peso: p.replace(/\*+$/, '').length + 20 };
+                    return { ok: this._casarPadraoSubtelaFlex(url, p), peso: p.replace(/\*+$/, '').length + 25 };
                 }
                 if (bases.length > 0) {
                     for (let i = 0; i < bases.length; i++) {
                         const bl = String(bases[i] || '').trim().replace(/\/+$/, '');
                         if (!bl) continue;
                         const comb = bl + (p.startsWith('/') ? p : ('/' + p));
-                        if (casarFlex(url, comb)) return { ok: true, peso: p.length + 50 };
+                        const alvoUrl = bl.startsWith('//') ? urlSemProto : url;
+                        if (this._casarPadraoSubtelaFlex(alvoUrl, comb)) return { ok: true, peso: p.length + 50 };
                     }
                 }
-                return { ok: Boolean(pertenceBase) && casarFlex(caminhoRel, p), peso: p.length + 40 };
+                return { ok: Boolean(pertenceBase) && this._casarPadraoSubtelaFlex(caminhoRel, p), peso: p.length + 40 };
             };
 
+            let maxPesoRota = rotas.length === 0 ? 1 : 0;
+            let okUrl = rotas.length === 0;
+            rotas.forEach((r) => {
+                const res = casarRota(r);
+                if (res.ok) {
+                    okUrl = true;
+                    if (res.peso > maxPesoRota) maxPesoRota = res.peso;
+                }
+            });
+
+            const okTit = (tits.length === 0 || (st.tipoContainer === 'iframe' && !tit)) ? true : tits.some((t) => this._casarPadraoSubtelaFlex(tit, t));
+            return { ok: Boolean(okUrl && okTit), maxPesoRota, temTitulo: tits.length > 0 };
+        }
+
+        _subtelaCorrespondeUrlETitulo(ctx, st, urlPagina, tituloPagina) {
+            return this._avaliarMatchSubtela(ctx, st, urlPagina, tituloPagina).ok;
+        }
+
+        _identificarSubtelaPorUrlETitulo(ctx, urlPagina, tituloPagina) {
+            const subtelas = Array.isArray(ctx && ctx.subtelas) ? ctx.subtelas : [];
+            if (subtelas.length === 0) return null;
             let melhor = null;
             let melhorScore = -1;
             const mapaIds = new Map(subtelas.map((s) => [s.id, s]));
@@ -5812,26 +5851,10 @@
                 }
                 return d;
             };
-
             subtelas.forEach((st) => {
-                const rotas = (Array.isArray(st.rotas) ? st.rotas : []).map((r) => String(r || '').trim()).filter(Boolean);
-                const tits = (Array.isArray(st.titulos) ? st.titulos : (st.tituloPadrao ? [st.tituloPadrao] : [])).map((t) => String(t || '').trim()).filter(Boolean);
-                if (rotas.length === 0 && tits.length === 0) return;
-
-                let maxPesoRota = rotas.length === 0 ? 1 : 0;
-                let okUrl = rotas.length === 0;
-                rotas.forEach((r) => {
-                    const res = casarRota(r);
-                    if (res.ok) {
-                        okUrl = true;
-                        if (res.peso > maxPesoRota) maxPesoRota = res.peso;
-                    }
-                });
-
-                const okTit = tits.length === 0 ? true : tits.some((t) => casarFlex(tit, t));
-                if (!okUrl || !okTit) return;
-
-                const score = (profSub(st) * 1000) + maxPesoRota + (tits.length > 0 ? 100 : 0);
+                const ev = this._avaliarMatchSubtela(ctx, st, urlPagina, tituloPagina);
+                if (!ev.ok) return;
+                const score = (profSub(st) * 1000) + ev.maxPesoRota + (ev.temTitulo ? 100 : 0);
                 if (score > melhorScore) {
                     melhorScore = score;
                     melhor = st;
@@ -6297,9 +6320,7 @@
             }
             if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
             const abas = (await chrome.tabs.query({})).filter((a) => a && a.id && /^https?:\/\//i.test(String(a.url || '')));
-            const urlsCtx = Array.isArray(ctx && ctx.urlsBase) ? ctx.urlsBase : [];
-            const compativeis = abas.filter((a) => urlsCtx.some((u) => { const pref = String(u || '').trim().toLowerCase().replace(/\/?\*+$/, '').replace(/\/+$/, ''); return pref && String(a.url || '').toLowerCase().startsWith(pref); }));
-            const alvos = compativeis.length > 0 ? compativeis : [];
+            const alvos = abas.filter((a) => this._urlPertenceBaseContexto(ctx, a.url));
 
             const prev = this.estadoTesteVivo[ctx.id] || { historicoVars: {}, historicoObjs: {}, guias: [] };
             const histVars = prev.historicoVars || {};
@@ -6498,34 +6519,77 @@
                 this.avisoTexto = 'Abra uma guia HTTP/HTTPS para verificar este objeto.';
                 this.avisoTipo = 'alerta'; this.renderizar(); return;
             }
-            const urlsCtx = Array.isArray(ctx && ctx.urlsBase) ? ctx.urlsBase : [];
-            const compativeis = abas.filter((a) => urlsCtx.some((u) => {
-                const pref = String(u || '').trim().toLowerCase().replace(/\/?\*+$/, '').replace(/\/+$/, '');
-                return pref && String(a.url || '').toLowerCase().startsWith(pref);
-            }));
-            const candidatas = compativeis.length > 0 ? compativeis : [abas.find((a) => !a.active) || abas[0]];
-            // Priorizar guia cuja URL case com a subtela do objeto
-            if (ob.subtelaId && candidatas.length > 1) {
-                candidatas.sort((a, b) => {
-                    const stA = this._identificarSubtelaPorUrlETitulo(ctx, a.url, a.title);
-                    const stB = this._identificarSubtelaPorUrlETitulo(ctx, b.url, b.title);
-                    return (stB && stB.id === ob.subtelaId ? 1 : 0) - (stA && stA.id === ob.subtelaId ? 1 : 0);
-                });
+            const subtelasCtx = Array.isArray(ctx && ctx.subtelas) ? ctx.subtelas : [];
+            const mapaSub = new Map(subtelasCtx.filter((s) => s && s.id).map((s) => [s.id, s]));
+            const stAlvo = ob.subtelaId ? (mapaSub.get(ob.subtelaId) || null) : null;
+            const ehSubIframe = Boolean(stAlvo && stAlvo.tipoContainer === 'iframe');
+
+            let candidatas = abas.filter((a) => {
+                if (this._urlPertenceBaseContexto(ctx, a.url)) return true;
+                if (stAlvo && !ehSubIframe && this._subtelaCorrespondeUrlETitulo(ctx, stAlvo, a.url, a.title)) return true;
+                return false;
+            });
+            if (candidatas.length === 0) {
+                this.inspecaoObjetoVivo[ob.id] = { ok: true, encontrado: false, qtd: 0, resultadosPorSeletor: [], url: '', titulo: '' };
+                this.avisoTexto = '⚪ Nenhuma guia aberta corresponde às URLs do contexto "' + (ctx.nome || ctx.id) + '".';
+                this.avisoTipo = 'alerta';
+                this.renderizar();
+                return;
             }
 
+            if (stAlvo && !ehSubIframe) {
+                candidatas = candidatas.filter((a) => this._subtelaCorrespondeUrlETitulo(ctx, stAlvo, a.url, a.title));
+                if (candidatas.length === 0) {
+                    this.inspecaoObjetoVivo[ob.id] = { ok: true, encontrado: false, qtd: 0, resultadosPorSeletor: [], url: '', titulo: '' };
+                    this.avisoTexto = '⚪ Janela/Subtela "' + (stAlvo.nome || stAlvo.id) + '" não encontrada em nenhuma guia aberta (URL/título não corresponde).';
+                    this.avisoTipo = 'alerta';
+                    this.renderizar();
+                    return;
+                }
+            } else if (stAlvo && ehSubIframe && stAlvo.paiSubtelaId) {
+                let stAncJanela = mapaSub.get(stAlvo.paiSubtelaId);
+                let gAnc = 0;
+                while (stAncJanela && stAncJanela.tipoContainer === 'iframe' && stAncJanela.paiSubtelaId && gAnc++ < 10) {
+                    stAncJanela = mapaSub.get(stAncJanela.paiSubtelaId);
+                }
+                if (stAncJanela && stAncJanela.tipoContainer !== 'iframe') {
+                    candidatas = candidatas.filter((a) => this._subtelaCorrespondeUrlETitulo(ctx, stAncJanela, a.url, a.title));
+                    if (candidatas.length === 0) {
+                        this.inspecaoObjetoVivo[ob.id] = { ok: true, encontrado: false, qtd: 0, resultadosPorSeletor: [], url: '', titulo: '' };
+                        this.avisoTexto = '⚪ Janela pai "' + (stAncJanela.nome || stAncJanela.id) + '" do subframe "' + (stAlvo.nome || stAlvo.id) + '" não está aberta.';
+                        this.avisoTipo = 'alerta';
+                        this.renderizar();
+                        return;
+                    }
+                }
+            }
+
+            const cadeiaFrames = this._resolverCadeiaFramesSubtela(ctx, ob.subtelaId);
+            const framesObj = cadeiaFrames.length > 0 ? cadeiaFrames : (Array.isArray(ob.frames) ? ob.frames : []);
             const defEnviar = {
                 contextoId: ctx.id,
                 subtelaId: ob.subtelaId,
-                frames: (this._resolverCadeiaFramesSubtela(ctx, ob.subtelaId).length > 0 ? this._resolverCadeiaFramesSubtela(ctx, ob.subtelaId) : (Array.isArray(ob.frames) ? ob.frames : [])),
+                frames: framesObj,
                 cardinalidade: ob.cardinalidade || 'unico',
                 indicePadrao: ob.indicePadrao || '',
                 seletores: (Array.isArray(ob.seletores) ? ob.seletores : []).filter((s) => s && String(s.expressao || '').trim()).map((s) => ({ tipo: String(s.tipo || 'CSS').toLowerCase(), expressao: String(s.expressao).trim(), desabilitado: Boolean(s.desabilitado) }))
             };
 
             let melhorResp = null;
+            let achouFrameAlvo = false;
             for (let i = 0; i < candidatas.length; i++) {
                 const aba = candidatas[i];
-                const framesAba = await this._obterFramesDaAba(aba.id);
+                const framesBrutos = await this._obterFramesDaAba(aba.id);
+                let framesAba = framesBrutos;
+                if (stAlvo && ehSubIframe) {
+                    framesAba = framesBrutos.filter((fr) => fr && fr.frameId !== 0 && this._subtelaCorrespondeUrlETitulo(ctx, stAlvo, fr.url || '', ''));
+                    if (framesAba.length === 0) continue;
+                    achouFrameAlvo = true;
+                } else {
+                    const topFr = framesBrutos.filter((fr) => fr && fr.frameId === 0);
+                    framesAba = framesObj.length > 0 ? framesBrutos : (topFr.length > 0 ? topFr : [{ frameId: 0 }]);
+                    achouFrameAlvo = true;
+                }
                 for (let f = 0; f < framesAba.length; f++) {
                     const frId = framesAba[f].frameId;
                     const r = await new Promise((res) => chrome.tabs.sendMessage(
@@ -6544,10 +6608,18 @@
                 if (melhorResp && melhorResp.encontrado) break;
             }
 
+            if (stAlvo && ehSubIframe && !achouFrameAlvo) {
+                this.inspecaoObjetoVivo[ob.id] = { ok: true, encontrado: false, qtd: 0, resultadosPorSeletor: [], url: '', titulo: '' };
+                this.avisoTexto = '⚪ Subframe "' + (stAlvo.nome || stAlvo.id) + '" não encontrado (nenhum iframe aberto corresponde à URL/rota configurada).';
+                this.avisoTipo = 'alerta';
+                this.renderizar();
+                return;
+            }
+
             if (melhorResp && melhorResp.ok) {
                 this.inspecaoObjetoVivo[ob.id] = melhorResp;
                 this.avisoTexto = melhorResp.encontrado
-                    ? ('✓ Objeto "@' + ob.id + '" localizado na guia (' + melhorResp.qtd + ' elemento(s))!')
+                    ? ('Objeto "@' + ob.id + '" localizado na guia (' + melhorResp.qtd + ' elemento(s))!')
                     : ('⚪ Objeto "@' + ob.id + '" não encontrado na guia "' + (melhorResp.titulo || '') + '".');
                 this.avisoTipo = melhorResp.encontrado ? 'ok' : 'alerta';
             } else {
