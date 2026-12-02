@@ -628,50 +628,8 @@
         }
 
         async carregarDados() {
-            let carregado = null;
-            const parserMd = this._obterParserMd();
-            if (parserMd) {
-                const urlsMd = [];
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
-                    urlsMd.push(chrome.runtime.getURL('src/mod-automate/pacotes/pje-trf1-1g.md'));
-                }
-                urlsMd.push('../mod-automate/pacotes/pje-trf1-1g.md');
-                // Ignora estritamente arquivos .md.old, .json.old, .md.mod, .json.mod (apenas .md ou .json puros)
-                for (let ui = urlsMd.length - 1; ui >= 0; ui--) {
-                    const semQ = String(urlsMd[ui] || '').split(/[?#]/)[0];
-                    if (!/\.(md|json)$/i.test(semQ)) urlsMd.splice(ui, 1);
-                }
-                for (let m = 0; m < urlsMd.length; m++) {
-                    try {
-                        const rMd = await fetch(urlsMd[m]);
-                        if (rMd && rMd.ok) {
-                            const txtMd = await rMd.text();
-                            const astMd = parserMd.compilarMarkdownParaDados(txtMd);
-                            if (astMd && Array.isArray(astMd.contextos) && astMd.contextos.length > 0) {
-                                carregado = astMd;
-                                break;
-                            }
-                        }
-                    } catch (_) { }
-                }
-            }
-            const tentativas = [];
-            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
-                tentativas.push(chrome.runtime.getURL('src/mod-automate/automate-dados.json'));
-            }
-            tentativas.push('../mod-automate/automate-dados.json');
-
-            for (let i = 0; !carregado && i < tentativas.length; i++) {
-                try {
-                    const r = await fetch(tentativas[i]);
-                    if (r && r.ok) {
-                        carregado = await r.json();
-                        if (carregado && typeof carregado === 'object') break;
-                    }
-                } catch (_) { }
-            }
-
-            if (!carregado && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+            let carregado = { contextos: [], variaveisGlobaisPreDefinidas: [] };
+            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 try {
                     const rPacs = await new Promise((res) => {
                         chrome.runtime.sendMessage({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (x) => res(chrome.runtime.lastError ? null : x));
@@ -679,10 +637,28 @@
                     if (rPacs && rPacs.ok && Array.isArray(rPacs.itens) && rPacs.itens.length > 0) {
                         const mesc = { contextos: [], variaveisGlobaisPreDefinidas: [] };
                         const idsV = new Set();
+                        const nomesContagem = new Map();
                         const addP = (p) => {
                             if (!p || typeof p !== 'object') return;
                             const cs = Array.isArray(p.contextos) ? p.contextos : (p.id ? [p] : []);
-                            cs.forEach((c) => { if (c && c.id && !idsV.has(c.id)) { idsV.add(c.id); mesc.contextos.push(c); } });
+                            cs.forEach((c) => {
+                                if (!c || !c.id) return;
+                                let idFinal = String(c.id);
+                                if (idsV.has(idFinal)) {
+                                    let idxId = 1;
+                                    while (idsV.has(idFinal + '_' + idxId)) idxId++;
+                                    idFinal = idFinal + '_' + idxId;
+                                    c.id = idFinal;
+                                }
+                                idsV.add(idFinal);
+                                const nomeBase = String(c.nome || c.id).trim();
+                                const qtdNome = nomesContagem.get(nomeBase) || 0;
+                                nomesContagem.set(nomeBase, qtdNome + 1);
+                                if (qtdNome > 0) {
+                                    c.nome = nomeBase + ' (' + qtdNome + ')';
+                                }
+                                mesc.contextos.push(c);
+                            });
                             const gs = Array.isArray(p.variaveisGlobaisPreDefinidas) ? p.variaveisGlobaisPreDefinidas : (Array.isArray(p.globais) ? p.globais : []);
                             gs.forEach((g) => { if (g && g.nome && !mesc.variaveisGlobaisPreDefinidas.some((x) => x && x.nome === g.nome)) mesc.variaveisGlobaisPreDefinidas.push(g); });
                         };
@@ -692,7 +668,7 @@
                             const parserSt = new ClsMdSt();
                             rPacs.itens.filter((it) => it.tipo === 'md' && it.texto).forEach((it) => { try { addP(parserSt.compilarMarkdownParaDados(it.texto)); } catch (_) { } });
                         }
-                        if (mesc.contextos.length > 0 || mesc.variaveisGlobaisPreDefinidas.length > 0) carregado = mesc;
+                        carregado = mesc;
                     }
                     if (!carregado) {
                         const rIpc = await new Promise((res) => {
