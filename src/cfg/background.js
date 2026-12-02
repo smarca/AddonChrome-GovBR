@@ -327,7 +327,7 @@ if (chrome.contextMenus) {
             return;
         }
         if (menuId === 'automate-ctx-pausar') {
-            chrome.tabs.sendMessage(tabId, { acao: 'AUTOMATE_PAUSAR_CONTEXTO', contextoId: '' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            await pausarOuRetomarSessoesAutomate({ tabMestreId: tabId });
             return;
         }
         if (menuId === 'automate-ctx-parar-guia') {
@@ -459,6 +459,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             contextoId: msg.contextoId || '',
             tabMestreId: msg.tabId || (sender && sender.tab && sender.tab.id) || 0,
             escopo: msg.escopo || ''
+        }).then((r) => sendResponse(r));
+        return true;
+    }
+    if (msg.acao === 'AUTOMATE_PAUSAR_SESSAO') {
+        pausarOuRetomarSessoesAutomate({
+            contextoId: msg.contextoId || '',
+            tabMestreId: msg.tabId || (sender && sender.tab && sender.tab.id) || 0,
+            escopo: msg.escopo || '',
+            pausado: (typeof msg.pausado === 'boolean') ? msg.pausado : undefined
         }).then((r) => sendResponse(r));
         return true;
     }
@@ -721,7 +730,7 @@ async function encerrarSessoesAutomate(filtro = {}) {
         if (!ses) return;
         const casaCtx = !filtro.contextoId || ses.contextoId === filtro.contextoId;
         const casaEscopo = filtro.escopo === 'todas' || (filtro.escopo === 'global_browser' && ses.escopoExecucao === 'global_browser') || (!filtro.escopo);
-        const casaTab = !filtro.tabMestreId || Number(ses.tabMestreId) === Number(filtro.tabMestreId) || obterAncestralidadeGuia(filtro.tabMestreId).includes(Number(ses.tabMestreId));
+        const casaTab = !filtro.tabMestreId || ses.escopoExecucao === 'global_browser' || Number(ses.tabMestreId) === 0 || Number(ses.tabMestreId) === Number(filtro.tabMestreId) || obterAncestralidadeGuia(filtro.tabMestreId).includes(Number(ses.tabMestreId));
         if (casaCtx && casaEscopo && casaTab) {
             sessoesAutomateAtivas.delete(ch);
             if (ses.escopoExecucao === 'global_browser') notificarTodasAbas = true;
@@ -732,6 +741,7 @@ async function encerrarSessoesAutomate(filtro = {}) {
             }
         }
     });
+    if (filtro.tabMestreId) abasNotificar.add(Number(filtro.tabMestreId));
     persistirSessoesAutomate();
     try {
         const instAutoSw = (typeof instanciaModuloAutomate !== 'undefined') ? instanciaModuloAutomate : null;
@@ -742,7 +752,7 @@ async function encerrarSessoesAutomate(filtro = {}) {
                     return;
                 }
                 const casaCtxT = !filtro.contextoId || t.contextoId === filtro.contextoId;
-                const casaTabT = notificarTodasAbas || !filtro.tabMestreId || Number(t.tabOrigemId) === Number(filtro.tabMestreId);
+                const casaTabT = notificarTodasAbas || !filtro.tabMestreId || t.escopoExecucao === 'global_browser' || Number(t.tabOrigemId) === Number(filtro.tabMestreId);
                 if (casaCtxT && casaTabT) {
                     instAutoSw._tarefasGlobaisAtivas.delete(k);
                     if (t.escopoExecucao === 'global_browser') notificarTodasAbas = true;
@@ -762,6 +772,71 @@ async function encerrarSessoesAutomate(filtro = {}) {
         chrome.tabs.sendMessage(idAba, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: filtro.contextoId || '', origemBackground: true }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
     });
     return { ok: true, notificadas: abasNotificar.size };
+}
+
+async function pausarOuRetomarSessoesAutomate(filtro = {}) {
+    await garantirHidratacaoGenealogiaESessoes();
+    const abasNotificar = new Set();
+    let notificarTodasAbas = (filtro.escopo === 'todas');
+    const sessoesAlvo = [];
+    Array.from(sessoesAutomateAtivas.entries()).forEach(([ch, ses]) => {
+        if (!ses || ses.ativo === false) return;
+        const casaCtx = !filtro.contextoId || ses.contextoId === filtro.contextoId;
+        const casaEscopo = filtro.escopo === 'todas' || (filtro.escopo === 'global_browser' && ses.escopoExecucao === 'global_browser') || (!filtro.escopo);
+        const casaTab = !filtro.tabMestreId || ses.escopoExecucao === 'global_browser' || Number(ses.tabMestreId) === 0 || Number(ses.tabMestreId) === Number(filtro.tabMestreId) || obterAncestralidadeGuia(filtro.tabMestreId).includes(Number(ses.tabMestreId));
+        if (casaCtx && casaEscopo && casaTab) {
+            sessoesAlvo.push(ses);
+        }
+    });
+    const algumaAtivaNaoPausada = sessoesAlvo.some((s) => !s.pausado && s.estado !== 'pausada');
+    const pausadoNovo = (typeof filtro.pausado === 'boolean')
+        ? filtro.pausado
+        : (sessoesAlvo.length > 0 ? algumaAtivaNaoPausada : undefined);
+    sessoesAlvo.forEach((ses) => {
+        const estadoAlvo = (typeof pausadoNovo === 'boolean') ? pausadoNovo : !Boolean(ses.pausado);
+        ses.pausado = estadoAlvo;
+        ses.estado = estadoAlvo ? 'pausada' : 'executando';
+        if (ses.escopoExecucao === 'global_browser') notificarTodasAbas = true;
+        if (ses.tabOrigemId) abasNotificar.add(ses.tabOrigemId);
+        if (ses.tabMestreId) {
+            abasNotificar.add(ses.tabMestreId);
+            obterDescendentesRecursivosGuia(ses.tabMestreId).forEach((d) => abasNotificar.add(d.tabId));
+        }
+    });
+    if (filtro.tabMestreId) abasNotificar.add(Number(filtro.tabMestreId));
+    persistirSessoesAutomate();
+    try {
+        const instAutoSw = (typeof instanciaModuloAutomate !== 'undefined') ? instanciaModuloAutomate : null;
+        if (instAutoSw && instAutoSw._tarefasGlobaisAtivas instanceof Map) {
+            instAutoSw._tarefasGlobaisAtivas.forEach((t) => {
+                if (!t) return;
+                const casaCtxT = !filtro.contextoId || t.contextoId === filtro.contextoId;
+                const casaTabT = notificarTodasAbas || !filtro.tabMestreId || t.escopoExecucao === 'global_browser' || Number(t.tabOrigemId) === Number(filtro.tabMestreId);
+                if (casaCtxT && casaTabT) {
+                    const estT = (typeof pausadoNovo === 'boolean') ? pausadoNovo : (t.estado !== 'pausada');
+                    t.estado = estT ? 'pausada' : 'executando';
+                    if (t.escopoExecucao === 'global_browser') notificarTodasAbas = true;
+                    if (t.tabOrigemId) abasNotificar.add(t.tabOrigemId);
+                }
+            });
+            if (typeof instAutoSw._persistirTarefasGlobaisSessao === 'function') {
+                instAutoSw._persistirTarefasGlobaisSessao();
+            }
+        }
+    } catch (_) { }
+    if (notificarTodasAbas && chrome.tabs && chrome.tabs.query) {
+        const todas = await chrome.tabs.query({}).catch(() => []);
+        todas.forEach((a) => { if (a && a.id) abasNotificar.add(a.id); });
+    }
+    abasNotificar.forEach((idAba) => {
+        chrome.tabs.sendMessage(idAba, {
+            acao: 'AUTOMATE_PAUSAR_CONTEXTO',
+            contextoId: filtro.contextoId || '',
+            pausadoForcado: (typeof pausadoNovo === 'boolean') ? pausadoNovo : undefined,
+            origemBackground: true
+        }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+    });
+    return { ok: true, pausado: Boolean(pausadoNovo), notificadas: abasNotificar.size };
 }
 
 function obterDescendentesRecursivosGuia(tabIdRaiz) {

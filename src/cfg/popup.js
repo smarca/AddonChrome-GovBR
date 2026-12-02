@@ -321,7 +321,13 @@
                 btnPausar.style.cssText = 'padding:2px 6px;font-size:10px;background:' + (ctx.pausado ? '#0d9488' : '#d97706') + ';border-color:transparent;color:#fff;';
                 btnPausar.textContent = ctx.pausado ? '▶ Retomar' : '⏸ Pausar';
                 btnPausar.addEventListener('click', () => {
-                    enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_PAUSAR_CONTEXTO', contextoId: ctx.id }, () => consultarEstadoBarraAutomateAbaAtiva());
+                    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                        const tId = (tabs && tabs[0] && tabs[0].id) ? tabs[0].id : 0;
+                        chrome.runtime.sendMessage({ acao: 'AUTOMATE_PAUSAR_SESSAO', contextoId: ctx.id, tabId: tId }, () => {
+                            if (chrome.runtime) void chrome.runtime.lastError;
+                            setTimeout(consultarEstadoBarraAutomateAbaAtiva, 150);
+                        });
+                    });
                 });
                 grpBtns.appendChild(btnPausar);
 
@@ -331,31 +337,29 @@
                 btnPararCtx.style.cssText = 'padding:2px 6px;font-size:10px;';
                 btnPararCtx.textContent = '■ Parar';
                 btnPararCtx.addEventListener('click', () => {
-                    enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: ctx.id }, () => consultarEstadoBarraAutomateAbaAtiva());
+                    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                        const tId = (tabs && tabs[0] && tabs[0].id) ? tabs[0].id : 0;
+                        chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: ctx.id, tabId: tId }, () => {
+                            if (chrome.runtime) void chrome.runtime.lastError;
+                            setTimeout(consultarEstadoBarraAutomateAbaAtiva, 150);
+                        });
+                    });
                 });
                 grpBtns.appendChild(btnPararCtx);
             } else if (!ctx.ehSubtelaFilhaPassiva) {
-                const btnPlayGuia = document.createElement('button');
-                btnPlayGuia.type = 'button';
-                btnPlayGuia.className = 'btn-modo ativo';
-                btnPlayGuia.style.cssText = 'padding:2px 6px;font-size:9.5px;';
-                btnPlayGuia.textContent = '▶ Guia+Filhas';
-                btnPlayGuia.title = `Iniciar "${ctx.nome}" associado a esta Guia Mestre (vale nesta guia e somente nas filhas/netas dela)`;
-                btnPlayGuia.addEventListener('click', () => {
-                    enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_PLAY_CONTEXTO', contextoId: ctx.id, escopoExecucao: 'guia_mestre' }, () => window.close());
+                const escopoCtx = ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
+                const btnPlayCtx = document.createElement('button');
+                btnPlayCtx.type = 'button';
+                btnPlayCtx.className = 'btn-modo ativo';
+                btnPlayCtx.style.cssText = 'padding:2px 6px;font-size:9.5px;';
+                btnPlayCtx.textContent = '▶ Iniciar';
+                btnPlayCtx.title = escopoCtx === 'guia_mestre'
+                    ? `Iniciar "${ctx.nome}" nesta Guia Mestre (e filhas dela)`
+                    : `Iniciar "${ctx.nome}" em Escopo Global (Browser Mestre)`;
+                btnPlayCtx.addEventListener('click', () => {
+                    enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_PLAY_CONTEXTO', contextoId: ctx.id, escopoExecucao: escopoCtx }, () => window.close());
                 });
-                grpBtns.appendChild(btnPlayGuia);
-
-                const btnPlayGlobal = document.createElement('button');
-                btnPlayGlobal.type = 'button';
-                btnPlayGlobal.className = 'btn-modo modo-url ativo';
-                btnPlayGlobal.style.cssText = 'padding:2px 5px;font-size:9.5px;';
-                btnPlayGlobal.textContent = '🌐 Global';
-                btnPlayGlobal.title = `Iniciar "${ctx.nome}" Globalmente (Mestre = Browser em todas as guias)`;
-                btnPlayGlobal.addEventListener('click', () => {
-                    enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_PLAY_CONTEXTO', contextoId: ctx.id, escopoExecucao: 'global_browser' }, () => window.close());
-                });
-                grpBtns.appendChild(btnPlayGlobal);
+                grpBtns.appendChild(btnPlayCtx);
             } else {
                 const badgeFilha = document.createElement('span');
                 badgeFilha.style.cssText = 'font-size:9.5px;color:#0284c7;font-weight:700;';

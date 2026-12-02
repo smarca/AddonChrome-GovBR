@@ -515,7 +515,7 @@
                 return Boolean(this.execucoesPorContexto[ctxId].pausado);
             }
             const ids = Object.keys(this.execucoesPorContexto || {});
-            if (ids.length === 0) return false;
+            if (ids.length === 0) return Boolean(this._monitorLocalPausado);
             return ids.every((k) => this.execucoesPorContexto[k] && this.execucoesPorContexto[k].pausado);
         }
 
@@ -618,23 +618,32 @@
             return this.execucoesPorContexto[idAlvo];
         }
 
-        pausarOuRetomarContexto(contextoId = '') {
+        pausarOuRetomarContexto(contextoId = '', opcoes = {}) {
             const ids = contextoId ? [contextoId] : Object.keys(this.execucoesPorContexto);
-            let pausadoFinal = false;
+            const temForcado = Boolean(opcoes && typeof opcoes.pausadoForcado === 'boolean');
+            let pausadoFinal = temForcado ? Boolean(opcoes.pausadoForcado) : !this.estaContextoPausado(contextoId);
+            let alterouLocal = false;
             ids.forEach((id) => {
                 const ex = this.execucoesPorContexto[id];
                 if (ex && ex.ativo) {
-                    ex.pausado = !ex.pausado;
+                    ex.pausado = temForcado ? Boolean(opcoes.pausadoForcado) : !ex.pausado;
                     pausadoFinal = ex.pausado;
+                    alterouLocal = true;
                 }
             });
-            const tudoPausado = this.estaContextoPausado();
+            const tudoPausado = temForcado ? pausadoFinal : (alterouLocal ? this.estaContextoPausado() : pausadoFinal);
             this._monitorLocalPausado = tudoPausado;
             if (this.espera && typeof this.espera.definirPausado === 'function') {
                 this.espera.definirPausado(tudoPausado);
             }
             this._persistirSessaoMonitorGlobal();
             if (typeof window !== 'undefined' && window === window.top && typeof this.enviarComandoBackground === 'function') {
+                if (!(opcoes && opcoes.origemBackground === true)) {
+                    this.enviarComandoBackground('AUTOMATE_PAUSAR_SESSAO', {
+                        contextoId: contextoId || '',
+                        pausado: tudoPausado
+                    }).catch(() => { });
+                }
                 this.enviarComandoBackground('AUTOMATE_TAREFA_GLOBAL_ATUALIZAR', {
                     contextoId: contextoId || Object.keys(this.execucoesPorContexto)[0] || '',
                     pausado: tudoPausado
@@ -644,9 +653,9 @@
                     payload: { pausado: tudoPausado }
                 }).catch(() => { });
             }
-            this.atualizarStatusBarra(pausadoFinal ? '⏸ Pausado' : `${this.modoMonitor || 'Silente'} ●`, pausadoFinal ? 'Execução temporariamente pausada' : 'Execução retomada');
+            this.atualizarStatusBarra(tudoPausado ? '⏸ Pausado' : `${this.modoMonitor || 'Silente'} ●`, tudoPausado ? 'Execução temporariamente pausada' : 'Execução retomada');
             this.renderizarOuRemoverBarraControlePje(true);
-            return { pausado: pausadoFinal };
+            return { pausado: tudoPausado };
         }
 
         pararAutomacaoContexto(contextoId = '', opcoes = {}) {
@@ -1742,8 +1751,8 @@
                                     arvoreFilhas,
                                     ehSubtelaFilhaPassiva: Boolean(c.ehSubtelaFilhaPassiva),
                                     temTelaConfiguracao,
-                                    ativo: Boolean((ex && ex.ativo) || (infoAut && infoAut.autorizada && infoAut.papel === 'global_browser')),
-                                    pausado: Boolean(ex && ex.pausado),
+                                    ativo: Boolean((ex && ex.ativo) || (infoAut && infoAut.autorizada && (infoAut.papel === 'global_browser' || infoAut.papel === 'filha'))),
+                                    pausado: Boolean((ex && ex.pausado) || (infoAut && infoAut.sessao && (infoAut.sessao.pausado || infoAut.sessao.estado === 'pausada'))),
                                     modo: (ex && ex.modo) || 'Silente',
                                     inicioTs: (ex && ex.inicioTs) || (infoAut && infoAut.sessao && infoAut.sessao.inicioTs) || 0,
                                     ciclos: Number((ex && ex.ciclos) || 0),
@@ -1783,9 +1792,21 @@
                         })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
                         return true;
                     }
-                    if (msg.acao === 'AUTOMATE_PAUSAR_CONTEXTO' && window === window.top) {
-                        const r = inst.pausarOuRetomarContexto(msg.contextoId || '');
-                        sendResponse(Object.assign({ ok: true, sucesso: true }, r));
+                    if (msg.acao === 'AUTOMATE_PAUSAR_CONTEXTO') {
+                        if (window === window.top) {
+                            const r = inst.pausarOuRetomarContexto(msg.contextoId || '', {
+                                pausadoForcado: (typeof msg.pausadoForcado === 'boolean') ? msg.pausadoForcado : undefined,
+                                origemBackground: Boolean(msg.origemBackground)
+                            });
+                            sendResponse(Object.assign({ ok: true, sucesso: true }, r));
+                        } else {
+                            const pausadoSub = (typeof msg.pausadoForcado === 'boolean') ? msg.pausadoForcado : !Boolean(inst._monitorLocalPausado);
+                            inst._monitorLocalPausado = pausadoSub;
+                            if (inst.espera && typeof inst.espera.definirPausado === 'function') {
+                                inst.espera.definirPausado(pausadoSub);
+                            }
+                            sendResponse({ ok: true, sucesso: true, pausado: pausadoSub });
+                        }
                         return false;
                     }
                     if (msg.acao === 'AUTOMATE_PARAR_CONTEXTO') {
