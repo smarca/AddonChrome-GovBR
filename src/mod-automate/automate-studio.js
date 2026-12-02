@@ -5321,15 +5321,15 @@
                     this.renderizar();
                     return;
                 }
-                const urlsCtx = Array.isArray(ctx && ctx.urlsBase) ? ctx.urlsBase : [];
-                const alvo = abas.find((a) => urlsCtx.some((u) => String(a.url || '').toLowerCase().startsWith(String(u || '').toLowerCase().replace(/\/+$/, '')))) || abas.find((a) => !a.active) || abas[0];
+                const alvo = abas.find((a) => this._urlPertenceBaseContexto(ctx, a.url)) || abas.find((a) => !a.active) || abas[0];
                 const onCapt = (changes, area) => {
                     if (area !== 'local' || !changes.jusgovUltimoObjetoCapturado || !changes.jusgovUltimoObjetoCapturado.newValue) return;
                     const cap = changes.jusgovUltimoObjetoCapturado.newValue;
                     if (cap.modoDestino !== 'captura_objeto' || cap.objetoId !== ob.id) return;
                     chrome.storage.onChanged.removeListener(onCapt);
                     if (Array.isArray(cap.seletores) && cap.seletores.length > 0) {
-                        ob.seletores = ob.seletores.filter((s) => s && s.expressao).concat(cap.seletores);
+                        this.historicoUndoSeletor.push(clonar(ob.seletores));
+                        ob.seletores = cap.seletores.slice();
                         const stDetectada = this._identificarSubtelaPorUrlETitulo(ctx, cap.urlPagina, cap.tituloPagina);
                         if (stDetectada && stDetectada.id) {
                             ob.subtelaId = stDetectada.id;
@@ -6397,7 +6397,7 @@
                     const frId = framesAba[f].frameId;
                     const resp = await new Promise((res) => chrome.tabs.sendMessage(
                         aba.id,
-                        { acao: 'AUTOMATE_TESTAR_CONTEXTO_VIVO', alvoFrameEspecifico: true, contextoId: ctx.id },
+                        { acao: 'AUTOMATE_TESTAR_CONTEXTO_VIVO', alvoFrameEspecifico: true, contextoId: ctx.id, abaPertenceContexto: true },
                         { frameId: frId },
                         (r) => res(chrome.runtime && chrome.runtime.lastError ? null : r)
                     ));
@@ -6730,7 +6730,9 @@
                     achouFrameAlvo = true;
                 } else {
                     const topFr = framesBrutos.filter((fr) => fr && fr.frameId === 0);
-                    framesAba = framesObj.length > 0 ? framesBrutos : (topFr.length > 0 ? topFr : [{ frameId: 0 }]);
+                    const subFr = framesBrutos.filter((fr) => fr && fr.frameId !== 0);
+                    framesAba = topFr.concat(subFr);
+                    if (framesAba.length === 0) framesAba = [{ frameId: 0 }];
                     achouFrameAlvo = true;
                 }
                 for (let f = 0; f < framesAba.length; f++) {

@@ -1701,7 +1701,7 @@
                                             objetosTestados[idO] = { encontrado: false, qtd: 0 };
                                             return;
                                         }
-                                    } else if (!subIdO && (!Array.isArray(defO.frames) || defO.frames.length === 0) && (!ehTopFrame || !pertenceBaseCtx)) {
+                                    } else if (!subIdO && !pertenceBaseCtx && !msg.abaPertenceContexto) {
                                         objetosTestados[idO] = { encontrado: false, qtd: 0 };
                                         return;
                                     }
