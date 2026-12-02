@@ -721,9 +721,17 @@
                 gap: '8px'
             });
             const cab = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
-            cab.appendChild(dom('strong', { color: '#f8fafc', fontSize: '12px' }, titulo));
-            const dirCab = dom('div', { display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' });
             const listaBadges = Array.isArray(badgesOuTxt) ? badgesOuTxt : [{ texto: String(badgesOuTxt || ''), cor: corDestaque }];
+            const acaoTitulo = listaBadges.find((b) => b && typeof b.onClick === 'function');
+            const titEl = dom('strong', { color: '#f8fafc', fontSize: '12px', cursor: acaoTitulo ? 'pointer' : 'default', transition: 'color 0.15s' }, titulo);
+            if (acaoTitulo) {
+                titEl.title = acaoTitulo.dica || ('Clique para abrir e editar: ' + titulo);
+                titEl.addEventListener('mouseenter', () => { titEl.style.color = corDestaque; });
+                titEl.addEventListener('mouseleave', () => { titEl.style.color = '#f8fafc'; });
+                titEl.addEventListener('click', (ev) => { ev.stopPropagation(); acaoTitulo.onClick(ev); });
+            }
+            cab.appendChild(titEl);
+            const dirCab = dom('div', { display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' });
             listaBadges.forEach((b) => {
                 const p = this.ide._pill(b.texto, '#020617', b.cor || corDestaque);
                 if (typeof b.onClick === 'function') {
