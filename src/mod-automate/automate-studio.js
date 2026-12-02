@@ -5123,7 +5123,7 @@
             if (aba) aba.sujo = false;
             await this.persistirTudo('Objeto "' + idNovo + '" salvo no BD (Ctrl+S) e ativo no motor!', !evitarRender);
             if (!(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false)) {
-                try { await this.executarPseudoTesteContexto(ctx, false); } catch (_) { }
+                try { await this.executarPseudoTesteContexto(ctx, false, true); } catch (_) { }
             }
             return true;
         }
@@ -5755,8 +5755,13 @@
                 const bruto = String(b || '').trim().toLowerCase();
                 if (!bruto) return false;
                 if (bruto === '*' || bruto === '<all_urls>' || bruto === '*://*/*') return true;
-                const pref = bruto.replace(/^https?:\/\//i, '//').replace(/^\*:\/\//i, '//').replace(/\/?\*+$/, '').replace(/\/+$/, '');
-                return Boolean(pref) && urlNorm.startsWith(pref);
+                let pref = bruto.replace(/^https?:\/\//i, '//').replace(/^\*:\/\//i, '//').replace(/\/?\*+$/, '').replace(/\/+$/, '');
+                if (!pref) return false;
+                if (!pref.startsWith('//')) pref = '//' + pref.replace(/^\/+/, '');
+                if (pref.includes('*') || pref.includes('?')) {
+                    return this._casarPadraoSubtelaFlex(urlNorm, pref.endsWith('*') ? pref : (pref + '*'));
+                }
+                return urlNorm.startsWith(pref);
             });
         }
 
@@ -6313,7 +6318,7 @@
             return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
         }
 
-        async executarPseudoTesteContexto(ctx, recarregarAntes = false) {
+        async executarPseudoTesteContexto(ctx, recarregarAntes = false, silencioso = false) {
             if (!ctx || !ctx.id) return;
             if (recarregarAntes && typeof this.carregar === 'function') {
                 await this.carregar().catch(() => { });
@@ -6409,14 +6414,18 @@
 
             if (guiasInfo.length > 0) {
                 this.variaveisVivasGuia = { url: guiasInfo[0].url, titulo: guiasInfo[0].titulo, ts: agora, valores: varsMescladas };
-                this.avisoTexto = `▶ Teste executado em ${guiasInfo.length} guia(s) aberta(s): "${guiasInfo[0].titulo}"`;
-                this.avisoTipo = 'ok';
+                if (!silencioso) {
+                    this.avisoTexto = `▶ Teste executado em ${guiasInfo.length} guia(s) aberta(s): "${guiasInfo[0].titulo}"`;
+                    this.avisoTipo = 'ok';
+                }
             } else {
                 this.variaveisVivasGuia = null;
-                this.avisoTexto = alvos.length === 0
-                    ? 'Nenhuma guia aberta compatível com este contexto.'
-                    : 'Recarregue a(s) guia(s) do sistema para habilitar a pseudo-execução ao vivo.';
-                this.avisoTipo = 'alerta';
+                if (!silencioso) {
+                    this.avisoTexto = alvos.length === 0
+                        ? 'Nenhuma guia aberta compatível com este contexto.'
+                        : 'Recarregue a(s) guia(s) do sistema para habilitar a pseudo-execução ao vivo.';
+                    this.avisoTipo = 'alerta';
+                }
             }
             this.renderizar();
         }
@@ -6443,7 +6452,7 @@
                 const ctxAt = this.obterContexto(ctxId) || ctx;
                 estadoLoop.ciclos += 1;
                 estadoLoop.segundosRestantes = 5;
-                await this.executarPseudoTesteContexto(ctxAt, false);
+                await this.executarPseudoTesteContexto(ctxAt, false, true);
             };
             estadoLoop.timerId = setInterval(() => {
                 if (!this.testeContinuo || !this.testeContinuo.ativo || this.testeContinuo.contextoId !== ctxId) {
