@@ -6095,7 +6095,7 @@
             badgeOnObj.addEventListener('click', (ev) => { ev.stopImmediatePropagation(); this.verificarObjetoNaGuia(ctx, ob); }, true);
             esqCabSels.appendChild(badgeOnObj);
             cabSels.appendChild(esqCabSels);
-            const btnsSel = dom('div', { display: 'flex', gap: '4px' });
+            const btnsSel = dom('div', { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' });
             btnsSel.appendChild(this._btnIde('↩ Undo Seletor', '#334155', '#cbd5e1', () => {
                 if (this.historicoUndoSeletor.length > 0) {
                     ob.seletores = this.historicoUndoSeletor.pop();
@@ -6112,19 +6112,18 @@
                     return;
                 }
                 const stAlvoObj = ob.subtelaId ? (ctx.subtelas || []).find((s) => s && s.id === ob.subtelaId) : null;
-                const pontuarAba = (a) => {
-                    let pts = 0;
-                    const u = String(a.url || '');
-                    if (stAlvoObj && typeof this._subtelaCorrespondeUrlETitulo === 'function' && this._subtelaCorrespondeUrlETitulo(ctx, stAlvoObj, u, a.title)) {
-                        pts += 1000 + Math.min(200, u.length);
-                    }
-                    if (this._urlPertenceBaseContexto(ctx, u)) {
-                        pts += 100 + Math.min(90, u.length);
-                    }
-                    if (!a.active) pts += 5;
-                    return pts;
-                };
-                const alvo = abas.slice().sort((a, b) => pontuarAba(b) - pontuarAba(a))[0];
+                const abasCompativeis = stAlvoObj
+                    ? abas.filter((a) => typeof this._subtelaCorrespondeUrlETitulo === 'function' && this._subtelaCorrespondeUrlETitulo(ctx, stAlvoObj, String(a.url || ''), a.title))
+                    : abas.filter((a) => this._urlPertenceBaseContexto(ctx, String(a.url || '')));
+                if (abasCompativeis.length === 0) {
+                    this.avisoTexto = stAlvoObj
+                        ? ('Nenhuma guia aberta corresponde à janela selecionada "' + (stAlvoObj.nome || stAlvoObj.id) + '".')
+                        : 'Nenhuma guia aberta corresponde ao Contexto (Janela Principal).';
+                    this.avisoTipo = 'alerta';
+                    this.renderizar();
+                    return;
+                }
+                const alvo = abasCompativeis.slice().sort((a, b) => String(b.url || '').length - String(a.url || '').length)[0];
                 const onCapt = (changes, area) => {
                     if (area !== 'local' || !changes.jusgovUltimoObjetoCapturado || !changes.jusgovUltimoObjetoCapturado.newValue) return;
                     const cap = changes.jusgovUltimoObjetoCapturado.newValue;
@@ -6153,23 +6152,7 @@
                 const abaOrigCap = (chrome.tabs && typeof chrome.tabs.getCurrent === 'function') ? await new Promise((rC) => chrome.tabs.getCurrent((t) => rC(t || null))) : null;
                 chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: ob.id, abaOrigemId: abaOrigCap ? abaOrigCap.id : 0, janelaOrigemId: abaOrigCap ? abaOrigCap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             }));
-            btnsSel.appendChild(this._btnIde('🧭 Mapeamento XPath/CSS', '#1e3a8a', '#bfdbfe', () => {
-                this.abrirMapeamentoManualAvancado(ctx, ob.subtelaId || '', (regrasNovas) => {
-                    const novosSels = regrasNovas
-                        .filter((r) => r && r.expressao && String(r.expressao).trim())
-                        .map((r) => ({
-                            tipo: String(r.tipoSeletor || 'CSS').toUpperCase().includes('XPATH') ? 'XPATH' : 'CSS',
-                            expressao: String(r.expressao).trim()
-                        }));
-                    if (novosSels.length > 0) {
-                        ob.seletores = ob.seletores.filter((s) => s && s.expressao).concat(novosSels);
-                        marcarSujoObj();
-                        this.avisoTexto = `🧭 ${novosSels.length} seletor(es) adicionado(s) via Mapeamento Manual Avançado (XPath / CSS)!`;
-                        this.avisoTipo = 'ok';
-                        this.renderizar();
-                    }
-                });
-            }));
+
             btnsSel.appendChild(this._btnIde('+ Adicionar Fallback', '#0284c7', '#ffffff', () => {
                 ob.seletores.push({ tipo: 'XPATH', expressao: '', cardinalidade: 'unico', indicePadrao: '', descricao: '' });
                 marcarSujoObj();
