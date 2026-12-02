@@ -5856,8 +5856,8 @@
                     let txtResV = '', corResV = '#64748b', tipResV = '', bordaResV = 'none';
                     if (infoV) {
                         if (infoV.status === 'erro') { txtResV = '⚠ Erro'; corResV = '#fca5a5'; bordaResV = '1px dashed #dc2626'; tipResV = String(infoV.erro || 'Erro ao avaliar vínculo DOM.'); }
-                        else if (infoV.status === 'ok') { txtResV = infoV.atual === null ? '= null' : (infoV.atual === '' ? '= "" (vazio)' : ('= ' + JSON.stringify(infoV.atual))); corResV = (infoV.atual === null || infoV.atual === '') ? '#94a3b8' : '#6ee7b7'; }
-                        else if (infoV.status === 'vazio') { txtResV = infoV.atual === null ? '= null' : '= "" (vazio)'; corResV = '#94a3b8'; }
+                        else if (infoV.status === 'ok') { txtResV = infoV.atual === null ? '= null' : (infoV.atual === '' ? '= "" (vazio)' : ('= ' + JSON.stringify(infoV.atual))); corResV = (infoV.atual === null || infoV.atual === '') ? '#94a3b8' : '#6ee7b7'; tipResV = 'Atualizado em ' + this._formatarDataHoraCurta(infoV.ultimoTs || (estadoCtxVo && estadoCtxVo.ts)); }
+                        else if (infoV.status === 'vazio') { txtResV = infoV.atual === null ? '= null' : '= "" (vazio)'; corResV = '#94a3b8'; tipResV = 'Verificado em ' + this._formatarDataHoraCurta(infoV.ultimoTs || (estadoCtxVo && estadoCtxVo.ts)); }
                         else if (infoV.status === 'stale') { txtResV = '⏱ ' + JSON.stringify(infoV.ultimoValido); corResV = '#fbbf24'; bordaResV = '1px dashed #d97706'; tipResV = 'Sem retorno agora · Último retorno em ' + this._formatarDataHoraCurta(infoV.ultimoTs); }
                     } else if (vivasEdObj && vivasEdObj[vO.variavel] !== undefined) {
                         txtResV = vivasEdObj[vO.variavel] === null ? '= null' : (vivasEdObj[vO.variavel] === '' ? '= "" (vazio)' : ('= ' + JSON.stringify(vivasEdObj[vO.variavel])));
@@ -7337,9 +7337,11 @@
                                 txtGuia = '= ' + JSON.stringify(infoVar.atual);
                                 corGuia = '#6ee7b7';
                             }
+                            tipGuia = 'Atualizado em ' + this._formatarDataHoraCurta(infoVar.ultimoTs || (estadoCtx && estadoCtx.ts));
                         } else if (infoVar.status === 'vazio') {
                             txtGuia = infoVar.atual === null ? '= null' : '= "" (vazio)';
                             corGuia = '#94a3b8';
+                            tipGuia = 'Verificado em ' + this._formatarDataHoraCurta(infoVar.ultimoTs || (estadoCtx && estadoCtx.ts));
                         } else if (infoVar.status === 'stale') {
                             txtGuia = '⏱ ' + JSON.stringify(infoVar.ultimoValido);
                             corGuia = '#fbbf24';
