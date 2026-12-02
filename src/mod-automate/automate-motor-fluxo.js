@@ -840,11 +840,19 @@
             return undefined;
         }
 
+        _avaliarVerdadeiroComRefObjeto(val) {
+            if (typeof val === 'string' && this.seletores && /^@?(?:Win(?:_[A-Za-z0-9$-]+)?\.)*Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?$/i.test(val.trim())) {
+                const refLimpa = val.trim().replace(/^@/, '').replace(/^(?:Win(?:_[A-Za-z0-9$-]+)?\.)+/i, '');
+                return Boolean(this.seletores.contemElemento(refLimpa));
+            }
+            return Boolean(val);
+        }
+
         avaliarCondicaoDeclarativa(condicao, variaveisLocais = {}) {
             if (!condicao) return false;
-            if (typeof condicao === 'string') return Boolean(this.avaliarExpressaoFx(condicao, variaveisLocais));
+            if (typeof condicao === 'string') return this._avaliarVerdadeiroComRefObjeto(this.avaliarExpressaoFx(condicao, variaveisLocais));
             if (typeof condicao !== 'object') return false;
-            if (condicao.fx) return Boolean(this.avaliarExpressaoFx(condicao.fx, variaveisLocais));
+            if (condicao.fx) return this._avaliarVerdadeiroComRefObjeto(this.avaliarExpressaoFx(condicao.fx, variaveisLocais));
             const op = String(condicao.operador || 'igual').toLowerCase();
             if ((op === 'and' || op === 'or') && Array.isArray(condicao.regras)) {
                 return op === 'and' ? condicao.regras.every((r) => this.avaliarCondicaoDeclarativa(r, variaveisLocais)) : condicao.regras.some((r) => this.avaliarCondicaoDeclarativa(r, variaveisLocais));

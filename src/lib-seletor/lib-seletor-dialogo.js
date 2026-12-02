@@ -396,7 +396,39 @@
             btnFechar.style.cssText = 'background: transparent; border: none; color: #94a3b8; font-size: 18px; cursor: pointer; padding: 2px 6px; line-height: 1; border-radius: 4px;';
             btnFechar.addEventListener('click', () => { this.fecharModal(); if (typeof safeDeps.aoCancelar === 'function') safeDeps.aoCancelar(); });
 
+            const selGuiaDlg = criarEl('select');
+            selGuiaDlg.style.cssText = 'display: none; max-width: 190px; padding: 2px 5px; font-size: 10.5px; background: #1e293b; color: #93c5fd; border: 1px solid #334155; border-radius: 4px; cursor: pointer; align-self: flex-start;';
+            selGuiaDlg.title = 'Mudar de guia aberta para inspecionar/capturar em outra aba';
+            try {
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    chrome.runtime.sendMessage({ acao: 'JUSGOV_LISTAR_GUIAS_SELETOR' }, (resp) => {
+                        if (chrome.runtime && chrome.runtime.lastError) return;
+                        if (!resp || !resp.ok || !Array.isArray(resp.guias) || resp.guias.length <= 1) return;
+                        const op0 = criarEl('option');
+                        op0.value = '';
+                        op0.textContent = '🗂️ Trocar guia (' + resp.guias.length + ')...';
+                        selGuiaDlg.appendChild(op0);
+                        resp.guias.forEach((g) => {
+                            const op = criarEl('option');
+                            op.value = g.id + '::' + (g.windowId || 0);
+                            op.textContent = (g.active ? '● ' : '') + String(g.title || g.url).slice(0, 36);
+                            selGuiaDlg.appendChild(op);
+                        });
+                        selGuiaDlg.style.display = 'inline-block';
+                        selGuiaDlg.addEventListener('change', () => {
+                            const val = selGuiaDlg.value;
+                            if (!val) return;
+                            const [tIdStr, wIdStr] = val.split('::');
+                            selGuiaDlg.value = '';
+                            this.fecharModal();
+                            chrome.runtime.sendMessage({ acao: 'JUSGOV_TROCAR_GUIA_SELETOR', tabId: Number(tIdStr), windowId: Number(wIdStr) }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                        });
+                    });
+                }
+            } catch (_) { }
+
             cabecalho.appendChild(infoCab);
+            cabecalho.appendChild(selGuiaDlg);
             cabecalho.appendChild(btnFechar);
             card.appendChild(cabecalho);
 

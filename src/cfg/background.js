@@ -462,6 +462,33 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true });
         return false;
     }
+    if (msg.acao === 'JUSGOV_LISTAR_GUIAS_SELETOR') {
+        chrome.tabs.query({}).then((abas) => {
+            const lista = (abas || [])
+                .filter((a) => a && a.id && /^https?:\/\//i.test(String(a.url || '')))
+                .map((a) => ({ id: a.id, windowId: a.windowId, title: a.title || '(sem título)', url: a.url || '', active: Boolean(a.active) }));
+            sendResponse({ ok: true, guias: lista });
+        }).catch(() => sendResponse({ ok: false, guias: [] }));
+        return true;
+    }
+    if (msg.acao === 'JUSGOV_TROCAR_GUIA_SELETOR') {
+        const tId = Number(msg.tabId || 0);
+        const wId = Number(msg.windowId || 0);
+        if (wId && chrome.windows && chrome.windows.update) chrome.windows.update(wId, { focused: true }).catch(() => { });
+        if (tId && chrome.tabs && chrome.tabs.update) {
+            chrome.tabs.update(tId, { active: true }).then(() => {
+                if (msg.iniciarCapturaPayload) {
+                    setTimeout(() => {
+                        try { chrome.tabs.sendMessage(tId, msg.iniciarCapturaPayload, () => { if (chrome.runtime) void chrome.runtime.lastError; }); } catch (_) { }
+                    }, 180);
+                }
+                sendResponse({ ok: true });
+            }).catch(() => sendResponse({ ok: false }));
+            return true;
+        }
+        sendResponse({ ok: false });
+        return false;
+    }
     if (msg.acao === 'AUTOMATE_ENCERRAR_SESSAO') {
         encerrarSessoesAutomate({
             contextoId: msg.contextoId || '',
