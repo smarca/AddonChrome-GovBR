@@ -337,6 +337,79 @@
             return st ? (st.nome || st.id || '') : '';
         }
 
+        _obterCaminhoQualificadoObjeto(ctx, ob) {
+            if (!ob || !ob.id) return '';
+            if (!ob.subtelaId) return 'Win.' + ob.id;
+            const mapa = new Map((Array.isArray(ctx && ctx.subtelas) ? ctx.subtelas : []).filter((s) => s && s.id).map((s) => [s.id, s]));
+            const cadeia = [];
+            let cur = mapa.get(ob.subtelaId);
+            let g = 0;
+            while (cur && g++ < 10) {
+                cadeia.unshift(cur.nome || cur.id);
+                cur = cur.paiSubtelaId ? mapa.get(cur.paiSubtelaId) : null;
+            }
+            return (cadeia.length > 0 ? cadeia.join('.') : 'Win') + '.' + ob.id;
+        }
+
+        _propagarRenomeacaoNoContexto(ctx, tipo, antigo, novo) {
+            if (!ctx || !antigo || !novo || antigo === novo) return;
+            const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const rxTok = new RegExp('(^|[^A-Za-z0-9_$-])' + escRx(antigo) + '(?=$|[^A-Za-z0-9_$-])', 'g');
+            const subStr = (str) => (typeof str === 'string' && str.includes(antigo)) ? str.replace(rxTok, '$1' + novo) : str;
+
+            const atualizarPassos = (lista) => {
+                if (!Array.isArray(lista)) return;
+                lista.forEach((p) => {
+                    if (!p || typeof p !== 'object') return;
+                    if (tipo === 'objeto') {
+                        ['objeto', 'objetoAlvo', 'objetoOrigem', 'objetoDestino', 'objetoMenu'].forEach((k) => {
+                            if (typeof p[k] === 'string') p[k] = subStr(p[k]);
+                        });
+                    } else if (tipo === 'variavel') {
+                        ['variavel', 'variavelDestino', 'variavelResultados', 'variavelItem', 'variavelIndice', 'condicao', 'valor', 'texto', 'expressao', 'url', 'titulo'].forEach((k) => {
+                            if (typeof p[k] === 'string') p[k] = subStr(p[k]);
+                        });
+                    } else if (tipo === 'janela') {
+                        if (p.subtelaId === antigo) p.subtelaId = novo;
+                        ['objeto', 'objetoAlvo', 'condicao', 'expressao'].forEach((k) => {
+                            if (typeof p[k] === 'string') p[k] = subStr(p[k]);
+                        });
+                    }
+                    if (Array.isArray(p.passos)) atualizarPassos(p.passos);
+                    if (Array.isArray(p.entao)) atualizarPassos(p.entao);
+                    if (Array.isArray(p.senao)) atualizarPassos(p.senao);
+                    if (Array.isArray(p.ramos)) p.ramos.forEach((rm) => atualizarPassos(Array.isArray(rm) ? rm : (rm && rm.passos)));
+                    if (Array.isArray(p.aoErro)) atualizarPassos(p.aoErro);
+                });
+            };
+
+            const atualizarCmdObj = (cmd) => {
+                if (!cmd || typeof cmd !== 'object') return;
+                if (tipo === 'janela' && cmd.subtelaId === antigo) cmd.subtelaId = novo;
+                if (typeof cmd.codigoJg === 'string') cmd.codigoJg = subStr(cmd.codigoJg);
+                atualizarPassos(cmd.passos);
+            };
+
+            if (Array.isArray(this.comandosUsuario)) {
+                this.comandosUsuario.forEach((c) => { if (c && (!c.contextoId || c.contextoId === ctx.id)) atualizarCmdObj(c); });
+            }
+            if (this.comandosOverrides && typeof this.comandosOverrides === 'object') {
+                Object.keys(this.comandosOverrides).forEach((k) => atualizarCmdObj(this.comandosOverrides[k]));
+            }
+            if (this.cacheRascunhosCmd && typeof this.cacheRascunhosCmd === 'object') {
+                Object.keys(this.cacheRascunhosCmd).forEach((k) => {
+                    const rc = this.cacheRascunhosCmd[k];
+                    if (rc && (!rc.contextoId || rc.contextoId === ctx.id)) atualizarCmdObj(rc);
+                });
+            }
+            if (tipo === 'objeto') {
+                const slotV = this._garantirSlotVariaveisUsuario(ctx.id);
+                if (slotV && Array.isArray(slotV.vinculosDom)) {
+                    slotV.vinculosDom.forEach((v) => { if (v && v.objeto === antigo) v.objeto = novo; });
+                }
+            }
+        }
+
         _gerarUidPorReferencia(textoBase, fallbackPrefixo = 'Obj') {
             const limpo = String(textoBase || '')
                 .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -3377,10 +3450,7 @@
                                 const oU = this.objetosUsuario[k];
                                 if (oU && oU.contextoId === ctx.id && oU.subtelaId === idSubAntigo) oU.subtelaId = uidNovoSub;
                             });
-                            Object.keys(this.comandosUsuario).forEach((k) => {
-                                const cU = this.comandosUsuario[k];
-                                if (cU && cU.contextoId === ctx.id && cU.subtelaId === idSubAntigo) cU.subtelaId = uidNovoSub;
-                            });
+                            this._propagarRenomeacaoNoContexto(ctx, 'janela', idSubAntigo, uidNovoSub);
                         }
                         copiaSubs[idxSt].tipoContainer = sTpEd.select.value || 'janela';
                         const frmEdVal = iFrmEd.input.value.trim();
@@ -5321,6 +5391,7 @@
                 if (this.objetosUsuario[idAntigo]) delete this.objetosUsuario[idAntigo];
                 delete this.cacheRascunhosObj[idAntigo];
                 this.cacheRascunhosObj[idNovo] = ob;
+                this._propagarRenomeacaoNoContexto(ctx, 'objeto', idAntigo, idNovo);
                 ob.id = idNovo;
                 ob._idOriginal = idNovo;
                 const slotV = this._garantirSlotVariaveisUsuario(ctx.id);
@@ -5490,7 +5561,8 @@
             g1.style.gridTemplateColumns = '0.85fr 0.85fr 1.55fr 1fr 1.1fr';
             g1.appendChild(fId.wrap); g1.appendChild(fSub.wrap); g1.appendChild(wrapCard); g1.appendChild(fFrames.wrap); g1.appendChild(fDesc.wrap);
             box.appendChild(g1);
-            box.appendChild(dom('div', { fontSize: '10.5px', color: '#94a3b8', marginBottom: '6px' }, '💡 Suporta CSS, XPath, curingas HTML como <a class="processo-publico *"> e referência por índice no código: obj.' + ob.id + '[1], obj.' + ob.id + '[2], obj.' + ob.id + '[last].'));
+            const refQualObj = this._obterCaminhoQualificadoObjeto(ctx, ob);
+            box.appendChild(dom('div', { fontSize: '10.5px', color: '#94a3b8', marginBottom: '6px' }, '💡 Suporta CSS, XPath e referência no código: ' + refQualObj + '[1], ' + refQualObj + '[2], ' + refQualObj + '[last].'));
 
             const cabSels = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' });
             cabSels.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11.5px' }, 'Seletores CSS / XPath Limpos (busca do 1º ao último; o 1º encontrado vence)'));
@@ -5849,8 +5921,8 @@
                 varsDoObj.forEach((vO) => {
                     const trV = dom('tr');
                     const tdV = (el, css = {}) => { const td = dom('td', Object.assign({ padding: '4px 6px', verticalAlign: 'middle', borderTop: '1px solid #1e293b' }, css)); td.appendChild(el); trV.appendChild(td); };
-                    const lkV = dom('strong', { color: '#22d3ee', whiteSpace: 'nowrap', cursor: 'pointer' }, 'this.' + vO.variavel + (vO.indice ? ' [' + vO.indice + ']' : ''));
-                    lkV.title = 'Clique para editar a variável this.' + vO.variavel;
+                    const lkV = dom('strong', { color: '#22d3ee', whiteSpace: 'nowrap', cursor: 'pointer' }, vO.variavel + (vO.indice ? ' [' + vO.indice + ']' : ''));
+                    lkV.title = 'Clique para editar a variável ' + vO.variavel;
                     lkV.addEventListener('click', () => { this.abaVariaveisAtiva = 'vinculos'; this.rascunhoNovoVinculoDom = Object.assign(clonar(vO), { _origemEdicao: clonar(vO) }); this.navegarPara({ tipo: 'variaveis' }); });
                     tdV(lkV, { whiteSpace: 'nowrap', width: '1%' });
                     const txtOrigV = vO.origemTipo === 'funcao' ? ('⚙️ ' + (vO.funcaoOrigem || 'click')) : (vO.origemTipo === 'evento' ? ('⚡ evento:' + (vO.eventos || 'click')) : (vO.propriedade || 'Text'));
@@ -7218,6 +7290,7 @@
                         String(origEd.aoFalhar || 'zerar') === aoFalhSel
                     );
                     const lista = pac.vinculosDom.filter((x) => x.variavel !== nm && (!apenasRenomeou || x.variavel !== origEd.variavel));
+                    if (apenasRenomeou) this._propagarRenomeacaoNoContexto(ctx, 'variavel', origEd.variavel, nm);
                     lista.push({
                         variavel: nm,
                         objeto: obAlvo,
@@ -7326,8 +7399,8 @@
                 };
                 listaDoObj.forEach((b) => {
                     const rowB = dom('tr');
-                    const lkVar = dom('strong', { color: '#22d3ee', whiteSpace: 'nowrap', cursor: 'pointer' }, 'this.' + b.variavel + (b.indice ? ' [' + b.indice + ']' : ''));
-                    lkVar.title = 'Clique para editar o vínculo this.' + b.variavel;
+                    const lkVar = dom('strong', { color: '#22d3ee', whiteSpace: 'nowrap', cursor: 'pointer' }, b.variavel + (b.indice ? ' [' + b.indice + ']' : ''));
+                    lkVar.title = 'Clique para editar o vínculo ' + b.variavel;
                     lkVar.addEventListener('click', () => { this.rascunhoNovoVinculoDom = Object.assign(clonar(b), { _origemEdicao: clonar(b) }); this.renderizar(); });
                     addTd(rowB, lkVar, { whiteSpace: 'nowrap', width: '1%' });
                     const txtOrig = b.origemTipo === 'funcao' ? ('⚙️ ' + (b.funcaoOrigem || 'click')) : (b.origemTipo === 'evento' ? ('⚡ evento:' + (b.eventos || 'click')) : (b.propriedade || 'Text'));
