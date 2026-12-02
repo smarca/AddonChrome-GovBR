@@ -327,8 +327,21 @@
                     const p = passos[i];
                     const pLow = p.toLowerCase();
                     if (pLow === 'trim') { txt = txt.trim(); continue; }
+                    if (pLow === 'ltrim' || pLow === 'trimstart') { txt = txt.trimStart(); continue; }
+                    if (pLow === 'rtrim' || pLow === 'trimend') { txt = txt.trimEnd(); continue; }
+                    if (pLow === 'compactar' || pLow === 'squish') { txt = txt.replace(/\s+/g, ' ').trim(); continue; }
                     if (pLow === 'upper' || pLow === 'maiusculas') { txt = txt.toUpperCase(); continue; }
                     if (pLow === 'lower' || pLow === 'minusculas') { txt = txt.toLowerCase(); continue; }
+                    if (pLow === 'capitalizar' || pLow === 'titulo' || pLow === 'title') {
+                        txt = txt.toLowerCase().replace(/(^|\s)([a-zà-ÿ])/g, (_, sp, ch) => sp + ch.toUpperCase());
+                        continue;
+                    }
+                    if (pLow === 'sem_acentos' || pLow === 'normalizar') {
+                        txt = txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+                        continue;
+                    }
+                    if (pLow === 'inverter' || pLow === 'reverse') { txt = Array.from(txt).reverse().join(''); continue; }
+                    if (pLow === 'tamanho' || pLow === 'length' || pLow === 'len') { txt = String(txt.length); continue; }
                     if (pLow === 'cnj' || pLow === 'processo') {
                         const mCnj = txt.match(/\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}/);
                         txt = mCnj ? mCnj[0] : '';
@@ -338,11 +351,94 @@
                         txt = txt.replace(/\D+/g, '');
                         continue;
                     }
-                    let m = p.match(/^(?:palavra|word)\(\s*(\d+|last)\s*\)$/i);
+                    if (pLow === 'letras' || pLow === 'alpha') {
+                        txt = txt.replace(/[^A-Za-zÀ-ÿ]/g, '');
+                        continue;
+                    }
+                    if (pLow === 'alfanum' || pLow === 'alnum') {
+                        txt = txt.replace(/[^A-Za-z0-9À-ÿ]/g, '');
+                        continue;
+                    }
+                    let m = p.match(/^(?:palavra|word)\(\s*(-?\d+|last|ultima|última)\s*\)$/i);
                     if (m) {
                         const pals = txt.trim().split(/\s+/).filter(Boolean);
-                        const idx = m[1].toLowerCase() === 'last' ? (pals.length - 1) : (parseInt(m[1], 10) - 1);
+                        const tok = m[1].toLowerCase();
+                        let idx;
+                        if (tok === 'last' || tok === 'ultima' || tok === 'última') idx = pals.length - 1;
+                        else {
+                            const n = parseInt(tok, 10);
+                            idx = n < 0 ? (pals.length + n) : (n - 1);
+                        }
                         txt = (idx >= 0 && idx < pals.length) ? pals[idx] : '';
+                        continue;
+                    }
+                    m = p.match(/^(?:inicio|início|left|esquerda)\(\s*(\d+)\s*\)$/i);
+                    if (m) {
+                        const n = Math.max(0, parseInt(m[1], 10));
+                        txt = txt.slice(0, n);
+                        continue;
+                    }
+                    m = p.match(/^(?:fim|right|direita)\(\s*(\d+)\s*\)$/i);
+                    if (m) {
+                        const n = Math.max(0, parseInt(m[1], 10));
+                        txt = n > 0 ? txt.slice(-n) : '';
+                        continue;
+                    }
+                    m = p.match(/^(?:meio|mid|substr)\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)$/i);
+                    if (m) {
+                        const ini = Math.max(0, parseInt(m[1], 10) - 1);
+                        const qtd = m[2] !== undefined ? Math.max(0, parseInt(m[2], 10)) : undefined;
+                        txt = qtd !== undefined ? txt.slice(ini, ini + qtd) : txt.slice(ini);
+                        continue;
+                    }
+                    m = p.match(/^(?:apensar|append|concat|sufixo)\(\s*(.*?)\s*\)$/i);
+                    if (m) {
+                        txt = txt + desaspar(m[1]);
+                        continue;
+                    }
+                    m = p.match(/^(?:prefixo|prepend)\(\s*(.*?)\s*\)$/i);
+                    if (m) {
+                        txt = desaspar(m[1]) + txt;
+                        continue;
+                    }
+                    m = p.match(/^(?:remover|remove)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const alvoR = desaspar(m[1]);
+                        if (alvoR) txt = txt.split(alvoR).join('');
+                        continue;
+                    }
+                    m = p.match(/^(?:depois_ultimo|depois_último|after_last)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const sep = desaspar(m[1]);
+                        const ix = txt.lastIndexOf(sep);
+                        txt = ix >= 0 ? txt.slice(ix + sep.length) : '';
+                        continue;
+                    }
+                    m = p.match(/^(?:antes_ultimo|antes_último|before_last)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const sep = desaspar(m[1]);
+                        const ix = txt.lastIndexOf(sep);
+                        txt = ix >= 0 ? txt.slice(0, ix) : txt;
+                        continue;
+                    }
+                    m = p.match(/^(?:pad_inicio|padstart)\(\s*(\d+)\s*(?:,\s*(.*?)\s*)?\)$/i);
+                    if (m) {
+                        const n = Math.max(0, parseInt(m[1], 10));
+                        const ch = m[2] !== undefined ? (desaspar(m[2]) || ' ') : '0';
+                        txt = txt.padStart(n, ch);
+                        continue;
+                    }
+                    m = p.match(/^(?:pad_fim|padend)\(\s*(\d+)\s*(?:,\s*(.*?)\s*)?\)$/i);
+                    if (m) {
+                        const n = Math.max(0, parseInt(m[1], 10));
+                        const ch = m[2] !== undefined ? (desaspar(m[2]) || ' ') : ' ';
+                        txt = txt.padEnd(n, ch);
+                        continue;
+                    }
+                    m = p.match(/^(?:repetir|repeat)\(\s*(\d+)\s*\)$/i);
+                    if (m) {
+                        const n = Math.max(0, Math.min(100, parseInt(m[1], 10)));
+                        txt = txt.repeat(n);
                         continue;
                     }
                     m = p.match(/^(?:palavras|words)\(\s*(\d+)\s*,\s*(\d+|last)\s*\)$/i);

@@ -6874,7 +6874,7 @@
                 const iTr = this._inputIde('Ações de String antes de associar (pipe |, ex: trim | palavra(1), cnj, entre("[", "]"), depois("] ") | trim)', rv.transformacoes || '');
                 iTr.input.setAttribute('list', 'dlTransformacoesStr');
                 const dlTr = document.createElement('datalist'); dlTr.id = 'dlTransformacoesStr';
-                ['trim', 'trim | palavra(1)', 'trim | palavra(2)', 'trim | palavra(3)', 'trim | palavra(last)', 'cnj', 'entre("[", "]")', 'depois("] ") | trim', 'antes(" - ") | trim', 'numeros', 'upper', 'lower'].forEach((exT) => {
+                ['trim', 'compactar', 'palavra(1)', 'palavra(x)', 'palavra(last)', 'palavras(1, 2)', 'inicio(3)', 'meio(1, 3)', 'fim(5)', 'antes("]")', 'depois("[")', 'entre("[", "]")', 'apensar(" texto")', 'prefixo("texto ")', 'sub("de", "para")', 'remover("x")', 'split("-", 1)', 'pad_inicio(5, "0")', 'upper', 'lower', 'capitalizar', 'sem_acentos', 'numeros', 'letras', 'cnj', 'tamanho'].forEach((exT) => {
                     const op = document.createElement('option'); op.value = exT; dlTr.appendChild(op);
                 });
                 iTr.wrap.appendChild(dlTr);
@@ -6894,14 +6894,23 @@
                 };
                 [
                     { r: 'trim', v: 'trim' },
-                    { r: '1ª palavra', v: 'palavra(1)' },
-                    { r: '2ª palavra', v: 'palavra(2)' },
-                    { r: '3ª palavra', v: 'palavra(3)' },
-                    { r: 'Última palavra', v: 'palavra(last)' },
-                    { r: 'Nº CNJ', v: 'cnj' },
+                    { r: 'palavra(x)', v: 'palavra(1)' },
+                    { r: 'palavras(1,2)', v: 'palavras(1, 2)' },
+                    { r: 'Última', v: 'palavra(last)' },
+                    { r: 'Início(3)', v: 'inicio(3)' },
+                    { r: 'Meio(1,3)', v: 'meio(1, 3)' },
+                    { r: 'Fim(5)', v: 'fim(5)' },
+                    { r: 'Antes "]"', v: 'antes("]")' },
+                    { r: 'Depois "["', v: 'depois("[")' },
                     { r: 'Entre [ ]', v: 'entre("[", "]")' },
-                    { r: 'Após "] "', v: 'depois("] ") | trim' },
-                    { r: 'Só dígitos', v: 'numeros' }
+                    { r: 'Apensar', v: 'apensar(" ")' },
+                    { r: 'Prefixo', v: 'prefixo("")' },
+                    { r: 'Substituir', v: 'sub("", "")' },
+                    { r: 'MAIÚSC.', v: 'upper' },
+                    { r: 'minúsc.', v: 'lower' },
+                    { r: 'Sem acentos', v: 'sem_acentos' },
+                    { r: 'Só dígitos', v: 'numeros' },
+                    { r: 'Nº CNJ', v: 'cnj' }
                 ].forEach((ps) => {
                     presetsBar.appendChild(this._microBtn(ps.r, 'Adicionar "' + ps.v + '"', false, () => addAcao(ps.v), '#38bdf8'));
                 });
