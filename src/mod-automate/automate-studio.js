@@ -5164,17 +5164,12 @@
 
             const box = dom('div', { padding: '10px', background: '#1e293b', border: '1px solid ' + (ob.desabilitado ? '#b45309' : '#334155'), borderRadius: '6px' });
 
-            const barraEstadoObj = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', padding: '5px 8px', borderRadius: '5px', background: ob.desabilitado ? 'rgba(180, 83, 9, 0.22)' : 'rgba(6, 78, 59, 0.18)', border: '1px solid ' + (ob.desabilitado ? '#d97706' : '#059669') });
-            barraEstadoObj.appendChild(dom('span', { fontSize: '11px', fontWeight: '700', color: ob.desabilitado ? '#fbbf24' : '#6ee7b7' },
-                ob.desabilitado
-                    ? '🚫 OBJETO DESABILITADO: linhas que o utilizam ficam suspensas e continuam na próxima ação (IF avalia como ausente).'
-                    : '✅ OBJETO ATIVO no motor de automação'));
-            barraEstadoObj.appendChild(this._btnIde(ob.desabilitado ? '✓ Reativar Objeto' : '🚫 Desabilitar Objeto', ob.desabilitado ? '#059669' : '#78350f', ob.desabilitado ? '#ffffff' : '#fde68a', () => {
-                ob.desabilitado = !ob.desabilitado;
-                marcarSujoObj();
-                this.renderizar();
-            }));
-            box.appendChild(barraEstadoObj);
+            if (ob.desabilitado) {
+                const barraEstadoObj = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', padding: '5px 8px', borderRadius: '5px', background: 'rgba(180, 83, 9, 0.22)', border: '1px solid #d97706' });
+                barraEstadoObj.appendChild(dom('span', { fontSize: '11px', fontWeight: '700', color: '#fbbf24' },
+                    '🚫 OBJETO DESABILITADO: linhas que o utilizam ficam suspensas e continuam na próxima ação (IF avalia como ausente).'));
+                box.appendChild(barraEstadoObj);
+            }
 
             const g1 = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1fr 1.4fr 1.4fr', gap: '6px', marginBottom: '8px' });
             const fId = this._inputIde('UID', ob.id);
@@ -5322,6 +5317,11 @@
             }));
             btnsSel.appendChild(this._btnIde('+ Adicionar Fallback', '#0284c7', '#ffffff', () => {
                 ob.seletores.push({ tipo: 'XPATH', expressao: '', cardinalidade: 'unico', indicePadrao: '', descricao: '' });
+                marcarSujoObj();
+                this.renderizar();
+            }));
+            btnsSel.appendChild(this._btnIde(ob.desabilitado ? '✓ Reativar Objeto' : '🚫 Desabilitar Objeto', ob.desabilitado ? '#059669' : '#78350f', ob.desabilitado ? '#ffffff' : '#fde68a', () => {
+                ob.desabilitado = !ob.desabilitado;
                 marcarSujoObj();
                 this.renderizar();
             }));
