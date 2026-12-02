@@ -673,10 +673,33 @@
 
             if (!carregado && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 try {
-                    const rIpc = await new Promise((res) => {
-                        chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'automate-dados.json' }, (x) => res(chrome.runtime.lastError ? null : x));
+                    const rPacs = await new Promise((res) => {
+                        chrome.runtime.sendMessage({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (x) => res(chrome.runtime.lastError ? null : x));
                     });
-                    if (rIpc && rIpc.dados) carregado = rIpc.dados;
+                    if (rPacs && rPacs.ok && Array.isArray(rPacs.itens) && rPacs.itens.length > 0) {
+                        const mesc = { contextos: [], variaveisGlobaisPreDefinidas: [] };
+                        const idsV = new Set();
+                        const addP = (p) => {
+                            if (!p || typeof p !== 'object') return;
+                            const cs = Array.isArray(p.contextos) ? p.contextos : (p.id ? [p] : []);
+                            cs.forEach((c) => { if (c && c.id && !idsV.has(c.id)) { idsV.add(c.id); mesc.contextos.push(c); } });
+                            const gs = Array.isArray(p.variaveisGlobaisPreDefinidas) ? p.variaveisGlobaisPreDefinidas : (Array.isArray(p.globais) ? p.globais : []);
+                            gs.forEach((g) => { if (g && g.nome && !mesc.variaveisGlobaisPreDefinidas.some((x) => x && x.nome === g.nome)) mesc.variaveisGlobaisPreDefinidas.push(g); });
+                        };
+                        rPacs.itens.filter((it) => it.tipo === 'json' && it.dados).forEach((it) => addP(it.dados));
+                        const ClsMdSt = (typeof window !== 'undefined' && typeof window.JusGovAutomateParserMd === 'function') ? window.JusGovAutomateParserMd : null;
+                        if (ClsMdSt) {
+                            const parserSt = new ClsMdSt();
+                            rPacs.itens.filter((it) => it.tipo === 'md' && it.texto).forEach((it) => { try { addP(parserSt.compilarMarkdownParaDados(it.texto)); } catch (_) { } });
+                        }
+                        if (mesc.contextos.length > 0 || mesc.variaveisGlobaisPreDefinidas.length > 0) carregado = mesc;
+                    }
+                    if (!carregado) {
+                        const rIpc = await new Promise((res) => {
+                            chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'automate-dados.json' }, (x) => res(chrome.runtime.lastError ? null : x));
+                        });
+                        if (rIpc && rIpc.dados) carregado = rIpc.dados;
+                    }
                 } catch (_) { }
             }
 

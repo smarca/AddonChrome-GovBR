@@ -262,6 +262,38 @@
             } = this.#deps;
             const depsConfig = { urls, injecao, navegador };
 
+            if (acao === 'OBTER_PACOTES_MODULO') {
+                const mod = String(msg.modulo || 'mod-automate').replace(/[^A-Za-z0-9_-]/g, '');
+                if (!mod || !chromeApi || !chromeApi.runtime || typeof fetch !== 'function') {
+                    sendResponse({ ok: false, itens: [] });
+                    return false;
+                }
+                (async () => {
+                    const urlIdx = chromeApi.runtime.getURL('src/' + mod + '/pacotes/index.json');
+                    const rIdx = await fetch(urlIdx).catch(() => null);
+                    if (!rIdx || !rIdx.ok) return { ok: false, itens: [] };
+                    const meta = await rIdx.json().catch(() => null);
+                    const arqs = (meta && Array.isArray(meta.arquivos)) ? meta.arquivos : [];
+                    const itens = [];
+                    for (let i = 0; i < arqs.length; i++) {
+                        const nomeArq = String(arqs[i] || '').trim();
+                        if (!nomeArq || nomeArq === 'index.json' || nomeArq.includes('..') || nomeArq.includes('/')) continue;
+                        const urlArq = chromeApi.runtime.getURL('src/' + mod + '/pacotes/' + nomeArq);
+                        const rArq = await fetch(urlArq).catch(() => null);
+                        if (!rArq || !rArq.ok) continue;
+                        if (/\.json$/i.test(nomeArq)) {
+                            const dados = await rArq.json().catch(() => null);
+                            if (dados) itens.push({ arquivo: nomeArq, tipo: 'json', dados });
+                        } else if (/\.md$/i.test(nomeArq)) {
+                            const texto = await rArq.text().catch(() => '');
+                            if (texto) itens.push({ arquivo: nomeArq, tipo: 'md', texto });
+                        }
+                    }
+                    return { ok: true, itens };
+                })().then((r) => sendResponse(r)).catch(() => sendResponse({ ok: false, itens: [] }));
+                return true;
+            }
+
             if (acao === 'OBTER_PACOTE_MD_AUTOMATE') {
                 const arqMd = String(msg.arquivo || 'pje-trf1-1g.md');
                 const relMd = ARQUIVOS_PACOTES_MD_AUTOMATE[arqMd];

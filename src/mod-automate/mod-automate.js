@@ -261,7 +261,39 @@
                 } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                     try {
                         const ClsMd = (typeof self !== 'undefined' && typeof self.JusGovAutomateParserMd === 'function') ? self.JusGovAutomateParserMd : null;
-                        if (ClsMd) {
+                        const respPacs = await new Promise((resolve) => {
+                            chrome.runtime.sendMessage({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (r) => resolve(chrome.runtime.lastError ? null : r));
+                        });
+                        if (respPacs && respPacs.ok && Array.isArray(respPacs.itens) && respPacs.itens.length > 0) {
+                            const mesclado = { contextos: [], variaveisGlobaisPreDefinidas: [], comandosInternos: [], repositorioObjetos: {}, variaveisPadrao: {}, algoritmosEsperaIteracao: {} };
+                            const idsCtxVistos = new Set();
+                            const anexarPacote = (pacObj) => {
+                                if (!pacObj || typeof pacObj !== 'object') return;
+                                const listaC = Array.isArray(pacObj.contextos) ? pacObj.contextos : (pacObj.id ? [pacObj] : []);
+                                listaC.forEach((c) => {
+                                    if (!c || !c.id || idsCtxVistos.has(c.id)) return;
+                                    idsCtxVistos.add(c.id);
+                                    mesclado.contextos.push(c);
+                                    if (c.repositorioObjetos && typeof c.repositorioObjetos === 'object') Object.assign(mesclado.repositorioObjetos, c.repositorioObjetos);
+                                    if (Array.isArray(c.comandosInternos)) mesclado.comandosInternos.push(...c.comandosInternos);
+                                });
+                                const listaG = Array.isArray(pacObj.variaveisGlobaisPreDefinidas) ? pacObj.variaveisGlobaisPreDefinidas : (Array.isArray(pacObj.globais) ? pacObj.globais : []);
+                                listaG.forEach((g) => {
+                                    if (g && g.nome && !mesclado.variaveisGlobaisPreDefinidas.some((x) => x && x.nome === g.nome)) mesclado.variaveisGlobaisPreDefinidas.push(g);
+                                });
+                            };
+                            respPacs.itens.filter((it) => it.tipo === 'json' && it.dados).forEach((it) => anexarPacote(it.dados));
+                            if (ClsMd) {
+                                const parser = new ClsMd();
+                                respPacs.itens.filter((it) => it.tipo === 'md' && it.texto).forEach((it) => {
+                                    try { anexarPacote(parser.compilarMarkdownParaDados(it.texto)); } catch (_) { }
+                                });
+                            }
+                            if (mesclado.contextos.length > 0 || mesclado.variaveisGlobaisPreDefinidas.length > 0) {
+                                dadosCarregados = mesclado;
+                            }
+                        }
+                        if (!dadosCarregados && ClsMd) {
                             const respMd = await new Promise((resolve) => {
                                 chrome.runtime.sendMessage({ acao: 'OBTER_PACOTE_MD_AUTOMATE', arquivo: 'pje-trf1-1g.md' }, (r) => resolve(chrome.runtime.lastError ? null : r));
                             });
