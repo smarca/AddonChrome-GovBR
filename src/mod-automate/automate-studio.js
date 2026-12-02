@@ -805,6 +805,56 @@
             return pill;
         }
 
+        obterContextoAtual() {
+            return this.contextoAbertoId ? this.obterContexto(this.contextoAbertoId) : null;
+        }
+
+        _resolverCadeiaFramesSubtela(ctx, subtelaId) {
+            if (!ctx || !subtelaId) return [];
+            const subs = Array.isArray(ctx.subtelas) ? ctx.subtelas : [];
+            const mapa = new Map(subs.map((s) => [s.id, s]));
+            const cadeia = [];
+            const visit = new Set();
+            let atual = mapa.get(subtelaId);
+            while (atual && !visit.has(atual.id)) {
+                visit.add(atual.id);
+                if (atual.tipoContainer === 'iframe' && atual.seletorFrame) {
+                    cadeia.unshift(String(atual.seletorFrame).trim());
+                }
+                atual = atual.paiSubtelaId ? mapa.get(atual.paiSubtelaId) : null;
+            }
+            return cadeia.filter(Boolean);
+        }
+
+        _extrairSubfluxosChamadosPassos(passos, conj) {
+            if (!Array.isArray(passos) || !conj) return;
+            passos.forEach((p) => {
+                if (!p || typeof p !== 'object') return;
+                if (p.subfluxo || p.comando || p.rotina) conj.add(String(p.subfluxo || p.comando || p.rotina));
+                if (Array.isArray(p.passos)) this._extrairSubfluxosChamadosPassos(p.passos, conj);
+                if (Array.isArray(p.entao)) this._extrairSubfluxosChamadosPassos(p.entao, conj);
+                if (Array.isArray(p.senao)) this._extrairSubfluxosChamadosPassos(p.senao, conj);
+            });
+        }
+
+        _listarCatalogoObjeto(inspObj = null) {
+            const onlineEncontrado = Boolean(inspObj && inspObj.encontrado);
+            const attrsPadrao = ['Text', 'value', 'href', 'src', 'title', 'id', 'class', 'name', 'checked', 'disabled', 'selected', 'aria-label', 'data-id', 'innerHTML', 'PageTitle'];
+            const funcsPadrao = ['click()', 'focus()', 'blur()', 'scrollIntoView()', 'select()', 'submit()', 'getText()', 'getAttribute()', 'exists()', 'count()'];
+            const evsPadrao = ['click', 'dblclick', 'change', 'input', 'focus', 'blur', 'submit', 'keydown', 'keyup', 'mouseover', 'appear', 'disappear', 'mutate'];
+            const attrsVivo = (onlineEncontrado && Array.isArray(inspObj.atributosDisponiveis) && inspObj.atributosDisponiveis.length > 0) ? inspObj.atributosDisponiveis : [];
+            const propsVivo = (onlineEncontrado && inspObj.propriedades && typeof inspObj.propriedades === 'object') ? Object.keys(inspObj.propriedades) : [];
+            const funcsVivo = (onlineEncontrado && Array.isArray(inspObj.funcoesDisponiveis) && inspObj.funcoesDisponiveis.length > 0) ? inspObj.funcoesDisponiveis : [];
+            const evsVivo = (onlineEncontrado && Array.isArray(inspObj.eventosDisponiveis) && inspObj.eventosDisponiveis.length > 0) ? inspObj.eventosDisponiveis : [];
+            const uniq = (arr) => Array.from(new Set(arr.filter(Boolean)));
+            return {
+                onlineEncontrado,
+                atributos: uniq(attrsVivo.concat(propsVivo, attrsPadrao)),
+                funcoes: uniq(funcsVivo.concat(funcsPadrao)),
+                eventos: uniq(evsVivo.concat(evsPadrao))
+            };
+        }
+
         normalizarSeletores(obj) {
             if (!obj || typeof obj !== 'object') return [];
             if (Array.isArray(obj.seletores) && obj.seletores.length > 0) {
@@ -2082,19 +2132,42 @@
                 return f;
             };
 
-            // 1. Subtelas (hierarquia recursiva pai -> filho -> neto...)
+            const idsStSet = new Set(subtelas.map((s) => s.id));
+            const contarSub = (subId) => {
+                const ehRaiz = !subId;
+                const qtdF = cmds.filter((c) => {
+                    const s = String((c && c.subtelaId) || '');
+                    return ehRaiz ? (!s || s === '__contexto__' || !idsStSet.has(s)) : (s === subId);
+                }).length;
+                const qtdO = idsObjs.filter((id) => {
+                    const s = String((objs[id] && objs[id].subtelaId) || '');
+                    return ehRaiz ? (!s || s === '__contexto__' || !idsStSet.has(s)) : (s === subId);
+                }).length;
+                return { qtdF, qtdO };
+            };
+
+            // 1. Subtelas & Rotas (inclui sempre o no raiz Contexto + hierarquia de janelas/subframes com contagens)
             const pSub = criarNoPai('subtelas', '🌐', 'Subtelas & Rotas', subtelas.length, 'subtelas', 0);
             nav.appendChild(pSub.el);
             if (pSub.aberto) {
-                const idsStSet = new Set(subtelas.map((s) => s.id));
+                const ctRaiz = contarSub('');
+                nav.appendChild(criarFolha(
+                    '🏛️ Contexto (Principal) · ' + ctRaiz.qtdF + '⚡ ' + ctRaiz.qtdO + '🧩',
+                    this.visaoAtual.tipo === 'subtelas' && (!this.visaoAtual.filtroSubtela || this.visaoAtual.filtroSubtela === 'TODAS'),
+                    '#38bdf8',
+                    1,
+                    () => this.navegarPara({ tipo: 'subtelas', filtroSubtela: 'TODAS' })
+                ));
                 const visStTree = new Set();
                 const renderSubTree = (paiId, nivel) => {
                     subtelas.forEach((st) => {
                         const pEf = (st.paiSubtelaId && idsStSet.has(st.paiSubtelaId) && st.paiSubtelaId !== st.id) ? st.paiSubtelaId : '';
                         if (pEf === paiId && !visStTree.has(st.id)) {
                             visStTree.add(st.id);
-                            const rotSub = (nivel > 0 ? '↳ ' : '') + (st.nome || st.id);
-                            nav.appendChild(criarFolha(rotSub, this.visaoAtual.filtroSubtela === st.id, '#38bdf8', 1 + nivel, () => {
+                            const ctS = contarSub(st.id);
+                            const icS = st.tipoContainer === 'iframe' ? '🪟 ' : '📍 ';
+                            const rotSub = (nivel > 0 ? '↳ ' : '') + icS + (st.nome || st.id) + ' · ' + ctS.qtdF + '⚡ ' + ctS.qtdO + '🧩';
+                            nav.appendChild(criarFolha(rotSub, this.visaoAtual.filtroSubtela === st.id, st.tipoContainer === 'iframe' ? '#c084fc' : '#38bdf8', 1 + nivel, () => {
                                 this.navegarPara({ tipo: 'comandos', filtroSubtela: st.id });
                             }));
                             renderSubTree(st.id, nivel + 1);
@@ -2104,68 +2177,82 @@
                 renderSubTree('', 0);
                 subtelas.forEach((st) => {
                     if (!visStTree.has(st.id)) {
-                        nav.appendChild(criarFolha(st.nome || st.id, this.visaoAtual.filtroSubtela === st.id, '#38bdf8', 1, () => {
+                        const ctS = contarSub(st.id);
+                        const icS = st.tipoContainer === 'iframe' ? '🪟 ' : '📍 ';
+                        nav.appendChild(criarFolha(icS + (st.nome || st.id) + ' · ' + ctS.qtdF + '⚡ ' + ctS.qtdO + '🧩', this.visaoAtual.filtroSubtela === st.id, '#38bdf8', 1, () => {
                             this.navegarPara({ tipo: 'comandos', filtroSubtela: st.id });
                         }));
                     }
                 });
             }
 
-            // 2. Eventos Reativos
-            const pEv = criarNoPai('eventos', '⚡', 'Eventos da Página', eventos.length, 'eventos', 0);
-            nav.appendChild(pEv.el);
-            if (pEv.aberto) {
-                eventos.forEach((ev) => {
-                    nav.appendChild(criarFolha(ev.id, this.visaoAtual.itemId === ev.id, ev.ativo !== false ? '#34d399' : '#64748b', 1, () => {
-                        this.abrirItemEmAba('editor_comando', ev.id, ev.nome || ev.id);
-                    }));
-                });
-            }
-
-            // 3. Comandos & Subfluxos agrupados por Subtela!
-            const pCmd = criarNoPai('comandos', '📜', 'Comandos / Fluxos', subfluxos.length, 'comandos', 0);
-            nav.appendChild(pCmd.el);
-            if (pCmd.aberto) {
-                subtelas.forEach((st) => {
-                    const daSub = subfluxos.filter((c) => (c.subtelaId || 'painel_tarefas') === st.id);
+            // 2. Fluxos & Eventos Unificados (elimina duplicidade entre Eventos e Comandos/Fluxos)
+            const totalFluxosEv = eventos.length + subfluxos.length;
+            const pFlux = criarNoPai('comandos', '⚡', 'Fluxos & Eventos', totalFluxosEv, 'comandos', 0);
+            nav.appendChild(pFlux.el);
+            if (pFlux.aberto) {
+                if (eventos.length > 0) {
+                    const pEvSub = criarNoPai('eventos', '⚡', 'Eventos Automáticos', eventos.length, 'eventos', 1);
+                    nav.appendChild(pEvSub.el);
+                    if (pEvSub.aberto) {
+                        eventos.forEach((ev) => {
+                            const rotEv = (ev.nome || ev.id) + ' [' + (ev.gatilho || 'auto') + ']';
+                            nav.appendChild(criarFolha(rotEv, this.visaoAtual.itemId === ev.id, ev.ativo !== false ? '#34d399' : '#64748b', 2, () => {
+                                this.abrirItemEmAba('editor_comando', ev.id, ev.nome || ev.id);
+                            }));
+                        });
+                    }
+                }
+                const gruposCmd = [{ id: '', nome: 'Contexto (Principal)', icone: '🏛️' }].concat(
+                    subtelas.map((s) => ({ id: s.id, nome: s.nome || s.id, icone: s.tipoContainer === 'iframe' ? '🪟' : '📍' }))
+                );
+                gruposCmd.forEach((gc) => {
+                    const daSub = subfluxos.filter((c) => {
+                        const sid = String((c && c.subtelaId) || '');
+                        return gc.id === '' ? (!sid || sid === '__contexto__' || !idsStSet.has(sid)) : (sid === gc.id);
+                    });
                     if (daSub.length === 0) return;
-                    const chSub = 'sub_cmd_' + st.id;
-                    const pSc = criarNoPai(chSub, '📍', st.id, daSub.length, null, 1);
+                    const chSub = 'sub_cmd_' + (gc.id || '__ctx__');
+                    const pSc = criarNoPai(chSub, gc.icone, gc.nome, daSub.length, null, 1);
                     nav.appendChild(pSc.el);
                     if (pSc.aberto) {
                         daSub.forEach((c) => {
-                            nav.appendChild(criarFolha(c.nomePad || c.id, this.visaoAtual.itemId === c.id, c._editado ? '#fbbf24' : '#818cf8', 2, () => {
-                                this.abrirItemEmAba('editor_comando', c.id, c.nomePad || c.id);
+                            const nPassos = Array.isArray(c.passos) ? c.passos.length : 0;
+                            const rotC = (c.nomePad || c.nome || c.id) + (nPassos > 0 ? ' (' + nPassos + ')' : '');
+                            nav.appendChild(criarFolha(rotC, this.visaoAtual.itemId === c.id, c._editado ? '#fbbf24' : '#818cf8', 2, () => {
+                                this.abrirItemEmAba('editor_comando', c.id, c.nomePad || c.nome || c.id);
                             }));
                         });
                     }
                 });
             }
 
-            // 4. Objetos da Pagina agrupados por Subtela (FEAT-130: clicar na subtela abre edicao em lote)!
+            // 3. Objetos da Pagina agrupados por Contexto / Subtela / Subframe (clicar no grupo abre edicao em lote)
             const pObj = criarNoPai('objetos', '🧩', 'Objetos da Página', idsObjs.length, 'objetos', 0);
             nav.appendChild(pObj.el);
             if (pObj.aberto) {
-                const gruposSub = [{ id: '', nome: 'Contexto (Janela Principal)', icone: '🏛️' }].concat(subtelas.map((s) => ({ id: s.id, nome: s.nome || s.id, icone: '📍' })));
-                const idsColetadosSub = new Set();
+                const gruposSub = [{ id: '', nome: 'Contexto (Principal)', icone: '🏛️' }].concat(
+                    subtelas.map((s) => ({ id: s.id, nome: s.nome || s.id, icone: s.tipoContainer === 'iframe' ? '🪟' : '📍' }))
+                );
                 gruposSub.forEach((gs) => {
                     const daSub = idsObjs.filter((id) => {
                         const sId = String(objs[id].subtelaId || '');
-                        return gs.id === '' ? (!sId || !subtelas.some((st) => st.id === sId)) : (sId === gs.id);
+                        return gs.id === '' ? (!sId || sId === '__contexto__' || !idsStSet.has(sId)) : (sId === gs.id);
                     });
                     if (daSub.length === 0) return;
-                    daSub.forEach((x) => idsColetadosSub.add(x));
                     const chSub = 'sub_obj_' + (gs.id || '__ctx__');
                     const pSo = criarNoPai(chSub, gs.icone, gs.nome, daSub.length, null, 1);
                     pSo.el.title = 'Clique para editar todos os ' + daSub.length + ' objetos de "' + gs.nome + '" em lote';
                     pSo.el.addEventListener('click', () => {
-                        this.abrirEditorObjetosLote(gs.id || 'CONTEXTO', daSub, gs.nome);
+                        this.abrirEditorObjetosLote(gs.id || '__contexto__', daSub, gs.nome);
                     });
                     nav.appendChild(pSo.el);
                     if (pSo.aberto) {
                         daSub.forEach((idObj) => {
                             const obOff = Boolean(objs[idObj].desabilitado || objs[idObj].desativado);
-                            nav.appendChild(criarFolha((obOff ? '🚫 ' : '') + idObj, this.visaoAtual.itemId === idObj, obOff ? '#64748b' : (objs[idObj]._editado ? '#fbbf24' : '#38bdf8'), 2, () => {
+                            const nSels = this.normalizarSeletores(objs[idObj]).length;
+                            const rotObj = (obOff ? '🚫 ' : '') + idObj + (nSels > 1 ? ' (×' + nSels + ')' : '');
+                            nav.appendChild(criarFolha(rotObj, this.visaoAtual.itemId === idObj, obOff ? '#64748b' : (objs[idObj]._editado ? '#fbbf24' : '#38bdf8'), 2, () => {
                                 this.abrirItemEmAba('editor_objeto', idObj, idObj);
                             }));
                         });
@@ -2173,7 +2260,7 @@
                 });
             }
 
-            // 5. Variáveis, Vínculos DOM & Matrizes (100% Genérico)
+            // 4. Variáveis, Vínculos DOM & Matrizes (100% Genérico)
             const pacoteVars = this._obterPacoteVariaveisContexto(ctx);
             const idsMatrizes = Object.keys(pacoteVars.matrizes);
             const totalVarsGen = Object.keys(pacoteVars.escalares).length + pacoteVars.vinculosDom.length + idsMatrizes.length;
@@ -2206,11 +2293,22 @@
                 }));
             }
 
-            // 6. Diálogos (Declarados + Chamadas em Execução)
+            // 5. Projeto & Recursos (Separador limpo agrupando Dialogos, Parametros e Configuracoes)
+            nav.appendChild(dom('div', {
+                marginTop: '8px',
+                paddingTop: '6px',
+                borderTop: '1px solid #1e293b',
+                fontSize: '9.5px',
+                fontWeight: '700',
+                color: '#64748b',
+                letterSpacing: '0.4px',
+                paddingLeft: '6px',
+                marginBottom: '2px'
+            }, 'Projeto & Recursos'));
+
             const telasDlg = (ctx && ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {};
             const idsDlgs = Object.keys(telasDlg);
             const chamDlgs = this._coletarDialogosChamadosRotinas(ctx);
-            if (this.nosExpandidos.dialogos === undefined) this.nosExpandidos.dialogos = true;
             const pDlg = criarNoPai('dialogos', '💬', 'Diálogos', idsDlgs.length + chamDlgs.length, 'dialogos', 0);
             nav.appendChild(pDlg.el);
             if (pDlg.aberto) {
@@ -2227,14 +2325,12 @@
                 }));
             }
 
-            // 7. Parâmetros de Inicialização do Contexto
             const paramsInitCtx = (ctx && ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object') ? ctx.parametrosInicializacao : {};
             const qtdParamsInit = Object.keys(paramsInitCtx.variaveisIniciais || {}).length;
-            nav.appendChild(criarFolha('🎛️ Parâmetros de Inicialização' + (qtdParamsInit > 0 ? ' (' + qtdParamsInit + ')' : ''), this.visaoAtual.tipo === 'parametros_iniciais', '#38bdf8', 0, () => {
+            nav.appendChild(criarFolha('🎛️ Parâmetros Iniciais' + (qtdParamsInit > 0 ? ' (' + qtdParamsInit + ')' : ''), this.visaoAtual.tipo === 'parametros_iniciais', '#38bdf8', 0, () => {
                 this.navegarPara({ tipo: 'parametros_iniciais' });
             }));
 
-            // 8. Configurações do Contexto (última opção da árvore)
             nav.appendChild(criarFolha('⚙️ Configurações', this.visaoAtual.tipo === 'configuracoes_ctx', '#fbbf24', 0, () => {
                 this.navegarPara({ tipo: 'configuracoes_ctx' });
             }));
@@ -2251,21 +2347,32 @@
                 overflowY: usarAlturaManual ? 'auto' : 'visible'
             });
             const t = this.visaoAtual.tipo;
-
-            if (t === 'raiz_contexto') return this._wsRaizContexto(area, ctx);
-            if (t === 'subtelas') return this._wsSubtelas(area, ctx);
-            if (t === 'eventos') return this._wsListaComandos(area, ctx, true);
-            if (t === 'comandos') return this._wsListaComandos(area, ctx, false);
-            if (t === 'objetos') return this._wsListaObjetos(area, ctx);
-            if (t === 'editor_comando') return this._wsEditorComandoIde(area, ctx);
-            if (t === 'editor_objeto') return this._wsEditorObjetoIde(area, ctx);
-            if (t === 'editor_objetos_lote') return this._wsEditorObjetosLote(area, ctx);
-            if (this.painelBuscaGlobalAberto) area.appendChild(this._renderizarPainelBuscaGlobal(ctx));
-            if (t === 'dialogos') return this._wsDialogos(area, ctx);
-            if (t === 'parametros_iniciais') return this._wsParametrosIniciais(area, ctx);
-            if (t === 'configuracoes_ctx') return this._wsConfiguracoesContexto(area, ctx);
-            if (t === 'variaveis' || t === 'estado' || t === 'regras') return this._wsVariaveisEMatrizes(area, ctx);
-            return this._wsRaizContexto(area, ctx);
+            try {
+                let res = null;
+                if (t === 'raiz_contexto') res = this._wsRaizContexto(area, ctx);
+                else if (t === 'subtelas') res = this._wsSubtelas(area, ctx);
+                else if (t === 'eventos') res = this._wsListaComandos(area, ctx, true);
+                else if (t === 'comandos') res = this._wsListaComandos(area, ctx, false);
+                else if (t === 'objetos') res = this._wsListaObjetos(area, ctx);
+                else if (t === 'editor_comando') res = this._wsEditorComandoIde(area, ctx);
+                else if (t === 'editor_objeto') res = this._wsEditorObjetoIde(area, ctx);
+                else if (t === 'editor_objetos_lote') res = this._wsEditorObjetosLote(area, ctx);
+                else {
+                    if (this.painelBuscaGlobalAberto) area.appendChild(this._renderizarPainelBuscaGlobal(ctx));
+                    if (t === 'dialogos') res = this._wsDialogos(area, ctx);
+                    else if (t === 'parametros_iniciais') res = this._wsParametrosIniciais(area, ctx);
+                    else if (t === 'configuracoes_ctx') res = this._wsConfiguracoesContexto(area, ctx);
+                    else if (t === 'variaveis' || t === 'estado' || t === 'regras') res = this._wsVariaveisEMatrizes(area, ctx);
+                    else res = this._wsRaizContexto(area, ctx);
+                }
+                return (res && res.nodeType === 1) ? res : area;
+            } catch (errWs) {
+                const bxErr = dom('div', { padding: '12px', background: '#450a0a', border: '1px solid #ef4444', borderRadius: '6px', color: '#fecaca', display: 'flex', flexDirection: 'column', gap: '8px' });
+                bxErr.appendChild(dom('strong', null, '⚠ Erro ao renderizar esta seção (' + t + '): ' + (errWs && errWs.message ? errWs.message : String(errWs))));
+                bxErr.appendChild(this._btnIde('↩ Voltar ao Mapa do Contexto', '#1e293b', '#e2e8f0', () => this.navegarPara({ tipo: 'raiz_contexto' })));
+                area.appendChild(bxErr);
+                return area;
+            }
         }
 
         _coletarDialogosChamadosRotinas(ctx) {
@@ -3209,6 +3316,7 @@
                 });
                 col.corpo.appendChild(card);
             });
+            return area;
         }
 
         _wsListaComandos(area, ctx, apenasEventos) {
