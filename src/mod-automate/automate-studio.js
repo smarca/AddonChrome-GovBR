@@ -55,6 +55,10 @@
         { acao: 'REGEX_REPLACE', icone: '🧬', cor: '#f472b6', tag: 'REPL', rotuloCurto: 'Substituir Regex', rotulo: 'Substituir Texto via Regex' },
         { acao: 'CALL_SUBFLOW', icone: '🧩', cor: '#818cf8', tag: 'CALL', rotuloCurto: 'Chamar Sub (Int/Ext)', rotulo: 'Chamar Sub-rotina Interna ou Externa (c/ Args e Retorno)' },
         { acao: 'CALL_EVENT', icone: '🔔', cor: '#34d399', tag: 'EVENT', rotuloCurto: 'Disparar Evento', rotulo: 'Disparar Evento (Executar seus Comandos)' },
+        { acao: 'RETRY_BLOCK', icone: '🔁', cor: '#f59e0b', tag: 'RETRY', rotuloCurto: 'Bloco Retry', rotulo: 'Repetir Bloco em Caso de Erro (Backoff)' },
+        { acao: 'TAB_SCOPE', icone: '🗂️', cor: '#2dd4bf', tag: 'TAB.ON', rotuloCurto: 'Escopo de Guia', rotulo: 'Executar Bloco no Escopo de uma Guia (tab.on)' },
+        { acao: 'ONCE_PER_KEY', icone: '🔑', cor: '#38bdf8', tag: 'ONCE', rotuloCurto: 'Executar 1x por Chave', rotulo: 'Executar Bloco Apenas 1x por Chave Única' },
+        { acao: 'THROW_ERROR', icone: '💥', cor: '#ef4444', tag: 'THROW', rotuloCurto: 'Lançar Erro', rotulo: 'Lançar Exceção (capturável por Try/Catch)' },
         { acao: 'RETURN', icone: '↩️', cor: '#a78bfa', tag: 'RETURN', rotuloCurto: 'Retornar Valor', rotulo: 'Encerrar Sub-rotina e Retornar Valor' },
         { acao: 'TRY_CATCH', icone: '🛡️', cor: '#10b981', tag: 'TRY', rotuloCurto: 'Try / Catch (Anti-Abort)', rotulo: 'Bloco Protegido Tentar / Capturar Exceção' },
         { acao: 'PARALLEL', icone: '⚡', cor: '#f59e0b', tag: 'PARAL', rotuloCurto: 'Paralelo (Multi-Ramo)', rotulo: 'Executar Múltiplos Ramos Simultaneamente' },
@@ -130,7 +134,9 @@
         { id: 'foco', rotulo: '🎯 Foco (Focus na Janela)', observer: 'window.focus' },
         { id: 'perda_foco', rotulo: '💤 Perda de Foco (Blur na Janela)', observer: 'window.blur' },
         { id: 'visibilidade', rotulo: '👁️ Visibilidade da Aba (VisibilityChange)', observer: 'visibilitychange' },
-        { id: 'redimensionar', rotulo: '📐 Redimensionamento (Resize)', observer: 'window.resize' }
+        { id: 'redimensionar', rotulo: '📐 Redimensionamento (Resize)', observer: 'window.resize' },
+        { id: 'carregar_frame', rotulo: '🪟 Carregamento de Frame / Iframe', observer: 'iframe.load' },
+        { id: 'ciclo_continuo', rotulo: '🔄 Ciclo Contínuo (Polling)', observer: 'interval' }
     ];
 
     const CATALOGO_EVENTOS_OBJETO = [
@@ -152,7 +158,8 @@
         { id: 'habilitado', rotulo: '🔓 Ficou Habilitado (!disabled)', observer: 'StateObserver:enabled' },
         { id: 'desabilitado', rotulo: '🔒 Ficou Desabilitado (disabled)', observer: 'StateObserver:disabled' },
         { id: 'visivel', rotulo: '👁️ Ficou Visível (Visible)', observer: 'StateObserver:visible' },
-        { id: 'oculto', rotulo: '🙈 Ficou Oculto (Hidden)', observer: 'StateObserver:hidden' }
+        { id: 'oculto', rotulo: '🙈 Ficou Oculto (Hidden)', observer: 'StateObserver:hidden' },
+        { id: 'contem_numero', rotulo: '🔢 Objeto Contém Número', observer: 'StateObserver:hasNumber' }
     ];
 
     const OPERADORES = [
@@ -3787,20 +3794,26 @@
                 g1.appendChild(sTipoEv.wrap);
                 boxEd.appendChild(g1);
 
-                const g2 = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', alignItems: 'end' });
+                const g2 = dom('div', { display: 'grid', gridTemplateColumns: '1.1fr 0.9fr 0.9fr', gap: '6px', alignItems: 'end' });
                 const opsPaisEv = [{ valor: '', rotulo: '-- Nenhum (Evento Raiz do Contexto) --' }].concat(
                     evs.filter((e) => e && e.id && e.id !== r._origId).map((e) => ({ valor: e.id, rotulo: (e.nome || e.id) + ' [' + (e.tipoEvento || '') + ']' }))
                 );
                 const sPaiEv = this._selectIde('Evento Pai (opcional - ex.: Objeto dentro de Abertura da Janela)', opsPaisEv, r.eventoPaiId || '');
                 sPaiEv.select.addEventListener('change', () => { r.eventoPaiId = sPaiEv.select.value; });
 
-                const sModo = this._selectIde('Modo de Execução dos Comandos Associados', [
-                    { valor: 'sequencial', rotulo: '➡ Sequencial (Padrão - um após o outro)' },
+                const sModo = this._selectIde('Modo de Execução dos Comandos', [
+                    { valor: 'sequencial', rotulo: '➡ Sequencial (Padrão)' },
                     { valor: 'paralelo', rotulo: '⇉ Paralelo (Simultâneo)' }
                 ], r.modoExecucao || 'sequencial');
                 sModo.select.addEventListener('change', () => { r.modoExecucao = sModo.select.value; });
+
+                const iDedupEv = this._inputIde('🔁 Executar 1x por Chave (opcional)', r.executarUmaVezPor || '');
+                iDedupEv.input.placeholder = 'Ex: ${_Processo_Agora_Tarefa}';
+                iDedupEv.input.addEventListener('input', () => { r.executarUmaVezPor = iDedupEv.input.value.trim(); });
+
                 g2.appendChild(sPaiEv.wrap);
                 g2.appendChild(sModo.wrap);
+                g2.appendChild(iDedupEv.wrap);
                 boxEd.appendChild(g2);
 
                 // Comandos associados (1 ou mais)
@@ -3862,10 +3875,12 @@
                         tipoEvento: sTipoEv.select.value,
                         eventoPaiId: sPaiEv.select.value || undefined,
                         modoExecucao: sModo.select.value || 'sequencial',
+                        executarUmaVezPor: iDedupEv.input.value.trim() || undefined,
                         comandos: Array.isArray(r.comandos) ? r.comandos.slice() : [],
                         ativo: r.ativo !== false
                     };
                     if (!novoEv.eventoPaiId) delete novoEv.eventoPaiId;
+                    if (!novoEv.executarUmaVezPor) delete novoEv.executarUmaVezPor;
                     if (!novoEv.subtelaId) delete novoEv.subtelaId;
                     if (!novoEv.objetoId) delete novoEv.objetoId;
                     const listaNov = clonar(evs);
@@ -3951,6 +3966,7 @@
                     esqL.appendChild(this._pill(alvoRot, '#020617', '#7dd3fc'));
                     esqL.appendChild(this._pill(metaCat ? metaCat.rotulo : ev.tipoEvento, '#020617', '#fde68a'));
                     esqL.appendChild(this._pill(ev.modoExecucao === 'paralelo' ? '⇉ paralelo' : '➡ sequencial', '#020617', ev.modoExecucao === 'paralelo' ? '#f59e0b' : '#34d399'));
+                    if (ev.executarUmaVezPor) esqL.appendChild(this._pill('🔁 1x: ' + ev.executarUmaVezPor, '#020617', '#38bdf8'));
                     if (metaCat && metaCat.observer) esqL.appendChild(dom('span', { fontSize: '9.5px', color: '#64748b', fontFamily: 'Consolas, monospace' }, metaCat.observer));
                     linTop.appendChild(esqL);
 
@@ -4393,12 +4409,12 @@
         // =====================================================================
         _iniciarNovoComando(ctx, gatilhoPadrao) {
             const filtroStAt = (this.visaoAtual && this.visaoAtual.filtroSubtela && this.visaoAtual.filtroSubtela !== 'TODAS' && this.visaoAtual.filtroSubtela !== '__contexto__') ? this.visaoAtual.filtroSubtela : '';
-            const sub = filtroStAt || (ctx.subtelas && ctx.subtelas[0] && ctx.subtelas[0].id) || '';
+            const sub = filtroStAt || '';
             const nomeJan = this._obterNomeJanelaSubtela(ctx, sub);
             const sufixoC = Date.now().toString(36).slice(-4);
-            const novoId = this._sugerirNomeComPai('Cmd_', '', nomeJan, '') + (nomeJan ? '_' : '') + sufixoC;
-            const stObjC = (ctx.subtelas || []).find((s) => s && s.id === sub);
-            const rotas = (stObjC && stObjC.rotas) || ctx.urlsBase || [];
+            const novoId = this._sugerirNomeComPai('Cmd_', '', nomeJan || 'Contexto', '') + '_' + sufixoC;
+            const stObjC = sub ? (ctx.subtelas || []).find((s) => s && s.id === sub) : null;
+            const rotas = (stObjC && Array.isArray(stObjC.rotas) && stObjC.rotas.length > 0) ? stObjC.rotas : (ctx.urlsBase || ['*']);
             this.cacheRascunhosCmd[novoId] = {
                 _novo: true,
                 _origem: 'usuario',
@@ -4408,7 +4424,10 @@
                 nome: 'Novo Comando',
                 descricao: '',
                 ativo: true,
-                gatilho: gatilhoPadrao || 'ao_selecionar_processo',
+                gatilho: gatilhoPadrao || 'manual',
+                tipoRotina: 'procedimento',
+                parametrosEntrada: '',
+                retornoSaida: '',
                 urlsAlvo: clonar(rotas),
                 limites: { delayMs: 350, timeoutMs: 10000, maxIteracoes: 20 },
                 passos: [{ acao: 'SET_STATUS', substatus: 'Executando...' }]
@@ -4419,24 +4438,31 @@
         async _salvarComandoAtual(ctx) {
             const cmd = this.cacheRascunhosCmd[this.visaoAtual.itemId];
             if (!cmd) return;
-            if (!cmd.nome || !Array.isArray(cmd.urlsAlvo) || cmd.urlsAlvo.length === 0) {
-                this.avisoTexto = 'Informe nome e ao menos 1 rota alvo antes de salvar.';
+            if (!cmd.nome || !String(cmd.nome).trim()) {
+                this.avisoTexto = 'Informe o nome / descrição curta do comando antes de salvar.';
                 this.avisoTipo = 'erro';
                 this.renderizar();
                 return;
             }
+            const subEfetiva = String(cmd.subtelaId || '');
+            const stObjS = subEfetiva ? (ctx.subtelas || []).find((s) => s && s.id === subEfetiva) : null;
+            const rotasDer = (stObjS && Array.isArray(stObjS.rotas) && stObjS.rotas.length > 0)
+                ? clonar(stObjS.rotas)
+                : (Array.isArray(cmd.urlsAlvo) && cmd.urlsAlvo.length > 0 ? cmd.urlsAlvo : clonar(ctx.urlsBase || ['*']));
             const setObjs = new Set();
             this.coletarObjsPassos(cmd.passos, setObjs);
             const limpo = {
                 contextoId: ctx.id,
-                subtelaId: cmd.subtelaId || 'painel_tarefas',
+                subtelaId: subEfetiva,
                 id: cmd.id,
                 nomePad: cmd.nomePad,
                 nome: cmd.nome,
                 descricao: cmd.descricao || '',
                 ativo: cmd.ativo !== false,
                 gatilho: cmd.gatilho || 'manual',
-                tipoRotina: cmd.tipoRotina,
+                tipoRotina: cmd.tipoRotina || 'procedimento',
+                parametrosEntrada: String(cmd.parametrosEntrada || '').trim(),
+                retornoSaida: String(cmd.retornoSaida || '').trim(),
                 execucaoParalela: cmd.execucaoParalela === true,
                 quandoTarefa: cmd.quandoTarefa || '',
                 quandoMovimento: cmd.quandoMovimento || '',
@@ -4449,7 +4475,7 @@
                 quandoFrame: cmd.quandoFrame || '',
                 quandoObjetoEvento: cmd.quandoObjetoEvento || '',
                 executarUmaVezPor: cmd.executarUmaVezPor || '',
-                urlsAlvo: cmd.urlsAlvo,
+                urlsAlvo: rotasDer,
                 limites: cmd.limites || { delayMs: 350, timeoutMs: 10000, maxIteracoes: 20 },
                 objetosUsados: Array.from(setObjs),
                 passos: cmd.passos
@@ -4500,17 +4526,28 @@
             const fNome = this._inputIde('Descrição curta', cmd.nome || '');
             fNome.input.addEventListener('input', () => { cmd.nome = fNome.input.value; this.marcarComandoSujo(); });
 
-            const fSub = this._selectIde('Subtela', (ctx.subtelas || []).map((s) => ({ valor: s.id, rotulo: s.id })), cmd.subtelaId || 'painel_tarefas');
+            const opsEscopoCmd = [{ valor: '', rotulo: '🏛️ Contexto (Nível Raiz / Multi-Tela)' }].concat(
+                (ctx.subtelas || []).map((s) => ({ valor: s.id, rotulo: (s.tipoContainer === 'iframe' ? '🪟 ' : '📍 ') + (s.nome || s.id) }))
+            );
+            const fSub = this._selectIde('Escopo / Tela', opsEscopoCmd, String(cmd.subtelaId || ''));
             fSub.select.addEventListener('change', () => {
                 cmd.subtelaId = fSub.select.value;
-                const st = (ctx.subtelas || []).find((x) => x.id === cmd.subtelaId);
+                const st = cmd.subtelaId ? (ctx.subtelas || []).find((x) => x.id === cmd.subtelaId) : null;
                 if (st && Array.isArray(st.rotas)) cmd.urlsAlvo = clonar(st.rotas);
+                else if (!cmd.subtelaId) cmd.urlsAlvo = clonar(ctx.urlsBase || ['*']);
                 this.marcarComandoSujo();
                 this.renderizar();
             });
 
-            const fGat = this._selectIde('Evento / Gatilho', GATILHOS, cmd.gatilho || 'manual');
-            fGat.select.addEventListener('change', () => { cmd.gatilho = fGat.select.value; this.marcarComandoSujo(); });
+            const fTipoRot = this._selectIde('Tipo de Rotina', [
+                { valor: 'procedimento', rotulo: '⚙️ Procedimento (sem retorno)' },
+                { valor: 'funcao', rotulo: 'ƒx Função (retorna valor)' }
+            ], cmd.tipoRotina === 'funcao' ? 'funcao' : 'procedimento');
+            fTipoRot.select.addEventListener('change', () => {
+                cmd.tipoRotina = fTipoRot.select.value;
+                this.marcarComandoSujo();
+                this.renderizar();
+            });
 
             const chkWrap = dom('label', { display: 'flex', alignItems: 'center', gap: '5px', paddingBottom: '4px', cursor: 'pointer', color: '#34d399', fontWeight: '700' });
             const chkAtivo = document.createElement('input');
@@ -4531,15 +4568,19 @@
             chkWrap.appendChild(chkAtivo);
             chkWrap.appendChild(dom('span', null, 'Ativo'));
 
-            g1.appendChild(fId.wrap); g1.appendChild(fNome.wrap); g1.appendChild(fSub.wrap); g1.appendChild(fGat.wrap); g1.appendChild(chkWrap);
+            g1.appendChild(fId.wrap); g1.appendChild(fNome.wrap); g1.appendChild(fSub.wrap); g1.appendChild(fTipoRot.wrap); g1.appendChild(chkWrap);
             metaBox.appendChild(g1);
 
-            const g2 = dom('div', { display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '6px' });
-            const fRotas = this._inputIde('Rotas Alvo (separadas por | )', (cmd.urlsAlvo || []).join(' | '));
-            fRotas.input.addEventListener('input', () => { cmd.urlsAlvo = fRotas.input.value.split('|').map((s) => s.trim()).filter(Boolean); this.marcarComandoSujo(); });
-            const fDesc = this._inputIde('Descrição', cmd.descricao || '');
-            fDesc.input.addEventListener('input', () => { cmd.descricao = fDesc.input.value; this.marcarComandoSujo(); });
-            const fExecModo = this._selectIde('Concorrência da Função', [
+            const g2 = dom('div', { display: 'grid', gridTemplateColumns: '1.15fr 0.9fr 0.75fr 1fr', gap: '6px', alignItems: 'end' });
+            const fParamsIn = this._inputIde('Parâmetros de Entrada (vírgula)', cmd.parametrosEntrada || '');
+            fParamsIn.input.placeholder = 'Ex: procId, modo = "Sequencial"';
+            fParamsIn.input.addEventListener('input', () => { cmd.parametrosEntrada = fParamsIn.input.value; this.marcarComandoSujo(); });
+
+            const fSaida = this._inputIde(cmd.tipoRotina === 'funcao' ? 'Retorno / Saída da Função' : 'Variável de Saída (opcional)', cmd.retornoSaida || '');
+            fSaida.input.placeholder = cmd.tipoRotina === 'funcao' ? 'Ex: v_Resultado (ou use return)' : 'Ex: v_Ok (opcional)';
+            fSaida.input.addEventListener('input', () => { cmd.retornoSaida = fSaida.input.value; this.marcarComandoSujo(); });
+
+            const fExecModo = this._selectIde('Concorrência', [
                 { valor: 'false', rotulo: '⏭ Sequencial (Padrão)' },
                 { valor: 'true', rotulo: '⚡ Paralela no Contexto' }
             ], cmd.execucaoParalela === true ? 'true' : 'false');
@@ -4547,46 +4588,19 @@
                 cmd.execucaoParalela = (fExecModo.select.value === 'true');
                 this.marcarComandoSujo();
             });
-            g2.style.gridTemplateColumns = '1.2fr 1.2fr 0.75fr';
-            g2.appendChild(fRotas.wrap); g2.appendChild(fDesc.wrap); g2.appendChild(fExecModo.wrap);
+
+            const fDesc = this._inputIde('Descrição', cmd.descricao || '');
+            fDesc.input.addEventListener('input', () => { cmd.descricao = fDesc.input.value; this.marcarComandoSujo(); });
+
+            g2.appendChild(fParamsIn.wrap); g2.appendChild(fSaida.wrap); g2.appendChild(fExecModo.wrap); g2.appendChild(fDesc.wrap);
             metaBox.appendChild(g2);
 
-            // Linha 3: Orientacao a Eventos Generica (Objetos, Numeros em Divs, Titulo, Frames/Partes, Texto e Dedup)
-            const g3 = dom('div', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', gap: '6px', marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #334155' });
-            const fQObj = this._inputIde('🧩 Objeto Existe (ID / [1])', cmd.quandoObjetoExiste || '');
-            fQObj.input.placeholder = 'Ex: processoPublico[1]';
-            fQObj.input.addEventListener('input', () => { cmd.quandoObjetoExiste = fQObj.input.value.trim(); this.marcarComandoSujo(); });
-            const fQAus = this._inputIde('👻 Objeto Ausente', cmd.quandoObjetoAusente || '');
-            fQAus.input.placeholder = 'Ex: spinnerCarregando';
-            fQAus.input.addEventListener('input', () => { cmd.quandoObjetoAusente = fQAus.input.value.trim(); this.marcarComandoSujo(); });
-            const fQNum = this._inputIde('🔢 Objeto c/ Número (Div)', cmd.quandoObjetoNumero || '');
-            fQNum.input.placeholder = 'Ex: contadorDiv';
-            fQNum.input.addEventListener('input', () => { cmd.quandoObjetoNumero = fQNum.input.value.trim(); this.marcarComandoSujo(); });
-            const fQTit = this._inputIde('🏷️ Título da Página', cmd.quandoTituloPagina || '');
-            fQTit.input.placeholder = 'Texto ou /regex/i';
-            fQTit.input.addEventListener('input', () => { cmd.quandoTituloPagina = fQTit.input.value.trim(); this.marcarComandoSujo(); });
-            const fQFrm = this._inputIde('🪟 Frame / Div Alvo', cmd.quandoFrame || '');
-            fQFrm.input.placeholder = 'Ex: iframe#ngFrame | #painel';
-            fQFrm.input.addEventListener('input', () => { cmd.quandoFrame = fQFrm.input.value.trim(); this.marcarComandoSujo(); });
-            const fQEv = this._inputIde('🖱️ Objeto do Evento', cmd.quandoObjetoEvento || '');
-            fQEv.input.placeholder = 'Ex: btnSalvar | itemLista';
-            fQEv.input.addEventListener('input', () => { cmd.quandoObjetoEvento = fQEv.input.value.trim(); this.marcarComandoSujo(); });
-            const fQTxt = this._inputIde('🔤 Texto na Página', cmd.quandoTextoPagina || '');
-            fQTxt.input.placeholder = 'Texto ou /regex/i';
-            fQTxt.input.addEventListener('input', () => { cmd.quandoTextoPagina = fQTxt.input.value.trim(); this.marcarComandoSujo(); });
-            const fDedup = this._inputIde('🔁 Executar 1x por Chave', cmd.executarUmaVezPor || '');
-            fDedup.input.placeholder = 'Ex: ${_Processo_Agora_Tarefa_N}';
-            fDedup.input.addEventListener('input', () => { cmd.executarUmaVezPor = fDedup.input.value.trim(); this.marcarComandoSujo(); });
-            g3.appendChild(fQObj.wrap); g3.appendChild(fQAus.wrap); g3.appendChild(fQNum.wrap); g3.appendChild(fQTit.wrap);
-            g3.appendChild(fQFrm.wrap); g3.appendChild(fQEv.wrap); g3.appendChild(fQTxt.wrap); g3.appendChild(fDedup.wrap);
-            if (cmd.quandoTarefa || cmd.quandoMovimento) {
-                const fQTar = this._inputIde('🎯 Filtro Estado 1', cmd.quandoTarefa || '');
-                fQTar.input.addEventListener('input', () => { cmd.quandoTarefa = fQTar.input.value.trim(); this.marcarComandoSujo(); });
-                const fQMov = this._inputIde('⚡ Filtro Estado 2', cmd.quandoMovimento || '');
-                fQMov.input.addEventListener('input', () => { cmd.quandoMovimento = fQMov.input.value.trim(); this.marcarComandoSujo(); });
-                g3.appendChild(fQTar.wrap); g3.appendChild(fQMov.wrap);
-            }
-            metaBox.appendChild(g3);
+            const barRefAlg = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', marginTop: '6px', paddingTop: '5px', borderTop: '1px dashed #334155', fontSize: '10px', color: '#94a3b8' });
+            barRefAlg.appendChild(dom('span', { fontWeight: '700', color: '#cbd5e1' }, '💡 Funções/Propriedades no Algoritmo:'));
+            ['Obj.exists', '!Obj.exists', 'Obj.hasNumber', 'page.title', 'page.containsText("...")', 'oncePerKey(chave)', 'retry(times=3)', 'with lock(sem)', 'tab.on(tabRef)', 'dispararEvento("Evt_...")'].forEach((tok) => {
+                barRefAlg.appendChild(dom('code', { padding: '1px 5px', borderRadius: '3px', background: '#020617', border: '1px solid #334155', color: '#7dd3fc', fontSize: '9.5px' }, tok));
+            });
+            metaBox.appendChild(barRefAlg);
             area.appendChild(metaBox);
 
             // Barra de Modos de Visao (Linhas | Fluxo Visual | Split | JSON) + Undo/Redo/Clonar/Salvar

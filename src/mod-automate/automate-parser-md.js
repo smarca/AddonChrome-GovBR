@@ -1080,15 +1080,25 @@
                     continue;
                 }
 
-                const mCase = raw.match(/^(?:(?:case|when)\s+(~|\^)?\s*["']([^"']*)["']|default)\s*:$/i);
+                const mCase = raw.match(/^(?:(?:case|when)\s+(?:(==|~|\^)\s*)?["']([^"']*)["']|(?:case|when)\s+(contains|startsWith|isEmpty)\s*\(([^)]*)\)|default)\s*:$/i);
                 if (mCase) {
                     const topo = pilha[pilha.length - 1];
                     const noSw = topo && (topo.noSwitch || (pilha[pilha.length - 2] && pilha[pilha.length - 2].noSwitch));
                     if (noSw) {
                         if (topo.tipo === 'CASE') pilha.pop();
                         const ehDefault = raw.toLowerCase().startsWith('default');
-                        const opC = mCase[1] === '~' ? 'contem' : (mCase[1] === '^' ? 'comecacom' : 'igual');
-                        const itemCaso = ehDefault ? { tipo: 'padrao', passos: [] } : { tipo: opC, valor: mCase[2], passos: [] };
+                        let itemCaso;
+                        if (ehDefault) {
+                            itemCaso = { tipo: 'padrao', passos: [] };
+                        } else if (mCase[3]) {
+                            const fnC = mCase[3].toLowerCase();
+                            const pC = mCase[4] ? parsearChamadaJg(mCase[4]) : { pos: [], kw: {} };
+                            const opC = fnC === 'contains' ? 'contem' : (fnC === 'startswith' ? 'comecacom' : 'vazio');
+                            itemCaso = { tipo: opC, valor: pC.pos[0] || '', passos: [] };
+                        } else {
+                            const opC = mCase[1] === '~' ? 'contem' : (mCase[1] === '^' ? 'comecacom' : 'igual');
+                            itemCaso = { tipo: opC, valor: mCase[2], passos: [] };
+                        }
                         noSw.casos.push(itemCaso);
                         pilha.push({ tipo: 'CASE', lista: itemCaso.passos, noSwitch: noSw });
                     }
@@ -1105,9 +1115,50 @@
                     continue;
                 }
 
-                const mForEach = raw.match(/^for\s*\(\s*([A-Za-z0-9_]+)\s+of\s+([A-Za-z0-9_.]+)\s*\)\s*\{?$/i);
+                const mLoopLab = raw.match(/^loop\s+([A-Za-z0-9_]+)\s*\{?$/i);
+                if (mLoopLab) {
+                    const no = { acao: 'LOOP_WHILE', label: mLoopLab[1], fx: 'true', condicao: { fx: 'true' }, maxIteracoes: 500, passos: [] };
+                    if (desabilitado) no.desabilitado = true;
+                    listaAtual().push(no);
+                    pilha.push({ tipo: 'LOOP', lista: no.passos });
+                    continue;
+                }
+
+                const mRetry = raw.match(/^retry\s*\(([^)]*)\)\s*\{?$/i);
+                if (mRetry) {
+                    const pR = parsearChamadaJg(mRetry[1]);
+                    const no = { acao: 'RETRY_BLOCK', vezes: Number(pR.kw.times || pR.kw.vezes || pR.pos[0]) || 3, esperaMs: Number(pR.kw.waitMs || pR.kw.esperaMs || pR.pos[1]) || 1000, backoff: String(pR.kw.backoff || 'linear'), maxEsperaMs: Number(pR.kw.maxWaitMs || pR.kw.maxEsperaMs) || 5000, passos: [] };
+                    if (desabilitado) no.desabilitado = true;
+                    listaAtual().push(no);
+                    pilha.push({ tipo: 'LOOP', lista: no.passos });
+                    continue;
+                }
+
+                const mTabOn = raw.match(/^tab\.on\s*\(([^)]+)\)\s*\{?$/i);
+                if (mTabOn) {
+                    const no = { acao: 'TAB_SCOPE', tabRef: mTabOn[1].trim().replace(/^this\./, ''), passos: [] };
+                    if (desabilitado) no.desabilitado = true;
+                    listaAtual().push(no);
+                    pilha.push({ tipo: 'LOOP', lista: no.passos });
+                    continue;
+                }
+
+                const mOnce = raw.match(/^oncePerKey\s*\(([^)]+)\)\s*\{?$/i);
+                if (mOnce) {
+                    const no = { acao: 'ONCE_PER_KEY', chave: limparLiteralOuRef(mOnce[1].trim()), passos: [] };
+                    if (desabilitado) no.desabilitado = true;
+                    listaAtual().push(no);
+                    pilha.push({ tipo: 'LOOP', lista: no.passos });
+                    continue;
+                }
+
+                const mForEach = raw.match(/^for\s*\(\s*(?:(?:var|let|const)\s+)?([A-Za-z0-9_]+)\s+(?:of|in)\s+(.+?)\s*\)\s*\{?$/i);
                 if (mForEach) {
-                    const no = { acao: 'LOOP_FOREACH', variavelItem: mForEach[1], variavelLista: mForEach[2].replace(/^this\./, ''), passos: [] };
+                    const alvoL = mForEach[2].trim();
+                    const ehSimples = /^(?:this\.)?[A-Za-z0-9_]+$/.test(alvoL);
+                    const no = ehSimples
+                        ? { acao: 'LOOP_FOREACH', variavelItem: mForEach[1], variavelLista: alvoL.replace(/^this\./, ''), passos: [] }
+                        : { acao: 'LOOP_FOREACH', variavelItem: mForEach[1], expressaoLista: alvoL, passos: [] };
                     if (desabilitado) no.desabilitado = true;
                     listaAtual().push(no);
                     pilha.push({ tipo: 'LOOP', lista: no.passos });
@@ -1165,13 +1216,15 @@
         }
 
         _compilarInstrucaoLinhaJg(raw) {
-            if (/^break;?$/i.test(raw)) return { acao: 'BREAK' };
-            if (/^continue;?$/i.test(raw)) return { acao: 'CONTINUE' };
+            if (/^break(?:\s+[A-Za-z0-9_]+)?;?$/i.test(raw)) return { acao: 'BREAK' };
+            if (/^continue(?:\s+[A-Za-z0-9_]+)?;?$/i.test(raw)) return { acao: 'CONTINUE' };
             if (/^checkStop\(\);?$/i.test(raw)) return { acao: 'IF_STOP_REQUESTED' };
+            const mThrow = raw.match(/^throw\s+(.+?);?$/i);
+            if (mThrow) return { acao: 'THROW_ERROR', mensagem: limparLiteralOuRef(mThrow[1].trim()) };
             const mRet = raw.match(/^return(?:\s+(.+))?;?$/i);
             if (mRet) return { acao: 'RETURN', valor: mRet[1] ? limparLiteralOuRef(mRet[1]) : undefined };
-            const mStop = raw.match(/^stop\((.*)\);?$/i);
-            if (mStop) { const p = parsearChamadaJg(mStop[1]); return { acao: 'STOP_FLOW', mensagem: p.pos[0] || p.kw.mensagem || 'Fluxo encerrado' }; }
+            const mStop = raw.match(/^(?:stop|exit)\((.*)\);?$/i);
+            if (mStop) { const p = parsearChamadaJg(mStop[1]); return { acao: 'STOP_FLOW', mensagem: p.pos[1] || p.pos[0] || p.kw.mensagem || 'Fluxo encerrado' }; }
 
             // Incremento/Decremento: this.x += 1 ou x -= 1
             const mIncDec = raw.match(/^(?:this\.)?([A-Za-z0-9_]+)\s*(\+=|-=)\s*(.+);?$/);
@@ -1217,7 +1270,7 @@
                 if (fnLow === 'status') return { acao: 'SET_STATUS', substatus: pos[0] || kw.substatus || '', status: kw.status };
                 if (fnLow === 'wait') return { acao: 'WAIT_MS', ms: Number(pos[0] || kw.ms) || 250 };
                 if (fnLow === 'subscreen.read' || fnLow === 'subtela.read') return { acao: 'READ_SUBTELA_STATES', subtelaId: pos[0] || kw.id || '' };
-                if (fnLow === 'web.click') return { acao: 'CLICK', objeto: pos[0] || kw.target || kw.objeto, variavelResultado: varDest || kw.dest || kw.destino };
+                if (fnLow === 'web.click' || fnLow === 'web.press') return { acao: 'CLICK', objeto: pos[0] || kw.target || kw.objeto, variavelResultado: varDest || kw.dest || kw.destino };
                 if (fnLow === 'web.check') return { acao: 'CLICK_IF_UNCHECKED', objeto: pos[0] || kw.target || kw.objeto, variavelResultado: varDest || kw.dest || kw.destino };
                 if (fnLow === 'web.fill') return { acao: 'POPULATE_TEXT', objeto: pos[0] || kw.target || kw.objeto, texto: pos[1] !== undefined ? pos[1] : (kw.text ?? kw.texto ?? '') };
                 if (fnLow === 'bind' || fnLow === 'web.bind') return { acao: 'BIND_VAR_DOM', variavel: varDest || String(pos[0] || kw.var || kw.variavel || '').replace(/^\$\{|\}$|^this\./g, ''), objeto: varDest ? (pos[0] || kw.target || kw.objeto) : (pos[1] || kw.target || kw.objeto), propriedade: (varDest ? pos[1] : pos[2]) || kw.prop || kw.propriedade || kw.attr || kw.atributo || 'Text', eventos: kw.event || kw.events || kw.evento || kw.eventos || kw.on || 'auto', aoMudarSubfluxo: kw.routine || kw.onChange || kw.rotina || kw.aoMudar || '', regex: kw.regex || '' };
@@ -1298,7 +1351,10 @@
                 // Chamada de metodo da propria classe/contexto: this.metodo() ou call metodo()
                 if (fn.startsWith('this.') || fnLow === 'call') {
                     const nomeSub = fnLow === 'call' ? String(pos[0] || '') : fn.slice(5);
-                    return { acao: 'CALL_SUBFLOW', subfluxo: nomeSub, variavelDestino: varDest || undefined, execucaoParalela: kw.paralelo === true };
+                    const argsPass = fnLow === 'call' ? pos.slice(1) : pos;
+                    const argumentosObj = Object.assign({}, kw);
+                    if (argsPass.length > 0) argumentosObj.__argsPosicionais = argsPass;
+                    return { acao: 'CALL_SUBFLOW', subfluxo: nomeSub, argumentos: Object.keys(argumentosObj).length > 0 ? argumentosObj : undefined, variavelDestino: varDest || undefined, execucaoParalela: kw.paralelo === true };
                 }
             }
 

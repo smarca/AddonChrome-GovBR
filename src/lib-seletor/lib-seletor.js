@@ -513,15 +513,18 @@
             const unquote = (s) => s.replace(/^["']|["']$/g, '').trim();
             const alvo = unquote(raw);
             if (!alvo) return [];
-            const usaWildcard = alvo.includes('*') || alvo.includes('?');
+            const mRxLit = alvo.match(/^\/(.+)\/([a-z]*)$/i);
+            const usaWildcard = !mRxLit && (alvo.includes('*') || alvo.includes('?'));
             let rxAlvo = null;
-            if (usaWildcard) {
+            if (mRxLit) {
+                try { rxAlvo = new RegExp(mRxLit[1], mRxLit[2] || 'i'); } catch (_) { rxAlvo = null; }
+            } else if (usaWildcard) {
                 try {
                     rxAlvo = new RegExp('^' + alvo.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
                 } catch (_) { rxAlvo = null; }
             }
             const alvoLow = alvo.toLowerCase();
-            const candidatos = Array.from(contextoDOM.querySelectorAll(tagFiltro || 'input, button, a, select, textarea, [role="button"], [role="menuitem"], [role="tab"], [onclick], label, span, i, div, td, th, h1, h2, h3, h4'));
+            const candidatos = Array.from(contextoDOM.querySelectorAll(tagFiltro || 'input, button, a, select, textarea, [role="button"], [role="menuitem"], [role="tab"], [onclick], label, span, i, p, li, div, td, th, h1, h2, h3, h4'));
             const batidos = [];
             candidatos.forEach((el) => {
                 if (!el || (el.closest && el.closest('[data-jusgov-ignore="true"]'))) return;
@@ -529,6 +532,21 @@
                 const casou = textos.some((t) => rxAlvo ? rxAlvo.test(t) : (t.toLowerCase() === alvoLow));
                 if (casou) batidos.push(el);
             });
+            if (batidos.length === 0 && !tagFiltro) {
+                const corpo = contextoDOM.body || contextoDOM.documentElement || contextoDOM;
+                const txtCorpo = corpo ? String(corpo.innerText || corpo.textContent || '') : '';
+                const achouNoCorpo = rxAlvo ? rxAlvo.test(txtCorpo) : txtCorpo.toLowerCase().includes(alvoLow);
+                if (achouNoCorpo) {
+                    const contem = candidatos.filter((el) => {
+                        if (!el || (el.closest && el.closest('[data-jusgov-ignore="true"]'))) return false;
+                        const t = String(el.innerText || el.textContent || '').trim();
+                        return t && (rxAlvo ? rxAlvo.test(t) : t.toLowerCase().includes(alvoLow));
+                    });
+                    const internosCorpo = contem.filter((el) => !contem.some((o) => o !== el && el.contains && el.contains(o)));
+                    if (internosCorpo.length > 0) return internosCorpo;
+                    if (corpo && corpo.nodeType === 1) return [corpo];
+                }
+            }
             if (batidos.length <= 1) return batidos;
             const ehInterativo = (el) => /^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL)$/i.test(el.tagName || '') || (el.hasAttribute && (el.hasAttribute('onclick') || el.getAttribute('role') === 'button' || el.getAttribute('role') === 'menuitem'));
             const internos = batidos.filter((el) => !batidos.some((outro) => outro !== el && el.contains && el.contains(outro)));

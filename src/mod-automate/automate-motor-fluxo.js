@@ -716,12 +716,78 @@
                     (nome) => {
                         if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nome)) return variaveisLocais[nome];
                         const nmL = String(nome || '').trim().replace(/^this\./, '');
+                        if (nmL.toLowerCase() === 'page.title') return this.seletores ? this.seletores.obterTituloPagina() : (typeof document !== 'undefined' ? String(document.title || '') : '');
+                        if (nmL.toLowerCase() === 'page.url') return (typeof location !== 'undefined' && location.href) ? String(location.href) : '';
                         if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nmL)) return variaveisLocais[nmL];
                         const valQual = this._resolverExpressaoObjetoQualificado(nmL, variaveisLocais);
                         if (valQual !== undefined) return valQual;
                         return this.obterVariavel(nmL, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
                     },
                     (fnUpper, fnArgs) => {
+                        if (fnUpper === 'ISBLANK' || fnUpper === 'ISBLANKORERROR') {
+                            const v0 = fnArgs[0];
+                            return v0 === undefined || v0 === null || String(v0).trim() === '';
+                        }
+                        if (fnUpper === 'COALESCE') {
+                            for (let ci = 0; ci < fnArgs.length; ci++) {
+                                if (fnArgs[ci] !== undefined && fnArgs[ci] !== null && String(fnArgs[ci]) !== '') return fnArgs[ci];
+                            }
+                            return '';
+                        }
+                        if (fnUpper === 'TONUMBER') return Number(fnArgs[0]) || 0;
+                        if (fnUpper === 'PAGE.TITLE') return this.seletores ? this.seletores.obterTituloPagina() : (typeof document !== 'undefined' ? String(document.title || '') : '');
+                        if (fnUpper === 'PAGE.CONTAINSTEXT' || fnUpper === 'WEB.CONTAINS') {
+                            const docP = (this.seletores && this.seletores.documentoRaiz) || (typeof document !== 'undefined' ? document : null);
+                            const txtP = (docP && docP.body) ? String(docP.body.innerText || docP.body.textContent || '') : '';
+                            const alvoP = String(fnArgs[0] || '').trim();
+                            if (!alvoP) return false;
+                            const mR = alvoP.match(/^\/(.+)\/([a-z]*)$/i);
+                            if (mR) { try { return new RegExp(mR[1], mR[2] || 'i').test(txtP); } catch (_) { return false; } }
+                            return txtP.toLowerCase().includes(alvoP.toLowerCase());
+                        }
+                        if (fnUpper === 'WEB.NOTEXISTS') return this.seletores ? !this.seletores.contemElemento(fnArgs[0], variaveisLocais) : true;
+                        if (fnUpper === 'RUNTIME.ISRUNNING') {
+                            const nmRun = String(fnArgs[0] || '').trim().toLowerCase();
+                            return this._pilhaFluxosExecucao.some((f) => f && (String(f.id || '').toLowerCase() === nmRun || String(f.rotulo || '').toLowerCase() === nmRun));
+                        }
+                        if (fnUpper === 'TAB.ISALIVE') return Boolean(fnArgs[0]);
+                        if (fnUpper === 'TAB.TITLE') return this.seletores ? this.seletores.obterTituloPagina() : (typeof document !== 'undefined' ? String(document.title || '') : '');
+                        if (fnUpper === 'HOST.HASCAPABILITY') return false;
+                        if (fnUpper.startsWith('STR.')) {
+                            const opS = fnUpper.slice(4);
+                            const s0 = String(fnArgs[0] !== undefined && fnArgs[0] !== null ? fnArgs[0] : '');
+                            if (opS === 'TRIM') return s0.trim();
+                            if (opS === 'SPLIT') return s0.split(String(fnArgs[1] ?? ','));
+                            if (opS === 'JOIN') return Array.isArray(fnArgs[0]) ? fnArgs[0].join(String(fnArgs[1] ?? ',')) : s0;
+                            if (opS === 'REPLACE') return s0.split(String(fnArgs[1] ?? '')).join(String(fnArgs[2] ?? ''));
+                            if (opS === 'LEFT') return s0.slice(0, Math.max(0, Number(fnArgs[1]) || 0));
+                            if (opS === 'RIGHT') { const nR = Math.max(0, Number(fnArgs[1]) || 0); return nR > 0 ? s0.slice(-nR) : ''; }
+                            if (opS === 'SLICE') return fnArgs[2] !== undefined ? s0.slice(Number(fnArgs[1]) || 0, Number(fnArgs[2])) : s0.slice(Number(fnArgs[1]) || 0);
+                            if (opS === 'INDEXOF') return s0.indexOf(String(fnArgs[1] ?? ''));
+                            if (opS === 'STARTSWITH') return s0.toLowerCase().startsWith(String(fnArgs[1] ?? '').toLowerCase());
+                            if (opS === 'ENDSWITH') return s0.toLowerCase().endsWith(String(fnArgs[1] ?? '').toLowerCase());
+                            if (opS === 'LOWER') return s0.toLowerCase();
+                            if (opS === 'UPPER') return s0.toUpperCase();
+                        }
+                        if (fnUpper.startsWith('MATH.')) {
+                            const opM = fnUpper.slice(5);
+                            if (opM === 'INT') return Math.trunc(Number(fnArgs[0]) || 0);
+                            if (opM === 'MAX') return Math.max(Number(fnArgs[0]) || 0, Number(fnArgs[1]) || 0);
+                            if (opM === 'MIN') return Math.min(Number(fnArgs[0]) || 0, Number(fnArgs[1]) || 0);
+                            if (opM === 'MOD') { const dM = Number(fnArgs[1]) || 1; return (Number(fnArgs[0]) || 0) % dM; }
+                            if (opM === 'ABS') return Math.abs(Number(fnArgs[0]) || 0);
+                            if (opM === 'ROUND') return Math.round(Number(fnArgs[0]) || 0);
+                        }
+                        if (fnUpper.startsWith('DATE.')) {
+                            const opD = fnUpper.slice(5);
+                            if (opD === 'TODAY') return Date.now();
+                            if (opD === 'PARSE') {
+                                const mD = String(fnArgs[0] || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+                                return mD ? new Date(Number(mD[3]), Number(mD[2]) - 1, Number(mD[1])).getTime() : NaN;
+                            }
+                            if (opD === 'DIFF') return Math.floor(((Number(fnArgs[1]) || 0) - (Number(fnArgs[0]) || 0)) / 86400000);
+                            if (opD === 'COMPARE') return (Number(fnArgs[0]) || 0) - (Number(fnArgs[1]) || 0);
+                        }
                         if (fnUpper.startsWith('BROWSER.')) {
                             const sub = fnUpper.slice(8);
                             const docB = (this.seletores && this.seletores.documentoRaiz) || (typeof document !== 'undefined' ? document : null);
@@ -1273,9 +1339,15 @@
                 }
 
                 case 'LOOP_FOREACH': {
-                    const lista = Array.isArray(passo.lista)
-                        ? passo.lista
-                        : (Array.isArray(this.obterVariavel(passo.variavelLista)) ? this.obterVariavel(passo.variavelLista) : []);
+                    let lista = Array.isArray(passo.lista) ? passo.lista : null;
+                    if (!lista && passo.expressaoLista) {
+                        const avL = this.avaliarExpressaoFx(passo.expressaoLista, variaveisLocais);
+                        lista = Array.isArray(avL) ? avL : [];
+                    }
+                    if (!lista) {
+                        const vL = this.obterVariavel(passo.variavelLista);
+                        lista = Array.isArray(vL) ? vL : [];
+                    }
                     const nomeItem = passo.variavelItem || 'itemAtual';
                     const passosInternos = Array.isArray(passo.passos) ? passo.passos : [];
                     const topo = this._pilhaFluxosExecucao[this._pilhaFluxosExecucao.length - 1] || null;
@@ -1811,6 +1883,45 @@
                         this.definirVariavel(varRet, retornoSub);
                     }
                     return retornoSub;
+                }
+
+                case 'RETRY_BLOCK': {
+                    const vezesR = Math.max(1, Math.min(20, Number(passo.vezes) || 3));
+                    const esperaBase = Math.max(50, Number(passo.esperaMs) || 500);
+                    const maxEsp = Math.max(esperaBase, Number(passo.maxEsperaMs) || 5000);
+                    let ultErrR = null;
+                    for (let tR = 0; tR < vezesR; tR++) {
+                        try {
+                            return await this._executarSequenciaPassosComLabels(passo.passos || [], variaveisLocais);
+                        } catch (eR) {
+                            if (eR && (eR.__jusgovReturnSignal || eR.__jusgovBreakSignal || eR.__jusgovContinueSignal || eR.__jusgovStopFlowSignal)) throw eR;
+                            ultErrR = eR;
+                            if (tR + 1 < vezesR) {
+                                const wMs = passo.backoff === 'exponential' ? Math.min(maxEsp, esperaBase * Math.pow(2, tR)) : esperaBase;
+                                await new Promise((r) => setTimeout(r, wMs));
+                            }
+                        }
+                    }
+                    if (ultErrR) throw ultErrR;
+                    return null;
+                }
+
+                case 'TAB_SCOPE': {
+                    const escTab = Object.assign({}, variaveisLocais, { __tabScopeRef: passo.tabRef || '' });
+                    return this._executarSequenciaPassosComLabels(passo.passos || [], escTab);
+                }
+
+                case 'ONCE_PER_KEY': {
+                    if (!this._chavesExecutadasUmaVez) this._chavesExecutadasUmaVez = new Set();
+                    const chOnce = this.interpolarTexto(String(passo.chave || ''), variaveisLocais).trim();
+                    if (chOnce && this._chavesExecutadasUmaVez.has(chOnce)) return false;
+                    if (chOnce) this._chavesExecutadasUmaVez.add(chOnce);
+                    return this._executarSequenciaPassosComLabels(passo.passos || [], variaveisLocais);
+                }
+
+                case 'THROW_ERROR': {
+                    const msgTh = this.interpolarTexto(String(passo.mensagem || 'Erro lançado pelo fluxo'), variaveisLocais);
+                    throw new Error(msgTh);
                 }
 
                 case 'CALL_EVENT': {
@@ -3076,6 +3187,20 @@
                     return null;
                 }
                 const paramsInternos = Object.assign({}, parametros, { __ignorarOverrideBd: chave, __contextoExecId: ctxBusca });
+                if (typeof customBd.parametrosEntrada === 'string' && customBd.parametrosEntrada.trim()) {
+                    const posArgs = Array.isArray(parametros && parametros.__argsPosicionais) ? parametros.__argsPosicionais : [];
+                    const defsParam = customBd.parametrosEntrada.split(',').map((s) => s.trim()).filter(Boolean);
+                    defsParam.forEach((dp, idxP) => {
+                        const mDp = dp.match(/^([A-Za-z_][A-Za-z0-9_-]*)(?:\s*=\s*(.+))?$/);
+                        if (!mDp) return;
+                        const nmP = mDp[1];
+                        if (idxP < posArgs.length && posArgs[idxP] !== undefined) {
+                            paramsInternos[nmP] = posArgs[idxP];
+                        } else if (!Object.prototype.hasOwnProperty.call(paramsInternos, nmP) && mDp[2] !== undefined) {
+                            paramsInternos[nmP] = mDp[2].trim().replace(/^["']|["']$/g, '');
+                        }
+                    });
+                }
                 const frameSub = {
                     id: String(customBd.id || chave),
                     rotulo: this._extrairRotuloFluxoGenerico(customBd) || chave,                    contexto: this._obterNomeContextoAtivo(customBd.contextoId || this.contextoAtivoId),

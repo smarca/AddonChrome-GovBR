@@ -1104,6 +1104,7 @@
             this._mapaEstadoObjetosEv = new Map();
             this._mapaSubtelasAtivasEv = new Map();
             this._eventosPaiDisparados = new Set();
+            this._chavesEventosDedup = new Set();
             const docsEv = new WeakSet();
             const iframesEv = new WeakSet();
             this._limpadoresEventosGen = [];
@@ -1137,6 +1138,12 @@
                     if (ev.eventoPaiId && !this._eventosPaiDisparados.has(ev.eventoPaiId)) return;
                     if (ev.subtelaId && ev.alvoTipo === 'objeto' && !subtelaAtivaNoUrl(ctx, ev.subtelaId, urlAt, titAt)) return;
                     if (!filtroFn(ev, ctx, urlAt, titAt)) return;
+                    if (ev.executarUmaVezPor && this.motorFluxo) {
+                        const chDedup = this.motorFluxo.interpolarTexto(String(ev.executarUmaVezPor), extraVars).trim();
+                        const chFull = (ev.id || ev.nome) + '::' + chDedup;
+                        if (chDedup && this._chavesEventosDedup.has(chFull)) return;
+                        if (chDedup) this._chavesEventosDedup.add(chFull);
+                    }
                     if (ev.id) this._eventosPaiDisparados.add(ev.id);
                     this.motorFluxo.executarEventoPorNome(ev.id || ev.nome, Object.assign({ __contextoExecId: ctx.id, _Url_Atual: urlAt }, extraVars)).catch(() => { });
                 });
@@ -1245,8 +1252,16 @@
                                 const tpVis = snapAt.visivel ? 'visivel' : 'oculto';
                                 dispararEventosDeclarativos((ev) => ev.alvoTipo === 'objeto' && ev.objetoId === idObj && ev.tipoEvento === tpVis, urlAt, { _Objeto: idObj });
                             }
+                            const temNumAt = /\d/.test(snapAt.texto);
+                            const temNumAnt = /\d/.test(snapAnt.texto);
+                            if (temNumAt && !temNumAnt) {
+                                dispararEventosDeclarativos((ev) => ev.alvoTipo === 'objeto' && ev.objetoId === idObj && ev.tipoEvento === 'contem_numero', urlAt, { _Objeto: idObj, _Texto_Novo: snapAt.texto });
+                            }
                         }
                     });
+                }
+                if (!ehMutacao) {
+                    dispararEventosDeclarativos((ev, ctx) => ev.alvoTipo !== 'objeto' && ev.tipoEvento === 'ciclo_continuo' && (!ev.subtelaId || subtelaAtivaNoUrl(ctx, ev.subtelaId, urlAt, titAt)), urlAt, {});
                 }
                 if (ehMutacao) {
                     this.motorFluxo.executarComandosPorGatilho('ao_carregar_parte', urlAt, {}).catch(() => { });
@@ -1300,6 +1315,7 @@
                         try { if (fr.contentDocument) { urlFr = fr.contentDocument.location ? fr.contentDocument.location.href : urlFr; observarDocESubframes(fr.contentDocument); } } catch (_) { }
                         processarMudancasVinculos(this.motorFluxo.sincronizarVariaveisVinculadasDom('load'));
                         this.motorFluxo.executarComandosPorGatilho('ao_carregar_frame', urlBase, { _Frame_Seletor: selFr, _Frame_Url: urlFr }).catch(() => { });
+                        dispararEventosDeclarativos((ev) => ev.alvoTipo !== 'objeto' && ev.tipoEvento === 'carregar_frame', urlBase, { _Frame_Seletor: selFr, _Frame_Url: urlFr });
                     };
                     fr.addEventListener('load', aoCarregarFr);
                     this._limpadoresEventosGen.push(() => { try { fr.removeEventListener('load', aoCarregarFr); } catch (_) { } });
