@@ -6370,7 +6370,17 @@
             const catObjAfe = this._listarCatalogoObjeto(inspObj);
             const boxAfe = dom('div', { marginTop: '8px', padding: '8px 10px', background: '#0b1120', border: '1px solid #334155', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
             const cabAfe = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' });
-            cabAfe.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11.5px' }, catObjAfe.onlineEncontrado ? '⚡ Atributos, Funções & Eventos Detectados no Elemento (Ao Vivo)' : '📚 Atributos, Funções & Eventos do Objeto (Associar a Variáveis)'));
+            const esqCabAfe = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
+            esqCabAfe.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11.5px' }, catObjAfe.onlineEncontrado ? '⚡ Atributos, Funções & Eventos Detectados no Elemento (Ao Vivo)' : '📚 Atributos, Funções & Eventos do Objeto (Associar a Variáveis)'));
+            const badgeOnAfe = this._criarBadgeOnlineOffline(
+                !(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false),
+                'Clique para ler ao vivo todos os atributos, valores, funções e eventos deste objeto',
+                'Offline - clique para verificar guias abertas e tentar ficar Online',
+                ctx
+            );
+            badgeOnAfe.addEventListener('click', (ev) => { ev.stopImmediatePropagation(); this.verificarObjetoNaGuia(ctx, ob); }, true);
+            esqCabAfe.appendChild(badgeOnAfe);
+            cabAfe.appendChild(esqCabAfe);
             if (catObjAfe.onlineEncontrado) {
                 cabAfe.appendChild(this._pill('✓ Validado no DOM', '#064e3b', '#34d399'));
             }
@@ -6427,8 +6437,19 @@
                     }, (novoDetectado ? '✨ ' : '') + (val !== null ? (nm + ': ' + (val ? val.slice(0, 32) + (val.length > 32 ? '...' : '') : '""')) : nm));
                     ch.title = inexistenteOnline
                         ? ('Não existe neste elemento (' + nm + ')')
-                        : ((novoDetectado ? '✨ Novo atributo detectado no elemento · ' : '') + 'Clique para associar uma variável ao ' + tipoOrig + ' "' + nm + '"');
-                    if (!inexistenteOnline) ch.addEventListener('click', () => vincularAfeVar(tipoOrig, nm));
+                        : ((val !== null ? ('Valor atual: ' + (val ? JSON.stringify(val) : '"" (vazio)') + '\n') : '') + (novoDetectado ? '✨ Novo atributo detectado no elemento · ' : '') + 'Clique para associar uma variável ao ' + tipoOrig + ' "' + nm + '"');
+                    if (!inexistenteOnline) {
+                        ch.addEventListener('mouseenter', () => {
+                            if (!catObjAfe.onlineEncontrado && !(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false)) {
+                                if (!this._inspHoverEmCurso) this._inspHoverEmCurso = {};
+                                if (!this._inspHoverEmCurso[ob.id]) {
+                                    this._inspHoverEmCurso[ob.id] = true;
+                                    this.verificarObjetoNaGuia(ctx, ob).finally(() => { setTimeout(() => { if (this._inspHoverEmCurso) delete this._inspHoverEmCurso[ob.id]; }, 3000); });
+                                }
+                            }
+                        });
+                        ch.addEventListener('click', () => vincularAfeVar(tipoOrig, nm));
+                    }
                     gBox.appendChild(ch);
                 });
                 boxAfe.appendChild(gBox);
