@@ -691,6 +691,8 @@
                         if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nome)) return variaveisLocais[nome];
                         const nmL = String(nome || '').trim().replace(/^this\./, '');
                         if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nmL)) return variaveisLocais[nmL];
+                        const valQual = this._resolverExpressaoObjetoQualificado(nmL, variaveisLocais);
+                        if (valQual !== undefined) return valQual;
                         return this.obterVariavel(nmL, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
                     },
                     (fnUpper, fnArgs) => {
@@ -720,6 +722,18 @@
                 );
             }
             return this.interpolarTexto(expr, variaveisLocais);
+        }
+
+        _resolverExpressaoObjetoQualificado(exprBruta, variaveisLocais = {}) {
+            if (!this.seletores || typeof exprBruta !== 'string') return undefined;
+            const s = exprBruta.trim();
+            if (!s || !s.includes('.')) return undefined;
+            const mWin = s.match(/^(?:(?:Win(?:_[A-Za-z0-9$-]+)?)\.)+(Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?)(?:\.([A-Za-z0-9_-]+))?$/i);
+            const mObj = !mWin ? s.match(/^(Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?)\.([A-Za-z0-9_-]+)$/i) : null;
+            if (!mWin && !mObj) return undefined;
+            const refObj = mWin ? mWin[1] : mObj[1];
+            const prop = (mWin ? mWin[2] : mObj[2]) || 'Text';
+            return this._extrairValorTipadoDom(refObj, prop, '', variaveisLocais);
         }
 
         avaliarCondicaoDeclarativa(condicao, variaveisLocais = {}) {
@@ -932,10 +946,43 @@
 
             switch (tipo) {
                 case 'SET_VAR': {
-                    const valor = (typeof passo.valor === 'string')
-                        ? this.interpolarTexto(passo.valor, variaveisLocais)
-                        : passo.valor;
+                    let valor;
+                    if (passo.fx) {
+                        valor = this.avaliarExpressaoFx(passo.fx, variaveisLocais);
+                    } else if (typeof passo.valor === 'string') {
+                        const valQual = this._resolverExpressaoObjetoQualificado(passo.valor, variaveisLocais);
+                        valor = valQual !== undefined ? valQual : this.interpolarTexto(passo.valor, variaveisLocais);
+                    } else {
+                        valor = passo.valor;
+                    }
                     return this.definirVariavel(passo.variavel, valor);
+                }
+
+                case 'MSGBOX': {
+                    const docM = (this.seletores && this.seletores.documentoRaiz) || (typeof document !== 'undefined' ? document : null);
+                    const winM = (docM && docM.defaultView) || (typeof window !== 'undefined' ? window : null);
+                    const brutoM = passo.mensagem !== undefined ? passo.mensagem : (passo.texto !== undefined ? passo.texto : '');
+                    let msgFinal = '';
+                    if (typeof brutoM === 'string') {
+                        const valQualM = this._resolverExpressaoObjetoQualificado(brutoM, variaveisLocais);
+                        if (valQualM !== undefined) msgFinal = String(valQualM);
+                        else {
+                            const varDireta = /^[A-Za-z0-9_-]+$/.test(brutoM.trim()) ? this.obterVariavel(brutoM.trim(), undefined, variaveisLocais && variaveisLocais.__contextoExecId) : undefined;
+                            msgFinal = varDireta !== undefined ? String(varDireta) : this.interpolarTexto(brutoM, variaveisLocais);
+                        }
+                    } else {
+                        msgFinal = String(brutoM ?? '');
+                    }
+                    let retM = true;
+                    try {
+                        if (passo.confirmar || passo.variavelDestino) {
+                            retM = (winM && typeof winM.confirm === 'function') ? Boolean(winM.confirm(msgFinal)) : true;
+                        } else if (winM && typeof winM.alert === 'function') {
+                            winM.alert(msgFinal);
+                        }
+                    } catch (_) { }
+                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, retM);
+                    return retM;
                 }
 
                 case 'BROWSER_ACTION': {

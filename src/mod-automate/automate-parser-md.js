@@ -951,6 +951,44 @@
                     listaAtual().push({ acao: 'COMMENT', texto: raw.replace(/^(\/\/|#)\s*/, '') });
                     continue;
                 }
+                if (/^begin;?$/i.test(raw)) continue;
+
+                // Fechamento Pascal OO / Estruturado: END, END IF, END WHILE, END CASE, END;
+                if (/^end(?:\s+(?:if|while|case|switch|for|try|region))?;?$/i.test(raw)) {
+                    const fechadoEnd = pilha.length > 1 ? pilha.pop() : null;
+                    if (fechadoEnd && fechadoEnd.tipo === 'CASE' && pilha.length > 1 && pilha[pilha.length - 1].tipo === 'SWITCH') {
+                        pilha.pop();
+                    } else if (fechadoEnd && fechadoEnd.tipo === 'LOCK_SCOPE' && fechadoEnd.releasePasso) {
+                        listaAtual().push(fechadoEnd.releasePasso);
+                    }
+                    continue;
+                }
+
+                // Continuacao Pascal OO / JS sem chave anterior: ELSEIF / ELIF / ELSE IF / ELSE
+                const mElifSolto = raw.match(/^(?:else\s*if|elif|sen[aã]o\s+se)\s*\(?(.+?)\)?(?:\s+(?:then|ent[aã]o))?\s*(?:\{|begin)?$/i);
+                if (mElifSolto) {
+                    const topo = pilha[pilha.length - 1];
+                    if (topo && topo.noIf) {
+                        const subIf = { acao: 'IF_CONDITION', fx: mElifSolto[1].trim(), condicao: { fx: mElifSolto[1].trim() }, entao: [], senao: [] };
+                        topo.noIf.senao.push(subIf);
+                        topo.noIf = subIf;
+                        topo.lista = subIf.entao;
+                    }
+                    continue;
+                }
+                if (/^(?:else|sen[aã]o)\s*(?:\{|begin|:)?$/i.test(raw)) {
+                    const topo = pilha[pilha.length - 1];
+                    if (topo && topo.noIf) {
+                        topo.lista = topo.noIf.senao;
+                    } else if (topo && (topo.noSwitch || (pilha[pilha.length - 2] && pilha[pilha.length - 2].noSwitch))) {
+                        const noSwE = topo.noSwitch || pilha[pilha.length - 2].noSwitch;
+                        if (topo.tipo === 'CASE') pilha.pop();
+                        const itemDef = { tipo: 'padrao', passos: [] };
+                        noSwE.casos.push(itemDef);
+                        pilha.push({ tipo: 'CASE', lista: itemDef.passos, noSwitch: noSwE });
+                    }
+                    continue;
+                }
 
                 // Fechamento de bloco com continuacao: } else if (...) { | } else { | } catch (e) { | } branch {
                 if (raw.startsWith('}')) {
@@ -1020,9 +1058,9 @@
                     continue;
                 }
 
-                const mIf = raw.match(/^(?:if\s*\((.+)\)|se\s+\(?(.+?)\)?\s+ent[aã]o)\s*\{?$/i);
+                const mIf = raw.match(/^(?:if\s*\((.+)\)\s*(?:then)?|if\s+(.+?)\s+then|se\s+\(?(.+?)\)?\s+ent[aã]o)\s*(?:\{|begin)?$/i);
                 if (mIf) {
-                    const condTxt = String(mIf[1] || mIf[2] || '').trim();
+                    const condTxt = String(mIf[1] || mIf[2] || mIf[3] || '').trim();
                     let no;
                     const mWebObj = condTxt.match(/^(!)?\s*web\.exists\s*\(\s*(?:obj\.)?([A-Za-z0-9_\[\].ºª-]+)\s*\)$/i);
                     if (mWebObj) no = { acao: 'IF_CONDITION', condicao: { operador: mWebObj[1] ? 'naoExisteElemento' : 'existeElemento', objeto: mWebObj[2] }, entao: [], senao: [] };
@@ -1032,9 +1070,9 @@
                     continue;
                 }
 
-                const mSw = raw.match(/^switch\s*\((.+)\)\s*\{?$/i);
+                const mSw = raw.match(/^(?:switch\s*\((.+)\)|case\s+\(?(.+?)\)?\s+of)\s*(?:\{|begin)?$/i);
                 if (mSw) {
-                    const exprSw = limparLiteralOuRef(mSw[1]);
+                    const exprSw = limparLiteralOuRef(mSw[1] || mSw[2]);
                     const no = { acao: 'SWITCH', expressao: String(exprSw), casos: [] };
                     if (desabilitado) no.desabilitado = true;
                     listaAtual().push(no);
@@ -1042,7 +1080,7 @@
                     continue;
                 }
 
-                const mCase = raw.match(/^(?:case\s+(~|\^)?\s*["']([^"']*)["']|default)\s*:$/i);
+                const mCase = raw.match(/^(?:(?:case|when)\s+(~|\^)?\s*["']([^"']*)["']|default)\s*:$/i);
                 if (mCase) {
                     const topo = pilha[pilha.length - 1];
                     const noSw = topo && (topo.noSwitch || (pilha[pilha.length - 2] && pilha[pilha.length - 2].noSwitch));
@@ -1057,9 +1095,10 @@
                     continue;
                 }
 
-                const mWhile = raw.match(/^while\s*\((.+)\)(?:\s+max\s*=\s*(\d+))?\s*\{?$/i);
+                const mWhile = raw.match(/^(?:while\s*\((.+)\)(?:\s+do)?|while\s+(.+?)\s+do)(?:\s+max\s*=\s*(\d+))?\s*(?:\{|begin)?$/i);
                 if (mWhile) {
-                    const no = { acao: 'LOOP_WHILE', fx: mWhile[1].trim(), condicao: { fx: mWhile[1].trim() }, maxIteracoes: Number(mWhile[2]) || 100, passos: [] };
+                    const condWh = String(mWhile[1] || mWhile[2] || '').trim();
+                    const no = { acao: 'LOOP_WHILE', fx: condWh, condicao: { fx: condWh }, maxIteracoes: Number(mWhile[3]) || 100, passos: [] };
                     if (desabilitado) no.desabilitado = true;
                     listaAtual().push(no);
                     pilha.push({ tipo: 'LOOP', lista: no.passos });
@@ -1156,7 +1195,7 @@
             // Captura opcional de destino: let x = chamada(...) ou this.x = chamada(...)
             let varDest = '';
             let exprDir = raw.replace(/;$/, '').trim();
-            const mAtrib = exprDir.match(/^(?:(?:let|set|var)\s+)?(?:this\.)?([A-Za-z0-9_]+)\s*=\s*(.+)$/);
+            const mAtrib = exprDir.match(/^(?:(?:let|set|var)\s+)?(?:this\.)?([A-Za-z0-9_-]+)\s*:?=\s*(.+)$/);
             if (mAtrib) {
                 varDest = mAtrib[1];
                 exprDir = mAtrib[2].trim();
@@ -1169,6 +1208,7 @@
                 const fnLow = fn.toLowerCase();
                 const { pos, kw } = parsearChamadaJg(mCall[2]);
 
+                if (fnLow === 'msgbox' || fnLow === 'alert') return { acao: 'MSGBOX', mensagem: pos[0] !== undefined ? pos[0] : (kw.mensagem ?? kw.texto ?? ''), variavelDestino: varDest || kw.dest || undefined, confirmar: Boolean(varDest || kw.confirmar) };
                 if (fnLow === 'status') return { acao: 'SET_STATUS', substatus: pos[0] || kw.substatus || '', status: kw.status };
                 if (fnLow === 'wait') return { acao: 'WAIT_MS', ms: Number(pos[0] || kw.ms) || 250 };
                 if (fnLow === 'subscreen.read' || fnLow === 'subtela.read') return { acao: 'READ_SUBTELA_STATES', subtelaId: pos[0] || kw.id || '' };

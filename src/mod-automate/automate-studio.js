@@ -42,6 +42,7 @@
         { acao: 'LOOP_FOREACH', icone: '🔁', cor: '#fb923c', tag: 'FOREACH', rotuloCurto: 'Para Cada', rotulo: 'Loop Para Cada Item (Bloco)' },
         { acao: 'TAB_CHECK_MATCH', icone: '🗂️', cor: '#2dd4bf', tag: 'TAB?', rotuloCurto: 'Confirmar Guia DOM', rotulo: 'Confirmar Objeto DOM em Outra Guia' },
         { acao: 'TAB_ACTION_MATCH', icone: '⚡', cor: '#2dd4bf', tag: 'TAB!', rotuloCurto: 'Agir em Guia DOM', rotulo: 'Agir / Preencher / Fechar Guia por DOM' },
+        { acao: 'MSGBOX', icone: '💬', cor: '#38bdf8', tag: 'MSGBOX', rotuloCurto: 'MsgBox', rotulo: 'MsgBox (Popup Alerta / Confirmação JS)' },
         { acao: 'SET_VAR', icone: '🔢', cor: '#a3e635', tag: 'VAR', rotuloCurto: 'Definir Variável', rotulo: 'Definir ou Atualizar Variável do Contexto' },
         { acao: 'BIND_VAR_DOM', icone: '🔗', cor: '#22d3ee', tag: 'BIND', rotuloCurto: 'Vincular Var <-> DOM', rotulo: 'Associar Variável a Objeto DOM e Eventos' },
         { acao: 'GLOBAL_GET', icone: '🌐', cor: '#f59e0b', tag: 'G.GET', rotuloCurto: 'Ler Global Pré-Def', rotulo: 'Ler Variável Global Pré-Definida (c/ Semáforo)' },
