@@ -354,57 +354,36 @@
                 const novoAtivo = this.resolverPerfilAtivoPosReset(candidatoPreferido, listaPredef, cat.perfilPadraoId || 'padrao');
                 const configAplicada = this.resolverConfigEfetivaPerfil(novoAtivo, {}, cat);
 
-                let regrasPadraoUsuario = [];
-                try {
-                    if (typeof fetch === 'function' && apiChrome.runtime && typeof apiChrome.runtime.getURL === 'function') {
-                        const respInt = await fetch(apiChrome.runtime.getURL('src/cfg/interface.json'));
-                        const dadosInt = await lerJsonDeResposta(respInt);
-                        if (Array.isArray(dadosInt)) {
-                            regrasPadraoUsuario = dadosInt
-                                .filter(r => r && r.origem === 'usuario')
-                                .map(({ origem, ...resto }) => ({ ...resto }));
-                        }
-                    }
-                } catch (_) { }
-
+                /* Escopo 'todos' restringe-se exclusivamente aos Perfis: preserva regras avancadas, estilos/temas, Pomodoro, Automate e estatisticas */
+                const CHAVES_ESTATISTICAS_PRESERVADAS = [
+                    'jusgovTrabalhoEstado',
+                    'jusgovProdNuvemMeta',
+                    'jusgovProdResumoSync',
+                    'totalCopias',
+                    'totalAlertas',
+                    'dataInicioContadores'
+                ];
                 const novoSync = {
                     [CHAVE_LISTA_PERFIS]: listaPredef,
                     [CHAVE_SYNC_PERFIL_BASE_TOP]: novoAtivo,
-                    regrasMapeamentoElementos: regrasPadraoUsuario,
                     ...configAplicada
                 };
+                const chavesPerfisPredef = new Set();
                 for (let i = 0; i < listaPredef.length; i++) {
-                    novoSync[this.chaveConfigPerfil(listaPredef[i].id)] = {};
+                    const ch = this.chaveConfigPerfil(listaPredef[i].id);
+                    chavesPerfisPredef.add(ch);
+                    novoSync[ch] = {};
                 }
 
-                const chavesValidas = new Set(Object.keys(novoSync));
-                const chavesOrfas = Object.keys(syncData || {}).filter(k => !chavesValidas.has(k));
-
-                if (chavesOrfas.length > 0 && typeof apiChrome.storage.sync.remove === 'function') {
-                    await apiChrome.storage.sync.remove(chavesOrfas);
+                const perfisCustomRemover = Object.keys(syncData || {}).filter(
+                    (k) => String(k).startsWith(PREFIXO_CHAVE_PERFIL_CFG) && !chavesPerfisPredef.has(k)
+                );
+                if (perfisCustomRemover.length > 0 && typeof apiChrome.storage.sync.remove === 'function') {
+                    await apiChrome.storage.sync.remove(perfisCustomRemover);
                 }
                 await apiChrome.storage.sync.set(novoSync);
+                await this.salvarPerfilAtivoLocal(novoAtivo, apiChrome);
 
-                if (apiChrome.storage.local) {
-                    try {
-                        const CHAVES_ESTATISTICAS_PRESERVADAS = [
-                            'jusgovTrabalhoEstado',
-                            'jusgovProdNuvemMeta',
-                            'jusgovProdResumoSync',
-                            'totalCopias',
-                            'totalAlertas',
-                            'dataInicioContadores'
-                        ];
-                        const locExistente = await apiChrome.storage.local.get(null);
-                        const removerLocais = Object.keys(locExistente || {}).filter(
-                            (k) => !CHAVES_ESTATISTICAS_PRESERVADAS.includes(k) && k !== CHAVE_PERFIL_ATIVO
-                        );
-                        if (removerLocais.length > 0 && typeof apiChrome.storage.local.remove === 'function') {
-                            await apiChrome.storage.local.remove(removerLocais);
-                        }
-                        await apiChrome.storage.local.set({ [CHAVE_PERFIL_ATIVO]: novoAtivo });
-                    } catch (_) { }
-                }
                 if (apiChrome.storage.session && typeof apiChrome.storage.session.remove === 'function') {
                     await apiChrome.storage.session.remove('cacheConfigJusGov').catch(() => { });
                 }
@@ -415,7 +394,7 @@
                     perfilAtivoId: novoAtivo,
                     listaPerfis: listaPredef,
                     config: configAplicada,
-                    regrasMapeamentoElementos: regrasPadraoUsuario
+                    estatisticasPreservadas: CHAVES_ESTATISTICAS_PRESERVADAS
                 };
             }
 
@@ -436,6 +415,65 @@
                 perfilAtivoId,
                 listaPerfis,
                 config: configRestaurada
+            };
+        }
+
+        async limparTodasConfiguracoesFabrica(chromeApi = null) {
+            const apiChrome = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
+            if (!apiChrome || !apiChrome.storage || !apiChrome.storage.sync) return { ok: false, motivo: 'storage_indisponivel' };
+
+            const cat = await this.carregarCatalogoPerfis(apiChrome);
+            const listaPredef = (Array.isArray(cat.perfisPredefinidos) ? cat.perfisPredefinidos : []).map(p => ({
+                id: p.id,
+                nome: String(p.nome || p.id),
+                predefinido: true
+            }));
+            const perfilPadraoId = this.resolverPerfilAtivoPosReset(cat.perfilPadraoId || 'padrao', listaPredef, cat.perfilPadraoId || 'padrao');
+            const configAplicada = this.resolverConfigEfetivaPerfil(perfilPadraoId, {}, cat);
+
+            let regrasPadraoUsuario = [];
+            try {
+                if (typeof fetch === 'function' && apiChrome.runtime && typeof apiChrome.runtime.getURL === 'function') {
+                    const respInt = await fetch(apiChrome.runtime.getURL('src/cfg/interface.json'));
+                    const dadosInt = await lerJsonDeResposta(respInt);
+                    if (Array.isArray(dadosInt)) {
+                        regrasPadraoUsuario = dadosInt
+                            .filter(r => r && r.origem === 'usuario')
+                            .map(({ origem, ...resto }) => ({ ...resto }));
+                    }
+                }
+            } catch (_) { }
+
+            if (typeof apiChrome.storage.sync.clear === 'function') {
+                await apiChrome.storage.sync.clear().catch(() => { });
+            }
+            if (apiChrome.storage.local && typeof apiChrome.storage.local.clear === 'function') {
+                await apiChrome.storage.local.clear().catch(() => { });
+            }
+            if (apiChrome.storage.session && typeof apiChrome.storage.session.clear === 'function') {
+                await apiChrome.storage.session.clear().catch(() => { });
+            }
+
+            const novoSync = {
+                [CHAVE_LISTA_PERFIS]: listaPredef,
+                [CHAVE_SYNC_PERFIL_BASE_TOP]: perfilPadraoId,
+                regrasMapeamentoElementos: regrasPadraoUsuario,
+                ...configAplicada
+            };
+            for (let i = 0; i < listaPredef.length; i++) {
+                novoSync[this.chaveConfigPerfil(listaPredef[i].id)] = {};
+            }
+
+            await apiChrome.storage.sync.set(novoSync);
+            await this.salvarPerfilAtivoLocal(perfilPadraoId, apiChrome);
+
+            return {
+                ok: true,
+                escopo: 'fabrica_total',
+                perfilAtivoId: perfilPadraoId,
+                listaPerfis: listaPredef,
+                config: configAplicada,
+                regrasMapeamentoElementos: regrasPadraoUsuario
             };
         }
 

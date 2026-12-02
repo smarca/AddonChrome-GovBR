@@ -34,6 +34,7 @@
         #motor = null;
         #estado = { estilos: [], temas: [] };
         #containerAtivo = null;
+        #temasAbertos = new Set();
         #listenerCapturaRegistrado = false;
         #deps = {
             exibirToast: () => { },
@@ -156,21 +157,66 @@
             const acoesTopo = document.createElement('div');
             acoesTopo.style.cssText = 'display:inline-flex;gap:6px;flex-wrap:wrap;';
 
-            const criarBtn = (txt, corBorda, corTxt, aoClicar) => {
+            const criarBtn = (txt, corBorda, corTxt, aoClicar, prim = false) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = 'btn btn-secundario';
-                b.style.cssText = `font-size:11px;padding:4px 9px;border-color:${corBorda};color:${corTxt};`;
+                b.className = prim ? 'btn btn-primario' : 'btn btn-secundario';
+                b.style.cssText = prim
+                    ? 'font-size:11px;padding:4px 10px;'
+                    : `font-size:11px;padding:4px 9px;border-color:${corBorda};color:${corTxt};`;
                 b.textContent = txt;
                 b.addEventListener('click', aoClicar);
                 return b;
             };
 
+            const inpImportar = document.createElement('input');
+            inpImportar.type = 'file';
+            inpImportar.accept = '.json,.md,application/json,text/markdown';
+            inpImportar.style.display = 'none';
+            inpImportar.addEventListener('change', (e) => {
+                const arq = e.target.files && e.target.files[0];
+                if (!arq) return;
+                const leitor = new FileReader();
+                leitor.onload = async (ev) => {
+                    try {
+                        let txt = String(ev.target.result || '');
+                        const nomeArq = String(arq.name || '').toLowerCase();
+                        if (nomeArq.endsWith('.md') || (!nomeArq.endsWith('.json') && txt.trim().startsWith('#'))) {
+                            const m = txt.match(/```json\s*([\s\S]*?)```/i);
+                            if (m && m[1]) txt = m[1].trim();
+                        }
+                        const dados = (typeof window !== 'undefined' && window.JusGovCfgDefaults && typeof window.JusGovCfgDefaults.parsearJsonComComentarios === 'function')
+                            ? window.JusGovCfgDefaults.parsearJsonComComentarios(txt)
+                            : JSON.parse(txt);
+                        const novosEst = Array.isArray(dados && dados.estilos) ? dados.estilos : (Array.isArray(dados && dados.estilosPadrao) ? dados.estilosPadrao : null);
+                        const novosTemas = Array.isArray(dados && dados.temas) ? dados.temas : (Array.isArray(dados && dados.temasPadrao) ? dados.temasPadrao : null);
+                        if (!novosEst && !novosTemas) {
+                            this.#deps.exibirToast('Erro: JSON deve conter "estilos" e/ou "temas".');
+                            return;
+                        }
+                        if (novosEst) this.#estado.estilos = novosEst;
+                        if (novosTemas) this.#estado.temas = novosTemas;
+                        await this.#salvarERerenderizar('Estilos e Temas importados com sucesso!');
+                    } catch (_) {
+                        this.#deps.exibirToast('Erro: Arquivo de Estilos e Temas inválido.');
+                    }
+                };
+                leitor.readAsText(arq);
+                inpImportar.value = '';
+            });
+
+            const btnExportar = criarBtn('⬇', '#475569', '#e2e8f0', () => this.#exportarEstilosTemas());
+            btnExportar.title = 'Exportar Estilos e Temas Personalizados (.json ou .md)';
+            const btnImportar = criarBtn('⬆', '#475569', '#e2e8f0', () => inpImportar.click());
+            btnImportar.title = 'Importar Estilos e Temas Personalizados (.json ou .md)';
+
             acoesTopo.append(
                 criarBtn('➕ Novo Tema', '#38bdf8', '#7dd3fc', () => {
+                    const novoId = 'tema_usr_' + Date.now();
                     const idPadraoEst = (this.#estado.estilos[0] && this.#estado.estilos[0].id) || 'est_minimizar_modal';
+                    this.#temasAbertos.add(novoId);
                     this.#estado.temas.unshift({
-                        id: 'tema_usr_' + Date.now(),
+                        id: novoId,
                         nome: 'Novo Tema Personalizado',
                         descricao: 'Alterações visuais personalizadas por domínio/URL',
                         ativo: true,
@@ -198,14 +244,21 @@
                     });
                     this.#montarDom(container);
                 }),
-                criarBtn('↺ Restaurar Temas Padrão', '#f59e0b', '#fcd34d', async () => {
+                btnExportar,
+                btnImportar,
+                inpImportar,
+                criarBtn('↺ Restaurar Padrões', '#f59e0b', '#fcd34d', async () => {
+                    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+                        if (!window.confirm('Restaurar Estilos e Temas Personalizados para os padrões de fábrica?')) return;
+                    }
+                    this.#temasAbertos.clear();
                     await this.#motor.restaurarPadroesFabrica();
                     await this.renderizarPainel(container);
                     this.#deps.exibirToast('Temas e estilos restaurados aos padrões de fábrica.');
                 }),
-                criarBtn('💾 Salvar Temas e Estilos', '#10b981', '#6ee7b7', () => {
+                criarBtn('💾 Salvar', '#10b981', '#ffffff', () => {
                     this.#salvarERerenderizar('Estilos e Temas Personalizados salvos!');
-                })
+                }, true)
             );
 
             barraTopo.append(resumo, acoesTopo);
@@ -258,47 +311,83 @@
             detEstilos.appendChild(gradeEstilos);
             container.appendChild(detEstilos);
 
-            // Lista de Temas
+            // Lista de Temas (Colapsados por padrao)
             this.#estado.temas.forEach((tema, idxTema) => {
-                const cardTema = document.createElement('div');
-                cardTema.style.cssText = 'border:1px solid #334155;border-radius:8px;background:#1e293b;padding:10px 12px;display:flex;flex-direction:column;gap:8px;';
+                const regrasTema = Array.isArray(tema.regras) ? tema.regras : [];
+                const cardTema = document.createElement('details');
+                cardTema.open = this.#temasAbertos.has(tema.id);
+                cardTema.style.cssText = 'border:1px solid #334155;border-radius:8px;background:#1e293b;overflow:hidden;';
+                cardTema.addEventListener('toggle', () => {
+                    if (cardTema.open) this.#temasAbertos.add(tema.id);
+                    else this.#temasAbertos.delete(tema.id);
+                });
 
-                const cabTema = document.createElement('div');
-                cabTema.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
+                const sumTema = document.createElement('summary');
+                sumTema.style.cssText = 'padding:8px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;user-select:none;flex-wrap:wrap;';
 
                 const chkTema = document.createElement('input');
                 chkTema.type = 'checkbox';
                 chkTema.checked = tema.ativo !== false;
                 chkTema.title = 'Ativar ou desativar este tema';
+                chkTema.addEventListener('click', (e) => { e.stopPropagation(); });
                 chkTema.addEventListener('change', () => {
                     tema.ativo = chkTema.checked;
                     this.#salvarERerenderizar(`${chkTema.checked ? '✅ Tema ativado' : '⏸️ Tema desativado'}: ${tema.nome}`);
                 });
+
+                const lblNomeSum = document.createElement('span');
+                lblNomeSum.style.cssText = 'font-size:12px;font-weight:700;color:#38bdf8;';
+                lblNomeSum.textContent = tema.nome || 'Tema sem nome';
+
+                const lblUrlsSum = document.createElement('code');
+                const urlsTxt = (Array.isArray(tema.urlsAplicaveis) && tema.urlsAplicaveis.length > 0 ? tema.urlsAplicaveis : ['*']).join(', ');
+                lblUrlsSum.style.cssText = 'font-size:10.5px;color:#7dd3fc;background:#0f172a;padding:1px 6px;border-radius:4px;border:1px solid #334155;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                lblUrlsSum.textContent = urlsTxt;
+                lblUrlsSum.title = urlsTxt;
+
+                const lblQtdReg = document.createElement('span');
+                lblQtdReg.style.cssText = 'margin-left:auto;font-size:11px;color:#94a3b8;';
+                lblQtdReg.textContent = `(${regrasTema.length} ${regrasTema.length === 1 ? 'regra' : 'regras'})`;
+
+                sumTema.append(chkTema, lblNomeSum, lblUrlsSum, lblQtdReg);
+                cardTema.appendChild(sumTema);
+
+                const corpoTema = document.createElement('div');
+                corpoTema.style.cssText = 'padding:10px 12px;border-top:1px solid #334155;display:flex;flex-direction:column;gap:8px;';
+
+                const cabTema = document.createElement('div');
+                cabTema.style.cssText = 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;';
 
                 const inpNomeTema = document.createElement('input');
                 inpNomeTema.type = 'text';
                 inpNomeTema.value = tema.nome || '';
                 inpNomeTema.placeholder = 'Nome do Tema';
                 inpNomeTema.style.cssText = 'flex:1 1 240px;padding:4px 8px;font-size:12px;font-weight:700;background:#0f172a;color:#38bdf8;border:1px solid #475569;border-radius:5px;';
-                inpNomeTema.addEventListener('input', () => { tema.nome = inpNomeTema.value; });
+                inpNomeTema.addEventListener('input', () => {
+                    tema.nome = inpNomeTema.value;
+                    lblNomeSum.textContent = tema.nome || 'Tema sem nome';
+                });
 
                 const inpUrlsTema = document.createElement('input');
                 inpUrlsTema.type = 'text';
-                inpUrlsTema.value = (Array.isArray(tema.urlsAplicaveis) ? tema.urlsAplicaveis : ['*']).join(', ');
+                inpUrlsTema.value = urlsTxt;
                 inpUrlsTema.placeholder = 'URLs / Domínios (ex.: //*.jus.br/*, //portal.empresa.com/* ou *)';
                 inpUrlsTema.title = 'Domínios e URLs associados ao tema separados por vírgula';
                 inpUrlsTema.style.cssText = 'flex:1.4 1 260px;padding:4px 8px;font-size:11px;font-family:monospace;background:#0f172a;color:#7dd3fc;border:1px solid #334155;border-radius:5px;';
                 inpUrlsTema.addEventListener('input', () => {
                     const arr = inpUrlsTema.value.split(',').map((u) => u.trim()).filter(Boolean);
                     tema.urlsAplicaveis = arr.length > 0 ? arr : ['*'];
+                    lblUrlsSum.textContent = tema.urlsAplicaveis.join(', ');
                 });
 
                 const btnCapTema = criarBtn('🎯 Capturar da Guia', '#0284c7', '#38bdf8', () => {
+                    this.#temasAbertos.add(tema.id);
                     this.#motor.salvarEstadoUsuario(this.#estado).then(() => this.#iniciarCapturaParaTema(tema.id));
                 });
                 btnCapTema.title = 'Selecionar elemento na página usando a biblioteca Seletor de Objetos da Página (CSS/XPath)';
 
                 const btnNovaRegra = criarBtn('➕ Regra', '#334155', '#e2e8f0', () => {
+                    this.#temasAbertos.add(tema.id);
                     if (!Array.isArray(tema.regras)) tema.regras = [];
                     tema.regras.push({
                         id: 'reg_usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
@@ -313,24 +402,25 @@
                 });
 
                 const btnDelTema = criarBtn('🗑️', '#ef4444', '#f87171', () => {
+                    this.#temasAbertos.delete(tema.id);
                     this.#estado.temas.splice(idxTema, 1);
                     this.#montarDom(container);
                 });
                 btnDelTema.title = 'Excluir tema';
 
-                cabTema.append(chkTema, inpNomeTema, inpUrlsTema, btnCapTema, btnNovaRegra, btnDelTema);
-                cardTema.appendChild(cabTema);
+                cabTema.append(inpNomeTema, inpUrlsTema, btnCapTema, btnNovaRegra, btnDelTema);
+                corpoTema.appendChild(cabTema);
 
                 if (tema.descricao) {
                     const subDesc = document.createElement('div');
                     subDesc.style.cssText = 'font-size:11px;color:#94a3b8;';
                     subDesc.textContent = tema.descricao;
-                    cardTema.appendChild(subDesc);
+                    corpoTema.appendChild(subDesc);
                 }
 
                 const listaRegrasWrap = document.createElement('div');
                 listaRegrasWrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
-                (Array.isArray(tema.regras) ? tema.regras : []).forEach((reg, idxReg) => {
+                regrasTema.forEach((reg, idxReg) => {
                     const ln = document.createElement('div');
                     ln.style.cssText = 'display:flex;gap:6px;align-items:center;background:#0f172a;padding:6px 8px;border-radius:5px;border:1px solid #334155;flex-wrap:wrap;';
 
@@ -399,9 +489,47 @@
                     ln.append(selTipo, inpExpr, selEst, inpUrlSub, inpObs, chkReg, btnRemReg);
                     listaRegrasWrap.appendChild(ln);
                 });
-                cardTema.appendChild(listaRegrasWrap);
+                corpoTema.appendChild(listaRegrasWrap);
+                cardTema.appendChild(corpoTema);
                 container.appendChild(cardTema);
             });
+        }
+
+        async #exportarEstilosTemas() {
+            const payload = { estilos: this.#estado.estilos, temas: this.#estado.temas };
+            const txtJson = JSON.stringify(payload, null, 2);
+            const txtMd = `# JusGovBR - Estilos e Temas Personalizados\n\n\`\`\`json\n${txtJson}\n\`\`\`\n`;
+            let extSalva = 'json';
+            if (typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function') {
+                try {
+                    const handle = await window.showSaveFilePicker({
+                        suggestedName: 'jusgovbr-estilos-temas.json',
+                        types: [
+                            { description: 'Configuração JSON (.json)', accept: { 'application/json': ['.json'] } },
+                            { description: 'Markdown com JSON (.md)', accept: { 'text/markdown': ['.md'] } }
+                        ]
+                    });
+                    const usarMd = String((handle && handle.name) || '').toLowerCase().endsWith('.md');
+                    extSalva = usarMd ? 'md' : 'json';
+                    const w = await handle.createWritable();
+                    await w.write(usarMd ? txtMd : txtJson);
+                    await w.close();
+                    this.#deps.exibirToast(`Estilos e Temas exportados em .${extSalva}!`);
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+            const blob = new Blob([txtJson], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'jusgovbr-estilos-temas.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            this.#deps.exibirToast('Estilos e Temas exportados em .json!');
         }
     }
 

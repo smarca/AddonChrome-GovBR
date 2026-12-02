@@ -153,6 +153,8 @@
             this.estadoTesteVivo = {};
             this.inspecaoObjetoVivo = {};
             this.guiaAbertaPorCtx = {};
+            this.sugestoesOnlineCache = {};
+            this._sugestaoOnlinePendente = {};
             this.testeContinuo = null;
             this.objEditInline = null;
             this.abaVariaveisAtiva = 'todas';
@@ -1383,6 +1385,9 @@
                 const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' });
                 topo.appendChild(dom('strong', { fontSize: '13.5px', color: '#f8fafc' }, '🏛️ ' + (ctx.nome || ctx.id)));
                 const badgesTopo = dom('div', { display: 'flex', alignItems: 'center', gap: '4px' });
+                if (this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] !== undefined) {
+                    badgesTopo.appendChild(this._criarBadgeOnlineOffline(this.guiaAbertaPorCtx[ctx.id] !== false));
+                }
                 badgesTopo.appendChild(this._btnIde(
                     ctxHabilitado ? '✅ Habilitado' : '⛔ Desabilitado',
                     ctxHabilitado ? '#065f46' : '#334155',
@@ -2884,7 +2889,7 @@
                         this.rascunhoNovoEstadoSub = { subtelaIdx: idxSt, id: 'estado_' + Date.now().toString(36).slice(-3), nome: '', variavel: '_EstadoNovo', fonte: 'objeto_dom', objeto: '', regex: '' };
                         this.renderizar();
                     }, '#5eead4'),
-                    this._microBtn('+Região', 'Adicionar subframe ou região DOM', false, (ev) => {
+                    this._microBtn('+Região', 'Adicionar região DOM auxiliar', false, (ev) => {
                         ev.stopPropagation();
                         this.rascunhoNovaRegiaoSub = { subtelaIdx: idxSt, id: 'reg_' + Date.now().toString(36).slice(-3), tipo: 'div', nome: '', seletor: '' };
                         this.renderizar();
@@ -2962,7 +2967,7 @@
                     };
                     atualizarPreview();
                     iNmEd.input.addEventListener('input', () => { ed.nome = iNmEd.input.value; });
-                    sTpEd.select.addEventListener('change', () => { ed.tipoContainer = sTpEd.select.value; });
+                    sTpEd.select.addEventListener('change', () => { ed.tipoContainer = sTpEd.select.value; this.renderizar(); });
                     sPaiEd.select.addEventListener('change', () => { ed.paiSubtelaId = sPaiEd.select.value; });
                     iRtEd.input.addEventListener('input', () => { ed.rotas = iRtEd.input.value; atualizarPreview(); });
                     iTitEd.input.addEventListener('input', () => { ed.titulos = iTitEd.input.value; atualizarPreview(); });
@@ -2995,6 +3000,8 @@
                             });
                         }
                         copiaSubs[idxSt].tipoContainer = sTpEd.select.value || 'janela';
+                        const frmEdVal = iFrmEd.input.value.trim();
+                        if (copiaSubs[idxSt].tipoContainer === 'iframe' && frmEdVal) copiaSubs[idxSt].seletorFrame = frmEdVal; else delete copiaSubs[idxSt].seletorFrame;
                         const paiEsc = sPaiEd.select.value || '';
                         if (paiEsc && paiEsc !== copiaSubs[idxSt].id) copiaSubs[idxSt].paiSubtelaId = paiEsc; else delete copiaSubs[idxSt].paiSubtelaId;
                         copiaSubs[idxSt].modoMatchTela = modoAuto;
@@ -3006,7 +3013,9 @@
                         await salvarSubtelasCtx(copiaSubs, 'Critérios (URL/Título) da subtela "' + copiaSubs[idxSt].nome + '" atualizados.');
                     }));
                     bsEd.appendChild(this._btnIde('×', '#334155', '#e2e8f0', () => { this.rascunhoEdicaoSubtela = null; this.renderizar(); }));
-                    gEd.appendChild(iNmEd.wrap); gEd.appendChild(sTpEd.wrap); gEd.appendChild(sPaiEd.wrap); gEd.appendChild(iRtEd.wrap); gEd.appendChild(bsEd);
+                    gEd.appendChild(iNmEd.wrap); gEd.appendChild(sTpEd.wrap); gEd.appendChild(sPaiEd.wrap);
+                    if (ehFrmEd) gEd.appendChild(iFrmEd.wrap);
+                    gEd.appendChild(iRtEd.wrap); gEd.appendChild(bsEd);
                     gTit.appendChild(iTitEd.wrap); gTit.appendChild(iVarTitEd.wrap);
                     boxEd.appendChild(gEd); boxEd.appendChild(gTit); boxEd.appendChild(prevBox);
                     corpoExtra.appendChild(boxEd);
@@ -3305,7 +3314,10 @@
             const refs = this.mapearReferenciasObjetos(ctx);
 
             const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' });
-            topo.appendChild(dom('strong', { color: '#f8fafc', fontSize: '12.5px' }, '🧩 Objetos da Página no Contexto (' + Object.keys(objs).length + ')'));
+            const topoEsqObj = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
+            topoEsqObj.appendChild(dom('strong', { color: '#f8fafc', fontSize: '12.5px' }, '🧩 Objetos da Página no Contexto (' + Object.keys(objs).length + ')'));
+            topoEsqObj.appendChild(this._criarBadgeOnlineOffline(!(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false)));
+            topo.appendChild(topoEsqObj);
 
             const inp = dom('input', { padding: '4px 8px', borderRadius: '4px', border: '1px solid #334155', background: '#020617', color: '#f8fafc', fontSize: '11.5px', minWidth: '220px' });
             inp.placeholder = 'Filtrar por ID, classe CSS ou XPath...';
@@ -3315,7 +3327,7 @@
 
             const dir = dom('div', { display: 'flex', gap: '6px' });
             dir.appendChild(inp);
-            dir.appendChild(this._btnIde('✎ Editar em Lote', '#78350f', '#fde68a', () => { const idsL = Object.keys(objs).sort().filter((id) => this.visaoAtual.filtroSubtela === 'TODAS' || (objs[id].subtelaId || 'painel_tarefas') === this.visaoAtual.filtroSubtela); this.abrirEditorObjetosLote(this.visaoAtual.filtroSubtela, idsL, 'Objetos (' + idsL.length + ')'); }));
+            dir.appendChild(this._btnIde('✎ Editar em Lote', '#78350f', '#fde68a', () => { const ssL = new Set((ctx.subtelas || []).map((s) => s.id)); const idsL = Object.keys(objs).sort().filter((id) => { const sid = String((objs[id] && objs[id].subtelaId) || ''); if (this.visaoAtual.filtroSubtela === '__contexto__') return !sid || sid === '__contexto__' || !ssL.has(sid); return this.visaoAtual.filtroSubtela === 'TODAS' || sid === this.visaoAtual.filtroSubtela; }); this.abrirEditorObjetosLote(this.visaoAtual.filtroSubtela, idsL, 'Objetos (' + idsL.length + ')'); }));
             dir.appendChild(this._btnIde('🧭 Mapeamento XPath/CSS', '#1e3a8a', '#bfdbfe', () => this.abrirMapeamentoManualAvancado(ctx, this.visaoAtual.filtroSubtela !== 'TODAS' ? this.visaoAtual.filtroSubtela : '')));
             dir.appendChild(this._btnIde('+ Novo Objeto', '#0369a1', '#ffffff', () => this._iniciarNovoObjeto(ctx)));
             topo.appendChild(dir);
@@ -3324,7 +3336,10 @@
             const q = this.buscaLista.trim().toLowerCase();
             const ids = Object.keys(objs).sort().filter((id) => {
                 const o = objs[id];
-                if (this.visaoAtual.filtroSubtela !== 'TODAS' && (o.subtelaId || 'painel_tarefas') !== this.visaoAtual.filtroSubtela) return false;
+                const subsListaSet = new Set((ctx.subtelas || []).map((s) => s.id));
+                const sIdObj = String(o.subtelaId || '');
+                if (this.visaoAtual.filtroSubtela === '__contexto__') { if (sIdObj && sIdObj !== '__contexto__' && subsListaSet.has(sIdObj)) return false; }
+                else if (this.visaoAtual.filtroSubtela !== 'TODAS' && sIdObj !== this.visaoAtual.filtroSubtela) return false;
                 if (!q) return true;
                 const sels = this.normalizarSeletores(o);
                 return id.toLowerCase().includes(q) ||
@@ -3360,7 +3375,7 @@
                 cSel.title = sels.map((s) => '[' + s.tipo + '] ' + s.expressao).join('\n');
 
                 row.appendChild(dom('strong', { color: estaDesabObj ? '#94a3b8' : (o._editado ? '#fbbf24' : '#38bdf8'), textDecoration: estaDesabObj ? 'line-through' : 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, (estaDesabObj ? '🚫 ' : '') + id));
-                row.appendChild(dom('span', { color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, o.subtelaId || 'geral'));
+                row.appendChild(dom('span', { color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, o.subtelaId || '🏛️ Contexto'));
                 row.appendChild(cSel);
                 row.appendChild(dom('span', { color: usos.length > 0 ? '#fca5a5' : '#64748b' }, usos.length > 0 ? 'uso: ' + usos.length : 'livre'));
                 row.appendChild(this._microBtn(estaDesabObj ? '✓' : '🚫', estaDesabObj ? 'Reativar objeto' : 'Desabilitar objeto (suspende linhas que o utilizam)', false, async (ev) => {
@@ -4765,7 +4780,8 @@
         // =====================================================================
         _iniciarNovoObjeto(ctx, subtelaIdPadrao = '') {
             const idNovo = 'obj_' + Date.now().toString(36).slice(-4);
-            const subPad = subtelaIdPadrao || (ctx && Array.isArray(ctx.subtelas) && ctx.subtelas[0] && ctx.subtelas[0].id) || 'painel_tarefas';
+            const filtroStAt = (this.visaoAtual && this.visaoAtual.filtroSubtela && this.visaoAtual.filtroSubtela !== 'TODAS' && this.visaoAtual.filtroSubtela !== '__contexto__') ? this.visaoAtual.filtroSubtela : '';
+            const subPad = subtelaIdPadrao !== '' ? String(subtelaIdPadrao || filtroStAt) : '';
             this.cacheRascunhosObj[idNovo] = {
                 _novo: true,
                 _origem: 'usuario',
@@ -4774,7 +4790,7 @@
                 id: idNovo,
                 descricao: '',
                 frames: [],
-                seletores: [{ tipo: 'CSS', expressao: '' }]
+                seletores: [{ tipo: 'CSS', expressao: '', cardinalidade: 'unico', indicePadrao: '', descricao: '' }]
             };
             this.historicoUndoSeletor = [];
             this.abrirItemEmAba('editor_objeto', idNovo, idNovo);
@@ -5070,7 +5086,7 @@
                 });
             }));
             btnsSel.appendChild(this._btnIde('+ Adicionar Fallback', '#0284c7', '#ffffff', () => {
-                ob.seletores.push({ tipo: 'XPATH', expressao: '' });
+                ob.seletores.push({ tipo: 'XPATH', expressao: '', cardinalidade: 'unico', indicePadrao: '', descricao: '' });
                 marcarSujoObj();
                 this.renderizar();
             }));
@@ -5260,6 +5276,62 @@
                 }
                 box.appendChild(boxInsp);
             }
+
+            const catObjAfe = this._listarCatalogoObjeto(inspObj);
+            const boxAfe = dom('div', { marginTop: '8px', padding: '8px 10px', background: '#0b1120', border: '1px solid #334155', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
+            const cabAfe = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' });
+            cabAfe.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11.5px' }, catObjAfe.onlineEncontrado ? '⚡ Atributos, Funções & Eventos Detectados no Elemento (Ao Vivo)' : '📚 Atributos, Funções & Eventos do Objeto (Associar a Variáveis)'));
+            if (catObjAfe.onlineEncontrado) {
+                cabAfe.appendChild(this._pill('✓ Validado no DOM', '#064e3b', '#34d399'));
+            }
+            boxAfe.appendChild(cabAfe);
+
+            const vincularAfeVar = async (origemTipo, nomeItem) => {
+                const salvou = await this._salvarObjetoAtual(ctx, true);
+                if (!salvou) return;
+                this.abaVariaveisAtiva = 'vinculos';
+                const suf = String(nomeItem || 'val').replace(/[^A-Za-z0-9_]/g, '_');
+                this.rascunhoNovoVinculoDom = {
+                    variavel: 'v_' + ob.id + '_' + suf,
+                    objeto: nomeItem.toLowerCase() === 'pagetitle' ? '__page__' : ob.id,
+                    origemTipo,
+                    indice: (ob.seletores && ob.seletores[0] && ob.seletores[0].indicePadrao) || '1',
+                    propriedade: origemTipo === 'atributo' ? nomeItem : 'Text',
+                    funcaoOrigem: origemTipo === 'funcao' ? nomeItem : '',
+                    eventos: origemTipo === 'evento' ? nomeItem : 'auto',
+                    aoMudarRotina: '',
+                    transformacoes: '',
+                    regex: ''
+                };
+                this.navegarPara({ tipo: 'variaveis' });
+            };
+
+            const mkGrupoAfe = (tituloGrp, corTit, itens, tipoOrig) => {
+                const gBox = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' });
+                gBox.appendChild(dom('span', { fontSize: '10.5px', fontWeight: '700', color: corTit, marginRight: '4px' }, tituloGrp + ':'));
+                itens.forEach((it) => {
+                    const nm = typeof it === 'string' ? it : it.nome;
+                    const val = (it && typeof it === 'object' && it.valor !== null && it.valor !== undefined) ? String(it.valor) : null;
+                    const ch = dom('span', {
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        background: '#0f172a',
+                        border: '1px solid ' + (val !== null ? '#0f766e' : '#1e293b'),
+                        fontFamily: 'Consolas, monospace',
+                        fontSize: '10px',
+                        color: val !== null ? '#a7f3d0' : '#cbd5e1',
+                        cursor: 'pointer'
+                    }, val !== null ? (nm + ': ' + val.slice(0, 32) + (val.length > 32 ? '...' : '')) : nm);
+                    ch.title = 'Clique para associar uma variável ao ' + tipoOrig + ' "' + nm + '"';
+                    ch.addEventListener('click', () => vincularAfeVar(tipoOrig, nm));
+                    gBox.appendChild(ch);
+                });
+                boxAfe.appendChild(gBox);
+            };
+            mkGrupoAfe('Atributos', '#38bdf8', catObjAfe.atributos, 'atributo');
+            mkGrupoAfe('Funções', '#c084fc', catObjAfe.funcoes, 'funcao');
+            mkGrupoAfe('Eventos', '#34d399', catObjAfe.eventos, 'evento');
+            box.appendChild(boxAfe);
 
             const pacVarsEdObj = this._obterPacoteVariaveisContexto(ctx);
             const varsDoObj = (pacVarsEdObj.vinculosDom || []).filter((v) => v && v.objeto === ob.id);
@@ -5591,10 +5663,10 @@
                 this.avisoTipo = 'alerta'; this.renderizar(); return;
             }
             this.rascunhoLoteObjetos = {
-                titulo: tituloLote || subtelaFiltro || 'Edição em Lote', subtelaMassa: '', framesMassa: '',
+                titulo: tituloLote || subtelaFiltro || 'Edição em Lote', subtelaMassa: '',
                 itens: idsValidos.map((id) => {
                     const o = objs[id], sels = this.normalizarSeletores(o), s0 = sels[0] || { tipo: 'CSS', expressao: '' };
-                    return { id, desabilitado: Boolean(o.desabilitado || o.desativado), subtelaId: o.subtelaId || 'painel_tarefas', frames: Array.isArray(o.frames) ? o.frames.join(', ') : '', tipo: s0.tipo || 'CSS', expressao: s0.expressao || '', extras: sels.slice(1), descricao: o.descricao || o.nomeOriginalPad || '' };
+                    return { id, desabilitado: Boolean(o.desabilitado || o.desativado), subtelaId: o.subtelaId || '', tipo: s0.tipo || 'CSS', expressao: s0.expressao || '', extras: sels.slice(1), descricao: o.descricao || o.nomeOriginalPad || '' };
                 })
             };
             this.navegarPara({ tipo: 'editor_objetos_lote', filtroSubtela: subtelaFiltro || 'TODAS', itemId: 'lote_' + idsValidos.length + '_objs' });
@@ -5608,10 +5680,10 @@
                 if (!it.id || !expr) return;
                 const todosSels = [{ tipo: String(it.tipo || 'CSS').toLowerCase(), expressao: expr }].concat((it.extras || []).map((e) => ({ tipo: String(e.tipo || 'CSS').toLowerCase(), expressao: String(e.expressao || '').trim() })).filter((e) => e.expressao));
                 this.objetosUsuario[it.id] = {
-                    contextoId: ctx.id, subtelaId: it.subtelaId || 'painel_tarefas',
+                    contextoId: ctx.id, subtelaId: it.subtelaId || '',
                     tela: it.subtelaId === 'autos_digitais' ? 'janelaAutosPje' : 'janelaTarefasPje',
                     desabilitado: Boolean(it.desabilitado),
-                    frames: String(it.frames || '').split(',').map((f) => f.trim()).filter(Boolean),
+                    frames: this._resolverCadeiaFramesSubtela(ctx, it.subtelaId),
                     descricao: it.descricao || '', seletor: expr, tipo: it.tipo || 'CSS', seletores: todosSels
                 };
                 delete this.cacheRascunhosObj[it.id]; salvos += 1;
@@ -5649,7 +5721,7 @@
                 const lkId = dom('strong', { color: '#38bdf8', cursor: 'pointer', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, '@' + it.id);
                 lkId.title = 'Abrir editor individual detalhado'; lkId.addEventListener('click', () => this.abrirItemEmAba('editor_objeto', it.id, it.id));
                 const selSub = document.createElement('select'); Object.assign(selSub.style, { padding: '3px', borderRadius: '4px', background: '#020617', color: '#cbd5e1', border: '1px solid #334155', fontSize: '10.5px', fontFamily: 'Consolas, monospace' });
-                opSubs.forEach((op) => { const o = dom('option', null, op.valor); o.value = op.valor; if (op.valor === it.subtelaId) o.selected = true; selSub.appendChild(o); });
+                opSubsLote.forEach((op) => { const o = dom('option', null, op.rotulo); o.value = op.valor; if (op.valor === String(it.subtelaId || '')) o.selected = true; selSub.appendChild(o); });
                 selSub.addEventListener('change', () => { it.subtelaId = selSub.value; });
                 const selTp = document.createElement('select'); Object.assign(selTp.style, { padding: '3px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '10.5px', fontFamily: 'Consolas, monospace' });
                 ['CSS', 'XPATH'].forEach((t) => { const o = dom('option', null, t); o.value = t; if (t === String(it.tipo || 'CSS').toUpperCase()) o.selected = true; selTp.appendChild(o); });
@@ -6200,7 +6272,7 @@
             const defEnviar = {
                 contextoId: ctx.id,
                 subtelaId: ob.subtelaId,
-                frames: Array.isArray(ob.frames) ? ob.frames : [],
+                frames: (this._resolverCadeiaFramesSubtela(ctx, ob.subtelaId).length > 0 ? this._resolverCadeiaFramesSubtela(ctx, ob.subtelaId) : (Array.isArray(ob.frames) ? ob.frames : [])),
                 cardinalidade: ob.cardinalidade || 'unico',
                 indicePadrao: ob.indicePadrao || '',
                 seletores: (Array.isArray(ob.seletores) ? ob.seletores : []).filter((s) => s && String(s.expressao || '').trim()).map((s) => ({ tipo: String(s.tipo || 'CSS').toLowerCase(), expressao: String(s.expressao).trim(), desabilitado: Boolean(s.desabilitado) }))
@@ -6272,7 +6344,10 @@
         _renderSecaoVinculosDom(area, ctx, pac, objsCtx, vivas, q) {
             const secV = dom('div', { marginBottom: '12px' });
             const cabV = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '6px', padding: '5px 8px', background: '#0f172a', borderRadius: '6px', borderLeft: '3px solid #22d3ee' });
-            cabV.appendChild(dom('strong', { color: '#22d3ee', fontSize: '12px' }, '🎯 Vínculos DOM / Objetos (' + pac.vinculosDom.length + ')'));
+            const esqCabV = dom('div', { display: 'flex', alignItems: 'center', gap: '8px' });
+            esqCabV.appendChild(dom('strong', { color: '#22d3ee', fontSize: '12px' }, '🎯 Vínculos Objeto / Atributo / Função / Evento (' + pac.vinculosDom.length + ')'));
+            esqCabV.appendChild(this._criarBadgeOnlineOffline(!(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false)));
+            cabV.appendChild(esqCabV);
             const acsCabV = dom('div', { display: 'flex', gap: '5px', alignItems: 'center' });
             const guiaAbV = !(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false);
             const btnVerV = this._btnIde('🔄 Verificar na Guia', '#0f766e', '#ffffff', () => { if (!guiaAbV) return; this.consultarVariaveisVivasDaGuia(ctx); }, !guiaAbV);
@@ -6387,7 +6462,8 @@
                 btnMais.title = 'Salvar e adicionar outra variável associada a este mesmo objeto';
                 bv.appendChild(btnMais);
                 bv.appendChild(this._btnIde('✕', '#334155', '#e2e8f0', () => { this.rascunhoNovoVinculoDom = null; this.renderizar(); }));
-                fv.appendChild(iVn.wrap); fv.appendChild(wrapObCap); fv.appendChild(iIx.wrap); fv.appendChild(sPr.wrap); fv.appendChild(sEv.wrap); fv.appendChild(iRt.wrap); fv.appendChild(bv);
+                fv.style.gridTemplateColumns = '0.85fr 1.25fr 0.55fr 0.75fr 1fr 0.9fr 0.85fr auto';
+                fv.appendChild(iVn.wrap); fv.appendChild(wrapObCap); fv.appendChild(iIx.wrap); fv.appendChild(sOrigV.wrap); fv.appendChild(sPr.wrap); fv.appendChild(sEv.wrap); fv.appendChild(iRt.wrap); fv.appendChild(bv);
                 boxFv.appendChild(fv);
                 boxFv.appendChild(fv2);
                 boxFv.appendChild(presetsBar);
@@ -6458,7 +6534,8 @@
                     lkVar.title = 'Clique para editar o vínculo this.' + b.variavel;
                     lkVar.addEventListener('click', () => { this.rascunhoNovoVinculoDom = clonar(b); this.renderizar(); });
                     addTd(rowB, lkVar, { whiteSpace: 'nowrap', width: '1%' });
-                    const txtProp = (b.propriedade || 'Text') + (b.transformacoes ? ' ✂ ' + b.transformacoes : '') + (b.regex ? ' /' + b.regex + '/' : '');
+                    const txtOrig = b.origemTipo === 'funcao' ? ('⚙️ ' + (b.funcaoOrigem || 'click')) : (b.origemTipo === 'evento' ? ('⚡ evento:' + (b.eventos || 'click')) : (b.propriedade || 'Text'));
+                    const txtProp = txtOrig + (b.transformacoes ? ' ✂ ' + b.transformacoes : '') + (b.regex ? ' /' + b.regex + '/' : '');
                     addTd(rowB, this._pill(txtProp, '#020617', '#fde68a'), { whiteSpace: 'nowrap', width: '1%' });
                     addTd(rowB, this._pill('⚡ ' + (b.eventos || 'auto'), '#020617', '#34d399'), { whiteSpace: 'nowrap', width: '1%' });
                     const polErro = b.aoFalhar === 'manter_anterior';

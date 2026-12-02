@@ -139,13 +139,16 @@
 
     <div id="modalConfirmarResetPerfis" class="modal-perfis-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloModalResetPerfis">
         <div class="modal-perfis-caixa">
-            <h3 id="tituloModalResetPerfis">Restaurar Configurações Iniciais</h3>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px;">
+                <h3 id="tituloModalResetPerfis" style="margin: 0;">Restaurar Configurações Iniciais</h3>
+                <button type="button" id="btnResetFabricaTotal" class="btn btn-secundario" title="Limpar todas as configurações do addon (fábrica total, incluindo avançadas)" aria-label="Limpar todas as configurações do addon" style="padding: 4px 7px; font-size: 13px; line-height: 1; min-width: auto; border-color: rgba(239, 68, 68, 0.45); color: #ef4444;">🗑️</button>
+            </div>
             <p id="descModalResetPerfis">
-                Escolha se deseja restaurar apenas o perfil ativo ou todos os perfis?
+                Escolha se deseja restaurar apenas o perfil ativo ou todos os perfis (configurações avançadas e estatísticas são preservadas).
             </p>
             <div class="modal-perfis-acoes">
                 <button type="button" class="btn btn-primario" id="btnResetPerfilAtual">Apenas este Perfil (<span id="lblNomePerfilModalReset">Padrão</span>)</button>
-                <button type="button" class="btn btn-secundario" id="btnResetTodosPerfis">Todos</button>
+                <button type="button" class="btn btn-secundario" id="btnResetTodosPerfis">Todos os Perfis</button>
                 <button type="button" class="btn btn-secundario" id="btnResetCancelar">Cancelar</button>
             </div>
         </div>

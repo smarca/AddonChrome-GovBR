@@ -740,16 +740,11 @@
             optEditavel.value = 'editavel';
             optEditavel.textContent = 'Editável (Campos de digitação, textarea, datas e áreas de placeholders/minutas)';
 
-            const optBloqueio = criarEl('option');
-            optBloqueio.value = 'bloqueio';
-            optBloqueio.textContent = '🚫 Bloqueio (Ocultar / Minimizar - Ampulhetas, Spinners e Overlays)';
-
             selectModo.appendChild(optVazio);
             selectModo.appendChild(optInterface);
             selectModo.appendChild(optSemiflexivel);
             selectModo.appendChild(optTextual);
             selectModo.appendChild(optEditavel);
-            selectModo.appendChild(optBloqueio);
 
             const secFilhos = criarEl('div');
             secFilhos.style.cssText = 'display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 11.5px; color: #cbd5e1;';
@@ -1236,7 +1231,6 @@
                         tipoSeletor: s.item.tipoSeletor.toLowerCase().includes('xpath') ? 'XPATH' : 'CSS',
                         expressao: normalizar(s.item.valor, s.item.tipoSeletor),
                         tipo: selectModo.value,
-                        acaoBloqueio: selectModo.value === 'bloqueio' ? 'ocultar' : undefined,
                         sistemaId: sisDetectado.id,
                         sistema: sisNomeFinal,
                         urlsAplicaveis: urlsModalArr.length > 0 ? urlsModalArr : ['*'],

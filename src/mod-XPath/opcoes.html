@@ -6,7 +6,7 @@
  * @MAPA-IA:
  * - Arquivo: src/mod-XPath/opcoes.html
  * - Finalidade: Fragmento de Opções do módulo Mapeamento Manual Avançado (XPath / CSS) e Estilos/Temas Personalizados
- * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129, FEAT-137
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129, FEAT-137, FEAT-140
  * ========================================================================== -->
 <meta charset="UTF-8">
 <!-- Subgrupo Recolhido para Usuarios Experientes: Mapeamento Manual Avancado de Elementos (XPath / CSS) e Estilos/Temas -->
@@ -21,9 +21,18 @@
                     </span>
                 </summary>
                 <div style="padding: 14px; border-top: 1px solid #334155; display: flex; flex-direction: column; gap: 12px;">
-                    <div class="setting-help" style="margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.55;">
+                    <div role="tablist" aria-label="Navegação de Mapeamento e Estilos" style="display: flex; align-items: flex-end; gap: 4px; border-bottom: 1px solid #334155; padding-bottom: 0; flex-wrap: wrap;">
+                        <button type="button" id="tabRegrasUsuario" role="tab" aria-selected="true" class="btn btn-secundario" style="font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; border-color: #38bdf8; border-bottom-color: #1e293b; margin-bottom: -1px; background: #1e293b; color: #38bdf8; font-weight: 700;">Regras do Usuário</button>
+                        <button type="button" id="tabRegrasInternas" role="tab" aria-selected="false" class="btn btn-secundario" style="font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; background: transparent; border-color: #334155; opacity: 0.72; font-weight: 500;">Regras Internas</button>
+                        <button type="button" id="tabRegrasBloqueio" role="tab" aria-selected="false" class="btn btn-secundario" style="font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; background: transparent; border-color: #334155; opacity: 0.72; font-weight: 500;" title="Gerenciar temas de estilos, estilos CSS reutilizáveis e alteração visual de elementos por site/URL">🎨 Estilos e Temas Personalizados</button>
+                        <label style="margin-left: auto; align-self: center; margin-bottom: 4px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); font-size: 11.5px; font-weight: 600; color: #34d399; cursor: pointer; user-select: none;" title="Ativa ou desativa a aplicação automática de Estilos e Temas Personalizados nas páginas compatíveis">
+                            <input type="checkbox" id="checkOpcaoAmpuletas" checked>
+                            <span>Estilos e Temas Ativos</span>
+                        </label>
+                    </div>
+                    <div id="ajudaAbaRegrasInterface" class="setting-help" style="margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.55;">
                         <p style="margin: 0 0 8px 0; color: #94a3b8;">
-                            Use esta área quando uma parte da página não se comportar como você espera ou quando desejar alterar estilos visuais de elementos e aplicar temas personalizados por site/URL:
+                            Use esta área quando uma parte da página não se comportar como você espera na seleção ou cópia inteligente:
                         </p>
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin-bottom: 10px;">
                             <div style="background: #1e293b; border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 6px; padding: 8px 10px;">
@@ -44,18 +53,18 @@
                             </div>
                         </div>
                         <div style="font-size: 11.5px; color: #94a3b8; line-height: 1.5;">
-                            <strong>Como capturar na própria página:</strong> passe o mouse segurando <code>Ctrl + Alt + Shift</code> para inspecionar qualquer elemento; faça <code>Ctrl + Alt + Shift + Botão Direito</code> (ou <code>Clique</code>) para abrir o <strong>Seletor de Objetos da Página (CSS / XPath)</strong>, escolha o comportamento ou um <strong>Estilo Visual</strong>, use <strong>👁️ Testar</strong> e salve.<br>
-                            <strong>Ordem de decisão automática:</strong> 1) <em>Regras do Usuário</em> (soberanas sobre tudo) -&gt; 2) Heurísticas, <em>Regras Internas</em> (<code>Básico: Nível 0..8</code>, barras de ferramentas e portais web, com suporte a <em>Continuar</em>) e fallback <em>Textual</em>. Na aba <strong>🎨 Estilos e Temas Personalizados</strong>, agrupe alterações visuais e temas de fluidez por domínio/URL.
+                            <strong>Como capturar na própria página:</strong> passe o mouse segurando <code>Ctrl + Alt + Shift</code> para inspecionar qualquer elemento; faça <code>Ctrl + Alt + Shift + Botão Direito</code> (ou <code>Clique</code>) para abrir o <strong>Seletor de Objetos da Página (CSS / XPath)</strong>, escolha o comportamento, use <strong>👁️ Testar</strong> e salve.<br>
+                            <strong>Ordem de decisão automática:</strong> 1) <em>Regras do Usuário</em> (soberanas sobre tudo) -&gt; 2) Heurísticas, <em>Regras Internas</em> (<code>Básico: Nível 0..8</code>, barras de ferramentas e portais web, com suporte a <em>Continuar</em>) e fallback <em>Textual</em>.
                         </div>
                     </div>
-                    <div style="display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #334155; padding-bottom: 8px; flex-wrap: wrap;">
-                        <button type="button" id="tabRegrasUsuario" class="btn btn-secundario" style="font-size: 11px; padding: 4px 10px; border-color: #38bdf8; color: #38bdf8;">Regras do Usuário</button>
-                        <button type="button" id="tabRegrasInternas" class="btn btn-secundario" style="font-size: 11px; padding: 4px 10px; opacity: 0.7;">Regras Internas</button>
-                        <button type="button" id="tabRegrasBloqueio" class="btn btn-secundario" style="font-size: 11px; padding: 4px 10px; opacity: 0.7;" title="Gerenciar temas de estilos, estilos CSS reutilizáveis e alteração visual de elementos por site/URL">🎨 Estilos e Temas Personalizados</button>
-                        <label style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #34d399; cursor: pointer; user-select: none;" title="Ativa ou desativa a aplicação automática de Estilos e Temas Personalizados nas páginas compatíveis">
-                            <input type="checkbox" id="checkOpcaoAmpuletas" checked>
-                            <span>Estilos e Temas Ativos</span>
-                        </label>
+                    <div id="ajudaAbaEstilosTemas" class="setting-help" style="display: none; margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.55;">
+                        <p style="margin: 0 0 8px 0; color: #cbd5e1;">
+                            <strong style="color: #d8b4fe;">🎨 Estilos Reutilizáveis e Temas Personalizados por Site/URL:</strong> altere a aparência visual de elementos em qualquer site usando estilos compartilhados (como <strong>Bloqueio Total</strong>, <strong>Minimizar Modal Não-Invasivo</strong>, <strong>Fluidez AJAX</strong> e <strong>Cursor Livre</strong>) ou crie seus próprios estilos CSS.
+                        </p>
+                        <div style="font-size: 11.5px; color: #94a3b8; line-height: 1.5; background: #1e293b; border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 6px; padding: 8px 10px;">
+                            - <strong>Catálogo Reutilizável + Temas Colapsados:</strong> expanda um tema para editar suas regras CSS/XPath, associar um estilo do catálogo e restringir domínios (use <code>//dominio/*</code> para http e https, ou <code>*</code> para todos).<br>
+                            - <strong>Captura Visual e Backup Local:</strong> clique em <strong>🎯 Capturar da Guia</strong> (ou use <code>Ctrl + Alt + Shift + Botão Direito</code> na página) para vincular elementos diretamente a um tema, e utilize os botões locais <strong>⬇</strong>, <strong>⬆</strong> e <strong>↺ Restaurar Padrões</strong> no topo do painel.
+                        </div>
                     </div>
                     <div id="containerListaRegrasMapeamento" style="display: flex; flex-direction: column; gap: 10px;">
                         <!-- As regras cadastradas ou temas de estilos sao renderizados dinamicamente aqui -->
@@ -70,7 +79,10 @@
                         <button type="button" id="btnSalvarRegrasMapeamento" class="btn btn-primario" title="Salvar Regras de Mapeamento" style="font-size: 12px; padding: 5px 12px; display: inline-flex; align-items: center; gap: 6px;">
                             <span>💾</span> Salvar
                         </button>
-                        <button type="button" id="btnExportarMapeamentoJson" class="btn btn-secundario" title="Exportar Regras (.json)" style="font-size: 12px; padding: 5px 10px; display: inline-flex; align-items: center;">⬇</button>
+                        <button type="button" id="btnRestaurarPadroesMapeamento" class="btn btn-secundario" title="Restaurar regras de mapeamento para os padrões iniciais" style="font-size: 12px; padding: 5px 10px; display: inline-flex; align-items: center; gap: 5px;">
+                            <span>↺</span> Restaurar Padrões
+                        </button>
+                        <button type="button" id="btnExportarMapeamentoJson" class="btn btn-secundario" title="Exportar Regras (.json ou .md)" style="font-size: 12px; padding: 5px 10px; display: inline-flex; align-items: center;">⬇</button>
                         <button type="button" id="btnImportarMapeamentoJson" class="btn btn-secundario" title="Importar Regras (.json ou .md)" style="font-size: 12px; padding: 5px 10px; display: inline-flex; align-items: center;">⬆</button>
                         <input type="file" id="inputImportarMapeamentoArquivo" accept=".json,.md,application/json,text/markdown" style="display: none;">
                     </div>

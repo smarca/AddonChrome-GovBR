@@ -105,6 +105,18 @@
                 ide.mapaVisualAmpliado = { col1: nv, col2: nv, col3: nv };
                 ide.renderizar();
             }));
+            const badgeConexao = ide._criarBadgeOnlineOffline
+                ? ide._criarBadgeOnlineOffline(guiaAberta, 'Guia compatível aberta - validações e sugestões ao vivo ativas', 'Nenhuma guia compatível aberta - edição offline completa ativa')
+                : dom('span', {
+                    padding: '2px 7px',
+                    borderRadius: '999px',
+                    fontSize: '10.5px',
+                    fontWeight: '700',
+                    background: guiaAberta ? '#064e3b' : '#0f172a',
+                    color: guiaAberta ? '#34d399' : '#94a3b8',
+                    border: '1px solid ' + (guiaAberta ? '#059669' : '#334155')
+                }, guiaAberta ? '● Online' : '○ Offline');
+            dirBanner.appendChild(badgeConexao);
             dirBanner.appendChild(dom('span', { fontSize: '11px', color: '#34d399', fontWeight: '700' }, '🔒 Zero Globais'));
             bannerSite.appendChild(esqBanner);
             bannerSite.appendChild(dirBanner);
@@ -153,12 +165,14 @@
             const col3Full = ide.mapaVisualAmpliado.col3 === true && !tudoAmp;
 
             // COLUNA 1: Subtelas & Rotas (com pílulas clicáveis + botão '+' + Ampliar)
+            const sugCacheAtual = (ide.sugestoesOnlineCache && ide.sugestoesOnlineCache[ctx.id]) || null;
             const colRotas = this._criarColunaVisual(
                 '🌐 1. Subtelas & Rotas de Entrada',
                 '#38bdf8',
                 [{ texto: subtelas.length + ' rotas', dica: 'Gerenciar todas as telas, subtelas e rotas', onClick: () => ide.navegarPara({ tipo: 'subtelas' }) }],
                 () => {
-                    ide.rascunhoNovaSubtelaVisual = ide.rascunhoNovaSubtelaVisual ? null : { id: 'sub_' + Date.now().toString(36).slice(-3), nome: '', tipoContainer: 'janela', rotas: (ctx.urlsBase && ctx.urlsBase[0] ? ctx.urlsBase[0].replace(/\/+$/, '') + '/*' : 'https://*/*') };
+                    ide.rascunhoNovaSubtelaVisual = ide.rascunhoNovaSubtelaVisual ? null : { id: 'sub_' + Date.now().toString(36).slice(-3), nome: '', tipoContainer: 'janela', paiSubtelaId: '', seletorFrame: '', rotas: (sugCacheAtual && sugCacheAtual.urlsSugeridas && sugCacheAtual.urlsSugeridas[0]) || '*' };
+                    if (ide.rascunhoNovaSubtelaVisual && typeof ide.consultarSugestoesOnlineSubtela === 'function') ide.consultarSugestoesOnlineSubtela(ctx, true);
                     ide.renderizar();
                 },
                 'Adicionar nova Tela, Subtela ou Rota',
@@ -345,8 +359,21 @@
             }
             colDom.corpo.appendChild(dicaWire);
 
-            subtelas.forEach((st) => {
-                const idsDaSub = Object.keys(objs).sort().filter((id) => (objs[id].subtelaId || 'painel_tarefas') === st.id);
+            const idsSubSetCol3 = new Set(subtelas.map((s) => s.id));
+            const gruposCol3 = [{
+                id: '',
+                nome: '🏛️ Contexto (Janela Principal)',
+                ids: Object.keys(objs).sort().filter((id) => {
+                    const sid = String((objs[id] && objs[id].subtelaId) || '');
+                    return !sid || sid === '__contexto__' || !idsSubSetCol3.has(sid);
+                })
+            }].concat(subtelas.map((st) => ({
+                id: st.id,
+                nome: (st.tipoContainer === 'iframe' ? '🪟 ' : '🗔 ') + (st.nome || st.id),
+                ids: Object.keys(objs).sort().filter((id) => String((objs[id] && objs[id].subtelaId) || '') === st.id)
+            })));
+            gruposCol3.forEach((st) => {
+                const idsDaSub = st.ids;
                 if (idsDaSub.length === 0) return;
                 const janela = dom('div', {
                     background: '#0f172a',
@@ -374,7 +401,7 @@
                         ide.abrirEditorObjetosLote(st.id, idsDaSub, st.nome || st.id);
                     }
                 });
-                barraJanela.appendChild(dom('span', null, '🗔 ' + st.nome));
+                barraJanela.appendChild(dom('span', null, st.nome));
                 const dirJan = dom('div', { display: 'flex', alignItems: 'center', gap: '5px' });
                 dirJan.appendChild(dom('span', { color: '#f59e0b' }, '✎ ' + idsDaSub.length + ' objs'));
 
@@ -629,7 +656,7 @@
             const ide = this.ide;
             const { ctx, st, nivel = 0, mapaNomes, cmds = [], objs = {}, ampliado = false, acoesExtra = [], metaRotasExtra = null, corpoExtra = null, clickNavega = true } = opts;
             const cmdsSub = cmds.filter((c) => c.subtelaId === st.id);
-            const idsObjSub = Object.keys(objs).sort().filter((k) => (objs[k].subtelaId || 'painel_tarefas') === st.id);
+            const idsObjSub = Object.keys(objs).sort().filter((k) => String((objs[k] && objs[k].subtelaId) || '') === st.id);
             const corBordaEsq = st.tipoContainer === 'iframe' ? '#818cf8' : (nivel > 0 ? '#0ea5e9' : '#38bdf8');
 
             const card = dom('div', {
@@ -656,6 +683,9 @@
             cabSt.appendChild(acoesSt);
             card.appendChild(cabSt);
 
+            if (st.tipoContainer === 'iframe' && st.seletorFrame) {
+                card.appendChild(dom('div', { fontFamily: 'Consolas, monospace', fontSize: '10.5px', color: '#a5b4fc', marginTop: '3px' }, '🪟 Frame: ' + st.seletorFrame));
+            }
             if (metaRotasExtra) {
                 card.appendChild(metaRotasExtra);
             } else {

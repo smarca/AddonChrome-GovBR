@@ -417,6 +417,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
     const lblNomePerfilModalReset = document.getElementById('lblNomePerfilModalReset');
     const btnResetPerfilAtual = document.getElementById('btnResetPerfilAtual');
     const btnResetTodosPerfis = document.getElementById('btnResetTodosPerfis');
+    const btnResetFabricaTotal = document.getElementById('btnResetFabricaTotal');
     const btnResetCancelar = document.getElementById('btnResetCancelar');
     const modalGerenciarPerfil = document.getElementById('modalGerenciarPerfil');
     const tituloModalGerenciarPerfil = document.getElementById('tituloModalGerenciarPerfil');
@@ -2702,11 +2703,51 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
                         atualizarStatusProdutividadeUI();
                     });
                 }
-                exibirToast('Todos os perfis foram restaurados para o padrão de fábrica (estatísticas preservadas)!');
+                exibirToast('Todos os perfis foram restaurados para o padrão de fábrica (avançadas e estatísticas preservadas)!');
                 return;
             }
         }
         exibirToast('Todos os perfis restaurados!');
+    });
+
+    adicionarOuvinteSeguro(btnResetFabricaTotal, 'click', async () => {
+        const msgConfirm = [
+            'ATENÇÃO!',
+            '',
+            'Todas as configurações, inclusive as avançadas serão limpas.',
+            '',
+            'Isso apagará e restaurará aos padrões de fábrica:',
+            '- Todos os perfis (padrão e personalizados) e opções gerais',
+            '- Pomodoro, metas e estatísticas acumuladas',
+            '- Regras XPath/CSS de interface, Estilos e Temas Personalizados',
+            '- Contextos do Automate, Tela Cheia e demais dados locais',
+            '',
+            'Deseja realmente continuar com a limpeza total?'
+        ].join('\n');
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(msgConfirm)) {
+            return;
+        }
+        fecharModalResetPerfis();
+        cancelarDebounceSalvarConfig();
+        if (configuradorPerfis && typeof configuradorPerfis.limparTodasConfiguracoesFabrica === 'function' && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
+            const res = await configuradorPerfis.limparTodasConfiguracoesFabrica(chrome);
+            if (res && res.ok) {
+                atualizarBarraPerfisUI(res.listaPerfis, res.perfilAtivoId);
+                marcarAlteracoesPendentesMapeamento(false);
+                carregarConfiguracoesDoStorage();
+                recarregarStudioAutomateEmbed();
+                if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    chrome.runtime.sendMessage({ acao: 'estilosTemasAtualizados' }).catch(() => { });
+                    chrome.runtime.sendMessage({ acao: 'regrasMapeamentoAtualizadas', regrasMapeamentoElementos: res.regrasMapeamentoElementos || [] }).catch(() => { });
+                    chrome.runtime.sendMessage({ acao: 'forcarSincronizacaoNuvem' }, () => {
+                        atualizarStatusProdutividadeUI();
+                    });
+                }
+                exibirToast('Todas as configurações do addon (inclusive avançadas e Pomodoro) foram limpas para o padrão de fábrica!');
+                return;
+            }
+        }
+        exibirToast('Limpeza total concluída!');
     });
 
     /* Passo 4.4: Exportar apenas configuracoes modificadas com cabecalho de comentario e hash de integridade */

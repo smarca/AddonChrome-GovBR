@@ -55,7 +55,10 @@
         };
 
         #btnAdicionar = null;
+        #btnCapturarGuia = null;
+        #btnTestarAdicaoManual = null;
         #btnSalvar = null;
+        #btnRestaurarPadroes = null;
         #btnExportarJson = null;
         #btnImportarJson = null;
         #inputImportarArquivo = null;
@@ -63,6 +66,8 @@
         #tabUsuario = null;
         #tabInternas = null;
         #tabBloqueio = null;
+        #ajudaRegrasInterface = null;
+        #ajudaEstilosTemas = null;
         #painelEstilosTemas = null;
 
         inicializar(deps = {}) {
@@ -73,8 +78,10 @@
                 this.#deps.exibirToast = deps.exibirToast;
             }
 
+            this.#btnTestarAdicaoManual = document.getElementById('btnTestarAdicaoManualMapeamento');
             this.#btnAdicionar = document.getElementById('btnAdicionarRegraMapeamento');
             this.#btnSalvar = document.getElementById('btnSalvarRegrasMapeamento');
+            this.#btnRestaurarPadroes = document.getElementById('btnRestaurarPadroesMapeamento');
             this.#btnExportarJson = document.getElementById('btnExportarMapeamentoJson');
             this.#btnImportarJson = document.getElementById('btnImportarMapeamentoJson');
             this.#inputImportarArquivo = document.getElementById('inputImportarMapeamentoArquivo');
@@ -82,10 +89,13 @@
             this.#tabUsuario = document.getElementById('tabRegrasUsuario');
             this.#tabInternas = document.getElementById('tabRegrasInternas');
             this.#tabBloqueio = document.getElementById('tabRegrasBloqueio');
+            this.#ajudaRegrasInterface = document.getElementById('ajudaAbaRegrasInterface');
+            this.#ajudaEstilosTemas = document.getElementById('ajudaAbaEstilosTemas');
 
             if (this.#inicializado) return;
             this.#inicializado = true;
             this.#registrarEventos();
+            this.#aplicarEstiloAbaAtiva('usuario');
         }
 
         obterRegrasAtuais() {
@@ -285,8 +295,7 @@
                 { val: 'interface', label: 'Interface', title: 'Desseleção / Alt' },
                 { val: 'semiflexivel', label: 'SemiFlexível', title: 'Máscaras Forenses' },
                 { val: 'textual', label: 'Textual', title: 'Leitura / Manter' },
-                { val: 'editavel', label: 'Editável', title: 'Inputs, Textarea, Datas e Placeholders' },
-                { val: 'bloqueio', label: '🚫 Bloqueio', title: 'Ocultar / Minimizar (Ampulhetas, Spinners, Overlays)' }
+                { val: 'editavel', label: 'Editável', title: 'Inputs, Textarea, Datas e Placeholders' }
             ].forEach((opCfg) => {
                 const opt = document.createElement('option');
                 opt.value = opCfg.val;
@@ -407,6 +416,41 @@
             return item;
         }
 
+        #aplicarEstiloAbaAtiva(aba) {
+            const configs = [
+                { id: 'usuario', el: this.#tabUsuario, corBorda: '#38bdf8', corTxt: '#38bdf8' },
+                { id: 'internas', el: this.#tabInternas, corBorda: '#38bdf8', corTxt: '#38bdf8' },
+                { id: 'estilos', el: this.#tabBloqueio, corBorda: '#c084fc', corTxt: '#d8b4fe' }
+            ];
+            configs.forEach((cfg) => {
+                if (!cfg.el) return;
+                const ativa = cfg.id === aba;
+                cfg.el.setAttribute('aria-selected', ativa ? 'true' : 'false');
+                cfg.el.style.borderColor = ativa ? cfg.corBorda : '#334155';
+                cfg.el.style.borderBottomColor = ativa ? '#1e293b' : '#334155';
+                cfg.el.style.marginBottom = ativa ? '-1px' : '0';
+                cfg.el.style.background = ativa ? '#1e293b' : 'transparent';
+                cfg.el.style.color = ativa ? cfg.corTxt : '';
+                cfg.el.style.opacity = ativa ? '1' : '0.72';
+                cfg.el.style.fontWeight = ativa ? '700' : '500';
+            });
+            const ehEstilos = aba === 'estilos';
+            const ehUsuario = aba === 'usuario';
+            if (this.#ajudaRegrasInterface) this.#ajudaRegrasInterface.style.display = ehEstilos ? 'none' : '';
+            if (this.#ajudaEstilosTemas) this.#ajudaEstilosTemas.style.display = ehEstilos ? '' : 'none';
+            [
+                this.#btnTestarAdicaoManual,
+                this.#btnCapturarGuia,
+                this.#btnAdicionar,
+                this.#btnSalvar,
+                this.#btnRestaurarPadroes,
+                this.#btnExportarJson,
+                this.#btnImportarJson
+            ].forEach((b) => {
+                if (b) b.style.display = ehUsuario ? 'inline-flex' : 'none';
+            });
+        }
+
         async #renderizarPainelEstilosTemas() {
             if (!this.#containerLista) return;
             if (!this.#painelEstilosTemas && typeof window !== 'undefined' && typeof window.JusGovOptionsEstilosTemas === 'function') {
@@ -464,32 +508,12 @@
 
             if (this.#tabUsuario && this.#tabInternas) {
                 on(this.#tabUsuario, 'click', () => {
-                    this.#tabUsuario.style.borderColor = '#38bdf8';
-                    this.#tabUsuario.style.color = '#38bdf8';
-                    this.#tabUsuario.style.opacity = '1';
-                    this.#tabInternas.style.borderColor = '';
-                    this.#tabInternas.style.color = '';
-                    this.#tabInternas.style.opacity = '0.7';
-                    if (this.#btnAdicionar) this.#btnAdicionar.style.display = 'inline-flex';
-                    if (this.#btnSalvar) this.#btnSalvar.style.display = 'inline-flex';
-                    if (this.#btnExportarJson) this.#btnExportarJson.style.display = 'inline-flex';
-                    if (this.#tabBloqueio) { this.#tabBloqueio.style.borderColor = ''; this.#tabBloqueio.style.color = ''; this.#tabBloqueio.style.opacity = '0.7'; }
-                    if (this.#btnImportarJson) this.#btnImportarJson.style.display = 'inline-flex';
+                    this.#aplicarEstiloAbaAtiva('usuario');
                     this.renderizarLista(this.#regras);
                 });
 
                 on(this.#tabInternas, 'click', async () => {
-                    this.#tabInternas.style.borderColor = '#38bdf8';
-                    this.#tabInternas.style.color = '#38bdf8';
-                    this.#tabInternas.style.opacity = '1';
-                    this.#tabUsuario.style.borderColor = '';
-                    this.#tabUsuario.style.color = '';
-                    this.#tabUsuario.style.opacity = '0.7';
-                    if (this.#btnAdicionar) this.#btnAdicionar.style.display = 'none';
-                    if (this.#btnSalvar) this.#btnSalvar.style.display = 'none';
-                    if (this.#btnExportarJson) this.#btnExportarJson.style.display = 'none';
-                    if (this.#tabBloqueio) { this.#tabBloqueio.style.borderColor = ''; this.#tabBloqueio.style.color = ''; this.#tabBloqueio.style.opacity = '0.7'; }
-                    if (this.#btnImportarJson) this.#btnImportarJson.style.display = 'none';
+                    this.#aplicarEstiloAbaAtiva('internas');
                     try {
                         const url = chrome.runtime.getURL('src/cfg/interface.json');
                         const resp = await fetch(url);
@@ -512,16 +536,33 @@
 
             if (this.#tabBloqueio) {
                 on(this.#tabBloqueio, 'click', async () => {
-                    this.#tabBloqueio.style.borderColor = '#c084fc';
-                    this.#tabBloqueio.style.color = '#d8b4fe';
-                    this.#tabBloqueio.style.opacity = '1';
-                    if (this.#tabUsuario) { this.#tabUsuario.style.borderColor = ''; this.#tabUsuario.style.color = ''; this.#tabUsuario.style.opacity = '0.7'; }
-                    if (this.#tabInternas) { this.#tabInternas.style.borderColor = ''; this.#tabInternas.style.color = ''; this.#tabInternas.style.opacity = '0.7'; }
-                    if (this.#btnAdicionar) this.#btnAdicionar.style.display = 'none';
-                    if (this.#btnSalvar) this.#btnSalvar.style.display = 'none';
-                    if (this.#btnExportarJson) this.#btnExportarJson.style.display = 'none';
-                    if (this.#btnImportarJson) this.#btnImportarJson.style.display = 'none';
+                    this.#aplicarEstiloAbaAtiva('estilos');
                     await this.#renderizarPainelEstilosTemas();
+                });
+            }
+
+            if (this.#btnRestaurarPadroes) {
+                on(this.#btnRestaurarPadroes, 'click', async () => {
+                    if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+                        if (!window.confirm('Restaurar as Regras do Usuário de mapeamento XPath/CSS para os padrões iniciais?')) return;
+                    }
+                    let regrasPadrao = [];
+                    try {
+                        const url = chrome.runtime.getURL('src/cfg/interface.json');
+                        const resp = await fetch(url);
+                        const txt = await resp.text();
+                        const dadosInt = (window.JusGovCfgDefaults && typeof window.JusGovCfgDefaults.parsearJsonComComentarios === 'function')
+                            ? window.JusGovCfgDefaults.parsearJsonComComentarios(txt)
+                            : JSON.parse(String(txt || '').replace(/^\uFEFF/, '').replace(/^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))+\s*/, '').trim());
+                        if (Array.isArray(dadosInt)) {
+                            regrasPadrao = dadosInt.filter(r => r && r.origem === 'usuario').map(({ origem, ...resto }) => ({ ...resto }));
+                        }
+                    } catch (_) { }
+                    this.#regras = regrasPadrao;
+                    this.renderizarLista(this.#regras);
+                    this.salvarRegras();
+                    this.marcarAlteracoesPendentes(false);
+                    this.#deps.exibirToast('Regras de mapeamento restauradas para os padrões iniciais!');
                 });
             }
 
@@ -532,6 +573,7 @@
                 btnCapturarGuia.textContent = '🎯 Capturar da Guia';
                 btnCapturarGuia.title = 'Selecionar uma guia aberta e capturar um elemento via Seletor de Objetos da Página (CSS / XPATH)';
                 btnCapturarGuia.style.marginRight = '6px';
+                this.#btnCapturarGuia = btnCapturarGuia;
                 if (this.#btnAdicionar.parentElement) {
                     this.#btnAdicionar.parentElement.insertBefore(btnCapturarGuia, this.#btnAdicionar);
                 }

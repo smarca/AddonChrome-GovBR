@@ -2971,6 +2971,97 @@
                 } catch (eT19) { detalheTest19 = eT19.message || String(eT19); }
                 registrar(test19Ok, 'TEST_19_FEAT_80_ONBOARDING_PERFIS_E_IDLE_3MIN_SEM_MERITO', 'Onboarding abre apenas na 1ª instalação sem Padrão, leitura/reuniao ficam protegidos ao fim e foco sem mérito pausa somente >= 3 min retroativo.', { detalhe: detalheTest19 });
             }
+
+            {
+                /* TEST-20 (BUG-135): Persistencia congelada do inspetor Ctrl+Alt+Shift e bloqueio de auto-inspecao de #jusgov-modal-mapeamento-regra */
+                let test20Ok = false;
+                let detalheTest20 = '';
+                let btn20 = null;
+                let modalSim20 = null;
+                let ri20 = null;
+                try {
+                    const ClsXPath20 = window.JusGovModuloXPath;
+                    const mod20 = typeof ClsXPath20 === 'function' ? new ClsXPath20() : null;
+                    ri20 = mod20 ? mod20.obterRegrasEInspetor() : null;
+
+                    btn20 = document.createElement('button');
+                    btn20.id = 'btnAlvoTest20';
+                    btn20.textContent = 'Alvo20';
+                    document.body.appendChild(btn20);
+
+                    let abriu = false;
+                    let congelou = false;
+                    let ocultouReal = false;
+                    let bloqueouModal = false;
+
+                    if (mod20 && ri20) {
+                        mod20.tratarMouseMoveGlobal({
+                            clientX: 120,
+                            clientY: 120,
+                            ctrlKey: true,
+                            altKey: true,
+                            shiftKey: true,
+                            target: btn20
+                        });
+                        abriu = ri20.temPainelInspetorVisivel() === true;
+
+                        mod20.tratarMouseMoveGlobal({
+                            clientX: 124,
+                            clientY: 124,
+                            ctrlKey: false,
+                            altKey: false,
+                            shiftKey: false,
+                            target: btn20
+                        });
+                        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'Shift', bubbles: true }));
+                        window.dispatchEvent(new Event('blur'));
+                        congelou = ri20.temPainelInspetorVisivel() === true;
+
+                        mod20.tratarMouseMoveGlobal({
+                            clientX: 170,
+                            clientY: 170,
+                            ctrlKey: false,
+                            altKey: false,
+                            shiftKey: false,
+                            target: btn20
+                        });
+                        ocultouReal = ri20.temPainelInspetorVisivel() === false;
+
+                        modalSim20 = document.createElement('div');
+                        modalSim20.id = 'jusgov-modal-mapeamento-regra';
+                        const cardSim20 = document.createElement('div');
+                        cardSim20.className = 'jusgov-dmg-card';
+                        const btnInt20 = document.createElement('button');
+                        btnInt20.textContent = 'Interno';
+                        cardSim20.appendChild(btnInt20);
+                        modalSim20.appendChild(cardSim20);
+                        document.body.appendChild(modalSim20);
+
+                        const retModal = mod20.tratarMouseDownGlobal({
+                            button: 2,
+                            ctrlKey: true,
+                            altKey: true,
+                            shiftKey: true,
+                            clientX: 50,
+                            clientY: 50,
+                            target: btnInt20,
+                            preventDefault: () => { },
+                            stopPropagation: () => { }
+                        });
+                        bloqueouModal = retModal === false;
+                    }
+
+                    test20Ok = Boolean(abriu && congelou && ocultouReal && bloqueouModal);
+                    detalheTest20 = `abriu=${abriu}, congelou=${congelou}, ocultou=${ocultouReal}, bloqModal=${bloqueouModal}`;
+                } catch (eT20) {
+                    detalheTest20 = eT20.message || String(eT20);
+                } finally {
+                    try { if (ri20 && typeof ri20.ocultarInspetorTempoReal === 'function') ri20.ocultarInspetorTempoReal(); } catch (_) { }
+                    try { if (btn20) btn20.remove(); } catch (_) { }
+                    try { if (modalSim20) modalSim20.remove(); } catch (_) { }
+                }
+                registrar(test20Ok, 'TEST_20_BUG_135_INSPETOR_CONGELADO_E_BLOQUEIO_AUTO_INSPECAO', 'Inspetor Ctrl+Alt+Shift permanece congelado após keyup/blur e micro-movimentos, oculta em mousemove real sem modificadores e bloqueia auto-inspeção de #jusgov-modal-mapeamento-regra.', { detalhe: detalheTest20 });
+            }
         }
     }
 
