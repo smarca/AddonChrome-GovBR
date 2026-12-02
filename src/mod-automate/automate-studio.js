@@ -441,7 +441,14 @@
             this._topoVinculado = true;
             const tituloHome = document.getElementById('tituloHomeStudio');
             if (tituloHome) {
-                tituloHome.addEventListener('click', () => this.sairParaListaContextos());
+                tituloHome.addEventListener('click', () => {
+                    if (!this.contextoAbertoId) return;
+                    if (this.visaoAtual && this.visaoAtual.tipo === 'raiz_contexto') {
+                        this.sairParaListaContextos();
+                    } else {
+                        this.navegarPara({ tipo: 'raiz_contexto', filtroSubtela: 'TODAS' });
+                    }
+                });
             }
             const chk = document.getElementById('chkStudioAutomateAtivo');
             if (!chk || typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.sync) return;
