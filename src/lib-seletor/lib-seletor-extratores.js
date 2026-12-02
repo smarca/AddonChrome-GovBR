@@ -946,6 +946,41 @@
                         add(`Pai + Tag sem índice (//${paiSemIdx}/${tagNome})`, `//${paiSemIdx}/${tagNome}`);
                     }
                 }
+            } else if (tipoSeletor === 'Text') {
+                const txtFull = String(baseEl.innerText || baseEl.textContent || '').replace(/\s+/g, ' ').trim();
+                let ownTxt = '';
+                try {
+                    if (baseEl.childNodes) {
+                        for (let ci = 0; ci < baseEl.childNodes.length; ci++) {
+                            if (baseEl.childNodes[ci] && baseEl.childNodes[ci].nodeType === 3) ownTxt += baseEl.childNodes[ci].nodeValue || '';
+                        }
+                        ownTxt = ownTxt.replace(/\s+/g, ' ').trim();
+                    }
+                } catch (_) { }
+                const valAttr = String(baseEl.value || (baseEl.getAttribute && baseEl.getAttribute('value')) || '').trim();
+                const titAttr = String((baseEl.getAttribute && (baseEl.getAttribute('title') || baseEl.getAttribute('aria-label'))) || '').trim();
+                const txtRef = (valAttr || ownTxt || txtFull || titAttr || '').slice(0, 80);
+                const addTxt = (rotulo, val) => {
+                    if (val && !sugestoes.some(s => s.val === val)) sugestoes.push({ rotulo, val });
+                };
+                if (txtFull) addTxt('Text (Texto exato)', txtFull.slice(0, 80));
+                if (ownTxt && ownTxt !== txtFull) addTxt('Own Text (Texto próprio)', ownTxt.slice(0, 80));
+                if (valAttr) {
+                    const escV = valAttr.replace(/"/g, '\\"');
+                    addTxt('querySelector ([value="..." i])', `${tagNome}[value="${escV}" i]`);
+                }
+                if (titAttr) {
+                    const escT = titAttr.replace(/"/g, '\\"');
+                    addTxt('Visual ([title/aria-label])', `[title="${escT}"], [aria-label="${escT}"]`);
+                }
+                if (txtRef) {
+                    const escQ = txtRef.replace(/'/g, "\\'");
+                    addTxt('querySelectorAll (Tag + Text/Value)', `Array.from(document.querySelectorAll('${tagNome}')).find(el => (el.value || el.textContent || '').trim().toLowerCase() === '${escQ.toLowerCase()}')`);
+                    addTxt('evaluate (XPath Text/@value)', `//*[normalize-space(text())=${this._escaparXPathLiteral(txtRef)} or @value=${this._escaparXPathLiteral(txtRef)}]`);
+                    if (this._obterFrameAncestral(baseEl)) {
+                        addTxt('iframe.contentDocument.querySelector', `iframe.contentDocument.querySelector('${tagNome}[value="${txtRef.replace(/"/g, '\\"')}"]')`);
+                    }
+                }
             }
 
             if (valorPadrao && !sugestoes.some(s => s.val === valorPadrao)) {

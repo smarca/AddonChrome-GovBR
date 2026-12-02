@@ -412,12 +412,14 @@
             lblSecSeletores.textContent = 'Selecione os tipos de pesquisa a cadastrar (cada opção gera uma regra individual):';
             secSeletores.appendChild(lblSecSeletores);
 
+            const txtBaseDlg = String((baseEl && (baseEl.value || (baseEl.getAttribute && (baseEl.getAttribute('title') || baseEl.getAttribute('aria-label'))) || baseEl.innerText || baseEl.textContent)) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
             const listaTipos = [
                 { tipoSeletor: 'CSS (Simples)', valor: seletores.cssSimples, padrao: true },
                 { tipoSeletor: 'CSS (Hierárquico)', valor: seletores.seletorCss, padrao: !seletores.cssSimples },
                 { tipoSeletor: 'CSS (Estrutural)', valor: seletores.seletorCss2 || seletores.seletorCss, padrao: false },
                 { tipoSeletor: 'XPath (Simplificado)', valor: seletores.xpathRel, padrao: false },
-                { tipoSeletor: 'XPath (Completo)', valor: seletores.xpathAbs, padrao: false }
+                { tipoSeletor: 'XPath (Completo)', valor: seletores.xpathAbs, padrao: false },
+                { tipoSeletor: 'Text', valor: txtBaseDlg, padrao: false }
             ];
             const snapshotInicialTipos = listaTipos.map((t) => ({
                 valor: t.valor || '',
