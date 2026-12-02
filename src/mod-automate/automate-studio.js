@@ -6713,6 +6713,9 @@
 
             for (let i = 0; i < alvos.length; i++) {
                 const aba = alvos[i];
+                const subtelasAtivasAba = (Array.isArray(ctx.subtelas) ? ctx.subtelas : [])
+                    .filter((st) => st && st.id && st.tipoContainer !== 'iframe' && this._subtelaCorrespondeUrlETitulo(ctx, st, aba.url, aba.title))
+                    .map((st) => st.id);
                 const framesAba = await this._obterFramesDaAba(aba.id);
                 const estInjAba = { tentou: false };
                 let adicionouGuia = false;
@@ -6721,7 +6724,7 @@
                     const resp = await this._enviarMensagemFrameComAutoInjecao(
                         aba.id,
                         frId,
-                        { acao: 'AUTOMATE_TESTAR_CONTEXTO_VIVO', alvoFrameEspecifico: true, contextoId: ctx.id, abaPertenceContexto: true },
+                        { acao: 'AUTOMATE_TESTAR_CONTEXTO_VIVO', alvoFrameEspecifico: true, contextoId: ctx.id, abaPertenceContexto: true, subtelasAtivasAba },
                         estInjAba
                     );
                     if (resp && resp.ok) {

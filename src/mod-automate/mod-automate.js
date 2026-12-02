@@ -1689,6 +1689,7 @@
                                     }
                                 }
                                 const ehTopFrame = (typeof window !== 'undefined' && window === window.top);
+                                const subtelasAtivasAbaSet = new Set(Array.isArray(msg.subtelasAtivasAba) ? msg.subtelasAtivasAba : []);
                                 const repoObjs = (inst.seletores && inst.seletores.repositorioObjetos) || {};
                                 Object.keys(repoObjs).forEach((idO) => {
                                     const defO = repoObjs[idO];
@@ -1697,7 +1698,8 @@
                                     if (subIdO && mapaSubtelasCtx.has(subIdO)) {
                                         const stDef = mapaSubtelasCtx.get(subIdO);
                                         const exigeIframe = Boolean(stDef && stDef.tipoContainer === 'iframe');
-                                        if (!subtelasAtivasIds.has(subIdO) || (exigeIframe && ehTopFrame) || (!exigeIframe && !ehTopFrame && (!Array.isArray(defO.frames) || defO.frames.length === 0))) {
+                                        const janelaAtiva = subtelasAtivasIds.has(subIdO) || subtelasAtivasAbaSet.has(subIdO);
+                                        if ((exigeIframe && (!subtelasAtivasIds.has(subIdO) || ehTopFrame)) || (!exigeIframe && !janelaAtiva)) {
                                             objetosTestados[idO] = { encontrado: false, qtd: 0 };
                                             return;
                                         }
