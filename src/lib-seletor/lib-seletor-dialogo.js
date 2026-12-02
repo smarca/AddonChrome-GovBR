@@ -524,9 +524,13 @@
                     }
                     if (btnSalvarRef) {
                         const modoEscolhido = ehModoCapturaObjeto || Boolean(selectModoRef && selectModoRef.value) || Boolean(selectEstiloRef && selectEstiloRef.value);
-                        const prontoSalvar = (marcadosValidosCount > 0 && modoEscolhido);
-                        btnSalvarRef.textContent = ehModoCapturaObjeto ? 'Confirmar Objeto' : (marcadosValidosCount > 1 ? `Salvar ${marcadosValidosCount} Regras` : 'Salvar Regra');
-                        btnSalvarRef.style.opacity = prontoSalvar ? '1' : '0.68';
+                        if (!modoEscolhido) {
+                            btnSalvarRef.textContent = marcadosValidosCount > 1 ? `📋 Copiar (${marcadosValidosCount})` : '📋 Copiar';
+                            btnSalvarRef.style.opacity = marcadosValidosCount > 0 ? '1' : '0.68';
+                        } else {
+                            btnSalvarRef.textContent = ehModoCapturaObjeto ? 'Confirmar Objeto' : (marcadosValidosCount > 1 ? `Salvar ${marcadosValidosCount} Regras` : 'Salvar Regra');
+                            btnSalvarRef.style.opacity = marcadosValidosCount > 0 ? '1' : '0.68';
+                        }
                     }
                 } catch (_) { }
             };
@@ -1177,10 +1181,17 @@
                     }
 
                     if (!ehModoCapturaObjeto && !selectModo.value && !(selectEstiloRef && selectEstiloRef.value)) {
-                        selectModo.style.setProperty('border-color', '#ef4444', 'important');
-                        try { selectModo.focus(); } catch (_) { }
+                        const textoCopiar = selecionados.map((s) => s.item.valor.trim()).filter(Boolean).join('; ');
+                        try {
+                            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                                navigator.clipboard.writeText(textoCopiar).catch(() => { });
+                            }
+                        } catch (_) { }
+                        const txtAnt = btnSalvar.textContent;
+                        btnSalvar.textContent = '✓ Copiado!';
+                        setTimeout(() => { try { btnSalvar.textContent = txtAnt; } catch (_) { } }, 1800);
                         if (typeof safeDeps.projetarMiniTip === 'function') {
-                            safeDeps.projetarMiniTip('⚠️ Selecione o Modo Comportamental do Elemento antes de salvar.', '#f59e0b');
+                            safeDeps.projetarMiniTip('📋 Copiado para a área de transferência!', '#10b981');
                         }
                         return;
                     }
@@ -1315,7 +1326,6 @@
                 }
                 if (ev.target === overlay) {
                     restaurarVisibilidadeModal();
-                    this.fecharModal();
                 }
             });
 

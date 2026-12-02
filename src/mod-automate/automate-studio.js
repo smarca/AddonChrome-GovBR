@@ -6065,7 +6065,20 @@
                     this.renderizar();
                     return;
                 }
-                const alvo = abas.find((a) => this._urlPertenceBaseContexto(ctx, a.url)) || abas.find((a) => !a.active) || abas[0];
+                const stAlvoObj = ob.subtelaId ? (ctx.subtelas || []).find((s) => s && s.id === ob.subtelaId) : null;
+                const pontuarAba = (a) => {
+                    let pts = 0;
+                    const u = String(a.url || '');
+                    if (stAlvoObj && typeof this._subtelaCorrespondeUrlETitulo === 'function' && this._subtelaCorrespondeUrlETitulo(ctx, stAlvoObj, u, a.title)) {
+                        pts += 1000 + Math.min(200, u.length);
+                    }
+                    if (this._urlPertenceBaseContexto(ctx, u)) {
+                        pts += 100 + Math.min(90, u.length);
+                    }
+                    if (!a.active) pts += 5;
+                    return pts;
+                };
+                const alvo = abas.slice().sort((a, b) => pontuarAba(b) - pontuarAba(a))[0];
                 const onCapt = (changes, area) => {
                     if (area !== 'local' || !changes.jusgovUltimoObjetoCapturado || !changes.jusgovUltimoObjetoCapturado.newValue) return;
                     const cap = changes.jusgovUltimoObjetoCapturado.newValue;
