@@ -1,0 +1,77 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-fullscreen/opcoes.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-fullscreen/opcoes.html
+ * - Finalidade: Fragmento de Opções do módulo Tela Cheia (F11)
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Secao 6: Modo Tela Cheia Personalizado (F11 / Quiosque - FEAT-109) -->
+            <section class="cartao">
+                <h2><span>6. Modo Tela Cheia (F11) - Barras e Quiosque</span></h2>
+                <p class="subtitulo">
+                    Personalize guias, grupos de abas, barra de endereços, favoritos e atalhos durante o Modo Tela Cheia (F11) sem sair da tela cheia.
+                </p>
+                <div style="display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-bottom: 10px; font-size: 12.5px;">
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsModuloAtivo" checked> <strong>Módulo Tela Cheia Ativo</strong></label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsComGuias" checked> Com guias</label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsComBarraEnderecos"> Com barra de endereços</label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsEnderecosPrimeiro"> Endereços por primeiro</label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsComFavoritos"> Com favoritos</label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsFavoritosEmbaixo"> Favoritos embaixo</label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsTelaHome" checked> Tela Home</label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsIniciarTelaCheia"> Iniciar em tela cheia</label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsOcultarEmMidia" checked> Ocultar em vídeo/mídia</label>
+                    <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer;"><input type="checkbox" id="optFsOcultarGruposRecolhidos"> Ocultar grupos recolhidos</label>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; font-size: 12px;">
+                    <label class="jg-inline-rotulo">Nova janela:
+                        <select id="optFsNovaJanelaModo" class="input-select jg-select-compacto">
+                            <option value="vazia" selected>Vazia</option>
+                            <option value="home">Home</option>
+                        </select>
+                    </label>
+                    <label class="jg-inline-rotulo">Modo Guias:
+                        <select id="optFsModoGuias" class="input-select jg-select-compacto">
+                            <option value="sempre">Visualizar sempre</option>
+                            <option value="hover" selected>Ao passar o mouse</option>
+                            <option value="oculto">Não visualizar</option>
+                        </select>
+                    </label>
+                    <label class="jg-inline-rotulo">Modo Endereços:
+                        <select id="optFsModoEnderecos" class="input-select jg-select-compacto">
+                            <option value="sempre">Visualizar sempre</option>
+                            <option value="hover" selected>Ao passar o mouse</option>
+                            <option value="oculto">Não visualizar</option>
+                        </select>
+                    </label>
+                    <label class="jg-inline-rotulo">Modo Favoritos:
+                        <select id="optFsModoFavoritos" class="input-select jg-select-compacto">
+                            <option value="sempre">Visualizar sempre</option>
+                            <option value="hover" selected>Ao passar o mouse</option>
+                            <option value="oculto">Não visualizar</option>
+                        </select>
+                    </label>
+                    <label class="jg-inline-rotulo">Modo Navegação:
+                        <select id="optFsModoNavegacao" class="input-select jg-select-compacto">
+                            <option value="sempre">Visualizar sempre</option>
+                            <option value="hover" selected>Ao passar o mouse</option>
+                            <option value="oculto">Não visualizar</option>
+                        </select>
+                    </label>
+                    <label class="jg-inline-rotulo">Posição da Barra:
+                        <select id="optFsPosicaoBarra" class="input-select jg-select-compacto">
+                            <option value="topo" selected>Topo</option>
+                            <option value="base">Base</option>
+                            <option value="esquerda">Esquerda</option>
+                            <option value="direita">Direita</option>
+                        </select>
+                    </label>
+                    <label class="jg-inline-rotulo">Atalho Alternar:
+                        <input type="text" id="optFsAtalhoAlternar" value="Alt+T" class="input-select jg-select-compacto" style="width: 78px;">
+                    </label>
+                </div>
+            </section>

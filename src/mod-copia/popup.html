@@ -1,0 +1,44 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-copia/popup.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-copia/popup.html
+ * - Finalidade: Fragmento do Minipopup do módulo Seleção e Cópia Inteligente
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<section class="cartao grupo-colapsavel colapsado" id="cartaoMotorCopiaPopup">
+            <div class="grupo-cabecalho" role="button" tabindex="0" aria-expanded="false">
+                <span class="grupo-titulo-esq">
+                    <span class="grupo-chevron" aria-hidden="true">▾</span>
+                    <span>Motor de Cópia</span>
+                </span>
+                <span class="grupo-status-dir">
+                    <span id="labelModoAtual">Todos os Sites</span>
+                    <span class="indicador-status-discreto operacional" id="iconeStatusMotorCopia" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" width="9" height="9" fill="currentColor"><path d="M9.4 1.8 4.2 8.8h3.4l-.7 5.4 5.1-7H8.6z"/></svg>
+                    </span>
+                </span>
+            </div>
+            <div class="grupo-corpo">
+                <div class="grade-modos">
+                    <button type="button" class="btn-modo" id="btnModoGlobal" title="Funciona em qualquer site aberto no Chrome">
+                        Todos os Sites
+                    </button>
+                    <button type="button" class="btn-modo modo-url" id="btnModoUrl" title="Funciona apenas nos sites cadastrados na lista">
+                        Lista de Sites
+                    </button>
+                    <button type="button" class="btn-modo perigo" id="btnModoDesligado" title="Desativa temporariamente o motor de seleção">
+                        Desligado
+                    </button>
+                </div>
+                <div class="barra-dominio-atual" id="barraDominioAtual" style="display: none;">
+                    <div class="info-dominio" id="infoDominioAba">Site: <strong>...</strong></div>
+                    <button type="button" class="btn-alternar-dominio" id="btnAlternarDominioAba" title="Adiciona ou remove o site desta aba na lista">
+                        + Incluir na Lista
+                    </button>
+                </div>
+            </div>
+        </section>

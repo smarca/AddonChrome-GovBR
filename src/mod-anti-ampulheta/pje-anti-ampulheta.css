@@ -1,0 +1,86 @@
+@charset "UTF-8";
+/* ==========================================================================
+ * ARQUIVO: src/mod-anti-ampulheta/pje-anti-ampulheta.css
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-anti-ampulheta/pje-anti-ampulheta.css
+ *
+@name         PJe - Anti-Ampulheta
+@namespace    pje.jus.br
+@version      2.2.0
+@description  Elimina bloqueios em cliques simples e preserva travas em lote.
+@match        *://*.jus.br/pje*
+/*
+
+ * ========================================================================== */
+/* ==========================================================================
+ * [ESPECIFICACAO FUNCIONAL E REGRAS DE NEGOCIO -- HELP BLUEPRINT PERPETUO]
+ * NOME: MODULO PJE 1.X E 2.X (JSF/RICHFACES E ANGULAR)
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-anti-ampulheta/pje-anti-ampulheta.css
+ * - Modulo: Anti-Ampulheta PJe 1.x e 2.x (CNJ / TRFs / TJs / TRTs)
+ * - Regras CSS: Neutralizacao de bloqueios RichFaces/JSF/Angular ([id="_viewRoot:status"], #mploading, #modalStatus); 
+ * - Compatibilidade: JSF 1.2/2.x, RichFaces 3/4, PrimeFaces, CKEditor e Angular PJe
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * REGRA 1: NEUTRALIZACAO DE AMPULHETAS E BLOQUEIOS TRANSIENTES
+ * POR QUE: Em cada clique num dropdown, o RichFaces injeta um ModalPanel de
+ * status. Isso impede o usuario de interagir com o resto da tela ate que
+ * o callback seja processado.
+ * COMO: Enviamos para o fundo da tela (z-index negativo), invisivel 
+ * (opacity: 0.01) e permeavel ao mouse (pointer-events: none).
+ * -------------------------------------------------------------------------- */
+[id$=":status.start"],
+[id$=":status.stop"],
+[id*="mploading" i],
+[class*="mploading" i] {
+    pointer-events: none !important;
+    cursor: auto !important;
+    opacity: 0.01 !important;
+    z-index: -99999 !important;
+}
+
+/* --------------------------------------------------------------------------
+ * REGRA 4: ANULACAO DE ATRAZOS ARTIFICIAIS DE UI
+ * POR QUE: O framework aplica atrasos de meio segundo para fade-in/fade-out.
+ * Zeramos essas variaveis para tornar as telas instantaneas.
+ * -------------------------------------------------------------------------- */
+*, *::before, *::after { 
+    animation-delay: 0s !important; 
+    transition: none !important; 
+    transition-delay: 0s !important; 
+    transition-duration: 0s !important; 
+}
+
+/* --------------------------------------------------------------------------
+ * REGRA 5: DESTRAVAMENTO DO CURSOR
+ * POR QUE: Callbacks perdidos costumam deixar "cursor: wait" perpetuo no <body>.
+ // pointer-events: auto !important; ?
+ * -------------------------------------------------------------------------- */
+body, html, .main-panel, #divPainelUsuarioContent {
+	cursor: auto !important;
+}
+
+/* --------------------------------------------------------------------------
+ * REGRA 6: PRESERVACAO ESTRITA DE OPERACOES EM LOTE E PROGRESSBARS
+ * -------------------------------------------------------------------------- */
+#mpProgressoContainer,
+#mpProgresso,
+[id*="mpProgresso" i],
+pje-assinatura-lote,
+[class*="assinatura-lote" i],
+[role="progressbar"],
+.progress-bar,
+mat-progress-bar,
+p-progressbar,
+.rich-progress-bar,
+#divAvisoAssinatura,
+#divInfraAreaProcessamento {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}

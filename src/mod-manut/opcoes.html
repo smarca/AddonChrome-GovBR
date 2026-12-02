@@ -1,0 +1,43 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-manut/opcoes.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-manut/opcoes.html
+ * - Finalidade: Fragmento de Opções do módulo Privacidade e Manutenção
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Secao 7: Privacidade e Manutencao do Navegador -->
+            <section class="cartao">
+                <h2>
+                    <span>7. Privacidade e Manutenção do Navegador</span>
+                    <button type="button" id="btnAbrirLimparDadosChrome" class="btn-icone-titulo-cartao" title="Excluir dados de navegação (chrome://settings/clearBrowserData)" aria-label="Excluir dados de navegação">🗑️</button>
+                </h2>
+                <p class="subtitulo">
+                    Limpeza automática de cache e cookies antigos para manter o desempenho e a privacidade, preservando logins e sessões ativas.
+                </p>
+                <div class="setting-item">
+                    <div>
+                        <div class="setting-label">Auto-Limpeza de Cache e Cookies Antigos</div>
+                        <div class="setting-help">Quando ativada, remove apenas cache e cookies que não foram acessados nem alterados dentro do período escolhido, mantendo sessões e logins recentes intactos.</div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <select id="optAutoLimpezaIdade" class="input-select" style="padding: 5px 10px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid var(--borda-suave); background: var(--fundo-input); color: var(--texto-principal);">
+                            <option value="12h">Mais de 12 horas</option>
+                            <option value="1d">Mais de 1 dia</option>
+                            <option value="3d">Mais de 3 dias</option>
+                            <option value="7d" selected>Mais de 7 dias</option>
+                            <option value="15d">Mais de 15 dias</option>
+                            <option value="30d">Mais de 30 dias</option>
+                        </select>
+                        <button type="button" id="btnExecutarLimpezaCacheAgora" class="btn btn-secundario" style="font-size: 12px; padding: 5px 10px;">🧹 Limpar Agora</button>
+                        <label class="switch" title="Ativar auto-limpeza periódica de cache e cookies">
+                            <input type="checkbox" id="optAutoLimpezaCacheCookiesAtiva" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+                <div id="lblStatusLimpezaCache" class="setting-help" style="margin-top: 4px; font-size: 11px; color: var(--texto-secundario);"></div>
+            </section>

@@ -1,0 +1,88 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-XPath/ajuda.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-XPath/ajuda.html
+ * - Finalidade: Fragmento de Central de Ajuda do módulo Mapeamento Manual (XPath / CSS) e Estilos/Temas
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129, FEAT-137
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Passo 3.5: Guia Leigo e Prático de Mapeamento Manual, Estilos e Temas Personalizados -->
+            <section class="cartao">
+                <h2>Mapeamento Manual de Elementos, Estilos e Temas Personalizados (Guia Prático)</h2>
+                <p class="subtitulo">
+                    Nem todo lugar de um site funciona do mesmo jeito: às vezes você quer apenas ler um relatório, outras vezes quer clicar em um botão sem copiar nada por engano, copiar só códigos úteis em um painel cheio de rótulos ou personalizar o estilo visual de elementos da página. A extensão separa os elementos em <strong>4 modos de comportamento</strong> e permite associar <strong>Estilos e Temas Personalizados</strong> reutilizando o mesmo <em>Seletor de Objetos da Página (CSS/XPath)</em>.
+                </p>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-top: 10px;">
+                    <div style="padding: 13px 15px; background: rgba(245, 158, 11, 0.06); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px;">
+                            <strong style="color: #d97706; font-size: 13.5px;">1. Interface</strong>
+                            <span class="badge-stage" style="background: #d97706; color: #fff;">Botões e Menus</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            <strong>Para que serve:</strong> Evitar que cliques normais em botões, menus, abas ou links copiem palavras por acidente.<br>
+                            <strong>O que acontece na prática:</strong> Um clique comum só executa a função do site e apaga qualquer seleção acidental. Precisa copiar o texto escrito dentro de um botão ou menu? Segure <code>Alt + Clique</code>.<br>
+                            <strong>Exemplos no dia a dia:</strong> Botões &quot;Salvar&quot;/&quot;Confirmar&quot;, menus laterais, barras de ferramentas, caixinhas de seleção.
+                        </p>
+                    </div>
+
+                    <div style="padding: 13px 15px; background: rgba(2, 132, 199, 0.06); border: 1px solid rgba(2, 132, 199, 0.35); border-radius: 8px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px;">
+                            <strong style="color: #0284c7; font-size: 13.5px;">2. SemiFlexível</strong>
+                            <span class="badge-stage" style="background: #0284c7; color: #fff;">Dados Úteis (1 Clique)</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            <strong>Para que serve:</strong> Copiar dados estruturados dentro de painéis, cabeçalhos e tabelas sem ficar copiando rótulos fixos.<br>
+                            <strong>O que acontece na prática:</strong> Palavras comuns soltas (como &quot;Cadastro:&quot;, &quot;Setor:&quot; ou &quot;Status&quot;) são ignoradas no clique simples, mas <strong>protocolos, CPF, CNPJ, datas, horários e valores</strong> são copiados instantaneamente com 1 clique.<br>
+                            <strong>Exemplos no dia a dia:</strong> Cabeçalhos de registro, linhas de histórico, cartões de resumo cadastral.
+                        </p>
+                    </div>
+
+                    <div style="padding: 13px 15px; background: rgba(5, 150, 105, 0.06); border: 1px solid rgba(5, 150, 105, 0.35); border-radius: 8px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px;">
+                            <strong style="color: #059669; font-size: 13.5px;">3. Textual</strong>
+                            <span class="badge-stage" style="background: #059669; color: #fff;">Leitura Normal</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            <strong>Para que serve:</strong> Ler e selecionar qualquer palavra, frase ou parágrafo inteiro em áreas de texto corrido ou documentos.<br>
+                            <strong>O que acontece na prática:</strong> Todos os cliques funcionam livremente (1 clique pega palavra, cliques seguidos pegam frase/parágrafo) e o texto selecionado permanece marcado na tela.<br>
+                            <strong>Exemplos no dia a dia:</strong> Relatórios, pareceres, artigos abertos no navegador e visualizadores de PDF.
+                        </p>
+                    </div>
+
+                    <div style="padding: 13px 15px; background: rgba(147, 51, 234, 0.06); border: 1px solid rgba(147, 51, 234, 0.35); border-radius: 8px;">
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; gap: 6px;">
+                            <strong style="color: #9333ea; font-size: 13.5px;">4. Editável</strong>
+                            <span class="badge-stage" style="background: #9333ea; color: #fff;">Digitação e Modelos</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            <strong>Para que serve:</strong> Identificar onde você digita informações ou redige textos, sem que a cópia automática atrapalhe seu cursor.<br>
+                            <strong>O que acontece na prática:</strong> Preserva a digitação normal, libera a colagem rápida com o botão do meio (scroll) e ativa a seleção inteligente de <strong>placeholders</strong> (<code>#campo#</code>, <code>@@@@</code>, <code>#####</code>) em modelos.<br>
+                            <strong>Exemplos no dia a dia:</strong> Caixas de texto, campos de data, áreas grandes de texto (<code>textarea</code>) e editores HTML.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="grade-estagios" style="margin-top: 14px;">
+                    <div class="card-estagio">
+                        <h3>Como inspecionar e selecionar elementos na página</h3>
+                        <ul>
+                            <li><strong>1. Espiar o que a extensão decidiu:</strong> Segure <code>Ctrl + Alt + Shift</code> e passe o mouse por cima de qualquer parte da página. Aparecerá um quadro mostrando qual dos 4 tipos está ativo ali e por qual motivo.</li>
+                            <li><strong>2. Abrir o Seletor de Objetos da Página (CSS/XPath):</strong> Clique com o botão direito segurando <code>Ctrl + Alt + Shift</code> (ou <code>Ctrl + Alt + Shift + Clique</code>) sobre o elemento desejado.</li>
+                            <li><strong>3. Ajustar o alcance (Pai / Filho):</strong> Se você clicou em um item pequeno dentro de um painel e quer que a regra valha para o painel inteiro, use <strong>↑ Pai</strong> no canto direito; para voltar, use <strong>↓ Filho</strong>.</li>
+                            <li><strong>4. Conferir antes de salvar:</strong> Clique em <strong>👁️ Testar</strong> - o diálogo fica translúcido até que você dê qualquer clique ou pressione uma tecla comum (ignorando <code>Ctrl</code>, <code>Alt</code> e <code>Shift</code>), contornando tudo o que a regra atinge.</li>
+                        </ul>
+                    </div>
+                    <div class="card-estagio">
+                        <h3>Estilos e Temas Personalizados e prioridade das regras</h3>
+                        <ul>
+                            <li><strong>Estilos Reutilizáveis e Temas por URL:</strong> Na aba <em>🎨 Estilos e Temas Personalizados</em> (dentro de <em>Mapeamento Manual Avançado</em>), crie temas associados a domínios (<code>//dominio.com/*</code>) e vincule seletores a estilos prontos como <strong>Bloqueio Total</strong> (oculta o elemento por completo) ou <strong>Minimizar Modal / Não-Invasivo</strong> (impede que cortinas de carregamento travem cliques). Quando existir algum tema configurado, você pode ativar ou desativar rapidamente pelo minipopup da extensão.</li>
+                            <li><strong>Suas regras mandam primeiro (soberania total):</strong> Tudo que você cria fica em <em>Regras do Usuário</em> e prevalece sobre todas as <em>Regras Internas</em> e heurísticas automáticas. Nas <em>Regras Internas</em>, os seletores universais aparecem organizados como <code>Básico: Nível 0..8</code>, seguidos de barras de ferramentas de PDF/editores e portais web.</li>
+                            <li><strong>Continuar avaliando próximas regras:</strong> Permite que regras abaixo na lista ajustem itens mais específicos dentro da área (inicia ativa em <em>Textual</em> e desmarcada em <em>Interface</em>/<em>SemiFlexível</em>).</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>

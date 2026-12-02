@@ -1,0 +1,942 @@
+/* ==========================================================================
+ * ARQUIVO: src/lib-seletor/lib-seletor-extratores.js
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * MÓDULO: MOD-XPATH - Extratores Recursivos de XPath/CSS, Trilha DOM e Sugestões
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/lib-seletor/lib-seletor-extratores.js
+ * - Classe Exportada: XPathExtratores (self.JusGovXPathExtratores) extends BaseModulo
+ * - Métodos Públicos: _obterTagSegura, _obterFrameAncestral, extrairCaminhoXPathAbsolutoLocal, extrairCaminhoXPathNormal, extrairCaminhoXPathAbsoluto, extrairCaminhoXPathRelativo, _dividirXPathPorIframes, avaliarXPathCrossFrame, avaliarCssCrossFrame, _escaparIdentCss, _obterClassesOrdenadasCss, extrairSeletorCssSimplificado, isRegraMuitoCurta, extrairSeletorCssSimples, extrairSeletorCss2, construirTrilhaElementos, formatarTagDetalhada, contarCorrespondenciasRegra, _escaparXPathLiteral, gerarSugestoesSeletor, static instalarEm(proto)
+ * - Regras / Seções: ENG-00 (POO: Herança extends BaseModulo, SRP), ARQ-10 (Seção 6.259)
+ * ========================================================================== */
+
+(function (raiz, fabrica) {
+    if (typeof define === 'function' && define.amd) {
+        define([], fabrica);
+    } else if (typeof module === 'object' && module.exports) {
+        module.exports = fabrica(raiz);
+    } else {
+        const exp = fabrica(raiz);
+        raiz.JusGovLibSeletorExtratores = exp;
+        raiz.JusGovXPathExtratores = exp;
+    }
+}(typeof self !== 'undefined' ? self : this, function (raiz) {
+    'use strict';
+
+    const Base = (raiz && typeof raiz.JusGovBaseModulo === 'function')
+        ? raiz.JusGovBaseModulo
+        : class BaseFallback {
+            constructor(nome) { this._nome = nome || 'BaseFallback'; }
+            inicializar() { return true; }
+            destruir() { return true; }
+        };
+
+    class XPathExtratores extends Base {
+        constructor() {
+            super('XPathExtratores');
+        }
+
+        static instalarEm(proto) {
+            if (!proto || typeof proto !== 'object') return false;
+            const nomes = Object.getOwnPropertyNames(XPathExtratores.prototype);
+            for (let i = 0; i < nomes.length; i++) {
+                const nome = nomes[i];
+                if (nome === 'constructor' || nome === 'inicializar' || nome === 'destruir') continue;
+                const descProp = Object.getOwnPropertyDescriptor(XPathExtratores.prototype, nome);
+                if (descProp) Object.defineProperty(proto, nome, descProp);
+            }
+            return true;
+        }
+
+        _obterTagSegura(el) {
+            try {
+                if (!el || typeof el.tagName !== 'string') return '';
+                return el.tagName.toLowerCase();
+            } catch (_) {
+                return '';
+            }
+        }
+
+        _obterFrameAncestral(el) {
+            try {
+                const doc = el && el.ownerDocument;
+                const win = doc && doc.defaultView;
+                if (!win || win === win.top) return null;
+                const fe = win.frameElement;
+                return (fe && fe.nodeType === Node.ELEMENT_NODE) ? fe : null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        /**
+         * Extrai o caminho XPath indexado local ao documento do elemento (sem subir iframes pais).
+         */
+        extrairCaminhoXPathAbsolutoLocal(el) {
+            try {
+                if (!el || el.nodeType !== Node.ELEMENT_NODE) return '';
+                const tagBase = this._obterTagSegura(el);
+                if (!tagBase) return '';
+                if (tagBase === 'html') return '/html';
+                if (tagBase === 'body') return '/html/body';
+
+                let caminho = '';
+                let atual = el;
+                while (atual && atual.nodeType === Node.ELEMENT_NODE) {
+                    const tag = this._obterTagSegura(atual);
+                    if (!tag || tag === 'html') break;
+                    let index = 1;
+                    let irmao = atual.previousElementSibling;
+                    while (irmao) {
+                        if (this._obterTagSegura(irmao) === tag) {
+                            index++;
+                        }
+                        irmao = irmao.previousElementSibling;
+                    }
+                    caminho = `/${tag}[${index}]` + caminho;
+                    atual = atual.parentElement;
+                }
+                return '/html' + caminho;
+            } catch (_) {
+                return '';
+            }
+        }
+
+        /**
+         * Extrai o XPath absoluto "normal" (direto no documento local, omitindo [1] quando filho único da mesma tag).
+         */
+        extrairCaminhoXPathNormal(el) {
+            try {
+                if (!el || el.nodeType !== Node.ELEMENT_NODE) return '';
+                const tagBase = this._obterTagSegura(el);
+                if (!tagBase) return '';
+                if (tagBase === 'html') return '/html';
+                if (tagBase === 'body') return '/html/body';
+
+                const partes = [];
+                let atual = el;
+                while (atual && atual.nodeType === Node.ELEMENT_NODE) {
+                    const tag = this._obterTagSegura(atual);
+                    if (!tag || tag === 'html') break;
+                    let index = 1;
+                    let temIrmaoMesmaTag = false;
+                    let ant = atual.previousElementSibling;
+                    while (ant) {
+                        if (this._obterTagSegura(ant) === tag) {
+                            temIrmaoMesmaTag = true;
+                            index++;
+                        }
+                        ant = ant.previousElementSibling;
+                    }
+                    if (!temIrmaoMesmaTag) {
+                        let prox = atual.nextElementSibling;
+                        while (prox) {
+                            if (this._obterTagSegura(prox) === tag) {
+                                temIrmaoMesmaTag = true;
+                                break;
+                            }
+                            prox = prox.nextElementSibling;
+                        }
+                    }
+                    partes.unshift(temIrmaoMesmaTag ? `${tag}[${index}]` : tag);
+                    atual = atual.parentElement;
+                }
+                return '/html/' + partes.join('/');
+            } catch (_) {
+                return '';
+            }
+        }
+
+        /**
+         * Extrai o XPath Completo recursivo reverso (padrão): parte do elemento e sobe recursivamente
+         * pelos pais e por todos os <iframe> ancestrais até o documento raiz.
+         */
+        extrairCaminhoXPathAbsoluto(el) {
+            try {
+                const caminhoLocal = this.extrairCaminhoXPathAbsolutoLocal(el);
+                if (!caminhoLocal) return '';
+                const framePai = this._obterFrameAncestral(el);
+                if (framePai) {
+                    const prefixoFrame = this.extrairCaminhoXPathAbsoluto(framePai);
+                    if (prefixoFrame) return `${prefixoFrame}${caminhoLocal}`;
+                }
+                return caminhoLocal;
+            } catch (_) {
+                return '';
+            }
+        }
+
+        /**
+         * Extrai o XPath Simplificado (relativo com //, ancorado em @id, atributo ou cauda curta local,
+         * nunca igual ao XPath Completo recursivo reverso).
+         */
+        extrairCaminhoXPathRelativo(el) {
+            try {
+                if (!el || el.nodeType !== Node.ELEMENT_NODE) return '';
+                if (el.id && typeof el.id === 'string' && el.id.trim()) {
+                    return `//*[@id=${this._escaparXPathLiteral(el.id.trim())}]`;
+                }
+                const docLocal = el.ownerDocument || (typeof document !== 'undefined' ? document : null);
+                const bodyLocal = docLocal ? docLocal.body : null;
+                const docElLocal = docLocal ? docLocal.documentElement : null;
+                const tagAlvo = this._obterTagSegura(el);
+                if (!tagAlvo) return '';
+                if (tagAlvo === 'html') return '//html';
+                if (tagAlvo === 'body') {
+                    const clsBody = this._obterClassesOrdenadasCss(el);
+                    if (clsBody.length > 0) {
+                        const litClsB = this._escaparXPathLiteral(` ${clsBody[0]} `);
+                        return `//body[contains(concat(" ", normalize-space(@class), " "), ${litClsB})]`;
+                    }
+                    return '//body';
+                }
+
+                const segmentosAbaixoBody = [];
+                let atual = el;
+                let caminhoRel = '';
+                while (atual && atual.nodeType === Node.ELEMENT_NODE && atual !== bodyLocal && atual !== docElLocal) {
+                    if (atual !== el && atual.id && typeof atual.id === 'string' && atual.id.trim()) {
+                        return `//*[@id=${this._escaparXPathLiteral(atual.id.trim())}]` + caminhoRel;
+                    }
+                    const tag = this._obterTagSegura(atual);
+                    if (!tag || tag === 'html' || tag === 'body') break;
+                    let index = 1;
+                    let irmao = atual.previousElementSibling;
+                    while (irmao) {
+                        if (this._obterTagSegura(irmao) === tag) {
+                            index++;
+                        }
+                        irmao = irmao.previousElementSibling;
+                    }
+                    const seg = `${tag}[${index}]`;
+                    segmentosAbaixoBody.unshift(seg);
+                    caminhoRel = `/${seg}` + caminhoRel;
+                    atual = atual.parentElement;
+                }
+
+                const attrsUnicos = ['name', 'data-testid', 'aria-label', 'placeholder', 'title', 'role'];
+                for (let a = 0; a < attrsUnicos.length; a++) {
+                    const nomeAttr = attrsUnicos[a];
+                    const valAttr = el.getAttribute && el.getAttribute(nomeAttr);
+                    if (valAttr && valAttr.trim() && valAttr.length <= 60) {
+                        const exprAttr = `//${tagAlvo}[@${nomeAttr}=${this._escaparXPathLiteral(valAttr.trim())}]`;
+                        if (docLocal && typeof docLocal.evaluate === 'function') {
+                            try {
+                                const snapA = docLocal.evaluate(exprAttr, docLocal, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+                                if (snapA && snapA.snapshotLength === 1 && snapA.snapshotItem(0) === el) return exprAttr;
+                            } catch (_) { }
+                        }
+                    }
+                }
+
+                if (docLocal && typeof docLocal.evaluate === 'function' && segmentosAbaixoBody.length > 0) {
+                    const maxJanela = Math.min(segmentosAbaixoBody.length, 4);
+                    for (let tam = Math.min(2, segmentosAbaixoBody.length); tam <= maxJanela; tam++) {
+                        const cauda = '//' + segmentosAbaixoBody.slice(-tam).join('/');
+                        try {
+                            const snapC = docLocal.evaluate(cauda, docLocal, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+                            if (snapC && snapC.snapshotLength === 1 && snapC.snapshotItem(0) === el) {
+                                return cauda;
+                            }
+                        } catch (_) { }
+                    }
+                }
+
+                if (segmentosAbaixoBody.length > 0) {
+                    const caudaCurta = segmentosAbaixoBody.slice(-3).join('/');
+                    return segmentosAbaixoBody.length <= 3 ? `//body/${caudaCurta}` : `//${caudaCurta}`;
+                }
+                return `//${tagAlvo}`;
+            } catch (_) {
+                return '';
+            }
+        }
+
+        _escaparIdentCss(ident) {
+            const val = String(ident || '').trim();
+            if (!val) return '';
+            try {
+                return (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+                    ? CSS.escape(val)
+                    : val.replace(/([^\w-])/g, '\\$1');
+            } catch (_) {
+                return val.replace(/([^\w-])/g, '\\$1');
+            }
+        }
+
+        _obterClassesOrdenadasCss(el) {
+            try {
+                if (!el || !el.classList) return [];
+                const todas = Array.from(el.classList).filter(c => c && !c.startsWith('jusgov') && !c.startsWith('ng-') && !c.startsWith('v-'));
+                const limpas = todas.filter(c => !c.includes(':') && !c.includes('[') && !c.includes('/'));
+                const fallback = todas.filter(c => c.includes(':') || c.includes('[') || c.includes('/'));
+                return [...limpas, ...fallback];
+            } catch (_) {
+                return [];
+            }
+        }
+
+        extrairSeletorCssSimplificado(el) {
+            if (!el || el.nodeType !== Node.ELEMENT_NODE) return '';
+            if (el.id && typeof el.id === 'string' && el.id.trim()) {
+                return `#${this._escaparIdentCss(el.id.trim())}`;
+            }
+
+            const partes = [];
+            let atual = el;
+            let profundidade = 0;
+            while (atual && atual.nodeType === Node.ELEMENT_NODE && profundidade < 5) {
+                profundidade++;
+                const tag = atual.tagName.toLowerCase();
+                if (tag === 'body' || tag === 'html') break;
+
+                if (atual.id && typeof atual.id === 'string' && atual.id.trim()) {
+                    partes.unshift(`#${this._escaparIdentCss(atual.id.trim())}`);
+                    break;
+                }
+
+                let descritor = tag;
+                const classesValidas = this._obterClassesOrdenadasCss(atual).filter(c => !c.includes(':'));
+                if (classesValidas.length > 0) {
+                    descritor += '.' + classesValidas.slice(0, 2).map(c => this._escaparIdentCss(c)).join('.');
+                }
+
+                let irmao = atual.previousElementSibling;
+                let index = 1;
+                let temIrmaosMesmaTag = false;
+                while (irmao) {
+                    if (irmao.tagName.toLowerCase() === tag) {
+                        temIrmaosMesmaTag = true;
+                        index++;
+                    }
+                    irmao = irmao.previousElementSibling;
+                }
+                if (!temIrmaosMesmaTag) {
+                    let prox = atual.nextElementSibling;
+                    while (prox) {
+                        if (prox.tagName.toLowerCase() === tag) {
+                            temIrmaosMesmaTag = true;
+                            break;
+                        }
+                        prox = prox.nextElementSibling;
+                    }
+                }
+                if (temIrmaosMesmaTag) {
+                    descritor += `:nth-of-type(${index})`;
+                }
+
+                partes.unshift(descritor);
+                atual = atual.parentElement;
+            }
+
+            return partes.join(' > ') || el.tagName.toLowerCase();
+        }
+
+        isRegraMuitoCurta(expressao) {
+            if (!expressao || typeof expressao !== 'string') return true;
+            const limpa = expressao.trim().toLowerCase();
+            return limpa === '/html' || limpa === '/html/body' || limpa === 'html' || limpa === 'body';
+        }
+
+        extrairSeletorCssSimples(el) {
+            try {
+                if (!el || el.nodeType !== Node.ELEMENT_NODE) return '';
+                if (el.id && typeof el.id === 'string' && el.id.trim()) {
+                    return `#${this._escaparIdentCss(el.id.trim())}`;
+                }
+                const classes = this._obterClassesOrdenadasCss(el).filter(c => !c.includes(':'));
+                if (classes.length > 0) {
+                    return '.' + classes.slice(0, 3).map(c => this._escaparIdentCss(c)).join('.');
+                }
+                return this._obterTagSegura(el);
+            } catch (_) {
+                return '';
+            }
+        }
+
+        extrairSeletorCss2(el) {
+            try {
+                if (!el || el.nodeType !== Node.ELEMENT_NODE) return '';
+                const partes = [];
+                let atual = el;
+                while (atual && atual.nodeType === Node.ELEMENT_NODE) {
+                    const tag = this._obterTagSegura(atual);
+                    if (!tag) break;
+                    if (tag === 'html') {
+                        partes.unshift('html');
+                        break;
+                    }
+                    let indice = 1;
+                    let irmao = atual.previousElementSibling;
+                    while (irmao) {
+                        indice++;
+                        irmao = irmao.previousElementSibling;
+                    }
+                    partes.unshift(`${tag}:nth-child(${indice})`);
+                    atual = atual.parentElement;
+                }
+                const localCss = partes.join(' > ');
+                /* BUG-130: Sobe recursivamente pelos iframes ancestrais até o documento raiz */
+                const framePai = this._obterFrameAncestral(el);
+                if (framePai && localCss) {
+                    const prefixoFrame = this.extrairSeletorCss2(framePai);
+                    if (prefixoFrame) return `${prefixoFrame} > ${localCss}`;
+                }
+                return localCss;
+            } catch (_) {
+                return '';
+            }
+        }
+
+        /**
+         * Constrói a trilha hierárquica completa do <html> até o elemento alvo,
+         * atravessando recursivamente iframes ancestrais (BUG-130),
+         * incluindo o índice XPath entre irmãos de mesma tag em cada degrau.
+         * @param {Element} el
+         * @returns {Array<{el: Element, tag: string, segmentoXPath: string, segmentoTag: string}>}
+         */
+        construirTrilhaElementos(el) {
+            try {
+                if (!el || el.nodeType !== Node.ELEMENT_NODE) return [];
+                const trilha = [];
+                let atual = el;
+                while (atual && atual.nodeType === Node.ELEMENT_NODE) {
+                    const tag = this._obterTagSegura(atual);
+                    if (!tag) break;
+                    if (tag === 'html') {
+                        trilha.unshift({
+                            el: atual,
+                            tag,
+                            segmentoXPath: 'html',
+                            segmentoTag: '<html>'
+                        });
+                        const framePai = this._obterFrameAncestral(atual);
+                        if (framePai) {
+                            const trilhaPai = this.construirTrilhaElementos(framePai);
+                            if (trilhaPai.length > 0) {
+                                return [...trilhaPai, ...trilha];
+                            }
+                        }
+                        break;
+                    }
+                    let index = 1;
+                    let irmao = atual.previousElementSibling;
+                    while (irmao) {
+                        if (this._obterTagSegura(irmao) === tag) {
+                            index++;
+                        }
+                        irmao = irmao.previousElementSibling;
+                    }
+                    trilha.unshift({
+                        el: atual,
+                        tag,
+                        segmentoXPath: `${tag}[${index}]`,
+                        segmentoTag: `<${tag}>`
+                    });
+                    atual = atual.parentElement;
+                }
+                return trilha;
+            } catch (_) {
+                return [];
+            }
+        }
+
+        /**
+         * Formata uma representação HTML detalhada do elemento selecionado
+         * exibindo tag e principais atributos (id, name, type, role, class, etc.).
+         * @param {Element} el
+         * @returns {{completo: string, resumido: string}}
+         */
+        formatarTagDetalhada(el) {
+            try {
+                if (!el || el.nodeType !== Node.ELEMENT_NODE) {
+                    return { completo: '', resumido: '' };
+                }
+                const tag = this._obterTagSegura(el);
+                if (!tag) return { completo: '', resumido: '' };
+                const partes = [tag];
+                const classesEl = Array.from(el.classList || []).filter(c => c && !c.startsWith('jusgov-'));
+                const attrsOrdem = ['id', 'name', 'type', 'role', 'aria-label', 'data-testid', 'title', 'href'];
+                attrsOrdem.forEach((nomeAttr) => {
+                    const val = nomeAttr === 'id' ? el.id : (el.getAttribute && el.getAttribute(nomeAttr));
+                    if (val && typeof val === 'string' && val.trim()) {
+                        partes.push(`${nomeAttr}="${val.trim()}"`);
+                    }
+                });
+                if (classesEl.length > 0) {
+                    partes.push(`class="${classesEl.join(' ')}"`);
+                }
+                const completo = `<${partes.join(' ')}>`;
+                return { completo, resumido: completo };
+            } catch (_) {
+                return { completo: '', resumido: '' };
+            }
+        }
+
+        /**
+         * Divide uma expressão XPath cross-frame em segmentos por fronteira de <iframe> (/.../iframe[n]/html...).
+         */
+        _dividirXPathPorIframes(expressao) {
+            const expr = String(expressao || '').trim();
+            if (!expr) return [];
+            const partes = [];
+            const rx = /(\/iframe(?:\[[^\]]*\])?)(?=\/html(?:\[\d+\])?(?:\/|\[|$))/gi;
+            let ultimoIndice = 0;
+            let m;
+            while ((m = rx.exec(expr)) !== null) {
+                const fimIframe = m.index + m[1].length;
+                partes.push(expr.slice(ultimoIndice, fimIframe));
+                ultimoIndice = fimIframe;
+            }
+            partes.push(expr.slice(ultimoIndice));
+            return partes.filter(Boolean);
+        }
+
+        _obterDocumentosAncestraisAcessiveis(docBase) {
+            const lista = [];
+            let atual = docBase || (typeof document !== 'undefined' ? document : null);
+            const visitados = new Set();
+            while (atual && !visitados.has(atual)) {
+                visitados.add(atual);
+                lista.unshift(atual);
+                try {
+                    const win = atual.defaultView;
+                    if (!win || win === win.top) break;
+                    const fe = win.frameElement;
+                    if (!fe || !fe.ownerDocument) break;
+                    atual = fe.ownerDocument;
+                } catch (_) {
+                    break;
+                }
+            }
+            return lista;
+        }
+
+        _coletarSubDocumentosAcessiveis(docRaiz, limite = 25) {
+            const docs = [];
+            if (!docRaiz) return docs;
+            const visitados = new Set([docRaiz]);
+            const fila = [docRaiz];
+            while (fila.length > 0 && docs.length < limite) {
+                const d = fila.shift();
+                docs.push(d);
+                try {
+                    const iframes = d.querySelectorAll ? d.querySelectorAll('iframe') : [];
+                    for (let i = 0; i < iframes.length; i++) {
+                        const ifr = iframes[i];
+                        try {
+                            const subDoc = ifr.contentDocument || (ifr.contentWindow && ifr.contentWindow.document);
+                            if (subDoc && !visitados.has(subDoc)) {
+                                visitados.add(subDoc);
+                                fila.push(subDoc);
+                            }
+                        } catch (_) { }
+                    }
+                } catch (_) { }
+            }
+            return docs;
+        }
+
+        _obterDocInternoIframe(noIframe) {
+            if (!noIframe) return null;
+            try {
+                if (noIframe.contentDocument) return noIframe.contentDocument;
+                if (noIframe.contentWindow && noIframe.contentWindow.document) return noIframe.contentWindow.document;
+            } catch (_) { }
+            return null;
+        }
+
+        /**
+         * Avalia XPath suportando travessia recursiva de <iframe> (/.../iframe[1]/html/body...)
+         * e documentos locais de editores ricos (CKEditor/TinyMCE/subframes).
+         */
+        avaliarXPathCrossFrame(expressao, docReferencia = null) {
+            const expr = String(expressao || '').trim();
+            if (!expr) return { nos: [], invalida: false };
+            const docRef = docReferencia || (typeof document !== 'undefined' ? document : null);
+            if (!docRef) return { nos: [], invalida: false };
+
+            const segmentos = this._dividirXPathPorIframes(expr);
+            if (segmentos.length > 1) {
+                const ancestrais = this._obterDocumentosAncestraisAcessiveis(docRef);
+                const encontrados = [];
+                const vistos = new Set();
+                let sintaxeValidaEmAlgum = false;
+
+                for (let inicio = 0; inicio < ancestrais.length; inicio++) {
+                    let docsNivel = [ancestrais[inicio]];
+                    let falhouSintaxe = false;
+                    for (let s = 0; s < segmentos.length; s++) {
+                        const segExpr = segmentos[s];
+                        const ehUltimo = (s === segmentos.length - 1);
+                        const proxDocs = [];
+                        for (let d = 0; d < docsNivel.length; d++) {
+                            const docAtual = docsNivel[d];
+                            if (!docAtual || typeof docAtual.evaluate !== 'function') continue;
+                            try {
+                                const snap = docAtual.evaluate(segExpr, docAtual, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+                                sintaxeValidaEmAlgum = true;
+                                for (let k = 0; k < (snap ? snap.snapshotLength : 0); k++) {
+                                    const no = snap.snapshotItem(k);
+                                    if (!no || no.nodeType !== 1) continue;
+                                    if (ehUltimo) {
+                                        if (!vistos.has(no)) {
+                                            vistos.add(no);
+                                            encontrados.push(no);
+                                        }
+                                    } else {
+                                        const subDoc = this._obterDocInternoIframe(no);
+                                        if (subDoc && !proxDocs.includes(subDoc)) {
+                                            proxDocs.push(subDoc);
+                                        }
+                                    }
+                                }
+                            } catch (_) {
+                                falhouSintaxe = true;
+                            }
+                        }
+                        docsNivel = proxDocs;
+                        if (docsNivel.length === 0) break;
+                    }
+                    if (encontrados.length > 0) break;
+                    if (falhouSintaxe && !sintaxeValidaEmAlgum) {
+                        return { nos: [], invalida: true };
+                    }
+                }
+                return { nos: encontrados, invalida: !sintaxeValidaEmAlgum };
+            }
+
+            try {
+                const snapLocal = docRef.evaluate(expr, docRef, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+                const nosLocais = [];
+                for (let i = 0; i < (snapLocal ? snapLocal.snapshotLength : 0); i++) {
+                    const no = snapLocal.snapshotItem(i);
+                    if (no && no.nodeType === 1) nosLocais.push(no);
+                }
+                if (nosLocais.length > 0) return { nos: nosLocais, invalida: false };
+
+                const ancestrais = this._obterDocumentosAncestraisAcessiveis(docRef);
+                const docRaiz = ancestrais[0] || docRef;
+                const todosDocs = this._coletarSubDocumentosAcessiveis(docRaiz);
+                const nosSub = [];
+                const vistos = new Set();
+                for (let d = 0; d < todosDocs.length; d++) {
+                    const sub = todosDocs[d];
+                    if (sub === docRef || typeof sub.evaluate !== 'function') continue;
+                    try {
+                        const snapSub = sub.evaluate(expr, sub, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+                        for (let k = 0; k < (snapSub ? snapSub.snapshotLength : 0); k++) {
+                            const noS = snapSub.snapshotItem(k);
+                            if (noS && noS.nodeType === 1 && !vistos.has(noS)) {
+                                vistos.add(noS);
+                                nosSub.push(noS);
+                            }
+                        }
+                    } catch (_) { }
+                }
+                return { nos: nosSub, invalida: false };
+            } catch (_) {
+                return { nos: [], invalida: true };
+            }
+        }
+
+        /**
+         * Avalia seletor CSS suportando travessia recursiva de <iframe> (... > iframe... > html > ...).
+         */
+        avaliarCssCrossFrame(seletorCss, docReferencia = null) {
+            const sel = String(seletorCss || '').trim();
+            if (!sel) return { nos: [], invalida: false };
+            const docRef = docReferencia || (typeof document !== 'undefined' ? document : null);
+            if (!docRef) return { nos: [], invalida: false };
+
+            if (/iframe[^>]*>\s*html\b/i.test(sel)) {
+                const segsCss = sel.split(/\s*>\s*(?=html\b)/i).filter(Boolean);
+                const ancestrais = this._obterDocumentosAncestraisAcessiveis(docRef);
+                const encontrados = [];
+                const vistos = new Set();
+                let sintaxeOk = false;
+
+                for (let inicio = 0; inicio < ancestrais.length; inicio++) {
+                    let docsNivel = [ancestrais[inicio]];
+                    for (let s = 0; s < segsCss.length; s++) {
+                        const segSel = segsCss[s].trim();
+                        const ehUltimo = (s === segsCss.length - 1);
+                        const proxDocs = [];
+                        for (let d = 0; d < docsNivel.length; d++) {
+                            const docAtual = docsNivel[d];
+                            if (!docAtual || typeof docAtual.querySelectorAll !== 'function') continue;
+                            try {
+                                const lista = docAtual.querySelectorAll(segSel);
+                                sintaxeOk = true;
+                                for (let k = 0; k < lista.length; k++) {
+                                    const no = lista[k];
+                                    if (!no) continue;
+                                    if (ehUltimo) {
+                                        if (!vistos.has(no)) {
+                                            vistos.add(no);
+                                            encontrados.push(no);
+                                        }
+                                    } else {
+                                        const subDoc = this._obterDocInternoIframe(no);
+                                        if (subDoc && !proxDocs.includes(subDoc)) proxDocs.push(subDoc);
+                                    }
+                                }
+                            } catch (_) { }
+                        }
+                        docsNivel = proxDocs;
+                        if (docsNivel.length === 0) break;
+                    }
+                    if (encontrados.length > 0) break;
+                }
+                return { nos: encontrados, invalida: !sintaxeOk };
+            }
+
+            try {
+                const listaLocal = docRef.querySelectorAll(sel);
+                if (listaLocal.length > 0) return { nos: Array.from(listaLocal), invalida: false };
+
+                const ancestrais = this._obterDocumentosAncestraisAcessiveis(docRef);
+                const docRaiz = ancestrais[0] || docRef;
+                const todosDocs = this._coletarSubDocumentosAcessiveis(docRaiz);
+                const nosSub = [];
+                const vistos = new Set();
+                for (let d = 0; d < todosDocs.length; d++) {
+                    const sub = todosDocs[d];
+                    if (sub === docRef || typeof sub.querySelectorAll !== 'function') continue;
+                    try {
+                        const lSub = sub.querySelectorAll(sel);
+                        for (let k = 0; k < lSub.length; k++) {
+                            if (lSub[k] && !vistos.has(lSub[k])) {
+                                vistos.add(lSub[k]);
+                                nosSub.push(lSub[k]);
+                            }
+                        }
+                    } catch (_) { }
+                }
+                return { nos: nosSub, invalida: false };
+            } catch (_) {
+                return { nos: [], invalida: true };
+            }
+        }
+
+        /**
+         * Avalia quantos elementos da página (inclusive dentro de iframes de editores ricos)
+         * correspondem às expressões fornecidas, ignorando o próprio modal.
+         */
+        contarCorrespondenciasRegra(itensAtivos = [], docAlvo = null) {
+            try {
+                const doc = docAlvo || (typeof document !== 'undefined' ? document : null);
+                if (!doc || !Array.isArray(itensAtivos) || itensAtivos.length === 0) {
+                    return { total: 0, nos: [], invalida: false };
+                }
+                const encontrados = new Set();
+                let algumaInvalida = false;
+
+                itensAtivos.forEach((item) => {
+                    const expr = item && item.expressao ? String(item.expressao).trim() : '';
+                    const tipoSeletor = item && item.tipoSeletor ? String(item.tipoSeletor) : '';
+                    if (!expr) return;
+                    const ehXPath = tipoSeletor.toLowerCase().includes('xpath') || expr.startsWith('/') || expr.startsWith('(');
+                    const avaliacao = ehXPath
+                        ? this.avaliarXPathCrossFrame(expr, doc)
+                        : this.avaliarCssCrossFrame(expr, doc);
+                    if (avaliacao.invalida) {
+                        algumaInvalida = true;
+                        return;
+                    }
+                    for (let i = 0; i < avaliacao.nos.length; i++) {
+                        const no = avaliacao.nos[i];
+                        if (no && no.nodeType === 1 && (!no.closest || !no.closest('[data-jusgov-ignore="true"]'))) {
+                            encontrados.add(no);
+                        }
+                    }
+                });
+
+                return { total: encontrados.size, nos: Array.from(encontrados), invalida: algumaInvalida };
+            } catch (_) {
+                return { total: 0, nos: [], invalida: true };
+            }
+        }
+
+        _escaparXPathLiteral(str) {
+            const txt = String(str || '');
+            if (!txt.includes('"')) return `"${txt}"`;
+            if (!txt.includes("'")) return `'${txt}'`;
+            return 'concat("' + txt.split('"').join('", \'"\', "') + '")';
+        }
+
+        /**
+         * Gera variações ordenadas (do mais específico ao mais genérico),
+         * exibindo tag pura unitária exclusivamente ao final de "CSS (Simples)".
+         */
+        gerarSugestoesSeletor(tipoSeletor, baseEl, valorPadrao, seletores = {}) {
+            const sugestoes = [];
+            if (!baseEl || baseEl.nodeType !== Node.ELEMENT_NODE) return sugestoes;
+
+            const tagNome = (baseEl.tagName || '').toLowerCase();
+            const classesEl = this._obterClassesOrdenadasCss(baseEl);
+            const classesLimpiasParaCss = classesEl.filter(c => !c.includes(':'));
+            const idValido = (baseEl.id && typeof baseEl.id === 'string' && baseEl.id.trim())
+                ? baseEl.id.trim()
+                : '';
+            const idCss = idValido ? `#${this._escaparIdentCss(idValido)}` : '';
+
+            const docOwner = baseEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+            const contarOcorrenciasSeletor = (valSeletor) => {
+                if (!valSeletor || !docOwner) return 0;
+                try {
+                    const resAval = tipoSeletor.startsWith('XPath')
+                        ? this.avaliarXPathCrossFrame(valSeletor, docOwner)
+                        : this.avaliarCssCrossFrame(valSeletor, docOwner);
+                    if (resAval.invalida) return 0;
+                    return resAval.nos.filter(no => no && (!no.closest || !no.closest('[data-jusgov-ignore="true"]'))).length;
+                } catch (_) {
+                    return 0;
+                }
+            };
+
+            const add = (rotulo, val, forcar = false) => {
+                if (!val || sugestoes.some(s => s.val === val)) return;
+                const qtd = contarOcorrenciasSeletor(val);
+                /* Retira seletores muito genericos que casam com dezenas/milhares de elementos (ex.: > 30) */
+                if (!forcar && (qtd === 0 || qtd > 30)) return;
+                const sufixoQtd = qtd === 1 ? ' [único]' : (qtd > 1 ? ` [${qtd}]` : '');
+                sugestoes.push({ rotulo: `${rotulo}${sufixoQtd}`, val });
+            };
+
+            const calcularIndiceTipo = (el) => {
+                let idx = 1;
+                let irmao = el && el.previousElementSibling;
+                const t = el && el.tagName ? el.tagName.toLowerCase() : '';
+                while (irmao) {
+                    if (irmao.tagName && irmao.tagName.toLowerCase() === t) idx++;
+                    irmao = irmao.previousElementSibling;
+                }
+                return idx;
+            };
+
+            const attrsRelevantes = ['name', 'type', 'role', 'aria-label', 'data-testid', 'placeholder'];
+
+            if (tipoSeletor === 'CSS (Simples)') {
+                if (idCss) {
+                    add(`ID próprio (#${idValido})`, idCss);
+                    add(`Tag + ID (${tagNome}#${idValido})`, `${tagNome}${idCss}`);
+                }
+                if (classesLimpiasParaCss.length > 0) {
+                    const clsCombBruto = classesLimpiasParaCss.slice(0, 3).join('.');
+                    const clsCombCss = classesLimpiasParaCss.slice(0, 3).map(c => this._escaparIdentCss(c)).join('.');
+                    const cls1Css = this._escaparIdentCss(classesLimpiasParaCss[0]);
+                    add(`Classes combinadas (.${clsCombBruto})`, `.${clsCombCss}`);
+                    add(`Tag + Classes (${tagNome}.${clsCombBruto})`, `${tagNome}.${clsCombCss}`);
+                    add(`Classe principal (.${classesLimpiasParaCss[0]})`, `.${cls1Css}`);
+                    add(`Tag + Classe (${tagNome}.${classesLimpiasParaCss[0]})`, `${tagNome}.${cls1Css}`);
+                }
+                let anc = baseEl.parentElement;
+                let profAnc = 0;
+                while (anc && anc !== document.body && profAnc < 5) {
+                    if (anc.id && typeof anc.id === 'string' && anc.id.trim()) {
+                        add(`ID ancestral (#${anc.id.trim()})`, `#${this._escaparIdentCss(anc.id.trim())}`);
+                        break;
+                    }
+                    anc = anc.parentElement;
+                    profAnc++;
+                }
+                attrsRelevantes.forEach((attr) => {
+                    const vAttr = baseEl.getAttribute && baseEl.getAttribute(attr);
+                    if (vAttr && vAttr.length <= 60) {
+                        const esc = vAttr.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                        add(`Atributo [${attr}]`, `[${attr}="${esc}"]`);
+                        add(`Tag + [${attr}]`, `${tagNome}[${attr}="${esc}"]`);
+                    }
+                });
+                if (tagNome && contarOcorrenciasSeletor(tagNome) > 0) {
+                    add(`Tag (<${tagNome}>)`, tagNome, true);
+                }
+            } else if (tipoSeletor === 'CSS (Hierárquico)') {
+                add('Hierárquico padrão', valorPadrao || seletores.seletorCss, true);
+                const pai = baseEl.parentElement;
+                if (pai && pai.tagName) {
+                    const paiTag = pai.tagName.toLowerCase();
+                    if (idCss) {
+                        add(`Pai > #${idValido}`, `${paiTag} > ${idCss}`);
+                    }
+                    if (classesLimpiasParaCss.length > 0) {
+                        add(`Pai > ${tagNome}.${classesLimpiasParaCss[0]}`, `${paiTag} > ${tagNome}.${this._escaparIdentCss(classesLimpiasParaCss[0])}`);
+                    }
+                    const idxTipo = calcularIndiceTipo(baseEl);
+                    add(`Pai > ${tagNome}:nth-of-type(${idxTipo})`, `${paiTag} > ${tagNome}:nth-of-type(${idxTipo})`);
+                }
+            } else if (tipoSeletor === 'CSS (Estrutural)') {
+                const completo = valorPadrao || seletores.seletorCss2 || '';
+                add('Estrutural completo (:nth-child)', completo, true);
+                const partes = completo ? completo.split(' > ') : [];
+                if (partes.length > 3) {
+                    add('Últimos 3 níveis (:nth-child)', partes.slice(-3).join(' > '));
+                }
+                if (partes.length > 2) {
+                    add('Últimos 2 níveis (:nth-child)', partes.slice(-2).join(' > '));
+                }
+            } else if (tipoSeletor === 'XPath (Simplificado)') {
+                add('Simplificado padrão', valorPadrao || seletores.xpathRel, true);
+                if (idValido) {
+                    const litId = this._escaparXPathLiteral(idValido);
+                    add(`Por ID (//*[@id=...])`, `//*[@id=${litId}]`);
+                    add(`Por Tag + ID (//${tagNome}[@id=...])`, `//${tagNome}[@id=${litId}]`);
+                }
+                attrsRelevantes.forEach((attr) => {
+                    const vAttr = baseEl.getAttribute && baseEl.getAttribute(attr);
+                    if (vAttr && vAttr.length <= 60) {
+                        const lit = this._escaparXPathLiteral(vAttr);
+                        add(`Tag + @${attr}`, `//${tagNome}[@${attr}=${lit}]`);
+                        add(`Qualquer @${attr}`, `//*[@${attr}=${lit}]`);
+                    }
+                });
+                const textoCurto = (baseEl.innerText || baseEl.textContent || '').replace(/\s+/g, ' ').trim();
+                if (textoCurto.length >= 2 && textoCurto.length <= 36) {
+                    const litTxt = this._escaparXPathLiteral(textoCurto);
+                    add(`Texto exato ("${textoCurto.slice(0, 20)}")`, `//${tagNome}[normalize-space(.)=${litTxt}]`);
+                    add(`Contém texto ("${textoCurto.slice(0, 20)}")`, `//${tagNome}[contains(normalize-space(.), ${litTxt})]`);
+                }
+                if (classesEl.length > 0) {
+                    const litCls = this._escaparXPathLiteral(` ${classesEl[0]} `);
+                    add(`Tag + classe (.${classesEl[0]})`, `//${tagNome}[contains(concat(" ", normalize-space(@class), " "), ${litCls})]`);
+                }
+            } else if (tipoSeletor === 'XPath (Completo)') {
+                const absReverso = seletores.xpathAbs || this.extrairCaminhoXPathAbsoluto(baseEl) || valorPadrao || '';
+                const absLocalIndexado = seletores.xpathAbsLocal || this.extrairCaminhoXPathAbsolutoLocal(baseEl) || '';
+                const absNormal = seletores.xpathNormal || this.extrairCaminhoXPathNormal(baseEl) || '';
+
+                if (absReverso) {
+                    add('Recursivo reverso pelo pai (padrão)', absReverso, true);
+                }
+                if (absLocalIndexado && absLocalIndexado !== absReverso) {
+                    add('Normal indexado (documento local)', absLocalIndexado, true);
+                }
+                if (absNormal && absNormal !== absReverso && absNormal !== absLocalIndexado) {
+                    add('Normal direto (padrão navegador)', absNormal, true);
+                }
+                const refSegs = absLocalIndexado || absReverso;
+                if (refSegs) {
+                    const segs = refSegs.split('/').filter(Boolean);
+                    if (segs.length >= 2) {
+                        const paiSeg = segs[segs.length - 2];
+                        const alvoSeg = segs[segs.length - 1];
+                        add(`Pai indexado + alvo (//${paiSeg}/${alvoSeg})`, `//${paiSeg}/${alvoSeg}`);
+                        const paiSemIdx = paiSeg.replace(/\[\d+\]/g, '');
+                        add(`Pai + Tag sem índice (//${paiSemIdx}/${tagNome})`, `//${paiSemIdx}/${tagNome}`);
+                    }
+                }
+            }
+
+            if (valorPadrao && !sugestoes.some(s => s.val === valorPadrao)) {
+                sugestoes.unshift({ rotulo: 'Padrão calculado', val: valorPadrao });
+            }
+            return sugestoes;
+        }
+    }
+
+    Object.freeze(XPathExtratores.prototype);
+    return Object.freeze(XPathExtratores);
+}));

@@ -1,0 +1,57 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-automate/opcoes.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-automate/opcoes.html
+ * - Finalidade: Fragmento de Opções do módulo Automação de Tarefas (Canal Beta)
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+            <section class="cartao" style="border-left: 4px solid #f59e0b;">
+                <h2>🧪 Canal Beta - Módulos em Homologação e Evolução Experimental</h2>
+                <div class="setting-help" style="margin-bottom: 14px; padding: 10px 12px; border-radius: 8px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12.5px; line-height: 1.5;">
+                    <strong>Isolamento Arquitetural Beta:</strong> Os módulos desta guia estão em fase ativa de testes e modelagem. Eles operam em <strong>casulos fechados POO por Contexto de Site</strong> (sem variáveis globais, podendo consumir bibliotecas públicas de <code>src/lib/</code>, mas jamais sendo dependência de módulos estáveis) e <strong>não integram a suíte de debug automatizada</strong> até sua promoção definitiva para a aba principal. As personalizações criadas aqui são exportadas e importadas automaticamente junto com o JSON de configurações da extensão.
+                </div>
+
+                <div class="setting-item" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+                    <div>
+                        <div class="setting-label" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <span>Automação de Tarefas por Contextos Fechados (Inclui Contexto PJe TRF1)</span>
+                            <span style="display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #b45309; border: 1px solid #f59e0b; font-size: 11px; font-weight: 800; letter-spacing: 0.3px;">BETA</span>
+                        </div>
+                        <div class="setting-help" style="margin-top: 4px;">
+                            Habilita o interpretador declarativo orientado a banco de dados JSON e a barra flutuante compacta nos sites pertencentes aos Contextos ativos (ex.: <code>https://pje1g.trf1.jus.br/</code> e <code>https://pje1gbeta.trf1.jus.br/</code>). Desabilitado por padrão; cada contexto encapsula suas próprias subtelas (rotas), objetos CSS/XPath, estado e algoritmos.
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; flex-shrink: 0;">
+                        <button type="button" class="btn btn-secundario" id="btnAbrirStudioAbaAmpliada" style="padding: 5px 10px; font-size: 12px; white-space: nowrap;" title="Abrir o Studio de Automação em guia exclusiva com tela ampliada">
+                            ↗ Abrir Studio Ampliado
+                        </button>
+                        <label class="switch">
+                            <input type="checkbox" id="optAutomatePjeAtivo">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="setting-item" style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
+                    <div style="flex: 1; min-width: 240px;">
+                        <div class="setting-label">Orquestração &amp; Disparo Padrão dos Contextos</div>
+                        <div class="setting-help">
+                            Define o padrão inicial para novos contextos (cada contexto pode personalizar individualmente em <b>⚙️ Configurações</b> no Studio). No modo <b>Manual</b>, ao iniciar em uma Guia Mestre, a automação vale para ela e <b>somente para as guias filhas/netas abertas a partir dela</b>.
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <select id="optAutomateEscopoPadrao" class="form-select" style="min-width: 215px; font-size: 12px;" title="Controlador Mestre padrão">
+                            <option value="guia_mestre">📑 Associado à Guia (Mestre = Guia, Browser Observa)</option>
+                            <option value="global_browser">🌐 Global (Mestre e Controlador = Browser)</option>
+                        </select>
+                        <select id="optAutomatePartidaPadrao" class="form-select" style="min-width: 215px; font-size: 12px;" title="Modo de acionamento padrão">
+                            <option value="manual_guia">✋ Apenas Manual (Guia Mestre + Somente Filhas)</option>
+                            <option value="auto_url">⚡ Automático ao detectar URL</option>
+                        </select>
+                    </div>
+                </div>
+            </section>

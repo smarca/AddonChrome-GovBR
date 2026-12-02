@@ -1,0 +1,874 @@
+/* ==========================================================================
+ * ARQUIVO: src/lib-seletor/lib-seletor.js
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/lib-seletor/lib-seletor.js
+ *
+ * @MAPA-IA
+ * - Arquivo: src/lib-seletor/lib-seletor.js
+ * - Modulo: mod-automate (Submodulo de Resolucao de Seletores XPath / CSS / PAD-Custom e Iframes)
+ * - Contexto: Content Script / ISOLATED World e Runners Headless V8
+ * - Dependencias: Opcional JusGovRegrasEInspetor (fallback autonomo se ausente)
+ * - Responsabilidade: Resolver objetos de UI declarados em automate-dados.json (ou registrados
+ *   dinamicamente pelo futuro Pseudo-Editor), atravessar cadeias de iframes do PJe (ngFrame -> frame-tarefa),
+ *   interpolar variaveis dinamicas (${v_TimeLineX}, ${v_ContadorProcSequencialX}, etc.) e executar
+ *   primitivas de leitura/interacao DOM (localizar, clicar, preencher texto, extrair atributos).
+ * - Isolamento: 100% independente; pode ser removido sem quebrar nenhum outro modulo.
+ * ========================================================================== */
+
+(function (root, factory) {
+    if (typeof module === 'object' && module.exports) {
+        module.exports = factory();
+    } else {
+        const exp = factory();
+        root.JusGovLibSeletor = exp;
+        root.JusGovAutomateSeletores = exp;
+    }
+}(typeof self !== 'undefined' ? self : this, function () {
+    'use strict';
+
+    /**
+     * Motor desacoplado de resolucao de objetos de UI (XPath, CSS, seletores hibridos Power Automate
+     * com :eq(N) e predicados de texto/atributos, alem de travessia automatica de iframes).
+     */
+    class JusGovAutomateSeletores {
+        /**
+         * @param {Object} [opcoes]
+         * @param {Object} [opcoes.repositorioObjetos] Mapa declarativo de controles (vindo de automate-dados.json).
+         * @param {Function} [opcoes.resolvedorVariavel] Callback (nomeVariavel) => valor para interpolacao ${var}.
+         * @param {Document} [opcoes.documentoRaiz] Documento DOM base (padrao: window.document).
+         */
+        constructor(opcoes = {}) {
+            this.repositorioObjetos = (opcoes && opcoes.repositorioObjetos && typeof opcoes.repositorioObjetos === 'object')
+                ? JSON.parse(JSON.stringify(opcoes.repositorioObjetos))
+                : {};
+            this.resolvedorVariavel = (opcoes && typeof opcoes.resolvedorVariavel === 'function')
+                ? opcoes.resolvedorVariavel
+                : null;
+            this.documentoRaiz = (opcoes && opcoes.documentoRaiz)
+                ? opcoes.documentoRaiz
+                : (typeof document !== 'undefined' ? document : null);
+        }
+
+        /**
+         * Atualiza ou mescla o repositorio de objetos declarativos em tempo de execucao (util para o Pseudo-Editor).
+         * @param {Object} novoRepositorio
+         * @param {boolean} [substituir=false]
+         */
+        definirRepositorioObjetos(novoRepositorio, substituir = false) {
+            if (!novoRepositorio || typeof novoRepositorio !== 'object') return;
+            if (substituir) {
+                this.repositorioObjetos = JSON.parse(JSON.stringify(novoRepositorio));
+            } else {
+                Object.assign(this.repositorioObjetos, JSON.parse(JSON.stringify(novoRepositorio)));
+            }
+        }
+
+        /**
+         * Registra ou sobrescreve um unico objeto de UI no repositorio (API para Pseudo-Editor).
+         * @param {string} idObjeto
+         * @param {Object} definicaoObjeto
+         */
+        registrarObjeto(idObjeto, definicaoObjeto) {
+            if (!idObjeto || typeof idObjeto !== 'string' || !definicaoObjeto || typeof definicaoObjeto !== 'object') {
+                return false;
+            }
+            this.repositorioObjetos[idObjeto] = JSON.parse(JSON.stringify(definicaoObjeto));
+            return true;
+        }
+
+        /**
+         * Define a funcao responsavel por resolver variaveis em templates `${nomeVar}`.
+         * @param {Function} fn
+         */
+        definirResolvedorVariavel(fn) {
+            if (typeof fn === 'function') {
+                this.resolvedorVariavel = fn;
+            }
+        }
+
+        /**
+         * Interpola placeholders `${nomeVariavel}` usando o mapa de parametros locais e o resolvedor global.
+         * @param {string} textoTemplate
+         * @param {Object} [variaveisLocais]
+         * @returns {string}
+         */
+        interpolarTemplate(textoTemplate, variaveisLocais = {}) {
+            if (typeof textoTemplate !== 'string' || textoTemplate.indexOf('${') === -1) {
+                return textoTemplate || '';
+            }
+            return textoTemplate.replace(/\$\{([^}]+)\}/g, (match, nomeVarBruto) => {
+                const nomeVar = String(nomeVarBruto || '').trim().replace(/^this\./, '');
+                if (!nomeVar) return '';
+                if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nomeVar)) {
+                    const valLocal = variaveisLocais[nomeVar];                    return valLocal !== undefined && valLocal !== null ? String(valLocal) : '';
+                }
+                if (typeof this.resolvedorVariavel === 'function') {
+                    const valGlobal = this.resolvedorVariavel(nomeVar);
+                    if (valGlobal !== undefined && valGlobal !== null) {
+                        return String(valGlobal);
+                    }
+                }
+                return '';
+            });
+        }
+
+        /**
+         * Atravessa a cadeia de iframes declarada no objeto (ex.: ["iframe#ngFrame", "iframe#frame-tarefa"]).
+         * @param {Array<string>} [listaFrames]
+         * @param {Document|Element} [raizInicial]
+         * @param {Object} [variaveisLocais]
+         * @returns {Document|Element|null}
+         */
+        resolverContextoFrames(listaFrames = [], raizInicial = null, variaveisLocais = {}) {
+            let contextoAtual = raizInicial || this.documentoRaiz || (typeof document !== 'undefined' ? document : null);
+            if (!contextoAtual) return null;
+            if (!Array.isArray(listaFrames) || listaFrames.length === 0) {
+                return contextoAtual;
+            }
+
+            const passosExpandidos = [];
+            for (let k = 0; k < listaFrames.length; k++) {
+                const bruto = listaFrames[k];
+                if (!bruto || typeof bruto !== 'string') continue;
+                bruto.split('>>').map((p) => p.trim()).filter(Boolean).forEach((p) => passosExpandidos.push(p));
+            }
+            for (let i = 0; i < passosExpandidos.length; i++) {
+                const seletorFrame = this.interpolarTemplate(passosExpandidos[i], variaveisLocais);
+                let elementoIframe = null;
+                try {
+                    elementoIframe = contextoAtual.querySelector(seletorFrame);
+                    if (!elementoIframe && /^iframe[#.]/i.test(seletorFrame)) {
+                        elementoIframe = contextoAtual.querySelector(seletorFrame.replace(/^iframe/i, ''));
+                    }
+                } catch (e) {
+                    elementoIframe = null;
+                }
+                if (!elementoIframe) {
+                    // Quando o script ja executa dentro de um sub-frame (ex.: iframe#ngFrame ou iframe#frame-tarefa),
+                    // pula saltos de iframes ancestrais ja atravessados pelo navegador e avalia no documento atual.
+                    const emSubframeReal = (typeof window !== 'undefined' && window !== window.top &&
+                        (!raizInicial || raizInicial === this.documentoRaiz));
+                    if (emSubframeReal) {
+                        continue;
+                    }
+                    if (/ngFrame/i.test(seletorFrame) && typeof contextoAtual.querySelector === 'function') {
+                        if (contextoAtual.querySelector('#divProcessosTarefa, #frameTarefas, #conteudoTarefa, #processosTarefa')) {
+                            continue;
+                        }
+                    }
+                    return null;
+                }
+                try {
+                    const docInterno = elementoIframe.contentDocument ||
+                        (elementoIframe.contentWindow && elementoIframe.contentWindow.document);
+                    if (docInterno) {
+                        contextoAtual = docInterno;
+                    } else if (elementoIframe.shadowRoot) {
+                        contextoAtual = elementoIframe.shadowRoot;
+                    } else {
+                        // Suporte a caixas de conteudo navegavel internas (div, section, modal, role=dialog) e mocks de DOM
+                        contextoAtual = elementoIframe;
+                    }
+                } catch (eCrossOrigin) {
+                    return null;
+                }
+            }
+            return contextoAtual;
+        }
+
+        /**
+         * Extrai texto proprio do elemento (Own Text, sem concatenar filhos profundos quando solicitado)
+         * ou texto completo normalizado.
+         * @param {Element} elemento
+         * @param {boolean} [apenasTextoProprio=false]
+         * @returns {string}
+         */
+        extrairTextoElemento(elemento, apenasTextoProprio = false) {
+            if (!elemento) return '';
+            if (apenasTextoProprio && elemento.childNodes && elemento.childNodes.length > 0) {
+                let textoDireto = '';
+                for (let i = 0; i < elemento.childNodes.length; i++) {
+                    const no = elemento.childNodes[i];
+                    if (no && no.nodeType === 3) {
+                        textoDireto += no.nodeValue || '';
+                    }
+                }
+                const limpoDireto = textoDireto.replace(/\s+/g, ' ').trim();
+                if (limpoDireto.length > 0) {
+                    return limpoDireto;
+                }
+            }
+            const textoCompleto = (typeof elemento.innerText === 'string' && elemento.innerText.length > 0)
+                ? elemento.innerText
+                : (elemento.textContent || '');
+            return String(textoCompleto).replace(/\s+/g, ' ').trim();
+        }
+
+        /**
+         * Avalia se um elemento satisfaz os filtros declarativos adicionais (texto regex, contem, atributo, etc.).
+         * @param {Element} elemento
+         * @param {Object} descritorSeletor
+         * @param {Object} [variaveisLocais]
+         * @returns {boolean}
+         */
+        avaliarFiltrosAdicionais(elemento, descritorSeletor, variaveisLocais = {}) {
+            if (!elemento || !descritorSeletor) return false;
+            const textoElemento = this.extrairTextoElemento(elemento, false);
+
+            if (descritorSeletor.filtroTextoNaoVazio) {
+                if (!textoElemento || textoElemento.length === 0) return false;
+            }
+
+            if (descritorSeletor.filtroTextoExato !== undefined && descritorSeletor.filtroTextoExato !== null) {
+                const esperado = this.interpolarTemplate(String(descritorSeletor.filtroTextoExato), variaveisLocais).trim();
+                if (textoElemento !== esperado) return false;
+            }
+
+            if (descritorSeletor.filtroTextoContem !== undefined && descritorSeletor.filtroTextoContem !== null) {
+                const trecho = this.interpolarTemplate(String(descritorSeletor.filtroTextoContem), variaveisLocais).trim();
+                if (trecho && !textoElemento.toLowerCase().includes(trecho.toLowerCase())) {
+                    return false;
+                }
+            }
+
+            if (descritorSeletor.filtroTextoRegex !== undefined && descritorSeletor.filtroTextoRegex !== null) {
+                const padraoRegex = this.interpolarTemplate(String(descritorSeletor.filtroTextoRegex), variaveisLocais);
+                if (padraoRegex) {
+                    try {
+                        const rx = new RegExp(padraoRegex, descritorSeletor.flagsRegex || 'i');
+                        if (!rx.test(textoElemento)) return false;
+                    } catch (eRegex) {
+                        if (!textoElemento.includes(padraoRegex)) return false;
+                    }
+                }
+            }
+
+            if (descritorSeletor.filtroAtributo && typeof descritorSeletor.filtroAtributo === 'object') {
+                const cfgAttr = descritorSeletor.filtroAtributo;
+                const nomeAttr = cfgAttr.nome || 'title';
+                const valorAttr = String(elemento.getAttribute(nomeAttr) || '');
+
+                if (cfgAttr.contem !== undefined) {
+                    const trechoAttr = this.interpolarTemplate(String(cfgAttr.contem), variaveisLocais);
+                    if (trechoAttr && !valorAttr.toLowerCase().includes(trechoAttr.toLowerCase())) {
+                        return false;
+                    }
+                }
+                if (cfgAttr.regex !== undefined) {
+                    const padraoAttr = this.interpolarTemplate(String(cfgAttr.regex), variaveisLocais);
+                    if (padraoAttr) {
+                        try {
+                            const rxAttr = new RegExp(padraoAttr, cfgAttr.flags || 'i');
+                            if (!rxAttr.test(valorAttr)) return false;
+                        } catch (e) {
+                            if (!valorAttr.includes(padraoAttr)) return false;
+                        }
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /**
+         * Executa um seletor XPath puro retornando todos os elementos correspondentes.
+         * @param {string} expressaoXpath
+         * @param {Document|Element} contextoDOM
+         * @returns {Array<Element>}
+         */
+        executarSeletorXpath(expressaoXpath, contextoDOM) {
+            const resultados = [];
+            if (!expressaoXpath || !contextoDOM) return resultados;
+            const docAvaliador = contextoDOM.nodeType === 9 ? contextoDOM : (contextoDOM.ownerDocument || this.documentoRaiz);
+            if (!docAvaliador || typeof docAvaliador.evaluate !== 'function') {
+                return resultados;
+            }
+            try {
+                const tipoResultado = (typeof XPathResult !== 'undefined')
+                    ? XPathResult.ORDERED_NODE_SNAPSHOT_TYPE
+                    : 7;
+                if (/\/iframe(?:\[[^\]]*\])?\/html(?:\[\d+\])?(?:\/|\[|$)/i.test(expressaoXpath)) {
+                    const rxSeg = /(\/iframe(?:\[[^\]]*\])?)(?=\/html(?:\[\d+\])?(?:\/|\[|$))/gi;
+                    const segmentos = [];
+                    let ult = 0;
+                    let m;
+                    while ((m = rxSeg.exec(expressaoXpath)) !== null) {
+                        const fim = m.index + m[1].length;
+                        segmentos.push(expressaoXpath.slice(ult, fim));
+                        ult = fim;
+                    }
+                    segmentos.push(expressaoXpath.slice(ult));
+                    let docTopo = docAvaliador;
+                    try {
+                        while (docTopo.defaultView && docTopo.defaultView !== docTopo.defaultView.top && docTopo.defaultView.frameElement && docTopo.defaultView.frameElement.ownerDocument) {
+                            docTopo = docTopo.defaultView.frameElement.ownerDocument;
+                        }
+                    } catch (_) { }
+                    let docsNivel = [docTopo];
+                    if (docAvaliador !== docTopo) docsNivel.push(docAvaliador);
+                    for (let s = 0; s < segmentos.length; s++) {
+                        const ehUltimo = (s === segmentos.length - 1);
+                        const proxDocs = [];
+                        for (let d = 0; d < docsNivel.length; d++) {
+                            const dAt = docsNivel[d];
+                            if (!dAt || typeof dAt.evaluate !== 'function') continue;
+                            try {
+                                const snapS = dAt.evaluate(segmentos[s], dAt, null, tipoResultado, null);
+                                for (let k = 0; k < (snapS ? snapS.snapshotLength : 0); k++) {
+                                    const noS = snapS.snapshotItem(k);
+                                    if (!noS || noS.nodeType !== 1) continue;
+                                    if (ehUltimo) {
+                                        if (!resultados.includes(noS)) resultados.push(noS);
+                                    } else {
+                                        try {
+                                            const subD = noS.contentDocument || (noS.contentWindow && noS.contentWindow.document);
+                                            if (subD && !proxDocs.includes(subD)) proxDocs.push(subD);
+                                        } catch (_) { }
+                                    }
+                                }
+                            } catch (_) { }
+                        }
+                        docsNivel = proxDocs;
+                        if (docsNivel.length === 0) break;
+                    }
+                    return resultados;
+                }
+                const snapshot = docAvaliador.evaluate(
+                    expressaoXpath,
+                    contextoDOM,
+                    null,
+                    tipoResultado,
+                    null
+                );
+                if (snapshot && typeof snapshot.snapshotLength === 'number') {
+                    for (let i = 0; i < snapshot.snapshotLength; i++) {
+                        const item = snapshot.snapshotItem(i);
+                        if (item && item.nodeType === 1) {
+                            resultados.push(item);
+                        }
+                    }
+                }
+            } catch (eXpath) {
+                // XPath invalido ou nao suportado no ambiente
+            }
+            return resultados;
+        }
+
+        /**
+         * Resolve uma lista de candidatos para um unico descritor de seletor (`css`, `xpath` ou `pad_custom`).
+         * @param {Object} descritorSeletor
+         * @param {Document|Element} contextoDOM
+         * @param {Object} [variaveisLocais]
+         * @returns {Array<Element>}
+         */
+        normalizarExpressaoNaturalOuHtml(exprBruta) {
+            const s = String(exprBruta || '').trim();
+            if (!s) return { tipo: 'css', expressao: '' };
+            if (s.startsWith('/') || s.startsWith('(//') || s.startsWith('./')) {
+                return { tipo: 'xpath', expressao: s };
+            }
+            const mTagHtml = s.match(/^<([a-zA-Z0-9-]+)\s+([^>]+?)\s*\/?>$/);
+            if (mTagHtml) {
+                const tag = mTagHtml[1].toLowerCase();
+                const attrsTxt = mTagHtml[2].trim();
+                let sel = tag;
+                const rxAttr = /([a-zA-Z0-9_:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+                let ma;
+                while ((ma = rxAttr.exec(attrsTxt)) !== null) {
+                    const k = ma[1].toLowerCase();
+                    const v = String(ma[2] ?? ma[3] ?? ma[4] ?? '').trim();
+                    if (!v || v === '*') continue;
+                    if (v.includes('*')) {
+                        const partes = v.split('*').map((p) => p.trim()).filter(Boolean);
+                        partes.forEach((pt) => { sel += `[${k}*="${pt.replace(/"/g, '\\"')}"]`; });
+                    } else if (k === 'id' && /^[A-Za-z_][A-Za-z0-9_-]*$/.test(v)) {
+                        sel += `#${v}`;
+                    } else if (k === 'class') {
+                        v.split(/\s+/).filter(Boolean).forEach((cl) => {
+                            if (/^[A-Za-z_-][A-Za-z0-9_-]*$/.test(cl)) sel += `.${cl}`;
+                            else sel += `[class*="${cl.replace(/"/g, '\\"')}"]`;
+                        });
+                    } else {
+                        sel += `[${k}="${v.replace(/"/g, '\\"')}"]`;
+                    }
+                }
+                return { tipo: 'css', expressao: sel };
+            }
+            const mNat = s.match(/^([a-zA-Z0-9-]+)\s+class\s+([a-zA-Z0-9_*.-]+)$/i);
+            if (mNat) {
+                const tg = mNat[1].toLowerCase();
+                const cl = mNat[2].trim();
+                if (cl.includes('*')) return { tipo: 'css', expressao: `${tg}[class*="${cl.replace(/\*/g, '').trim()}"]` };
+                return { tipo: 'css', expressao: `${tg}.${cl.replace(/^\./, '')}` };
+            }
+            const mWildCls = s.match(/^([a-zA-Z0-9-]*)\.([a-zA-Z0-9_-]+)\*$/);
+            if (mWildCls) {
+                return { tipo: 'css', expressao: `${mWildCls[1] || ''}[class*="${mWildCls[2]}"]` };
+            }
+            return { tipo: 'css', expressao: s };
+        }
+
+        _resolverReferenciaObjeto(idOuDefinicaoObjeto, variaveisLocais = {}) {
+            if (idOuDefinicaoObjeto && typeof idOuDefinicaoObjeto === 'object') {
+                return { definicao: idOuDefinicaoObjeto, indiceZero: null };
+            }
+            const bruto = this.interpolarTemplate(String(idOuDefinicaoObjeto || '').trim(), variaveisLocais);
+            if (!bruto) return { definicao: null, indiceZero: null };
+            if (bruto === '__page__') return { definicao: { __paginaDocumento: true }, indiceZero: null };
+            let chaveBase = bruto;
+            let indiceZero = null;
+            const mIdx = bruto.match(/^([A-Za-z0-9_$-]+)(?:\[([^\]]+)\]|\.(first|primeiro|second|segundo|last|ultimo))$/i);
+            if (mIdx && (this.repositorioObjetos[mIdx[1]] || /^[A-Za-z_][A-Za-z0-9_]*$/.test(mIdx[1]))) {
+                chaveBase = mIdx[1];
+                const tok = String(mIdx[2] !== undefined ? mIdx[2] : mIdx[3]).trim().toLowerCase().replace(/[ºª°]/g, '');
+                if (tok === 'first' || tok === 'primeiro') indiceZero = 0;
+                else if (tok === 'second' || tok === 'segundo') indiceZero = 1;
+                else if (tok === 'last' || tok === 'ultimo' || tok === '-1') indiceZero = -1;
+                else {
+                    const n = parseInt(tok, 10);
+                    if (!Number.isNaN(n)) indiceZero = n >= 1 ? (n - 1) : 0;
+                }
+            }
+            if (this.repositorioObjetos[chaveBase]) {
+                const defRepo = this.repositorioObjetos[chaveBase];
+                if (indiceZero === null && defRepo.indicePadrao !== undefined && defRepo.indicePadrao !== '' && defRepo.indicePadrao !== 'todos') {
+                    let brutoIdx = String(defRepo.indicePadrao).trim();
+                    const ehRefVar = /\$\{[^}]+\}/.test(brutoIdx) || /^this\.[A-Za-z_][A-Za-z0-9_]*$/.test(brutoIdx);
+                    if (/\$\{[^}]+\}/.test(brutoIdx)) {
+                        brutoIdx = this.interpolarTemplate(brutoIdx, variaveisLocais).trim();
+                    } else if (/^this\.[A-Za-z_][A-Za-z0-9_]*$/.test(brutoIdx)) {
+                        const nmV = brutoIdx.slice(5);
+                        const valV = (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nmV))
+                            ? variaveisLocais[nmV]
+                            : (typeof this.resolvedorVariavel === 'function' ? this.resolvedorVariavel(nmV) : '');
+                        brutoIdx = (valV !== undefined && valV !== null) ? String(valV).trim() : '';
+                    }
+                    const tpIdx = brutoIdx.toLowerCase();
+                    if (tpIdx === 'last' || tpIdx === 'ultimo' || tpIdx === '-1') {
+                        indiceZero = -1;
+                    } else if (ehRefVar && (!tpIdx || tpIdx === 'null' || tpIdx === 'undefined')) {
+                        indiceZero = 0;
+                    } else {
+                        const ni = parseInt(tpIdx, 10);
+                        if (!Number.isNaN(ni)) indiceZero = ni >= 1 ? (ni - 1) : 0;
+                        else if (ehRefVar) indiceZero = 0;
+                    }
+                }
+                return { definicao: defRepo, indiceZero };
+            }
+            if (/^[<\/.\[#]|\s|>|:|\*/.test(bruto)) {
+                const norm = this.normalizarExpressaoNaturalOuHtml(bruto);
+                return { definicao: { frames: [], seletores: [{ tipo: norm.tipo, expressao: norm.expressao }] }, indiceZero };
+            }
+            return { definicao: null, indiceZero: null };
+        }
+
+        resolverDescritorUnico(descritorSeletor, contextoDOM, variaveisLocais = {}) {
+            if (!descritorSeletor || !contextoDOM || descritorSeletor.desabilitado === true || descritorSeletor.desativado === true) return [];
+            let tipo = String(descritorSeletor.tipo || 'css').toLowerCase();
+            let expressaoInterpolada = this.interpolarTemplate(String(descritorSeletor.expressao || ''), variaveisLocais);
+            if (!expressaoInterpolada) return [];
+            if (tipo !== 'xpath' && expressaoInterpolada.includes('>>')) {
+                const segmentos = expressaoInterpolada.split('>>').map((s) => s.trim()).filter(Boolean);
+                let docAtual = contextoDOM;
+                for (let sg = 0; sg < segmentos.length - 1; sg++) {
+                    if (!docAtual || typeof docAtual.querySelector !== 'function') return [];
+                    let elFrame = null;
+                    try { elFrame = docAtual.querySelector(segmentos[sg]); } catch (_) { elFrame = null; }
+                    if (!elFrame) return [];
+                    try {
+                        docAtual = elFrame.contentDocument || (elFrame.contentWindow && elFrame.contentWindow.document) || elFrame.shadowRoot || elFrame;
+                    } catch (_) {
+                        return [];
+                    }
+                }
+                contextoDOM = docAtual;
+                expressaoInterpolada = segmentos[segmentos.length - 1] || '';
+                if (!expressaoInterpolada) return [];
+            }
+            if (tipo !== 'xpath' && (/^</.test(expressaoInterpolada.trim()) || /\s+class\s+/i.test(expressaoInterpolada) || /\.[A-Za-z0-9_-]+\*$/.test(expressaoInterpolada.trim()))) {
+                const conv = this.normalizarExpressaoNaturalOuHtml(expressaoInterpolada);
+                tipo = conv.tipo;
+                expressaoInterpolada = conv.expressao;
+            }
+
+            let elementosBase = [];
+            if (tipo === 'xpath') {
+                elementosBase = this.executarSeletorXpath(expressaoInterpolada, contextoDOM);
+            } else if (tipo === 'pad_custom') {
+                elementosBase = this.executarSeletorPadCustom(expressaoInterpolada, contextoDOM);
+            } else {
+                if (/:eq\(\d+\)|\[[A-Za-z]+@=|\[Text/i.test(expressaoInterpolada)) {
+                    elementosBase = this.executarSeletorPadCustom(expressaoInterpolada, contextoDOM);
+                } else {
+                    try {
+                        elementosBase = Array.from(contextoDOM.querySelectorAll(expressaoInterpolada));
+                        if (elementosBase.length === 0 && typeof contextoDOM.querySelectorAll === 'function') {
+                            const buscarShadow = (raiz, prof) => {
+                                if (!raiz || prof > 4 || typeof raiz.querySelectorAll !== 'function') return;
+                                const todos = raiz.querySelectorAll('*');
+                                for (let si = 0; si < todos.length; si++) {
+                                    const sr = todos[si] && todos[si].shadowRoot;
+                                    if (sr) {
+                                        try {
+                                            const achados = Array.from(sr.querySelectorAll(expressaoInterpolada));
+                                            if (achados.length > 0) elementosBase.push(...achados);
+                                        } catch (_) { }
+                                        buscarShadow(sr, prof + 1);
+                                    }
+                                }
+                            };
+                            buscarShadow(contextoDOM, 0);
+                        }
+                    } catch (eCss) {
+                        elementosBase = [];
+                    }
+                }
+            }
+
+            if (descritorSeletor.indice !== undefined && descritorSeletor.indice !== null && descritorSeletor.indice !== '') {
+                const strIndice = this.interpolarTemplate(String(descritorSeletor.indice), variaveisLocais);
+                const idx = parseInt(strIndice, 10);
+                if (!Number.isNaN(idx)) {
+                    elementosBase = (idx >= 0 && idx < elementosBase.length) ? [elementosBase[idx]] : [];
+                }
+            }
+
+            let filtrados = elementosBase.filter(el => this.avaliarFiltrosAdicionais(el, descritorSeletor, variaveisLocais));
+
+            if (descritorSeletor.subSeletorFilho && filtrados.length > 0) {
+                const subSeletor = this.interpolarTemplate(String(descritorSeletor.subSeletorFilho), variaveisLocais);
+                const subElementos = [];
+                for (let i = 0; i < filtrados.length; i++) {
+                    try {
+                        const sub = filtrados[i].querySelector(subSeletor);
+                        if (sub) subElementos.push(sub);
+                    } catch (e) { }
+                }
+                filtrados = subElementos;
+            }
+
+            return filtrados;
+        }
+
+        localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
+            const resolvido = this._resolverReferenciaObjeto(idOuDefinicaoObjeto, variaveisLocais);
+            const definicao = resolvido.definicao;
+            if (!definicao || typeof definicao !== 'object' || definicao.__paginaDocumento) return [];
+            if (definicao.desabilitado === true || definicao.desativado === true) return [];
+
+            const contextoDOM = this.resolverContextoFrames(
+                definicao.frames || [],
+                raizCustomizada || this.documentoRaiz,
+                variaveisLocais
+            );
+            if (!contextoDOM) return [];
+
+            const aplicarIndiceRef = (arr) => {
+                if (resolvido.indiceZero === null || !Array.isArray(arr)) return arr;
+                if (arr.length === 0) return [];
+                const pos = resolvido.indiceZero < 0 ? (arr.length - 1) : resolvido.indiceZero;
+                return (pos >= 0 && pos < arr.length) ? [arr[pos]] : [];
+            };
+
+            const listaSeletores = (Array.isArray(definicao.seletores) ? definicao.seletores.slice() : []).sort((a, b) => (Number(a && a.prioridade) || 999) - (Number(b && b.prioridade) || 999));
+            for (let i = 0; i < listaSeletores.length; i++) {
+                const candidatos = this.resolverDescritorUnico(listaSeletores[i], contextoDOM, variaveisLocais);
+                if (candidatos.length > 0) {
+                    return aplicarIndiceRef(candidatos);
+                }
+            }
+            if ((!Array.isArray(definicao.frames) || definicao.frames.length === 0) && contextoDOM && typeof contextoDOM.querySelectorAll === 'function') {
+                const subDocs = [];
+                const coletar = (dPai, prof) => {
+                    if (!dPai || prof > 3 || typeof dPai.querySelectorAll !== 'function') return;
+                    let ifrs = []; try { ifrs = Array.from(dPai.querySelectorAll('iframe, frame')); } catch (_) { }
+                    for (let f = 0; f < ifrs.length; f++) {
+                        try { const dI = ifrs[f].contentDocument || (ifrs[f].contentWindow && ifrs[f].contentWindow.document); if (dI && !subDocs.includes(dI)) { subDocs.push(dI); coletar(dI, prof + 1); } } catch (_) { }
+                    }
+                };
+                coletar(contextoDOM, 1);
+                for (let d = 0; d < subDocs.length; d++) {
+                    for (let i = 0; i < listaSeletores.length; i++) {
+                        const cs = this.resolverDescritorUnico(listaSeletores[i], subDocs[d], variaveisLocais);
+                        if (cs.length > 0) return aplicarIndiceRef(cs);
+                    }
+                }
+            }
+            return [];
+        }
+
+        localizarElemento(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
+            const todos = this.localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
+            return todos.length > 0 ? todos[0] : null;
+        }
+
+        contemElemento(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
+            return this.localizarElemento(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada) !== null;
+        }
+
+        obterTituloPagina(raizCustomizada = null) {
+            const doc = raizCustomizada || this.documentoRaiz || (typeof document !== 'undefined' ? document : null);
+            if (doc && typeof doc.title === 'string' && doc.title.trim()) return doc.title.trim();
+            try {
+                if (typeof window !== 'undefined' && window.top && window.top.document && window.top.document.title) {
+                    return String(window.top.document.title).trim();
+                }
+            } catch (_) { }
+            return '';
+        }
+
+        extrairNumeroDeTexto(txt) {
+            const s = String(txt || '');
+            const m = s.match(/-?\d{1,3}(?:\.\d{3})+,\d+|-?\d+(?:[.,]\d+)?/);
+            if (!m) return null;
+            const bruto = m[0];
+            const norm = (bruto.includes('.') && bruto.includes(',')) ? bruto.replace(/\./g, '').replace(',', '.') : bruto.replace(',', '.');
+            const n = Number(norm);
+            return Number.isFinite(n) ? n : null;
+        }
+
+        obterDetalheElemento(idOuDefinicaoObjeto, nomeAtributo = 'Own Text', variaveisLocais = {}, raizCustomizada = null) {
+            const attrNorm = String(nomeAtributo || 'Own Text').trim().toLowerCase();
+            if (attrNorm === 'pagetitle' || idOuDefinicaoObjeto === '__page__') {
+                return this.obterTituloPagina(raizCustomizada);
+            }
+            if (attrNorm === 'count' || attrNorm === 'quantidade') {
+                return String(this.localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada).length);
+            }
+            if (attrNorm === 'exists' || attrNorm === 'existe') {
+                return String(this.contemElemento(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada));
+            }
+            const elemento = this.localizarElemento(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
+            if (attrNorm === 'hasnumber' || attrNorm === 'temnumero') {
+                if (!elemento) return 'false';
+                return String(/\d/.test(this.extrairTextoElemento(elemento, false) || String(elemento.value || '')));
+            }
+            if (!elemento) return null;
+
+            if (attrNorm === 'number' || attrNorm === 'numero') {
+                const num = this.extrairNumeroDeTexto(this.extrairTextoElemento(elemento, false) || String(elemento.value || ''));
+                return num !== null ? String(num) : null;
+            }
+            if (attrNorm === 'own text' || attrNorm === 'owntext') {
+                return this.extrairTextoElemento(elemento, true);
+            }
+            if (attrNorm === 'text' || attrNorm === 'innertext' || attrNorm === 'textcontent') {
+                return this.extrairTextoElemento(elemento, false);
+            }
+            if (attrNorm === 'value') {
+                return elemento.value !== undefined ? String(elemento.value) : String(elemento.getAttribute('value') || '');
+            }
+            if (attrNorm === 'checked' || attrNorm === 'disabled' || attrNorm === 'selected' || attrNorm === 'readonly' || attrNorm === 'hidden') {
+                const propReal = attrNorm === 'readonly' ? 'readOnly' : attrNorm;
+                return String(Boolean(elemento[propReal] || elemento.hasAttribute(attrNorm)));
+            }
+            const valorAttr = elemento.getAttribute(nomeAtributo);
+            if (valorAttr !== null && valorAttr !== undefined) return String(valorAttr);
+            const propDireta = elemento[nomeAtributo];
+            return propDireta !== undefined && propDireta !== null ? String(propDireta) : '';
+        }
+
+        /**
+         * Executa clique físico/sintetico sobre um elemento localizado (`PressButton` / `ClickElementInWebPage`).
+         * @param {string|Object} idOuDefinicaoObjeto
+         * @param {Object} [variaveisLocais]
+         * @param {Document|Element} [raizCustomizada]
+         * @returns {boolean}
+         */
+        clicarElemento(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
+            const elemento = this.localizarElemento(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
+            if (!elemento) return false;
+
+            try {
+                if (typeof elemento.focus === 'function') {
+                    elemento.focus({ preventScroll: true });
+                }
+            } catch (e) {
+                // ignora falha de focus
+            }
+
+            try {
+                if (typeof elemento.click === 'function') {
+                    elemento.click();
+                    return true;
+                }
+            } catch (eClick) {
+                // fallback para MouseEvent
+            }
+
+            try {
+                const doc = elemento.ownerDocument || this.documentoRaiz;
+                if (doc && typeof doc.createEvent === 'function') {
+                    const evt = doc.createEvent('MouseEvents');
+                    evt.initEvent('click', true, true);
+                    elemento.dispatchEvent(evt);
+                    return true;
+                }
+            } catch (eEvt) {
+                // ignora
+            }
+            return false;
+        }
+
+        /**
+         * Preenche um campo de texto compatível com Angular/RichFaces/JSF do PJe (`PopulateTextField`).
+         * @param {string|Object} idOuDefinicaoObjeto
+         * @param {string} texto
+         * @param {Object} [variaveisLocais]
+         * @param {Document|Element} [raizCustomizada]
+         * @returns {boolean}
+         */
+        preencherCampoTexto(idOuDefinicaoObjeto, texto, variaveisLocais = {}, raizCustomizada = null) {
+            const elemento = this.localizarElemento(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
+            if (!elemento) return false;
+
+            const valorFinal = this.interpolarTemplate(String(texto !== undefined && texto !== null ? texto : ''), variaveisLocais);
+            try {
+                if (typeof elemento.focus === 'function') {
+                    elemento.focus({ preventScroll: true });
+                }
+                const win = (elemento.ownerDocument && elemento.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                const prototipoInput = win && win.HTMLInputElement ? win.HTMLInputElement.prototype : null;
+                const descritorValue = prototipoInput ? Object.getOwnPropertyDescriptor(prototipoInput, 'value') : null;
+                if (descritorValue && typeof descritorValue.set === 'function') {
+                    descritorValue.set.call(elemento, valorFinal);
+                } else {
+                    elemento.value = valorFinal;
+                }
+                elemento.setAttribute('value', valorFinal);
+
+                const disparar = (tipoEvento) => {
+                    if (typeof Event === 'function') {
+                        elemento.dispatchEvent(new Event(tipoEvento, { bubbles: true, cancelable: true }));
+                    }
+                };
+                disparar('input');
+                disparar('change');
+                disparar('keyup');
+                disparar('blur');
+                return true;
+            } catch (ePopulate) {
+                try {
+                    elemento.value = valorFinal;
+                    return true;
+                } catch (e2) {
+                    return false;
+                }
+            }
+        }
+
+        resolverEscopoContainer(caminhoContainers, raizInicial = null, variaveisLocais = {}) {
+            const lista = Array.isArray(caminhoContainers) ? caminhoContainers : String(caminhoContainers || '').split('>>').map((s) => s.trim()).filter(Boolean);
+            return this.resolverContextoFrames(lista, raizInicial, variaveisLocais);
+        }
+
+        listarContainersNavegaveis(raiz = null) {
+            const doc = raiz || this.documentoRaiz || (typeof document !== 'undefined' ? document : null);
+            if (!doc || typeof doc.querySelectorAll !== 'function') return [];
+            const encontrados = [];
+            try {
+                const nos = doc.querySelectorAll('iframe, frame, [role="dialog"], [role="region"], [role="tabpanel"], main, dialog');
+                for (let i = 0; i < nos.length; i++) {
+                    const el = nos[i];
+                    const tag = (el.tagName || '').toLowerCase();
+                    const id = el.id ? ('#' + el.id) : '';
+                    const cls = (typeof el.className === 'string' && el.className.trim()) ? ('.' + el.className.trim().split(/\s+/).slice(0, 2).join('.')) : '';
+                    encontrados.push({ tipo: (tag === 'iframe' || tag === 'frame') ? tag : 'caixa_navegavel', seletor: tag + (id || cls), titulo: el.getAttribute('title') || el.getAttribute('aria-label') || el.name || '' });
+                }
+            } catch (_) { }
+            return encontrados;
+        }
+
+        clicarTextoCascata(idOuDefinicaoObjeto, textoOuRegex, modo = 'cascata', variaveisLocais = {}, raizCustomizada = null) {
+            const todos = this.localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
+            if (!todos.length) return { clicado: false, nivel: 0, elemento: null };
+            const alvoBruto = String(textoOuRegex || '').trim();
+            if (!alvoBruto) return { clicado: false, nivel: 0, elemento: null };
+            const normTxt = (el) => String(this.extrairTextoElemento(el, false) || (el.getAttribute ? el.getAttribute('title') : '') || '').trim();
+            const testarNivel = (nivel) => {
+                for (let i = 0; i < todos.length; i++) {
+                    const txt = normTxt(todos[i]);
+                    if (nivel === 1 && txt === alvoBruto) return todos[i];
+                    if (nivel === 2) {
+                        try { if (new RegExp('^' + alvoBruto + '$', 'i').test(txt)) return todos[i]; } catch (_) { }
+                    }
+                    if (nivel === 3) {
+                        try { if (new RegExp('(^' + alvoBruto + '|' + alvoBruto + '$)', 'i').test(txt)) return todos[i]; } catch (_) { }
+                    }
+                    if (nivel === 4) {
+                        try { if (new RegExp(alvoBruto, 'i').test(txt)) return todos[i]; } catch (_) { if (txt.toLowerCase().includes(alvoBruto.toLowerCase())) return todos[i]; }
+                    }
+                }
+                return null;
+            };
+            const mLow = String(modo || 'cascata').toLowerCase();
+            const ordem = mLow === 'exato' ? [1]
+                : (mLow === 'regex_exato' ? [2]
+                    : (mLow === 'regex_bordas' ? [3]
+                        : (mLow === 'regex_contem' ? [4] : [1, 2, 3, 4])));
+            for (let oi = 0; oi < ordem.length; oi++) {
+                const el = testarNivel(ordem[oi]);
+                if (el) {
+                    try { el.click(); } catch (_) { }
+                    return { clicado: true, nivel: ordem[oi], elemento: el };
+                }
+            }
+            return { clicado: false, nivel: 0, elemento: null };
+        }
+
+        clicarPorPadrao(idOuDefinicaoObjeto, padraoRegex, opcoes = {}, variaveisLocais = {}, raizCustomizada = null) {
+            const todos = this.localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
+            if (!todos.length) return 0;
+            const atributo = String((opcoes && opcoes.atributo) || 'text').toLowerCase();
+            const ignoreCase = Boolean(opcoes && opcoes.ignoreCase);
+            const limite = (opcoes && typeof opcoes.limite === 'number') ? opcoes.limite : 1;
+            let rx = null;
+            try { rx = new RegExp(String(padraoRegex || ''), ignoreCase ? 'i' : ''); } catch (_) { return 0; }
+            let clicados = 0;
+            for (let i = 0; i < todos.length; i++) {
+                const el = todos[i];
+                const val = atributo === 'title'
+                    ? String((el.getAttribute ? el.getAttribute('title') : '') || '')
+                    : (atributo === 'text' ? String(this.extrairTextoElemento(el, false) || '') : String((el.getAttribute ? el.getAttribute(atributo) : '') || ''));
+                if (rx.test(val)) {
+                    try { el.click(); clicados++; } catch (_) { }
+                    if (limite > 0 && clicados >= limite) break;
+                }
+            }
+            return clicados;
+        }
+    }
+
+        const _ext_JusGovAutomateSeletores = [
+        { g: 'JusGovLibSeletorPad', p: './lib-seletor-pad.js' },
+        { g: 'JusGovAutomateSeletoresPad', p: './lib-seletor-pad.js' }
+    ];
+    for (let i = 0; i < _ext_JusGovAutomateSeletores.length; i++) {
+        const it = _ext_JusGovAutomateSeletores[i];
+        const Cls = (typeof self !== 'undefined' && typeof self[it.g] === 'function')
+            ? self[it.g]
+            : ((typeof require === 'function') ? (() => { try { return require(it.p); } catch (_) { return null; } })() : null);
+        if (Cls && typeof Cls.instalarEm === 'function') {
+            Cls.instalarEm(JusGovAutomateSeletores.prototype);
+        }
+    }
+
+    JusGovAutomateSeletores.criarDialogoSeletor = function criarDialogoSeletor() {
+        const g = typeof self !== 'undefined' ? self : (typeof window !== 'undefined' ? window : {});
+        const Cls = g.JusGovLibSeletorDialogo || g.JusGovDialogoMapeamentoRegra;
+        return typeof Cls === 'function' ? new Cls() : null;
+    };
+    JusGovAutomateSeletores.criarExtratores = function criarExtratores() {
+        const g = typeof self !== 'undefined' ? self : (typeof window !== 'undefined' ? window : {});
+        const Cls = g.JusGovLibSeletorExtratores || g.JusGovXPathExtratores;
+        return typeof Cls === 'function' ? new Cls() : null;
+    };
+
+    Object.freeze(JusGovAutomateSeletores.prototype);
+    return JusGovAutomateSeletores;
+}));
+

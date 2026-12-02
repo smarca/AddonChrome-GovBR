@@ -1,0 +1,641 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-copia/ajuda.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-copia/ajuda.html
+ * - Finalidade: Fragmento de Central de Ajuda do módulo Seleção e Cópia Inteligente (6 Estágios e Catálogo)
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Passo 3.0: Funcionalidades Principais do Sistema -->
+            <section class="cartao">
+                <h2>Funcionalidades Principais do Sistema</h2>
+                <p class="subtitulo">
+                    Recursos integrados para maximizar a produtividade, a eficiência e a velocidade na
+                    navegação:
+                </p>
+                <div
+                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 10px;">
+                    <div
+                        style="padding: 14px 16px; background: rgba(37, 99, 235, 0.05); border: 1px solid rgba(37, 99, 235, 0.25); border-radius: 8px;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <strong style="color: #2563eb; font-size: 14px;">Cópia Inteligente e
+                                Seleção Avançada</strong>
+                            <span class="badge-stage" style="background: #2563eb; color: #fff;">Seleção e
+                                Cópia</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            Seleção ágil em 1 clique para palavras isoladas (sem vírgula ou
+                            ponto colado), documentos (CPF, CNPJ clássico e alfanumérico, protocolos padronizados,
+                            datas, valores monetários) e tabelas completas. Conta com acumulador
+                            multi-seleção (<code>Ctrl+Alt</code>), conversão automática de
+                            cabeçalhos paginados (<code>Num. 2297820154 - Pág. 1</code> para
+                            <code>id 2297820154, pg. 1</code>), atalhos <code>F1</code> (Prompt de IA) e duplo
+                            <code>Esc</code> (alternar para texto puro), além de auditoria de
+                            digitação que aponta inconsistências com base em critérios de
+                            Módulo 11 e Módulo 97.
+                        </p>
+                    </div>
+                    <div
+                        style="padding: 14px 16px; background: rgba(13, 148, 136, 0.05); border: 1px solid rgba(13, 148, 136, 0.25); border-radius: 8px;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <strong style="color: #0d9488; font-size: 14px;">Estilos e Temas Personalizados
+                                (Fluidez Visual)</strong>
+                            <span class="badge-stage" style="background: #0d9488; color: #fff;">Estilos e
+                                Temas</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            Alteração flexível de estilos visuais de elementos da página (CSS/XPath) e criação de
+                            temas personalizados por domínio ou URL, incluindo estilos reutilizáveis para ocultação
+                            total de elementos indesejados, minimização não-invasiva de modais/cortinas AJAX e
+                            destravamento imediato do cursor e da barra de rolagem em sistemas web.
+                        </p>
+                    </div>
+                    <div
+                        style="padding: 14px 16px; background: rgba(139, 92, 246, 0.05); border: 1px solid rgba(139, 92, 246, 0.25); border-radius: 8px;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <strong style="color: #7c3aed; font-size: 14px;">Navegação e Produtividade com
+                                Teclado e Mouse</strong>
+                            <span class="badge-stage" style="background: #7c3aed; color: #fff;">Teclado e Mouse</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            Alternância circular contínua entre abas através dos botões
+                            laterais físicos do mouse (Botão 4 Voltar e Botão 5 Avançar),
+                            colagem direta em campos editáveis com o botão do meio (scroll click) usando a
+                            Última Seleção (sem ler o clipboard do sistema) via <code>execCommand('insertText')</code> / <code>execCommand('insertHTML')</code> preservando o <strong>Desfazer nativo (<code>Ctrl+Z</code>)</strong> - em editores HTML ricos (como CKEditor) a colagem usa <code>insertText</code> seguro dentro do parágrafo ativo para impedir travamentos do editor,
+                            navegação vertical entre campos de entrada (<code>&lt;input&gt;</code>) pelas
+                            setas do teclado (↑/↓) e colagem da penúltima seleção
+                            via <code>Ctrl + Botão do Meio</code> (Memória Interna de 2 Níveis).
+                        </p>
+                    </div>
+                    <div
+                        style="padding: 14px 16px; background: rgba(2, 132, 199, 0.05); border: 1px solid rgba(2, 132, 199, 0.25); border-radius: 8px;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <strong style="color: #0284c7; font-size: 14px;">Gerenciamento Avançado de Guias e
+                                Janelas (Navegador)</strong>
+                            <span class="badge-stage" style="background: #0284c7; color: #fff;">Guias e Janelas</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            Modo Janela Única com bloqueio inteligente de popups avulsos (preservando janelas
+                            essenciais de autenticação do Gov.br, ICP-Brasil, SSO e
+                            assinadores digitais), reutilização de guias já abertas (Anti-Duplicação de Links com proteção de formulários/SPA, foco imediato e blindagem da guia atual preexistente), ordenação hierárquica multicritério (Domínio Site com precedência de domínio puro sobre subdomínios, URL Completa, Abertura/Criação Cronológica, Último Acesso de Navegação e Título nos sentidos A-Z e Z-A), agrupamento visual por domínio (Tab Groups) e descarte automático de guias inativas.
+                        </p>
+                    </div>
+                    <div
+                        style="padding: 14px 16px; background: rgba(245, 158, 11, 0.05); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 8px;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <strong style="color: #d97706; font-size: 14px;">Editores de Minutas HTML e Assistente de
+                                IA</strong>
+                            <span class="badge-stage" style="background: #d97706; color: #fff;">Minutas e IA</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            Atalho <code>F1</code> para análise imediata do texto selecionado no painel lateral
+                            ou nova guia de IA (Google Gemini), além de motor unificado de <strong>Seleção Automática de Placeholders em Editores</strong> (caixas de texto, campos editáveis e editores HTML/CKEditor) com 4 modos operacionais: <strong>Desabilitado</strong>, <strong>Seleção apenas dos placeholders</strong> (<code>#tag#</code>, <code>[@@campo@@]</code>, <code>######</code> sem sobrescrever o Ctrl+C), <strong>Seleção Avançada com Control</strong> (placeholders sem Ctrl; avançada com Ctrl) ou <strong>Seleção Avançada</strong> preservando o clipboard do sistema.
+                        </p>
+                    </div>
+                    <div
+                        style="padding: 14px 16px; background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: 8px;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+                            <strong style="color: #059669; font-size: 14px;">Perfis de Uso, Mapeamento Global e Backup Total</strong>
+                            <span class="badge-stage" style="background: #059669; color: #fff;">Perfis</span>
+                        </div>
+                        <p style="font-size: 12.5px; color: var(--texto-secundario); line-height: 1.5; margin: 0;">
+                            Alterne entre <strong>Padrão</strong>, <strong>Trabalho</strong>, <strong>Casa</strong>, <strong>Estudo</strong>, <strong>Leitura / Pesquisa</strong>, <strong>Apresentação / Reunião</strong> ou crie novos perfis pelo ícone da extensão ou em Configurações. A escolha de qual perfil está ativo é <strong>local por computador</strong> (não troca seu perfil de casa pelo do trabalho), enquanto todas as configurações de cada perfil, as regras de <strong>Mapeamento Manual (XPath/CSS)</strong> e as estatísticas diárias multi-computador (sincronizadas ao abrir, a cada 30 min e ao fechar) permanecem sincronizadas na nuvem. No minipopup do Pomodoro, o cadeado <strong>🔒</strong> permite arrastar livremente para qualquer ponto da tela.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Passo 3.1: Cards Executivos dos 6 Estagios -->
+            <section class="cartao">
+                <h2>Visão Geral: Progressão em 6 Estágios e Atalhos Práticos</h2>
+                <p class="subtitulo">
+                    Resumo rápido de operação diária para agilizar a leitura e
+                    elaboração de peças, pareceres e relatórios.
+                </p>
+                <div class="grade-estagios">
+                    <div class="card-estagio">
+                        <h3>Estágio 1: 1 Clique na Palavra ou Documento</h3>
+                        <ul>
+                            <li><strong>Palavra Isolada e Regra da Vírgula:</strong> 1 clique seleciona apenas a
+                                palavra. A vírgula <code>,</code> e o <code>;</code> nunca colam na palavra (em
+                                <code>Brasília,</code> seleciona só <code>Brasília</code>).</li>
+                            <li><strong>Documentos Inteiros:</strong> Captura imediata em 1 clique para CPF, CNPJ
+                                (clássico e alfanumérico), Protocolo de 20 dígitos, Protocolo Administrativo, Datas, Horas,
+                                <code>100%</code> e blocos pontuados.</li>
+                            <li><strong>Rótulos e Conectores:</strong> 1 clique sobre <code>id</code>,
+                                <code>fls.</code>, <code>art.</code>, <code>nº</code> ou conectores
+                                (<code>a</code>, <code>até</code>) captura a referência completa.</li>
+                            <li><strong>Datas e Horários com Hífen
+                                    (<code>28/10/2026 - 06:28:50</code>):</strong> 1 clique sobre a data seleciona
+                                apenas a data (<code>28/10/2026</code>); 1 clique sobre o horário seleciona
+                                apenas o horário (<code>06:28:50</code>).</li>
+                            <li><strong>Encolher no Bloco já Selecionado:</strong> Quando um bloco composto
+                                (data, CPF, CNPJ, protocolo, boleto - válidos ou inválidos) já estiver selecionado,
+                                <strong>1 clique</strong> dentro dele sobre um número/parte (ex.: dia, mês ou ano)
+                                encolhe a seleção só para aquela parte; clicar no separador (<code>/</code>,
+                                <code>.</code>, <code>-</code>) re-seleciona o bloco inteiro; <strong>2 cliques</strong>
+                                expandem para fora do bloco.</li>
+                        </ul>
+                    </div>
+                    <div class="card-estagio">
+                        <h3>Estágio 2: Espaço Interno ou 2 Cliques (Expressão Completa)</h3>
+                        <ul>
+                            <li><strong>Números e Moedas com Extenso:</strong> Em
+                                <code>R$ 65,00 (sessenta e cinco reais)</code>: 1 clique em <code>65,00</code> pega
+                                só o número; em <code>R$</code> pega <code>R$ 65,00</code>; no
+                                espaço antes de <code>(</code> ou com 2 cliques pega tudo.</li>
+                            <li><strong>Boletos e Sequências Espaçadas:</strong> Em
+                                <code>215 7014 6992 8831</code>: 1 clique pega o bloco (<code>6992</code>); 1 clique no
+                                espaço ou 2 cliques copia a cadeia inteira.</li>
+                            <li><strong>Legislação e Datas Extensas:</strong> Captura
+                                <code>art. 24, parágrafos 1º e 2º da EC n.º 103/2019</code> e
+                                <code>17 ago. 2026</code>.</li>
+                            <li><strong>Data e Horário Inteiros:</strong> 1 clique sobre o hífen
+                                <code>-</code> ou espaços intermediários (ou 2 cliques em qualquer ponto)
+                                seleciona a expressão composta por inteiro (<code>28/10/2026 - 06:28:50</code>).
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="card-estagio">
+                        <h3>Estágios 3, 4 e 5: Frases, Parênteses/Aspas e Parágrafos</h3>
+                        <ul>
+                            <li><strong>Estágio 3 (Frase):</strong> 2 cliques em texto comum selecionam a frase
+                                até a pontuação (<code>,</code>, <code>;</code>, <code>.</code>).
+                            </li>
+                            <li><strong>Estágio 4 (Parênteses e Aspas):</strong> 1 clique na borda de
+                                <code>(...)</code>, <code>[...]</code> ou <code>"..."</code> captura o miolo interno; 2
+                                cliques na borda incluem os parênteses/aspas.</li>
+                            <li><strong>Estágio 5 (Parágrafo e Ciclo Circular):</strong> 3 cliques
+                                selecionam o parágrafo ou linha inteira. No ciclo contínuo de 5 degraus,
+                                após atingir a expansão máxima, a seleção regride
+                                gradualmente de volta à palavra e expande novamente de modo circular (ida e
+                                volta).</li>
+                        </ul>
+                    </div>
+                    <div class="card-estagio">
+                        <h3>Estágio 6: Acumulador (;), Tabelas, Shift, Esc+Esc e F1</h3>
+                        <ul>
+                            <li><strong>Acumulador (Ctrl+Alt):</strong> Une itens com <code>;</code> e termina com
+                                <code>;</code>. Absorve a seleção anterior automaticamente, ordena na
+                                sequência do texto (ou no final da fila com <code>Shift</code>), remove item ao
+                                clicar de novo e desfaz com <code>Ctrl+Alt+Clique Direito</code>.</li>
+                            <li><strong>Colar com o botão do Meio (<code>Scroll Click</code>) e Memória Interna de 2 Níveis:</strong> cola a Última Seleção
+                                (Slot 1) simulando <code>Ctrl+V</code>. Com <code>Ctrl + Botão do Meio</code>, cola a penúltima seleção copiada (Slot 2), mantendo a última intacta na memória interna.
+                                O plugin <strong>não lê</strong> a área de transferência do sistema, garantindo privacidade e sem disparar popups de permissão.
+                            </li>
+                            <li><strong>Tabelas (Ctrl+Alt):</strong> Clique no cabeçalho da tabela (Coluna) ou na
+                                borda esquerda da linha (Linha).</li>
+                            <li><strong>Filtro Shift e Âncora do Cursor:</strong> <code>Shift + Clique</code> em documento copia apenas os
+                                números/letras sem pontuação (preenchendo zeros à esquerda em protocolos de 20 dígitos) e permite selecionar
+                                do cursor anterior até o ponto final - mesmo que você tenha clicado antes em uma
+                                palavra curta (ex.: <code>Se</code>) abaixo do mínimo de caracteres.</li>
+                            <li><strong>Alt + Clique Universal e Contorno Flash / Seleção do Sistema:</strong> Segurar <code>Alt</code>
+                                autoriza a seleção/cópia em qualquer área da tela (botões, links, rótulos ou editores)
+                                reutilizando exatamente o mesmo motor base (inclusive encolher/expandir). Com
+                                a opção combinada <em>Retirar Seleções do Sistema = Total</em>, limpa a seleção azul nativa
+                                deixando o <strong>Contorno Flash</strong> (que acompanha rolagens e mudanças dinâmicas de layout).</li>
+                            <li><strong>Duplo Esc (<code>Esc + Esc</code>):</strong> 2 toques sequenciais rápidos
+                                (&lt; 500ms) alternam instantaneamente "Remover Formatações"
+                                com aviso sonoro/visual. 1 Esc simples apenas cancela seleções visuais sem
+                                alterar o clipboard.</li>
+                            <li><strong>Atalho F1 e Google Gemini:</strong> Copia o prompt estruturado com
+                                <code>{{TEXTO}}</code> para a Área de Transferência. No Painel Lateral
+                                nativo do Chrome, cole com <code>Ctrl+V</code> no campo de prompt; na aba web
+                                <code>gemini.google.com/app</code>, o preenchimento é automático.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Passo 3.2: Tabela Detalhada da Arquitetura dos 6 Estagios -->
+            <section class="cartao">
+                <h2>Guia Detalhado dos 6 Estágios de Seleção Inteligente</h2>
+                <p class="subtitulo">
+                    Como funciona cada clique e atalho na leitura e conferência de registros, contratos e
+                    documentos.
+                </p>
+
+                <table class="tabela-doc">
+                    <thead>
+                        <tr>
+                            <th style="width: 18%;">Estágio</th>
+                            <th style="width: 30%;">Como Acionar</th>
+                            <th>Comportamento Exato e Exemplos Práticos</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>
+                                <span class="badge-stage">ESTÁGIO 1</span><br>
+                                <strong>Palavra ou Documento</strong>
+                            </td>
+                            <td>
+                                <strong>1 Clique Simples</strong> sobre a palavra, número ou código de
+                                documento
+                            </td>
+                            <td>
+                                • Ignora cliques acidentais em margens vazias de páginas e tabelas.<br>
+                                • <strong>Proteção de Links, Botões e
+                                    "Mãozinha" Apenas no Clique Simples:</strong> Cliques
+                                únicos simples (sem arrastar o mouse e sem tecla pressionada no teclado) sobre
+                                links, botões ou cabeçalhos com cursor de "mãozinha"
+                                não copiam o texto para não atrapalhar a navegação.
+                                Porém, ao <strong>arrastar o mouse</strong> ou manter <strong>qualquer tecla
+                                    modificadora pressionada</strong> (<code>Ctrl+Alt</code> no cabeçalho da
+                                coluna, <code>Ctrl</code>, <code>Alt</code>, <code>Shift</code> etc.), a
+                                "mãozinha" é ignorada e a cópia funciona
+                                normalmente!<br>
+                                • <strong>Regra da Vírgula (<code>,</code>) e Ponto e Vírgula
+                                    (<code>;</code>):</strong> Atuam como separadores e jamais colam na palavra clicada
+                                (clicar em <code>Brasília,</code> seleciona apenas
+                                <code>Brasília</code>).<br>
+                                • <strong>Documentos em 1 Clique e Encolhimento Intra-Bloco:</strong> CNPJ (clássico ou
+                                alfanumérico), CPF, Protocolo de 20 dígitos, Protocolo Administrativo, PIS/PASEP/NIT, RG, OAB, CEP, Datas
+                                numéricas, Horários, Percentuais (<code>100%</code>), Telefones e E-mails
+                                são copiados inteiros com 1 clique. <strong>Regra Root de Encolher/Expandir:</strong> se um bloco/campo composto já estiver selecionado (válido ou inválido), o próximo clique simples dentro dele encolhe para o sub-segmento clicado (ex.: apenas dia, mês ou ano), clicar no separador (<code>/</code>, <code>.</code>, <code>-</code>) re-seleciona o bloco inteiro e o <strong>duplo clique</strong> dentro do bloco expande para fora dele.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <span class="badge-stage">ESTÁGIO 2</span><br>
+                                <strong>Expressão Completa (Espaço / 2 Cliques)</strong>
+                            </td>
+                            <td>
+                                <strong>1 Clique no espaço interno</strong>, sobre o rótulo inicial
+                                (<code>art.</code>, <code>fls.</code>, <code>id</code>, <code>nº</code>), conector
+                                (<code>a</code>, <code>até</code>) ou <strong>2 Cliques</strong>
+                            </td>
+                            <td>
+                                • <strong>Moeda com Extenso
+                                    (<code>R$ 65,00 (sessenta e cinco reais)</code>):</strong> 1 clique em
+                                <code>65,00</code> → <code>65,00</code>; 1 clique em <code>R$</code> →
+                                <code>R$ 65,00</code>; 1 clique no espaço antes de <code>(</code> ou 2 cliques
+                                → <code>R$ 65,00 (sessenta e cinco reais)</code>.<br>
+                                • <strong>Cardinal com Extenso (<code>65 (sessenta e cinco)</code>):</strong> 1
+                                clique em <code>65</code> → <code>65</code>; 1 clique no espaço entre
+                                <code>65</code> e <code>(</code> ou 2 cliques →
+                                <code>65 (sessenta e cinco)</code>.<br>
+                                • <strong>Sequências Espaçadas e Boletos
+                                    (<code>215 7014 6992 8831</code>):</strong> 1 clique no número →
+                                <code>6992</code>; 1 clique em qualquer espaço entre os blocos ou 2 cliques
+                                → cadeia completa.<br>
+                                • <strong>Protocolos com Barra (<code>136/2025</code>):</strong> 1 clique antes da
+                                barra → <code>136</code>; na barra <code>/</code> ou 2 cliques →
+                                <code>136/2025</code>.<br>
+                                • <strong>Sequência de Palavras em LETRAS MAIÚSCULAS ou com
+                                    Formatação de Destaque:</strong> 1 clique no espaço interno ou
+                                2 cliques seleciona todo o conjunto contíguo de palavras em CAIXA ALTA (ex:
+                                <code>REGULAR PROSSEGUIMENTO DO FEITO</code>) ou todo o conjunto de palavras destacadas
+                                em <b>negrito</b>, <i>itálico</i>, <u>sublinhado</u>, <mark>marca-texto</mark> ou
+                                combinações.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <span class="badge-stage">ESTÁGIO 3</span><br>
+                                <strong>Frase ou Trecho</strong>
+                            </td>
+                            <td>
+                                <strong>2 Cliques Rápidos</strong> em texto comum ou clique em espaço
+                                comum
+                            </td>
+                            <td>
+                                • Seleciona todo o trecho até a pontuação mais próxima
+                                (<code>,</code>, <code>;</code>, <code>.</code>, <code>!</code>, <code>?</code>,
+                                <code>:</code>), parênteses ou quebra de linha.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <span class="badge-stage">ESTÁGIO 4</span><br>
+                                <strong>Parênteses, Colchetes e Aspas</strong>
+                            </td>
+                            <td>
+                                Clique nas bordas de <code>()</code>, <code>[]</code>, <code>{}</code>,
+                                <code>&lt;&gt;</code> e Aspas <code>"" ''</code>
+                            </td>
+                            <td>
+                                • <strong>1 clique na borda</strong> (sobre <code>(</code> ou <code>)</code>) ou no
+                                espaço adjacente: seleciona apenas o <strong>conteúdo interno</strong>
+                                (<code>sessenta e cinco</code>) sem os parênteses.<br>
+                                • <strong>2 cliques na borda ou no espaço interno</strong>: seleciona o
+                                trecho <strong>incluindo os parênteses ou aspas</strong>
+                                (<code>(sessenta e cinco)</code>)!
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <span class="badge-stage">ESTÁGIO 5</span><br>
+                                <strong>Minoração de Blocos, Parágrafo Localizado e
+                                    Minutas</strong>
+                            </td>
+                            <td>
+                                <strong>3 Cliques Rápidos</strong> em blocos ou no início de
+                                parágrafos, ou <strong>1 Clique</strong> sobre marcador de minuta
+                            </td>
+                            <td>
+                                • <strong>3 Cliques em Blocos Compostos (Minoração):</strong> Em
+                                blocos como <code>12.016/2009</code>, 3 cliques tendencia a <strong>minorar</strong> a
+                                seleção, capturando apenas a parte antes da barra (<code>12.016</code>) ou
+                                após a barra (<code>2009</code>) conforme o ponto clicado.<br>
+                                • <strong>3 Cliques no Início de Parágrafo:</strong> Seleciona e
+                                copia exclusivamente o parágrafo localizado (numerado ou não, ex:
+                                <code>3. Ordenar...</code>), sem invadir parágrafos anteriores ou
+                                posteriores.<br>
+                                • <strong>Proteção de Editores de Texto:</strong> Em campos de
+                                digitação, nada é copiado sozinho para não perder o que
+                                você ia colar. Ao clicar em marcadores de minutas como <code>#tag/campo#</code>,
+                                <code>#[tag/campo]#</code>, <code>##tag/campo##</code>, <code>@@ tag/campo @@</code>,
+                                <code>### tag/campo ##</code>, <code>##########</code>, <code>$$$$$$$$</code> ou
+                                <code>@@@@@@@@</code>, o marcador fica selecionado na tela pronto para receber
+                                <code>Ctrl+V</code>!
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <span class="badge-stage">ESTÁGIO 6</span><br>
+                                <strong>Acumulador, Tabelas e Atalhos</strong>
+                            </td>
+                            <td>
+                                Teclas <code>Ctrl+Alt</code>, <code>Ctrl</code>, <code>Alt</code>, <code>Shift</code>,
+                                <code>Esc+Esc</code> e <code>F1</code>
+                            </td>
+                            <td>
+                                • <strong>Conversão de Cabeçalho Paginado:</strong> Selecionar
+                                <code>Num. 2297820154 - Pág. 1</code> grava automaticamente
+                                <code>id 2297820154, pg. 1</code>.<br>
+                                • <strong>Seleção Elástica com <code>Ctrl</code> vs.
+                                    <code>Alt + Clique</code> Universal (Mesmo Motor Base):</strong> <code>Ctrl</code>
+                                continua, expande ou reduz a seleção existente por palavras. Já
+                                <code>Alt + Clique</code> atua como autorização universal de seleção/cópia + interceptação
+                                de eventos em <strong>qualquer área da tela</strong> (botões, links, menus, rótulos semiflexíveis,
+                                caixas de texto ou editores) reutilizando exatamente o <strong>mesmo motor base</strong> sem <code>Alt</code>
+                                (respeitando encolhimento de blocos com 1 clique, expansão com 2 cliques, linha única com 3 cliques em links e <code>Alt + Arrastar</code> parcial).<br>
+                                • <strong>Modo Acumulador (<code>Ctrl+Alt</code>) e Colunas/Linhas de
+                                    Tabelas:</strong> Une vários itens separados pelo símbolo configurado
+                                (personalizável até 5
+                                símbolos/pontuações), absorve a seleção anterior,
+                                ordena na sequência do documento (ou no final da lista com <code>Shift</code>),
+                                remove item repetido ao clicar de novo e desfaz o último com
+                                <code>Ctrl+Alt+Clique Direito</code>. Em tabelas, <code>Ctrl+Alt+Clique</code> no
+                                cabeçalho (alto da coluna, ignorando a "mãozinha") copia a
+                                coluna inteira, e na borda esquerda copia a linha inteira.<br>
+                                • <strong>Colar com o botão do Meio (<code>Scroll Click</code>) e Memória Interna de 2 Níveis:</strong> cola a
+                                Última Seleção (Slot 1) simulando <code>Ctrl+V</code>; e com <code>Ctrl + Botão do Meio</code>
+                                cola a penúltima seleção copiada (Slot 2), mantendo a última intacta na memória interna e preservando privacidade total sem ler o clipboard do SO.<br>
+                                • <strong>Filtro Shift (<code>Shift+Clique</code> e <code>Shift+Arrastar</code>):</strong> Copia apenas os
+                                números/letras sem pontuação nem espaços (completando os 7 dígitos
+                                iniciais do protocolo de 20 dígitos com zeros, e preservando o texto original caso restem letras), ou marca início e fim de um trecho.<br>
+                                • <strong>Atalho <code>F1</code> (Prompt de IA):</strong> Formata o comando
+                                estruturado com a tag <code>{{TEXTO}}</code> e grava na Área de
+                                Transferência para colar no painel lateral de IA ou na aba aberta do assistente.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- Passo 3.3: Catalogo Completo de Padroes Reconhecidos -->
+            <section class="cartao">
+                <h2>Catálogo Completo de Padrões Reconhecidos Automaticamente</h2>
+                <p class="subtitulo">
+                    Todos os grupos de documentos, normas e valores abaixo são identificados e validados
+                    instantaneamente ao clicar.
+                </p>
+
+                <table class="tabela-doc">
+                    <thead>
+                        <tr>
+                            <th style="width: 26%;">Categoria / Grupo</th>
+                            <th style="width: 38%;">Padrões Suportados</th>
+                            <th>Comportamento de Clique</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>1. Documentos Pessoais, Fiscais e Profissionais</strong></td>
+                            <td>
+                                • CNPJ Clássico: Válido (<code>09.912.345/0001-96</code>, Filial <code>09.912.345/0002-77</code>) |
+                                Inválido (<code>09.912.345/0001-99</code>)<br>
+                                • Novo CNPJ Alfanumérico RFB: Válido
+                                (<code>12.ABC.345/01DE-35</code>, <code>09.912.ABC/0001-15</code>) | Inválido
+                                (<code>12.ABC.345/01DE-99</code>)<br>
+                                • CPF: Válido (<code>099.123.459-67</code>, <code>099.123.450-29</code>) | Inválido
+                                (<code>099.123.459-00</code>, <code>111.111.111-11</code>)<br>
+                                • PIS/PASEP/NIT (<code>120.43256.72-8</code>, <code>099.12345.67-9</code>), RG / NB INSS (<code>31/0991234502</code>, <code>099.123.450-2</code>), CEP
+                                (<code>80010-000</code>), OAB (<code>OAB/PR 099.123</code>), Passaporte e UUID/PIX (<code>0991234a-b5c6-4d7e-8f90-123456789abc</code>)
+                            </td>
+                            <td><strong>1 Clique</strong> em qualquer parte do documento copia o código inteiro e
+                                valida o dígito verificador (ou <strong>Shift + 1 Clique</strong> para copiar
+                                apenas os números/letras sem pontuação).</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2. Protocolos, Identificadores Padronizados e Códigos</strong></td>
+                            <td>
+                                • Protocolo Padronizado (Mód. 97): Válido (<code>0991234-55.2024.4.01.4002</code>, <code>0991234-43.2025.8.16.0001</code>) |
+                                Inválido (<code>0991234-65.2024.4.01.4002</code>)<br>
+                                • Protocolo Administrativo Eletrônico (<code>00000.000000/2025-00</code>, <code>09912.345678/2025-01</code>)<br>
+                                • Placas Mercosul e Antigas (<code>ABC-1D23</code>, <code>ABC-1234</code>)<br>
+                                • Protocolos/Atos com barra de ano (<code>136/2025</code>,
+                                <code>nº 136/2025</code>)
+                            </td>
+                            <td><strong>1 Clique</strong> seleciona códigos padronizados (auditando o Módulo 97), protocolos e placas
+                                inteiros. Em protocolos simples <code>136/2025</code>, 1 clique no número
+                                seleciona <code>136</code> e 1 clique na barra <code>/</code> ou 2 cliques seleciona
+                                <code>136/2025</code>.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>3. Normas Técnicas, Regulamentos e Atos Administrativos</strong>
+                            </td>
+                            <td>
+                                • Artigos, parágrafos, incisos, alíneas e Emendas Constitucionais
+                                (<code>art. 24, parágrafos 1º e 2º da EC n.º 103/2019</code>)<br>
+                                • Súmulas, Temas de Repercussão Geral/Repetitivos e OJs (<code>Súmula 13</code>, <code>Tema Normativo 810</code>)<br>
+                                • Instruções Normativas com siglas de órgãos
+                                (<code>Instrução Normativa PRES/INSS nº 128/2022</code>), Portarias,
+                                Decretos, Resoluções, Ofícios, Pareceres,
+                                Matrículas, Livros e Certidões
+                            </td>
+                            <td><strong>1 Clique</strong> sobre uma palavra isolada copia só a palavra; <strong>1
+                                    Clique no espaço interno</strong>, no rótulo inicial
+                                (<code>art.</code>, <code>fls.</code>, <code>id</code>, <code>nº</code>) ou
+                                <strong>2 Cliques</strong> copia toda a citação normativa!</td>
+                        </tr>
+                        <tr>
+                            <td><strong>4. Datas, Horários, Intervalos e Referências Paginadas</strong></td>
+                            <td>
+                                • Datas numéricas e ISO: Válidas (<code>23/10/2026</code>,
+                                <code>29/02/2024</code>, <code>2026-11-04</code>) | Inválidas (<code>29/02/2025</code>,
+                                <code>31/04/2026</code>, <code>2025-02-29</code>)<br>
+                                • <strong>Data com Horário Espaçado (<code>DD/MM/AAAA HH:MM</code> e
+                                    <code>DD/MM/AAAA HH:MM:SS</code>):</strong> Válidas
+                                (<code>28/10/2026 06:28</code>, <code>28/10/2026 06:28:50</code>) | Inválidas
+                                (data bissexta <code>29/02/2025 06:28</code>, hora excedente
+                                <code>28/10/2026 25:10</code>, minuto excedente <code>28/10/2026 06:75</code>)<br>
+                                • Datas abreviadas/extenso: Válida (<code>17 ago. 2026</code>, <code>15 de março de 2024</code>) |
+                                Inválida (<code>29 de fevereiro de 2025</code>) e Mês/Ano
+                                (<code>out. 26</code>)<br>
+                                • Intervalos de datas (<code>01/01/2026 a 31/12/2026</code>) e horários
+                                (<code>08:00 às 18:00</code>)<br>
+                                • Referências de IDs e Páginas (<code>id 12345678 pg 55v</code>,
+                                <code>fls. 10/25</code>, <code>Num. 2297820154 - Pág. 1</code>)
+                            </td>
+                            <td>Datas/horários simples, datas abreviadas (<code>17 ago. 2026</code>) e
+                                Mês/Ano (<code>out. 26</code>) saem inteiros com <strong>1 Clique</strong>. Em
+                                Datas com Horário Espaçado, 1 clique na data seleciona a data, 1 clique na
+                                hora seleciona a hora, e <strong>1 clique no espaço</strong> (ou conector) ou
+                                <strong>2 cliques</strong> seleciona Data + Horário inteiros com auditoria
+                                matemática de calendário e horário!</td>
+                        </tr>
+                        <tr>
+                            <td><strong>5. Valores Monetários, Percentuais, Boletos, Coordenadas GPS e Contatos</strong></td>
+                            <td>
+                                • Moeda com extenso e com sinal (<code>R$ 65,00 (sessenta e cinco reais)</code>, <code>R$ -1.000,00</code>)<br>
+                                • Cardinal/Percentual com extenso e com sinal (<code>65 (sessenta e cinco)</code>,
+                                <code>100%</code>, <code>20,500%</code>, <code>-1.233,00</code>, <code>+0,25%</code>)<br>
+                                • Sequências numéricas espaçadas, chaves NF-e e linhas
+                                digitáveis de boletos<br>
+                                • Telefones com DDD/DDI/0800/hífen (<code>(41) 99123-4567</code>, <code>0800 725 0100</code>), E-mails (<code>atendimento@empresa.com.br</code>) e Coordenadas GPS (<code>-25.592600, -54.593536</code>, <code>25°35'33.36"S 54°35'36.73"W</code>, <code>5867CC44+XH</code>)
+                            </td>
+                            <td>Progressão incremental em moedas e números com extenso; em
+                                sequências espaçadas/boletos, <strong>1 Clique</strong> copia o bloco
+                                contíguo e <strong>1 Clique no espaço</strong> ou <strong>2
+                                    Cliques</strong> copia a cadeia completa; Telefones, E-mails e Coordenadas GPS saem inteiros com
+                                <strong>1 Clique</strong>.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- Passo 3.4: Arquitetura Progressiva de Filtros HTML em 5 Niveis -->
+            <section class="cartao">
+                <h2>Arquitetura Progressiva de Filtros HTML (5 Níveis Estritos)</h2>
+                <p class="subtitulo">
+                    Sanitização ativa, interoperabilidade com editores e direção
+                    unidirecional ascendente (cada nível herda as permissões do anterior). As fontes de
+                    origem e comentários MSO são sempre descartados:
+                </p>
+                <table class="tabela-comparativa">
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">Nível</th>
+                            <th style="width: 170px;">Denominação</th>
+                            <th>Escopo Semântico &amp; Sanitização</th>
+                            <th>Alvo / Destino</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>-1</strong></td>
+                            <td><strong>Pré-Higienização Estrutural (Sempre Ativo)</strong></td>
+                            <td>Etapa inicial automática antes de qualquer filtro: remove caracteres de lixo de PDF e invisíveis (zero-width <code>\u200B..\u200D</code>, BOM interno, soft-hyphen, controle), converte espaços não quebráveis (<code>\u00A0</code>) para espaço comum, suprime linhas duplas ou em branco excessivas, aplica espaçamento anti-truncamento entre spans/blocos e converte cabeçalhos paginados de documentos (ex.: <code>id 12345, pg. 1</code>).</td>
+                            <td>Pré-requisito automático permanente em todas as cópias e seleções (independente do nível 0..4).</td>
+                        </tr>
+                        <tr>
+                            <td><strong>0</strong></td>
+                            <td><strong>Texto Puro</strong></td>
+                            <td>Remove 100% das tags HTML/XML, converte entidades (<code
+                                    title="Entidade HTML: &amp;nbsp;&#10;Função: Espaço Inquebrável (Non-Breaking Space)&#10;Convertido automaticamente para um espaço comum em texto puro.">&amp;nbsp;</code>
+                                → espaço, <code
+                                    title="Entidade HTML: &amp;amp;&#10;Função: E Comercial (&amp;)&#10;Convertido de volta para o caractere '&amp;' legível.">&amp;amp;</code>
+                                → &amp;, <code
+                                    title="Entidade HTML: &amp;lt;&#10;Função: Menor Que (&lt;)&#10;Convertido de volta para o caractere '&lt;' legível.">&amp;lt;</code>
+                                → &lt;, <code
+                                    title="Entidade HTML: &amp;gt;&#10;Função: Maior Que (&gt;)&#10;Convertido de volta para o caractere '&gt;' legível.">&amp;gt;</code>
+                                → &gt;), normaliza quebras de linha (<code
+                                    title="Caracteres de Quebra de Linha Windows (\r\n)&#10;Função: Retorno de Carro + Nova Linha&#10;Padronizado universalmente para \n no texto puro.">\r\n</code>
+                                → <code
+                                    title="Caractere de Nova Linha (\n)&#10;Função: Quebra de Linha Padrão (Line Feed).">\n</code>).
+                                Sanitização ativa extraindo o conteúdo exclusivamente via nó
+                                de texto DOM (<code
+                                    title="Propriedade DOM do Navegador&#10;Função: Texto Puro Direto&#10;Extrai somente os caracteres de texto do elemento, descartando sumariamente todas as marcações HTML, scripts e formatações.">node.textContent</code>)
+                                para evitar injeção de tags órfãs ou caracteres
+                                invisíveis.</td>
+                            <td>input, textarea, logs, variáveis de busca, campos de sistema legados sem suporte
+                                a markup.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>1</strong></td>
+                            <td><strong>Básico (Inline Puro / Mesclagem)</strong></td>
+                            <td>Apenas formatação de caracteres inline puro: <code
+                                    title="Tag: &lt;b&gt;&#10;Função: Negrito (Bold)&#10;Destaque visual espesso para enfatizar termos relevantes.">&lt;b&gt;</code>,
+                                <code
+                                    title="Tag: &lt;i&gt;&#10;Função: Itálico (Italic)&#10;Inclina o texto para destacar termos estrangeiros, expressões em latim (ex: a quo) e conceitos técnicos.">&lt;i&gt;</code>,
+                                <code
+                                    title="Tag: &lt;u&gt;&#10;Função: Sublinhado (Underline)&#10;Traça uma linha contínua sob o texto para destaque formal.">&lt;u&gt;</code>,
+                                <code
+                                    title="Tag: &lt;s&gt;&#10;Função: Tachado / Riscado (Strikethrough)&#10;Passa um traço horizontal no meio das palavras, indicando texto modificado ou revogado.">&lt;s&gt;</code>,
+                                <code
+                                    title="Tag: &lt;sub&gt;&#10;Função: Subscrito (Subscript)&#10;Posiciona o caractere abaixo da linha base (ex: H&lt;sub&gt;2&lt;/sub&gt;O ou notas de rodapé).">&lt;sub&gt;</code>,
+                                <code
+                                    title="Tag: &lt;sup&gt;&#10;Função: Sobrescrito (Superscript)&#10;Posiciona o caractere acima da linha base (ex: 1º ou potências X&lt;sup&gt;2&lt;/sup&gt;).">&lt;sup&gt;</code>,
+                                <code
+                                    title="Tag: &lt;br&gt;&#10;Função: Quebra de Linha (Break Line)&#10;Pula para a próxima linha imediatamente sem iniciar um novo parágrafo.">&lt;br&gt;</code>.
+                                Tags semânticas são convertidas (<code>&lt;strong&gt;</code> → <code>&lt;b&gt;</code>, <code>&lt;em&gt;</code> → <code>&lt;i&gt;</code>, etc.).
+                                Parágrafos e blocos são convertidos em <code>&lt;br&gt;</code>. Todos os atributos de estilo e contêineres são removidos para mesclar naturalmente com o editor de destino.</td>
+                            <td>Colagem em textos de outros aplicativos (Word, Docs, Teams, chats) para herdar a tipografia e formato do destino.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>2</strong></td>
+                            <td><strong>Intermediário (Parágrafos e Tabelas)</strong></td>
+                            <td>Nível 1 + <code
+                                    title="Tag: &lt;p&gt;&#10;Função: Parágrafo&#10;Bloco contínuo de texto autônomo com margens padronizadas.">&lt;p&gt;</code>,
+                                alinhamentos (<code title="Alinhamento">&lt;center&gt;</code>, <code>&lt;left&gt;</code>, <code>&lt;right&gt;</code>, <code>&lt;justify&gt;</code> convertidos em CSS <code>text-align</code>),
+                                inline semântico (<code title="Semânticos">&lt;strong&gt;</code>, <code>&lt;em&gt;</code>, <code>&lt;mark&gt;</code>, <code>&lt;small&gt;</code>, <code>&lt;code&gt;</code>, <code>&lt;q&gt;</code>, <code>&lt;abbr&gt;</code>, <code>&lt;cite&gt;</code>, <code>&lt;span&gt;</code>)
+                                e <strong>Dados Tabulares completos</strong>:
+                                <code title="Tabela">&lt;table&gt;</code>, <code>&lt;thead&gt;</code>, <code>&lt;tbody&gt;</code>, <code>&lt;tfoot&gt;</code>, <code>&lt;tr&gt;</code>, <code>&lt;th&gt;</code>, <code>&lt;td&gt;</code>.
+                                Elementos <code>&lt;div&gt;</code> são convertidos para <code>&lt;span style="display: block;"&gt;</code> ou <code>&lt;p&gt;</code>. CSS restrito a cores, alinhamentos e bordas/espaçamento de tabelas (sem fontes).</td>
+                            <td>Relatórios técnicos, demonstrativos com tabelas de cálculo e textos formatados em editores corporativos.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>3</strong></td>
+                            <td><strong>Avançado (Blocos e Listas)</strong></td>
+                            <td>Nível 2 + Agrupamento e Fluxo em Bloco: <code
+                                    title="Tag: &lt;hr&gt;&#10;Função: Linha Divisória">&lt;hr&gt;</code>,
+                                <code title="Listas">&lt;ul&gt;</code>, <code>&lt;ol&gt;</code>, <code>&lt;li&gt;</code>,
+                                listas de definição (<code>&lt;dl&gt;</code>, <code>&lt;dt&gt;</code>, <code>&lt;dd&gt;</code>),
+                                títulos hierárquicos (<code title="Títulos">&lt;h1&gt;</code> a <code>&lt;h6&gt;</code>),
+                                <code>&lt;blockquote&gt;</code>, <code>&lt;pre&gt;</code> e divisões <code>&lt;div&gt;</code> com filtro rigoroso
+                                (permite apenas <code>position: relative</code>; descarta <code>fixed</code>, <code>absolute</code>, <code>z-index &lt; 0</code>, <code>display: none/grid/flex</code> e <code>transform</code>).</td>
+                            <td>Documentos estruturados, minutas completas com cabeçalhos e listas multinível.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>4</strong></td>
+                            <td><strong>Estendido (Estrutura e Seções)</strong></td>
+                            <td>Nível 3 + Sectioning Content: <code
+                                    title="Seções de Contorno">&lt;nav&gt;</code>, <code>&lt;main&gt;</code>, <code>&lt;article&gt;</code>, <code>&lt;aside&gt;</code>, <code>&lt;footer&gt;</code>,
+                                além de atributos <code>colspan</code> e <code>rowspan</code> em tabelas.
+                                <br><strong>Proteção Universal:</strong> Controles de formulário, mídias (<code>&lt;img&gt;</code>, <code>&lt;canvas&gt;</code>, <code>&lt;video&gt;</code>), scripts e atributos <code>src=</code> permanecem estritamente filtrados em todos os níveis.</td>
+                            <td>Suítes Office (Word, LibreOffice, Google Docs) com preservação da estrutura da página sem elementos perigosos.</td>
+                        </tr>
+                        <tr>
+                            <td><strong>+99</strong></td>
+                            <td><strong>Pós-Checagem Defensiva (Cautela Final)</strong></td>
+                            <td>Varredura final executada sobre a saída em texto puro (<code>text/plain</code>) e antes de inserção em editores/colagem: elimina espaços duplos residuais, remove caracteres ocultos remanescentes, ajusta bordas (trim) e garante saída limpa e previsível mesmo após composições de tabela ou HTML.</td>
+                            <td>Camada final defensiva sempre ativa na entrega ao clipboard e em editores.</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p style="font-size: 12px; color: var(--texto-secundario); margin-top: 10px; line-height: 1.5;">
+                    • <strong>Regra de Ouro da Implementação:</strong><br>
+                    <strong>Direção Unidirecional Ascendente:</strong> Cada nível herda
+                    rigorosamente as regras do nível anterior e adiciona sua camada de permissão
+                    (allowlist).<br>
+                    <strong>Sanitização Ativa no Nível 0:</strong> O nível inicial
+                    não apenas ignora tags, mas extrai o conteúdo via nó de texto DOM
+                    (<code>node.textContent</code>) para evitar injeção de tags órfãs ou
+                    caracteres de controle invisíveis.<br>
+                    <strong>Regra de Ouro da Cópia:</strong> Clicar sobre qualquer palavra única ou bloco
+                    estruturado (CNPJ, CPF, Protocolo, Data, Moeda etc.) copia estritamente como somente texto puro,
+                    independentemente do nível ativo.
+                </p>
+            </section>

@@ -1,0 +1,606 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-copia/debug.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-copia/debug.html
+ * - Finalidade: Fragmento de Debug e Laboratório Interativo do módulo Cópia Inteligente
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+            <section class="cartao">
+                <h2>Área de Testes Interativos (Clique para Testar)</h2>
+
+                <!-- Inspetor ao Vivo da Area de Transferencia: Visor Duplo Slot 1 + Slot 2 (Secao 6.65) -->
+                <div class="clipboard-inspector">
+                    <div class="clipboard-inspector-header">
+                        <span class="clipboard-inspector-titulo">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                                style="color: #38bdf8;">
+                                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1 2-2h2"></path>
+                                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                            </svg>
+                            Memória Interna de Seleção (2 Níveis):
+                        </span>
+                        <div class="clipboard-inspector-acoes">
+                            <button type="button" id="btnAtualizarPreview" class="btn btn-secundario"
+                                data-jusgov-ignore="true" style="padding: 5px 12px; font-size: 12px;">Atualizar</button>
+                            <button type="button" id="btnDownloadXMouse" class="btn btn-secundario btn-download-xmouse"
+                                data-jusgov-ignore="true" style="cursor: help;"
+                                title="Dica de configuração recomendada (X-Mouse Button Control / Mouse de Hardware):&#10;• Botão do Meio (Scroll Click): {ACTIVATE}{CTRL}{SHIFT}v&#10;• Botão 4 (Voltar): {CTRL}{SHIFT}{TAB} (Aba anterior)&#10;• Botão 5 (Avançar): {CTRL}{TAB} (Próxima aba)&#10;&#10;• Se você deseja que os botões 4 e 5 funcionem inclusive com o cursor parado na tela interna chrome://newtab ou na barra de URLs do Chrome, a solução recomendada é configurar no X-Mouse Button Control (ou no software proprietário do seu mouse) a simulação de teclas em nível de hardware:&#10;  • Mouse Button 4 (Voltar): {CTRL}{SHIFT}{TAB}&#10;  • Mouse Button 5 (Avançar): {CTRL}{TAB}&#10;&#10;Clique para baixar o utilitário oficial.">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="12" y1="3" x2="12" y2="17"></line>
+                                    <polyline points="7 12 12 17 17 12"></polyline>
+                                    <line x1="5" y1="21" x2="19" y2="21"></line>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="clipboard-slots-container" style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <div class="clipboard-slot-col" style="flex: 1 1 calc(50% - 6px); min-width: 260px; display: flex; flex-direction: column; gap: 6px;">
+                            <div class="clipboard-slot-rotulo" style="font-size: 11px; font-weight: 600; color: #38bdf8; display: flex; align-items: center; gap: 6px;">
+                                <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #38bdf8;"></span>
+                                Slot 1: Última Seleção (Botão do Meio | Ctrl+V)
+                            </div>
+                            <div id="previewAreaTransferencia" class="clipboard-preview-box" data-jusgov-ignore="true"
+                                role="region" aria-label="Pré-visualização do Slot 1 (Última Seleção)" tabindex="0">
+                                <span class="clip-status-vazio">&lt;vazio&gt;</span>
+                            </div>
+                        </div>
+                        <div class="clipboard-slot-col" style="flex: 1 1 calc(50% - 6px); min-width: 260px; display: flex; flex-direction: column; gap: 6px;">
+                            <div class="clipboard-slot-rotulo" style="font-size: 11px; font-weight: 600; color: #a78bfa; display: flex; align-items: center; gap: 6px;">
+                                <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #a78bfa;"></span>
+                                Slot 2: Penúltima Seleção (Ctrl + Botão do Meio)
+                            </div>
+                            <div id="previewAreaTransferenciaAnterior" class="clipboard-preview-box" data-jusgov-ignore="true"
+                                role="region" aria-label="Pré-visualização do Slot 2 (Penúltima Seleção)" tabindex="0">
+                                <span class="clip-status-vazio">&lt;vazio&gt;</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--borda-suave); font-size: 11.5px; color: var(--texto-secundario); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+                        <span><strong>Memória Interna de 2 Níveis:</strong> Clique com o Botão do Meio para colar o Slot 1 ou <code>Ctrl + Botão do Meio</code> para colar o Slot 2 mantendo o Slot 1 intacto.</span>
+                        <span style="color: var(--verde-texto); font-weight: 500;">✓ Histórico 100% Passivo (Sem ler o clipboard do SO)</span>
+                    </div>
+                </div>
+
+                <p class="subtitulo" style="margin-top: 14px; margin-bottom: 12px;">
+                    Experimente clicar nos itens abaixo com <strong>1 clique</strong>, <strong>2 cliques</strong>, ou
+                    segurando <strong>Shift</strong>, <strong>Ctrl</strong>, <strong>Alt</strong> ou <strong>Ctrl +
+                        Alt</strong>.
+                </p>
+
+                <!-- Bloco 1: Documentos Validos e Invalidos -->
+                <div class="bloco-teste">
+                    <h4>1. Auditoria Matemática Silenciosa (Documentos Válidos vs. Alerta Âmbar de Erro de Digitação)</h4>
+                    <p>
+                        <strong>Válidos (Cópia 100% Silenciosa):</strong>
+                        CPF Paraná: <span class="sample-token sample-valid">099.123.459-67</span> |
+                        CPF TRF1: <span class="sample-token sample-valid">099.123.451-00</span> |
+                        CPF 09991234: <span class="sample-token sample-valid">099.912.349-18</span> |
+                        CNPJ Clássico: <span class="sample-token sample-valid">09.912.345/0001-96</span> |
+                        CNPJ Filial: <span class="sample-token sample-valid">09.912.345/0002-77</span> |
+                        CNPJ 09991234: <span class="sample-token sample-valid">09.991.234/0001-12</span> |
+                        Novo CNPJ Alfanumérico: <span class="sample-token sample-valid">12.ABC.345/01DE-35</span> |
+                        CNPJ Alfanumérico 2: <span class="sample-token sample-valid">09.912.ABC/0001-15</span>
+                        |
+                        Processo CNJ TRF1: <span class="sample-token sample-valid">0991234-55.2024.4.01.4002</span> |
+                        CNJ TRF1 (2025): <span class="sample-token sample-valid">0991234-21.2025.4.01.4002</span> |
+                        CNJ TJPR: <span class="sample-token sample-valid">0991234-87.2024.8.16.0030</span> |
+                        CNJ TJPR Curitiba: <span class="sample-token sample-valid">0991234-43.2025.8.16.0001</span> |
+                        CNJ Curto (Teste Shift Zero-Pad): <span class="sample-token sample-valid">991234-55.2024.4.01.4002</span> |
+                        Data Bissexta: <span class="sample-token sample-valid">29/02/2024</span> |
+                        Data Dia Útil: <span class="sample-token sample-valid">11/09/2026</span> |
+                        Data Fim de Semana: <span class="sample-token sample-valid">12/09/2026</span> |
+                        Data Bug Técnico (Y2K): <span class="sample-token sample-valid">31/12/1999</span> |
+                        Data Bug Técnico (1869): <span class="sample-token sample-valid">31/12/1869</span> |
+                        Data Futura: <span class="sample-token sample-valid">18/06/2027</span> |
+                        Data ISO: <span class="sample-token sample-valid">2026-11-04</span> |
+                        Data Abreviada: <span class="sample-token sample-valid">17 ago. 2026</span> |
+                        Data Extenso: <span class="sample-token sample-valid">15 de março de 2024</span> |
+                        Competência: <span class="sample-token sample-valid">out. 26</span> |
+                        Data c/ Horário (HH:MM): <span class="sample-token sample-valid">28/10/2026 06:28</span>
+                        |
+                        Data c/ Horário (HH:MM:SS): <span class="sample-token sample-valid">28/10/2026 06:28:50</span> |
+                        NB c/ Espécie: <span class="sample-token sample-valid">31/0991234502</span> |
+                        NB Pontuado: <span class="sample-token sample-valid">099.123.450-2</span> |
+                        PIS/NIT: <span class="sample-token sample-valid">120.43256.72-8</span> |
+                        PIS: <span class="sample-token sample-valid">099.12345.67-9</span>
+                    </p>
+                    <p style="margin-top: 8px;">
+                        <strong>Inválidos (Disparam o Alerta Amarelo sem bloquear a cópia!):</strong>
+                        CPF Inválido: <span class="sample-token sample-invalid">099.123.459-99</span> |
+                        CPF DV Zero: <span class="sample-token sample-invalid">099.123.459-00</span> |
+                        CPF Repetido: <span class="sample-token sample-invalid">111.111.111-11</span> |
+                        NB Pontuado Inválido: <span class="sample-token sample-invalid">099.123.450-9</span> |
+                        PIS/NIT Inválido: <span class="sample-token sample-invalid">120.43256.72-4</span> |
+                        PIS Inválido: <span class="sample-token sample-invalid">099.12345.67-0</span> |
+                        PIS Repetido: <span class="sample-token sample-invalid">000.00000.00-0</span> |
+                        CNPJ Clássico Inválido: <span class="sample-token sample-invalid">09.912.345/0001-99</span> |
+                        CNPJ Alfanumérico Inválido: <span class="sample-token sample-invalid">12.ABC.345/01DE-99</span> |
+                        CNJ Inválido: <span class="sample-token sample-invalid">0991234-65.2024.4.01.4002</span>
+                        |
+                        Data Inexistente: <span class="sample-token sample-invalid">29/02/2025</span> |
+                        Data ISO Inválida: <span class="sample-token sample-invalid">2025-02-29</span> |
+                        Mês de 30 Dias: <span class="sample-token sample-invalid">31/04/2026</span> |
+                        Mês e Dia Inválidos: <span class="sample-token sample-invalid">31/31/1998</span> |
+                        Extenso Inválido: <span class="sample-token sample-invalid">29 de fevereiro de 2025</span> |
+                        Data Inexistente c/ Horário: <span class="sample-token sample-invalid">29/02/2025 06:28</span> |
+                        Hora Excedente: <span class="sample-token sample-invalid">28/10/2026 25:10</span> |
+                        Minuto Excedente: <span class="sample-token sample-invalid">28/10/2026 06:75</span> |
+                        Horário Isolado Inválido: <span class="sample-token sample-invalid">25:10</span>
+                    </p>
+                </div>
+
+                <!-- Bloco 2: Citacoes, Moedas com Extenso, Numeros com Extenso, Boletos e Cabecalho PJe -->
+                <div class="bloco-teste">
+                    <h4>2. Citações Normativas, Moedas Incrementais, Boletos Espaçados e Cabeçalho PJe</h4>
+                    <p>
+                        Legislação: <span class="sample-token">art. 5º, inciso LV, da CF/88</span> |
+                        Emenda: <span class="sample-token">art. 24, parágrafos 1º e 2º da EC n.º 103/2019</span> |
+                        Súmula: <span class="sample-token">Súmula Vinculante 13</span> |
+                        Tema: <span class="sample-token">Tema 810 do STF</span> |
+                        Ato Adm: <span class="sample-token">Instrução Normativa PRES/INSS nº 128/2022</span> |
+                        Protocolo/Ano: <span class="sample-token">nº 136/2025</span> |
+                        SEI!: <span class="sample-token">09912.345678/2025-01</span> |
+                        OAB: <span class="sample-token">OAB/PR 099.123</span> |
+                        RG: <span class="sample-token">12.345.678-X</span> |
+                        Passaporte: <span class="sample-token">PF099123</span> |
+                        CEP: <span class="sample-token">85851-000</span> |
+                        Placa Mercosul: <span class="sample-token">ABC-1D23</span> |
+                        Percentuais: <span class="sample-token">100%</span>, <span class="sample-token">20,500%</span> e <span class="sample-token">+0,25%</span>
+                        |
+                        Competência: <span class="sample-token">out. 26</span>
+                    </p>
+                    <p style="margin-top: 8px;">
+                        Moeda Incremental: <span class="sample-token">R$ 65,00 (sessenta e cinco reais)</span> |
+                        Moeda Negativa: <span class="sample-token">R$ -1.000,00</span> |
+                        Decimal Negativo: <span class="sample-token">-1.233,00</span> |
+                        Cardinal c/ Extenso: <span class="sample-token">65 (sessenta e cinco)</span> |
+                        Intervalo Datas: <span class="sample-token">01/01/2026 a 31/12/2026</span> |
+                        Intervalo Horas: <span class="sample-token">08:00 às 18:00</span> |
+                        Intervalo Moedas: <span class="sample-token">R$ 1.000,00 a R$ 5.000,00</span> |
+                        Ref. Autos PJe: <span class="sample-token">id 12345678 pg 55v</span> |
+                        Folhas: <span class="sample-token">fls. 10/25</span> |
+                        Sequência Espaçada (1 clique = bloco; espaço ou 2 cliques = tudo): <span class="sample-token">215 7014 6992 8831</span> |
+                        Chave NF-e: <span class="sample-token">3524 0112 3456 7800 0195 5500 1000 0001 2310 0000 0124</span> |
+                        Boleto FEBRABAN: <span class="sample-token">34191.79001 01043.510047 91020.150008 5 95680000015000</span> |
+                        Boleto Concessionária: <span class="sample-token">84670000001 7 43590024020 9 02403173010 8 00010000000 0</span> |
+                        Unidade Consumidora (Não-CPF): <span class="sample-token sample-valid">1.325.256.019-75</span> |
+                        Lei p/ 3 Cliques (Minorar): <span class="sample-token">12.016/2009</span> |
+                        Cabeçalho Nativo PJe (converte para <code>id 2297820154, pg. 1</code>): <span class="sample-token">Num. 2297820154 - Pág. 1</span> |
+                        Telefone Celular PR: <span class="sample-token">(45) 99123-4567</span> |
+                        Telefone Fixo PR: <span class="sample-token">(45) 3521-1234</span> |
+                        Telefone TRF1: <span class="sample-token">(61) 3300-1000</span> |
+                        Telefone 0800: <span class="sample-token">0800 725 0100</span> |
+                        Telefone DDI: <span class="sample-token">+55 (45) 99123-4567</span> |
+                        E-mail TRF1: <span class="sample-token">atendimento@trf1.jus.br</span> |
+                        Handle Social: <span class="sample-token">@cnj_oficial</span> |
+                        Chave PIX UUID: <span class="sample-token">0991234a-b5c6-4d7e-8f90-123456789abc</span> |
+                        GPS: <span class="sample-token">-25.592600, -54.593536</span> |
+                        GPS Sexagesimal (DMS): <span class="sample-token">25°35'33.36"S 54°35'36.73"W</span> |
+                        Google Plus Code: <span class="sample-token">5867CC44+XH</span> |
+                        Resolução: <span class="sample-token">2560x1080</span> |
+                        Bloco Pontuado: <span class="sample-token">0000.0000-0000</span>
+                    </p>
+                    <p style="margin-top: 8px;">
+                        Blocos Destacados (Teste 1 clique no espaço ou 2 cliques):
+                        REGULAR PROSSEGUIMENTO DO FEITO |
+                        <b>conjunto de palavras em negrito</b> |
+                        <i>sequência toda em itálico</i> |
+                        <u>palavras todas sublinhadas</u> |
+                        <b><i><u>combinação de formatações destacadas</u></i></b> |
+                        Link p/ Alt+Clique: <a href="#teste-link-id" id="linkAltCliqueDemo">2289376501</a> |
+                        Link Multilinhas p/ Alt+3 Cliques (unifica em 1 linha): <a href="#teste-link-multilinha" id="linkAltTresCliquesDemo" style="display: inline-block; vertical-align: middle; line-height: 1.2;">2297533315 - Pedido de homologação<br>de acordo em 22/10/2026 13:27:16</a> |
+                        Botão p/ Alt+Clique: <button type="button" class="btn btn-secundario"
+                            style="padding: 2px 8px; font-size: 12px;">MARCAR TODOS COMO LIDOS</button> |
+                        Etiqueta/Span PJe p/ Alt+Clique: <div class="label label-info label-etiqueta ng-star-inserted"
+                            pmr-cor-padrao-etiqueta=""
+                            style="display: inline-block; padding: 2px 8px; font-size: 12px; background-color: rgb(25, 179, 240); color: #ffffff; border-radius: 3px; font-weight: 600; cursor: pointer;"
+                            title="Exemplo de etiqueta / span interativo do PJe para Alt + Clique"><span data-jusgov-selecionavel="true">HOMOLOGAR ACORDO</span><span class="icon-desvincular-tag pl-5" title="Excluir etiqueta HOMOLOGAR ACORDO" style="margin-left: 6px;"><i class="fa fa-times"></i></span></div>
+                    </p>
+                    <p style="margin-top: 8px;">
+                        Texto Corrido: Prazo de 65 (sessenta e cinco) dias úteis, em Brasília, com multa
+                        de 100% ou 20,500% sobre R$ 65,00 (sessenta e cinco reais), conforme o art. 24,
+                        parágrafos 1º e 2º da EC n.º 103/2019 e a Instrução
+                        Normativa PRES/INSS nº 128/2022.
+                    </p>
+                </div>
+
+                <!-- Bloco 3: Editor Multilinhas com Placeholders de Simbolos -->
+                <div class="bloco-teste">
+                    <h4>3. Teste de Pré-Seleção sem Cópia em Editor Multilinhas e Editores HTML (Placeholders de Minutas)</h4>
+                    <p style="font-size: 13px; color: var(--texto-secundario);">
+                        Clique com 1 clique sobre qualquer marcador de símbolos abaixo: ele será
+                        selecionado na tela para digitação/colagem imediata <strong>sem jamais
+                            sobrescrever seu Ctrl+C</strong>:
+                    </p>
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin: 8px 0 4px 0;">
+                        <span style="font-size: 12px; font-weight: 600; color: var(--texto-primario);">Caixa de Texto
+                            Padrão (&lt;textarea&gt;):</span>
+                        <button type="button" id="btnRestaurarTextareaDemo" class="btn-restaurar-campo"
+                            title="Restaurar texto padrão com marcadores">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="1 4 1 10 7 10"></polyline>
+                                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <textarea id="textareaMinutasDemo" class="editable-demo" rows="2"
+                        spellcheck="true">texto #tag/campo# texto #[tag/campo]# texto ##tag/campo## texto @@ tag/campo @@ texto ### tag/campo ## texto id ########## texto R$ $$$$$$$$ texto @@@@@@@@ texto.</textarea>
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin: 14px 0 4px 0;">
+                        <span style="font-size: 12px; font-weight: 600; color: var(--texto-primario);">Editor HTML
+                            Online (contenteditable):</span>
+                        <div style="display: inline-flex; align-items: center; gap: 6px;">
+                            <button type="button" id="btnToggleToolbarDemo" class="btn-toggle-toolbar"
+                                title="Expandir barra de ferramentas de edição">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="m6 9 6 6 6-6" />
+                                </svg>
+                            </button>
+                            <button type="button" id="btnRestaurarEditorHtmlDemo" class="btn-restaurar-campo"
+                                title="Restaurar texto padrão com marcadores">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <polyline points="1 4 1 10 7 10"></polyline>
+                                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="editor-container-wrapper" id="containerEditorDemo">
+                        <!-- Toolbar Principal Estreita / Compacta (recolhida/subida por padrao) -->
+                        <div class="editor-toolbar-main" id="toolbarPrincipalDemo" style="display: none;">
+                            <button type="button" class="btn-tb" data-cmd="undo" title="Desfazer (Ctrl+Z)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M9 14 4 9l5-5" />
+                                    <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11" />
+                                </svg>
+                            </button>
+                            <button type="button" class="btn-tb" data-cmd="redo" title="Refazer (Ctrl+Y)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="m15 14 5-5-5-5" />
+                                    <path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5v0A5.5 5.5 0 0 0 9.5 20H13" />
+                                </svg>
+                            </button>
+                            <div class="toolbar-sep"></div>
+                            <button type="button" class="btn-tb" data-cmd="bold"
+                                title="Negrito (Ctrl+B)"><b>B</b></button>
+                            <button type="button" class="btn-tb" data-cmd="italic" title="Itálico (Ctrl+I)"><i
+                                    style="font-family: serif; font-size: 13px;">I</i></button>
+                            <button type="button" class="btn-tb" data-cmd="underline"
+                                title="Sublinhado (Ctrl+U)"><u>U</u></button>
+                            <button type="button" class="btn-tb" data-cmd="strikeThrough"
+                                title="Tachado / Riscado"><s>S</s></button>
+                            <div class="toolbar-sep"></div>
+                            <button type="button" class="btn-tb" data-cmd="hiliteColor" title="Marca-Texto">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="m9 11-6 6v3h3l6-6" />
+                                    <path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4" />
+                                    <path d="m18 2 4 4" />
+                                    <line x1="2" y1="22" x2="22" y2="22" stroke="#eab308" stroke-width="3.5" />
+                                </svg>
+                            </button>
+                            <div class="toolbar-sep"></div>
+                            <button type="button" class="btn-tb" data-cmd="subscript" title="Subscrito (X&#8322;)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="3" y1="5" x2="11" y2="13" />
+                                    <line x1="11" y1="5" x2="3" y2="13" />
+                                    <path d="M14.5 16.2a1.8 1.8 0 0 1 3.2.8c0 1.2-1.7 2.2-3.2 3.5h3.6" />
+                                </svg>
+                            </button>
+                            <button type="button" class="btn-tb" data-cmd="superscript" title="Sobrescrito (X&#178;)">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="3" y1="11" x2="11" y2="19" />
+                                    <line x1="11" y1="11" x2="3" y2="19" />
+                                    <path d="M14.5 5.7a1.8 1.8 0 0 1 3.2.8c0 1.2-1.7 2.2-3.2 3.5h3.6" />
+                                </svg>
+                            </button>
+                            <div class="toolbar-sep"></div>
+                            <button type="button" class="btn-tb" data-cmd="justifyLeft"
+                                title="Alinhar à Esquerda">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round">
+                                    <line x1="3" y1="5" x2="21" y2="5" />
+                                    <line x1="3" y1="10" x2="14" y2="10" />
+                                    <line x1="3" y1="15" x2="19" y2="15" />
+                                    <line x1="3" y1="20" x2="11" y2="20" />
+                                </svg>
+                            </button>
+                            <button type="button" class="btn-tb" data-cmd="justifyCenter" title="Centralizar">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round">
+                                    <line x1="3" y1="5" x2="21" y2="5" />
+                                    <line x1="6.5" y1="10" x2="17.5" y2="10" />
+                                    <line x1="4.5" y1="15" x2="19.5" y2="15" />
+                                    <line x1="8" y1="20" x2="16" y2="20" />
+                                </svg>
+                            </button>
+                            <div class="toolbar-sep"></div>
+                            <button type="button" class="btn-tb btn-tb-limpar" data-cmd="removeFormat"
+                                title="Limpar Formatação">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path
+                                        d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21" />
+                                    <path d="M22 21H7" />
+                                    <path d="m5 11 9 9" />
+                                </svg>
+                            </button>
+                            <div class="toolbar-sep"></div>
+                            <button type="button" class="btn-tb" data-cmd="justifyRight"
+                                title="Alinhar à Direita">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round">
+                                    <line x1="3" y1="5" x2="21" y2="5" />
+                                    <line x1="10" y1="10" x2="21" y2="10" />
+                                    <line x1="5" y1="15" x2="21" y2="15" />
+                                    <line x1="13" y1="20" x2="21" y2="20" />
+                                </svg>
+                            </button>
+                            <button type="button" class="btn-tb" data-cmd="justifyFull" title="Justificar">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round">
+                                    <line x1="3" y1="5" x2="21" y2="5" />
+                                    <line x1="3" y1="10" x2="21" y2="10" />
+                                    <line x1="3" y1="15" x2="21" y2="15" />
+                                    <line x1="3" y1="20" x2="21" y2="20" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Area Editavel do Editor HTML Online (Minuta extensa com placeholders reais) -->
+                        <div contenteditable="true" spellcheck="true" class="editor-content-area"
+                            id="editorHtmlOnlineDemo">
+                            <p>Trata-se de ação monitória proposta pela Caixa Econômica Federal contra <b>@@Autor@@</b>, visando a cobrança de débito oriundo de operação de Empréstimo Consignado, contratos nº ##### e #####.</p>
+                            <p>Nome do réu <b>##Réu##</b>, telefone <u>(##)####-####</u>, manifesta-se nos autos conforme id ####### e id ###### fl. ##. Em síntese, na data <i>##/##/20##</i> manifesta-se que <u><i>[@@ato@@]</i></u>, postulando o valor de R$ <u>##.###,##</u>.</p>
+                            <p>operação de Empréstimo Consignado, contratos nº ##### e #####.</p>
+                            <p>[##TEXTO DA DECISÃO##]</p>
+                        </div>
+                    </div>
+
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin: 16px 0 6px 0;">
+                        <span style="font-size: 12px; font-weight: 600; color: var(--texto-primario);">Campo de Entrada
+                            (input):</span>
+                        <div style="display: inline-flex; align-items: center; gap: 6px;">
+                            <button type="button" id="btnAdicionarLinhaEntradaDemo" class="btn-restaurar-campo"
+                                title="Adicionar nova linha após preenchimento completo">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                <span>Adicionar</span>
+                            </button>
+                            <button type="button" id="btnLimparCamposEntradaDemo" class="btn-restaurar-campo"
+                                title="Limpar todos os campos digitados e remover linhas adicionais">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                    <path
+                                        d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2">
+                                    </path>
+                                </svg>
+                                <span>Limpar</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="containerLinhasEntradaDemo" style="display: flex; flex-direction: column; gap: 8px;">
+                        <div class="linha-campos-entrada"
+                            style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                            <input type="text" class="editable-demo input-data-extenso" id="demoInputAlternancia"
+                                style="flex: 2; min-width: 170px; padding: 6px 10px; font-family: inherit; font-size: 13px;"
+                                placeholder="" title="">
+                            <input type="text" class="editable-demo input-data-mascara"
+                                style="flex: 1; min-width: 105px; max-width: 115px; padding: 6px 8px; font-family: inherit; font-size: 13px; text-align: center;"
+                                placeholder="DD/MM/AAAA" maxlength="10" title="Data no formato DD/MM/AAAA">
+                            <input type="text" class="editable-demo input-cpf-cnpj"
+                                style="flex: 1.5; min-width: 155px; max-width: 175px; padding: 6px 10px; font-family: inherit; font-size: 13px;"
+                                placeholder="CPF ou CNPJ" maxlength="18"
+                                title="CPF (000.000.000-00) ou CNPJ (00.000.000/0000-00) automático">
+                            <input type="text" class="editable-demo input-texto-tamanho3"
+                                style="width: 55px; padding: 6px 8px; font-family: inherit; font-size: 13px; text-align: center;"
+                                placeholder="UF" maxlength="3" title="Campo de texto de tamanho 3">
+                        </div>
+                    </div>
+
+                    <p style="font-size: 11.5px; color: var(--texto-secundario); margin-top: 6px;">
+                        • <strong>1º Clique (1ª vez):</strong> Seleciona todo o texto para
+                        substituição imediata.<br>
+                        • <strong>Próximos Cliques (mesmo mudando o foco):</strong> Permanece
+                        desselecionado, posicionando o cursor de edição no ponto clicado.<br>
+                        • <strong>2 Cliques:</strong> Seleciona tudo novamente.<br>
+                        • <strong>Tecla Esc:</strong> Remove o foco do campo e reinicia o estado (no próximo
+                        clique volta a selecionar tudo).<br>
+                        • <strong>Navegação Automatizada com Setas (Teclado):</strong> Teclas
+                        <strong>Seta para Cima (↑)</strong> e <strong>Seta para Baixo (↓)</strong> alternam o
+                        foco entre os campos sequencialmente, mesmo estando lado a lado na mesma linha.
+                    </p>
+                </div>
+
+                <!-- Bloco 4: Tabela de 10 Colunas -->
+                <div class="bloco-teste">
+                    <h4>4. Tabela de 10 Colunas (Teste Ctrl+Alt no Cabeçalho para Colunas ou na Borda Esquerda para Linhas)</h4>
+                    <div class="tabela-container">
+                        <table class="tabela-teste" id="tabelaSandbox10Colunas">
+                            <thead>
+                                <tr>
+                                    <th>Col 1 (Linha)</th>
+                                    <th>Col 2 (Processo)</th>
+                                    <th>Col 3 (Parte)</th>
+                                    <th>Col 4 (CPF/CNPJ)</th>
+                                    <th>Col 5 (Data)</th>
+                                    <th>Col 6 (Valor R$)</th>
+                                    <th>Col 7 (Índice)</th>
+                                    <th>Col 8 (Juros %)</th>
+                                    <th>Col 9 (Total R$)</th>
+                                    <th>Col 10 (Situação)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Linha 01</td>
+                                    <td>0991001-43.2024.4.01.4000</td>
+                                    <td>Autor A</td>
+                                    <td>099.123.459-67</td>
+                                    <td>10/01/2026</td>
+                                    <td>R$ 1.000,00</td>
+                                    <td>IPCA-E</td>
+                                    <td>1,00%</td>
+                                    <td>R$ 1.010,00</td>
+                                    <td>Ativo</td>
+                                </tr>
+                                <tr>
+                                    <td>Linha 02</td>
+                                    <td>0991234-55.2024.4.01.4002</td>
+                                    <td>Autor B</td>
+                                    <td>09.912.345/0001-96</td>
+                                    <td>15/02/2026</td>
+                                    <td>R$ 2.000,00</td>
+                                    <td>SELIC</td>
+                                    <td>1,50%</td>
+                                    <td>R$ 2.030,00</td>
+                                    <td>Ativo</td>
+                                </tr>
+                                <tr>
+                                    <td>Linha 03</td>
+                                    <td>0991234-87.2024.8.16.0030</td>
+                                    <td>Autor C</td>
+                                    <td>09.912.ABC/0001-15</td>
+                                    <td>29/02/2024</td>
+                                    <td>R$ 3.500,00</td>
+                                    <td>IPCA-E</td>
+                                    <td>2,00%</td>
+                                    <td>R$ 3.570,00</td>
+                                    <td>Homologado</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Bloco 5: Datas Numericas com Horario Espacado (HH:MM e HH:MM:SS) e com Hifen -->
+                <div class="bloco-teste">
+                    <h4>5. Datas Numéricas com Horário Espaçado (HH:MM e HH:MM:SS) e com Hífen</h4>
+                    <p>
+                        Data c/ Horário (HH:MM): <span class="sample-token">28/10/2026 06:28</span> |
+                        Data c/ Horário (HH:MM:SS): <span class="sample-token">18/09/2026 10:03:34</span> |
+                        Data c/ Horário e Hífen: <span class="sample-token">28/10/2026 - 06:28:50</span> |
+                        Data com Horário e Traço En-Dash: <span class="sample-token">28/10/2026 - 14:30:00</span> |
+                        Data com "às": <span class="sample-token">28/10/2026 às 09:15:20</span>
+                    </p>
+                    <p style="font-size: 12.5px; color: var(--texto-secundario); margin-top: 6px;">
+                        • <strong>Teste 1:</strong> Dê 1 clique sobre a data <code>28/10/2026</code> ou
+                        <code>18/09/2026</code> → copia apenas a data isolada.<br>
+                        • <strong>Teste 2:</strong> Dê 1 clique sobre o horário <code>06:28</code>,
+                        <code>10:03:34</code> ou <code>06:28:50</code> → copia apenas o horário isolado.<br>
+                        • <strong>Teste 3:</strong> Dê 1 clique sobre o espaço intermediário,
+                        sobre o hífen <code>-</code> ou 2 cliques em qualquer ponto → seleciona e copia a
+                        expressão composta por inteiro (<code>28/10/2026 06:28</code>,
+                        <code>18/09/2026 10:03:34</code> ou <code>28/10/2026 - 06:28:50</code>)!
+                    </p>
+                </div>
+
+                <!-- Bloco 6: Teste do Atalho F1 (Prompt de IA) e Duplo Esc (Esc + Esc) -->
+                <div class="bloco-teste">
+                    <h4>6. Atalho Inteligente F1 (Prompt de IA / Assistente) e Alternância Rápida Esc + Esc</h4>
+                    <p>
+                        Trecho Jurídico p/ Teste F1 (Prompt de IA): <span class="sample-token">arts. 5º, LXXVIII e 37, caput, da CF/88, c/c art. 49 da Lei 9.784/99</span> | <span class="sample-token">Demora Excessiva no Processo Administrativo</span>
+                    </p>
+                    <p style="font-size: 12.5px; color: var(--texto-secundario); margin-top: 6px;">
+                        • <strong>Teste F1 (Prompt de IA):</strong> Clique em um dos trechos acima para selecioná-lo
+                        e pressione <code>F1</code>. O prompt estruturado será gravado na Área de
+                        Transferência. No Painel Lateral do navegador, cole com <code>Ctrl+V</code> no campo de
+                        prompt ("Digite / para usar as habilidades"); caso a aba web do assistente de IA
+                        esteja aberta, o preenchimento ocorrerá automaticamente.<br>
+                        • <strong>Teste Esc + Esc:</strong> Pressione duas vezes a tecla <code>Esc</code>
+                        rapidamente (em menos de 500ms) para alternar o modo "Remover Formatações
+                        (Somente Texto)" - observe o aviso sonoro e a notificação flutuante na
+                        tela!
+                    </p>
+                </div>
+
+                <!-- Bloco 7: Regra de Ouro da Formatacao (Bloco Estruturado ou Palavra Unica = Somente Texto) -->
+                <div class="bloco-teste">
+                    <h4>7. Regra de Ouro da Formatação (Bloco Estruturado ou Palavra Única = Somente Texto Puro)</h4>
+                    <p>
+                        Palavra Única (Texto Puro): <span class="sample-token"><b>deferido</b></span> |
+                        Bloco Estruturado (Texto Puro): <span class="sample-token"><b>099.123.459-67</b></span> |
+                        Data com Horário (Texto Puro): <span class="sample-token"><b>18/09/2026 10:03:34</b></span> |
+                        Moeda (Texto Puro): <span class="sample-token"><b>R$ 65,00</b></span>
+                    </p>
+                    <p style="margin-top: 6px;">
+                        Frase/Parágrafo (Mantém Formatação HTML): <span class="sample-token"><b>JULGO PROCEDENTE</b> o pedido constante da <i>inicial</i>.</span>
+                    </p>
+                    <p style="font-size: 12.5px; color: var(--texto-secundario); margin-top: 6px;">
+                        • Mesmo com a Manutenção de Formatação <strong>ativa</strong>
+                        (Níveis 1 a 4), clicar em uma palavra única ou em um bloco estruturado grava
+                        <strong>exclusivamente texto puro</strong> sem tags HTML.<br>
+                        • Ao selecionar ou copiar frases compostas, parágrafos ou tabelas, a
+                        formatação é sanitizada de acordo com o Nível ativo (0: Texto Puro,
+                        1: Básico, 2: Intermediário, 3: Avançado, 4: Estendido).
+                    </p>
+                </div>
+
+                <!-- Contadores Operacionais na Aba Testes (Pequeno, Discreto e Funcional) -->
+                <div class="barra-contadores-testes" data-jusgov-ignore="true"
+                    style="margin-top: 14px; margin-bottom: 2px; padding: 6px 12px; background: #f8fafc; border: 1px solid var(--borda-suave); border-radius: 6px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--texto-secundario);">
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <span>Cópias: <strong id="lblTotalCopias"
+                                style="color: var(--texto-principal);">0</strong></span>
+                        <span style="color: var(--borda-suave);">|</span>
+                        <span>Inconsistências: <strong id="lblTotalAlertas"
+                                style="color: var(--texto-principal);">0</strong></span>
+                        <span style="color: var(--borda-suave);">|</span>
+                        <span>desde: <strong id="lblDataInicioContadores"
+                                style="color: var(--texto-principal);">--/--/---- --:--:--</strong></span>
+                    </div>
+                    <button type="button" id="btnResetarEstatisticas" class="btn btn-secundario"
+                        style="padding: 2px 8px; font-size: 11px; height: 22px;"
+                        title="Zera os contadores e reinicia o registro temporal">Zerar</button>
+                </div>
+
+                <div class="barra-console-e-testes" data-jusgov-ignore="true">
+                    <div class="caixa-mensagens-console-inline" data-jusgov-ignore="true">
+                        <div class="cabecalho-console-inline">
+                            <span>Mensagens de Console (<span id="lblContadorConsole">0</span>)</span>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <button type="button" class="btn btn-primario" id="btnExecutarAuditoriaDebug"
+                                    style="padding: 2px 10px; font-size: 11px;"
+                                    title="Executa bateria automatizada completa de blueprint do debug.js">Auditoria</button>
+                                <button type="button" class="btn btn-secundario" id="btnExecutarFuzzingDebug"
+                                    style="padding: 2px 10px; font-size: 11px;"
+                                    title="Executa bateria estendida de fuzzing com dados randômicos (1s por tipo)">Fuzzing
+                                    (1s/T)</button>
+                                <button type="button" class="btn btn-secundario" id="btnLimparConsole"
+                                    style="padding: 2px 8px; font-size: 11px;"
+                                    title="Limpa o histórico de mensagens do console">Limpar</button>
+                            </div>
+                        </div>
+                        <pre id="visorMensagensConsole"
+                            class="visor-console-inline">(Nenhuma mensagem ou erro de console registrado até o momento)</pre>
+                        <div id="barraProgressoConsole" class="barra-progresso-console" style="display: none;"
+                            aria-hidden="true" title="Progresso da execução da bateria de testes">
+                            <div id="preenchimentoProgressoConsole" class="preenchimento-progresso-console"></div>
+                        </div>
+                    </div>
+                </div>
+                <pre id="painelResultadoAuditoria" data-jusgov-ignore="true"></pre>
+            </section>

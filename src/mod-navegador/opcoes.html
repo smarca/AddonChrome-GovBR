@@ -1,0 +1,228 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-navegador/opcoes.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-navegador/opcoes.html
+ * - Finalidade: Fragmento de Opções do módulo Gerenciamento de Guias e Janelas
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Secao 4: NAVEGADOR -->
+            <section class="cartao">
+                <h2>
+                    <span>4. Navegador: Gerenciamento de Guias e Janelas</span>
+                    <button type="button" id="btnAbrirAparenciaChrome" class="btn-icone-titulo-cartao" title="Aparência do Chrome (chrome://settings/appearance)" aria-label="Aparência do Chrome">🎨</button>
+                </h2>
+            <div class="setting-item" style="flex-direction: column; align-items: stretch; gap: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
+                    <div>
+                        <div class="setting-label">Janela Única (Bloquear Novas Janelas / Forçar Novas Guias)</div>
+                        <div class="setting-help">Converte novas janelas avulsas ou popups em guias na mesma janela ativa.</div>
+                    </div>
+                    <label class="switch" style="flex-shrink: 0;" title="Ativa o bloqueio de novas janelas avulsas, forçando abertura em novas guias">
+                        <input type="checkbox" id="optBloquearNovasJanelas" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div id="containerSubOpcaoJanelaUnica" style="padding: 8px 12px; margin-top: 2px; background: rgba(0, 0, 0, 0.02); border: 1px solid var(--borda-suave); border-radius: 6px; transition: opacity 0.2s ease;">
+                    <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--texto-secundario); cursor: pointer;"
+                        title="Permite que janelas essenciais de autenticação governamental e certificados digitais abram normalmente sem serem forçadas em guias">
+                        <input type="checkbox" id="optPreservarJanelasAutenticacao" checked>
+                        <span>Preservar janelas de autenticação e certificados digitais (Gov.br, ICP-Brasil, SSO e assinadores locais)</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="setting-item">
+                <div>
+                    <div class="setting-label">Abertura de Novas Guias em Primeiro Plano</div>
+                    <div class="setting-help">Foca a nova guia ao abrir; quando desativada, abre em segundo plano.</div>
+                </div>
+                <label class="switch" title="Ativa a abertura de novas guias em primeiro plano (foco imediato); desmarcado abre em segundo plano">
+                    <input type="checkbox" id="optAbaEmPrimeiroPlano" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-item" style="flex-direction: column; align-items: stretch; gap: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
+                    <div>
+                        <div class="setting-label">Reutilizar Guias Já Abertas (Anti-Duplicação de Links)</div>
+                        <div class="setting-help">Ao abrir um link, se a página já estiver aberta em outra guia da janela ativa, reaproveita a guia existente em vez de abrir uma cópia duplicada. Permite duplicação manual caso o usuário utilize o menu nativo "Duplicar" da guia.</div>
+                    </div>
+                    <label class="switch" style="flex-shrink: 0;" title="Ativa a prevenção de guias duplicadas, reaproveitando abas já abertas">
+                        <input type="checkbox" id="optReutilizarAbasAbertas" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div id="containerSubOpcoesReutilizarAbas" style="display: flex; flex-direction: column; gap: 11px; margin-top: 6px; padding-top: 11px; border-top: 1px solid var(--borda-suave); transition: opacity 0.2s ease;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px;">
+                        <div>
+                            <div class="setting-label" style="font-size: 13px;">Trazer a guia reutilizada imediatamente para o Primeiro Plano (Foco)</div>
+                            <div class="setting-help" style="margin-top: 2px;">Garante que a guia existente seja ativada e focada imediatamente, eliminando a sensação de clique fantasma.</div>
+                        </div>
+                        <label class="switch" style="flex-shrink: 0;" title="Garante que a guia existente seja ativada e trazida imediatamente para o primeiro plano (foco), eliminando a sensação de clique fantasma">
+                            <input type="checkbox" id="optReutilizarFocoPrimeiroPlano" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div id="containerSubCriteriosAcoesReutilizar" style="display: flex; flex-direction: column; gap: 11px; border-top: 1px solid var(--borda-suave); padding-top: 11px; transition: opacity 0.2s ease;">
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
+                            <span style="font-size: 11.5px; font-weight: 600; color: var(--texto-secundario);">Critérios de Correspondência e Proteção:</span>
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px;">
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-secundario); cursor: pointer;"
+                                    title="Monitora e compara a URL original informada no momento da criação da guia">
+                                    <input type="checkbox" id="optMonitorarUrlOriginal">
+                                    <span>Monitora a URL original de abertura</span>
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-secundario); cursor: pointer;"
+                                    title="Monitora e compara a URL em tempo real atualmente carregada na guia">
+                                    <input type="checkbox" id="optMonitorarUrlAtual" checked>
+                                    <span>Monitora a URL atual da página</span>
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-secundario); cursor: pointer;"
+                                    title="Protege o trabalho do operador: se a página existente tiver formulários em edição, minutas sendo digitadas ou navegação interna SPA, não a reutiliza para evitar descarte ou perda de dados">
+                                    <input type="checkbox" id="optProtegerGuiasModificadas" checked>
+                                    <span>Proteger guias modificadas (Não reutiliza se houver formulário em edição ou SPA)</span>
+                                </label>
+                            </div>
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 6px;">
+                            <span style="font-size: 11.5px; font-weight: 600; color: var(--texto-secundario);">Ação sobre o Conteúdo da Guia Reutilizada:</span>
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px;">
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-secundario); cursor: pointer;"
+                                    title="Apenas foca a guia existente, mantendo seu conteúdo intacto e a posição de rolagem preservada">
+                                    <input type="radio" name="reutilizarAbasAcaoConteudo" id="optReutilizarAcaoManter" value="manter" checked>
+                                    <span>Manter conteúdo intacto (Sem recarregar)</span>
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-secundario); cursor: pointer;"
+                                    title="Recarrega a página da guia existente (F5 automático) para buscar dados frescos do servidor">
+                                    <input type="radio" name="reutilizarAbasAcaoConteudo" id="optReutilizarAcaoRecarregar" value="recarregar">
+                                    <span>Recarregar página (Refresh automático)</span>
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-secundario); cursor: pointer;"
+                                    title="Recarrega a página apenas se houver formulário em edição, digitação ou navegação interna SPA detectada">
+                                    <input type="radio" name="reutilizarAbasAcaoConteudo" id="optReutilizarAcaoRecarregarSeModificada" value="recarregar_se_modificada">
+                                    <span>Recarregar apenas se a página foi modificada</span>
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-secundario); cursor: pointer;"
+                                    title="Recarrega a página apenas se ela for de leitura estática; se tiver formulários ou modificações, preserva sem recarregar">
+                                    <input type="radio" name="reutilizarAbasAcaoConteudo" id="optReutilizarAcaoRecarregarSeNaoModificada" value="recarregar_se_nao_modificada">
+                                    <span>Recarregar apenas se a página não foi modificada</span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 10px; padding-top: 6px;">
+                        <button type="button" class="btn btn-secundario" id="btnFecharDuplicadasAgora"
+                            style="padding: 4px 10px; font-size: 12px; height: 26px;"
+                            title="Fecha imediatamente todas as guias abertas na janela ativa que possuírem URLs duplicadas (respeitando Critérios de Correspondência e Proteção)">Limpar e Fechar Guias
+                            Duplicadas Agora</button>
+                        <span id="feedbackFecharDuplicadas"
+                            style="font-size: 12px; color: var(--primaria); font-weight: 600; display: none;"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="setting-item" style="flex-direction: column; align-items: stretch; gap: 8px;">
+                <div>
+                    <div class="setting-label">Ordenação e Agrupamento Automático de Guias</div>
+                    <div class="setting-help">Organiza e ordena as guias da janela ativa com base no critério e sentido configurados, com suporte nativo a Grupos de Abas coloridos do Chrome (Tab Groups API). Ao alterar o critério, as guias são imediatamente ordenadas.</div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px;">
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <label for="optCriterioOrdenacaoGuias"
+                            style="font-size: 12px; font-weight: 600; color: var(--texto-secundario);"
+                            title="Selecione o critério para reorganizar as guias">Ordenar
+                            por:</label>
+                        <select id="optCriterioOrdenacaoGuias" class="input-select"
+                            style="padding: 4px 8px; font-size: 12px; border-radius: 6px; border: 1px solid var(--borda-suave); background: var(--fundo-input); color: var(--texto-principal);"
+                            title="Critério para reorganizar as guias da janela ativa">
+                            <option value="nenhum">Nenhum (Desativado)</option>
+                            <option value="hierarquia_arvore" selected>Por Hierarquia (em Formato de Árvore)</option>
+                            <optgroup label="Domínio do Site">
+                                <option value="dominio_criacao">↳ Abertura / Criação Cronológica</option>
+                                <option value="url">↳ URL Completa</option>
+                                <option value="dominio_titulo">↳ Título da Página</option>
+                                <option value="dominio_acesso">↳ Último Acesso (Navegação)</option>
+                                <option value="dominio_ativacao">↳ Última Ativação</option>
+                            </optgroup>
+                            <optgroup label="Acesso">
+                                <option value="ordem_criacao">↳ Abertura / Criação Cronológica</option>
+                                <option value="tempo_acesso">↳ Último Acesso (Navegação)</option>
+                                <option value="ultima_ativacao">↳ Última Ativação</option>
+                            </optgroup>
+                            <option value="titulo">Título da Página (Geral)</option>
+                        </select>
+                    </div>
+                    <div id="containerSubControlesOrdenacao" style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 12px; transition: opacity 0.2s ease;">
+                        <div id="containerSentidoOrdenacaoGuias" style="display: flex; align-items: center; gap: 8px; transition: opacity 0.2s ease;">
+                            <span style="font-size: 12px; font-weight: 600; color: var(--texto-secundario);">Sentido:</span>
+                            <label class="switch" for="optSentidoOrdenacaoGuiasSwitch" style="flex-shrink: 0; user-select: none; cursor: pointer;" title="Alternar Sentido: Da Esquerda para a Direita (A-Z ou Novo-Antigo) ou Da Direita para a Esquerda (Z-A ou Antigo-Novo)">
+                                <input type="checkbox" id="optSentidoOrdenacaoGuiasSwitch" checked>
+                                <span class="slider"></span>
+                            </label>
+                            <span id="lblSentidoOrdenacaoGuias" style="font-size: 12px; color: var(--texto-principal); cursor: pointer; user-select: none;" title="Clique para alternar o sentido da ordenação">Da Esquerda para a Direita (A-Z ou Novo-Antigo)</span>
+                            <select id="optSentidoOrdenacaoGuias" style="display: none;">
+                                <option value="esq_dir" selected>Da Esquerda para a Direita (A-Z ou Novo-Antigo)</option>
+                                <option value="dir_esq">Da Direita para a Esquerda (Z-A ou Antigo-Novo)</option>
+                            </select>
+                        </div>
+                        <label id="containerAgruparGuiasAutomatico"
+                            style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-principal); font-weight: 600; cursor: pointer;"
+                            title="Agrupa automaticamente as guias em Tab Groups com cores randômicas (disponível em Por Hierarquia e Domínio do Site)">
+                            <input type="checkbox" id="optAgruparGuiasAutomatico" checked>
+                            <span>Agrupar</span>
+                        </label>
+                        <label id="containerFecharHierarquiaCascata"
+                            style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #f59e0b; font-weight: 600; cursor: pointer;"
+                            title="No modo Por Hierarquia, fechar uma guia pai fecha automaticamente todas as guias filhas e descendentes abertas a partir dela">
+                            <input type="checkbox" id="optFecharHierarquiaEmCascata">
+                            <span>Ao fechar, fechar todos!</span>
+                        </label>
+                    </div>
+                </div>
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px;">
+                    <button type="button" class="btn btn-secundario" id="btnRestaurarOrdemGuiasPadrao"
+                        style="padding: 4px 10px; font-size: 12px; height: 26px;" title="Restaura o padrão do navegador: desativa a ordenação automática e desagrupa todas as guias da janela ativa">Restaurar Padrão do Navegador</button>
+                    <span id="feedbackAcoesGuias"
+                        style="font-size: 12px; color: var(--primaria); font-weight: 600; display: none;"></span>
+                </div>
+            </div>
+
+            <div class="setting-item" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
+                    <div>
+                        <div class="setting-label">Economizador de Memória (Descarte de Guias Inativas /
+                            Tab Discarding)</div>
+                        <div class="setting-help">
+                            Diferente do recurso básico nativo do navegador (que opera em horários fixos e opacos), este módulo permite <strong>ativar, desativar e personalizar livremente o tempo mínimo de inatividade</strong> para descarregar da memória RAM guias pesadas em segundo plano (via Chrome Tab Discarding). A guia permanece visível na barra e é recarregada instantaneamente com 1 clique ao retornar.
+                        </div>
+                    </div>
+                    <label class="switch" style="flex-shrink: 0;">
+                        <input type="checkbox" id="optDescarteGuiasInativas">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div id="containerOpcoesDescarte" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; transition: opacity 0.2s ease;">
+                    <div style="display: flex; align-items: center; gap: 6px;">
+                        <label for="optTempoInatividadeDescarteMinutos" style="font-size: 12px; font-weight: 600; color: var(--texto-secundario);">Descartar guias após:</label>
+                        <select id="optTempoInatividadeDescarteMinutos" class="input-select" style="padding: 4px 8px; font-size: 12px; border-radius: 6px; border: 1px solid var(--borda-suave); background: var(--fundo-input); color: var(--texto-principal);">
+                            <option value="5">5 minutos</option>
+                            <option value="10">10 minutos</option>
+                            <option value="15">15 minutos</option>
+                            <option value="20" selected>20 minutos</option>
+                            <option value="30">30 minutos</option>
+                            <option value="60">1 hora (60 minutos)</option>
+                            <option value="120">2 horas (120 minutos)</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-secundario" id="btnDescartarGuiasInativasAgora"
+                        style="padding: 4px 10px; font-size: 12px; height: 26px;">Liberar Memória RAM Agora (Descartar Inativas)</button>
+                    <span id="feedbackDescarteGuias"
+                        style="font-size: 12px; color: var(--primaria); font-weight: 600; display: none;"></span>
+                </div>
+            </div>
+            </section>

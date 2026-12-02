@@ -1,0 +1,38 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-anti-ampulheta/popup.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-anti-ampulheta/popup.html
+ * - Finalidade: Fragmento do Minipopup para Estilos e Temas Personalizados
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-137
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Opcao Estilos e Temas Personalizados (auto-colapsavel, visivel quando existir tema de estilo configurado) -->
+        <section class="cartao grupo-colapsavel colapsado" id="containerAmpuletas" style="display: none; flex-direction: column;">
+            <div class="grupo-cabecalho grupo-cabecalho-discreto" role="button" tabindex="0" aria-expanded="false">
+                <span class="grupo-titulo-esq">
+                    <span class="grupo-chevron" aria-hidden="true">▾</span>
+                    <span id="tituloAmpuletas">Estilos e Temas Personalizados</span>
+                </span>
+                <span class="grupo-status-dir">
+                    <span class="indicador-status-discreto operacional" id="iconeStatusAmpuletas" title="Operacional" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
+                    </span>
+                </span>
+            </div>
+            <div class="grupo-corpo">
+                <div class="linha-switch" style="border-top: none; padding: 0;">
+                    <div class="switch-texto">
+                        <span class="switch-sub" id="subtituloAmpuletas">
+                            Aplica temas visuais e estilos personalizados.
+                        </span>
+                    </div>
+                    <label class="switch" title="Ativa ou desativa Estilos e Temas Personalizados">
+                        <input type="checkbox" id="checkAmpuletas" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+        </section>

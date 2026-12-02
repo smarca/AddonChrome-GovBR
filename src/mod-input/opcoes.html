@@ -1,0 +1,124 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-input/opcoes.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-input/opcoes.html
+ * - Finalidade: Fragmento de Opções do módulo Teclado, Mouse e Atalho F1
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Secao 3: Teclado/Mouse -->
+            <section class="cartao">
+                <h2>3. Teclado/Mouse: Navegação por Teclado e Botões Laterais</h2>
+            <!-- FEAT-24: Alternar entre as duas guias usadas mais recentemente com Ctrl+Tab -->
+            <div class="setting-item">
+                <div>
+                    <div class="setting-label">Alternar entre as duas guias usadas mais recentemente com Ctrl+Tab</div>
+                    <div class="setting-help">Alterna em ciclo (ping-pong LRU) entre as duas guias usadas mais recentemente com Ctrl+Tab.</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="optAlternarAbasRecentesCtrlTab" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-item">
+                <div>
+                    <div class="setting-label">Navegação entre Abas com os Botões Laterais do Mouse (Botão 4 e Botão 5)</div>
+                    <div class="setting-help">Caso o mouse seja compatível e possua estes botões laterais físicos: <strong>Botão 4 (Voltar)</strong> alterna (bate-e-volta) entre as duas guias usadas mais recentemente; <strong>Ctrl + Botão 4</strong> retorna continuamente pelas guias anteriores; <strong>Botão 5 (Avançar)</strong> avança para a próxima aba à direita.</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="optCapturaBotoesMouse4e5" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <!-- Bloco Principal de Mouse: Colar com o Botao do Meio e suas Sub-opcoes -->
+            <div class="setting-item" style="flex-direction: column; align-items: stretch; gap: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;">
+                    <div>
+                        <div class="setting-label">Colar com o botão do Meio (Scroll Click) e Memória Interna (2 Níveis)</div>
+                        <div class="setting-help">
+                            Cola, com <strong>1 clique no botão do meio</strong>, a <strong>Última Seleção</strong> (Slot 1) em campos de texto e editores, simulando <code>Ctrl+V</code>. Com <strong>Ctrl + botão do meio</strong>, cola a <strong>penúltima seleção</strong> (Slot 2), mantendo a última intacta na memória interna. Com <strong>Alt + botão do meio</strong>, ativa o campo, aguarda <code>250ms</code> e cola. O plugin <strong>não lê</strong> a área de transferência do sistema, garantindo privacidade total. Se desativado, o clique do meio retorna integralmente ao comportamento padrão do navegador.
+                        </div>
+                        <div style="margin-top: 8px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                            <a href="https://www.highrez.co.uk/downloads/xmousebuttoncontrol.htm" target="_blank" rel="noopener noreferrer" class="btn btn-secundario" style="text-decoration: none; font-size: 11.5px; padding: 4px 10px;">
+                                ⬇️ Baixar X-Mouse-Button Control (Colar com botão do meio fora do Chrome)
+                            </a>
+                        </div>
+                    </div>
+                    <label class="switch" id="lblSwitchColarBotaoMeio" style="flex-shrink: 0;">
+                        <input type="checkbox" id="optColarBotaoMeio" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+            </div>
+
+            <div class="setting-item">
+                <div>
+                    <div class="setting-label">Permitir navegação em campos de entrada usando o
+                        teclado</div>
+                    <div class="setting-help">Permite usar as teclas <strong>Seta para Cima (↑)</strong> e
+                        <strong>Seta para Baixo (↓)</strong> para alternar o foco continuamente entre
+                        campos de entrada simples (&lt;input&gt;), avançando ou retrocedendo mesmo
+                        estando alinhados lado a lado na mesma linha.</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="optNavegacaoTecladoCampos" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="setting-item">
+                <div>
+                    <div class="setting-label">Caixa de Entrada Rápida de Texto (Ins + Ins / Ctrl + Ins + Ins)</div>
+                    <div class="setting-help">Pressionar <strong>Insert + Insert</strong> (duplo Insert rápido) ou <strong>Ctrl + Insert + Insert</strong> (em até 400ms) abre uma caixa flutuante e arrastável perto do mouse para digitar ou colar dados manualmente (datas, números de processo, CPF) em telas ou imagens sem OCR, copiando para a Área de Transferência e para o histórico ao teclar Enter.</div>
+                </div>
+                <div style="display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0;">
+                    <button type="button" id="btnTestarCaixaEntradaRapida" class="btn btn-secundario" title="Exibir agora a Caixa de Entrada Rápida para teste interativo" style="font-size: 11.5px; padding: 4px 10px; height: 26px; display: inline-flex; align-items: center; gap: 4px;">
+                        <span>🧪</span> Testar
+                    </button>
+                    <label class="switch" title="Ativa a caixa flutuante de entrada rápida por duplo Insert (Ins+Ins ou Ctrl+Ins+Ins)">
+                        <input type="checkbox" id="optCaixaEntradaRapida" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="setting-item" style="flex-direction: column; align-items: stretch; gap: 10px;">
+                <div
+                    style="display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;">
+                    <div>
+                        <div class="setting-label">Atalho Inteligente F1 (Prompt de IA / Assistente)</div>
+                        <div class="setting-help">Ao acionar o comando de IA (ou atalho <code>F1</code>), abre ou localiza a aba do Google Gemini e preenche automaticamente este comando estruturado no campo de texto, substituindo <code>{{TEXTO}}</code> pelo conteúdo selecionado, sem sobrescrever a sua Área de Transferência.</div>
+                    </div>
+                    <label class="switch" title="Ativa o atalho F1 para enviar prompt estruturado com o texto selecionado ao Google Gemini">
+                        <input type="checkbox" id="optAtalhoF1GeminiAtivo" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div id="containerSubOpcaoF1Gemini" style="display: flex; flex-direction: column; gap: 6px; width: 100%; transition: opacity 0.2s ease;">
+                    <div
+                        style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;">
+                        <label for="optPromptF1Gemini"
+                            style="font-size: 12px; font-weight: 600; color: var(--texto-secundario);">
+                            Comando contendo o texto selecionado <code>{{TEXTO}}</code> a ser usado por comando na página de IA da Gemini:
+                        </label>
+                        <button type="button" id="btnRestaurarPromptF1Padrao" class="btn-restaurar-campo"
+                            title="Restaurar comando para o padrão original">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+                                aria-hidden="true">
+                                <polyline points="1 4 1 10 7 10"></polyline>
+                                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <textarea id="optPromptF1Gemini" class="textarea-prompt-ia" rows="2"
+                        spellcheck="true" lang="pt-BR" autocorrect="on" autocapitalize="sentences">'{{TEXTO}}' :  [SE_NORMATIVO] Transcrever os normativos aplicaveis; [SE_TEXTO_COMUM] Identificar e transcrever de forma condensada as leis aplicaveis ao caso e aplica-las a frase; Explicar de forma sucinta e bem condensada; Apontar jurisprudencias superiores a respeito;</textarea>
+                </div>
+            </div>
+            </section>

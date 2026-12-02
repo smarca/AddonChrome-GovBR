@@ -1,0 +1,78 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-XPath/opcoes.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-XPath/opcoes.html
+ * - Finalidade: Fragmento de Opções do módulo Mapeamento Manual Avançado (XPath / CSS) e Estilos/Temas Personalizados
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129, FEAT-137
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Subgrupo Recolhido para Usuarios Experientes: Mapeamento Manual Avancado de Elementos (XPath / CSS) e Estilos/Temas -->
+            <details class="subsecao-recolhida-avancada" id="detalhesMapeamentoXPath" style="margin-top: 18px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; overflow: hidden;">
+                <summary style="padding: 10px 14px; font-size: 13px; font-weight: 600; color: #38bdf8; cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+                    <span style="display: flex; align-items: center; gap: 8px;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: #38bdf8;">
+                            <polyline points="16 18 22 12 16 6"></polyline>
+                            <polyline points="8 6 2 12 8 18"></polyline>
+                        </svg>
+                        Mapeamento Manual Avançado de Elementos (XPath / CSS)
+                    </span>
+                </summary>
+                <div style="padding: 14px; border-top: 1px solid #334155; display: flex; flex-direction: column; gap: 12px;">
+                    <div class="setting-help" style="margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.55;">
+                        <p style="margin: 0 0 8px 0; color: #94a3b8;">
+                            Use esta área quando uma parte da página não se comportar como você espera ou quando desejar alterar estilos visuais de elementos e aplicar temas personalizados por site/URL:
+                        </p>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin-bottom: 10px;">
+                            <div style="background: #1e293b; border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 6px; padding: 8px 10px;">
+                                <div style="font-weight: 700; color: #fbbf24; margin-bottom: 3px;">🟡 Interface (Botões, Menus e Links)</div>
+                                <div style="font-size: 11.5px; color: #cbd5e1;"><strong>Na prática:</strong> Clicar normalmente apenas aciona o botão ou navega no site - não copia palavras por engano e limpa a seleção na hora. Se precisar copiar o texto de um botão, segure <code>Alt + Clique</code>.<br><span style="color: #94a3b8;"><em>Ex.: botão Salvar, menus, abas, ícones.</em></span></div>
+                            </div>
+                            <div style="background: #1e293b; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 8px 10px;">
+                                <div style="font-weight: 700; color: #38bdf8; margin-bottom: 3px;">🔵 SemiFlexível (Quadros e Tabelas de Dados)</div>
+                                <div style="font-size: 11.5px; color: #cbd5e1;"><strong>Na prática:</strong> Ignora palavras comuns ao redor (como rótulos &quot;Nome:&quot; ou &quot;Status:&quot;), mas permite copiar com <strong>1 clique</strong> apenas dados estruturados úteis: protocolos, CPF, CNPJ, datas, horas e valores.<br><span style="color: #94a3b8;"><em>Ex.: cabeçalho de cadastro, linha de tabela, fichas resumidas.</em></span></div>
+                            </div>
+                            <div style="background: #1e293b; border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 6px; padding: 8px 10px;">
+                                <div style="font-weight: 700; color: #34d399; margin-bottom: 3px;">🟢 Textual (Leitura de Documentos e PDFs)</div>
+                                <div style="font-size: 11.5px; color: #cbd5e1;"><strong>Na prática:</strong> Trata a área como texto comum de leitura: 1 clique seleciona palavra, 2 ou mais cliques expandem frases/parágrafos e o destaque continua marcado na tela.<br><span style="color: #94a3b8;"><em>Ex.: relatórios, artigos, PDFs e blocos de leitura.</em></span></div>
+                            </div>
+                            <div style="background: #1e293b; border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 6px; padding: 8px 10px;">
+                                <div style="font-weight: 700; color: #c084fc; margin-bottom: 3px;">🟣 Editável (Campos de Digitação e Modelos)</div>
+                                <div style="font-size: 11.5px; color: #cbd5e1;"><strong>Na prática:</strong> Deixa você digitar e posicionar o cursor livremente, permite colar com o botão do meio do mouse e ativa a detecção de <em>placeholders</em> (<code>#campo#</code>, <code>@@@@</code>) em modelos de texto.<br><span style="color: #94a3b8;"><em>Ex.: caixas de texto, datas, textarea e editores HTML.</em></span></div>
+                            </div>
+                        </div>
+                        <div style="font-size: 11.5px; color: #94a3b8; line-height: 1.5;">
+                            <strong>Como capturar na própria página:</strong> passe o mouse segurando <code>Ctrl + Alt + Shift</code> para inspecionar qualquer elemento; faça <code>Ctrl + Alt + Shift + Botão Direito</code> (ou <code>Clique</code>) para abrir o <strong>Seletor de Objetos da Página (CSS / XPath)</strong>, escolha o comportamento ou um <strong>Estilo Visual</strong>, use <strong>👁️ Testar</strong> e salve.<br>
+                            <strong>Ordem de decisão automática:</strong> 1) <em>Regras do Usuário</em> (soberanas sobre tudo) -&gt; 2) Heurísticas, <em>Regras Internas</em> (<code>Básico: Nível 0..8</code>, barras de ferramentas e portais web, com suporte a <em>Continuar</em>) e fallback <em>Textual</em>. Na aba <strong>🎨 Estilos e Temas Personalizados</strong>, agrupe alterações visuais e temas de fluidez por domínio/URL.
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #334155; padding-bottom: 8px; flex-wrap: wrap;">
+                        <button type="button" id="tabRegrasUsuario" class="btn btn-secundario" style="font-size: 11px; padding: 4px 10px; border-color: #38bdf8; color: #38bdf8;">Regras do Usuário</button>
+                        <button type="button" id="tabRegrasInternas" class="btn btn-secundario" style="font-size: 11px; padding: 4px 10px; opacity: 0.7;">Regras Internas</button>
+                        <button type="button" id="tabRegrasBloqueio" class="btn btn-secundario" style="font-size: 11px; padding: 4px 10px; opacity: 0.7;" title="Gerenciar temas de estilos, estilos CSS reutilizáveis e alteração visual de elementos por site/URL">🎨 Estilos e Temas Personalizados</button>
+                        <label style="margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: #34d399; cursor: pointer; user-select: none;" title="Ativa ou desativa a aplicação automática de Estilos e Temas Personalizados nas páginas compatíveis">
+                            <input type="checkbox" id="checkOpcaoAmpuletas" checked>
+                            <span>Estilos e Temas Ativos</span>
+                        </label>
+                    </div>
+                    <div id="containerListaRegrasMapeamento" style="display: flex; flex-direction: column; gap: 10px;">
+                        <!-- As regras cadastradas ou temas de estilos sao renderizados dinamicamente aqui -->
+                    </div>
+                    <div style="display: flex; justify-content: flex-end; align-items: center; margin-top: 6px; gap: 8px; flex-wrap: wrap;">
+                        <button type="button" id="btnTestarAdicaoManualMapeamento" class="btn btn-secundario" title="Abrir caixa modal de adição manual de regra XPath/CSS com todos os campos vazios e desmarcados" style="font-size: 11.5px; padding: 4px 10px; display: inline-flex; align-items: center; gap: 5px; margin-right: auto;">
+                            <span>🧪</span> Testar Adição Manual
+                        </button>
+                        <button type="button" id="btnAdicionarRegraMapeamento" class="btn btn-secundario" title="Adicionar Regra Manualmente" style="font-size: 12px; padding: 5px 12px; display: inline-flex; align-items: center; gap: 6px;">
+                            <span>➕</span> Adicionar Regra
+                        </button>
+                        <button type="button" id="btnSalvarRegrasMapeamento" class="btn btn-primario" title="Salvar Regras de Mapeamento" style="font-size: 12px; padding: 5px 12px; display: inline-flex; align-items: center; gap: 6px;">
+                            <span>💾</span> Salvar
+                        </button>
+                        <button type="button" id="btnExportarMapeamentoJson" class="btn btn-secundario" title="Exportar Regras (.json)" style="font-size: 12px; padding: 5px 10px; display: inline-flex; align-items: center;">⬇</button>
+                        <button type="button" id="btnImportarMapeamentoJson" class="btn btn-secundario" title="Importar Regras (.json ou .md)" style="font-size: 12px; padding: 5px 10px; display: inline-flex; align-items: center;">⬆</button>
+                        <input type="file" id="inputImportarMapeamentoArquivo" accept=".json,.md,application/json,text/markdown" style="display: none;">
+                    </div>
+                </div>
+            </details>

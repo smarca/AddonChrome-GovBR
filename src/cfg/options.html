@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+<!-- ==========================================================================
+ * ARQUIVO: src/cfg/options.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/cfg/options.html
+ * - Finalidade: Página de Opções, Configurações Globais, Sandbox Interativo, Central de Ajuda e Wiki Forense
+ * - Seções UI: Painel Lateral de Navegação (#sidebar), Conteúdo Central (#content), Grupos de Configurações (#grupo-copia, #grupo-anti-ampulheta, #grupo-input, #grupo-navegador), Sandbox de Testes Forenses (#sandbox-container), Central de Ajuda (#central-ajuda)
+ * - Scripts Carregados: src/cfg/exemplos.js, src/cfg/options.js, src/cfg/mod-debug/mod-debug.js (+ debug-*.js)
+ * ========================================================================== -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Opções, Central de Ajuda e Testes | JusGovBR</title>
+    <link rel="icon" type="image/png" href="../ico/icon128.png">
+    <link rel="stylesheet" href="global.css">
+    <link rel="stylesheet" href="options.css">
+</head>
+
+<body>
+    <!-- Passo 1.1: Banner Cabecalho de Identificacao do Ecossistema -->
+    <header>
+        <div class="cabecalho-interno">
+            <div class="marca-bloco">
+                <div class="logo-jg" style="background: transparent; border: none; padding: 0;">
+                    <svg id="iconeHeaderOptionsSvg" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"
+                        style="width: 48px; height: 48px;">
+                        <rect id="iconeOptionsBg" x="6" y="6" width="116" height="116" rx="26" fill="#10b981"
+                            stroke="#059669" stroke-width="4" />
+                        <rect x="24" y="34" width="46" height="10" rx="3" fill="rgba(255,255,255,0.3)" />
+                        <rect x="24" y="54" width="34" height="10" rx="3" fill="rgba(255,255,255,0.3)" />
+                        <rect x="24" y="74" width="40" height="10" rx="3" fill="rgba(255,255,255,0.3)" />
+                        <polygon id="iconeOptionsRaio" points="78,20 44,68 68,68 54,108 100,56 74,56" fill="#fef08a"
+                            stroke="#ffffff" stroke-width="3" stroke-linejoin="round" />
+                    </svg>
+                </div>
+                <div>
+                    <h1>JusGovBR - Seleção &amp; Cópia Inteligente</h1>
+                    <p>Painel de Configurações, Central de Ajuda e Testes (<span id="addonVersao"></span>)</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Passo 1.2: Barra de Navegacao das 3 Abas Principais -->
+    <nav class="barra-abas">
+        <div class="abas-interno">
+            <button type="button" class="btn-aba ativa" data-aba="abaConfiguracoes">1. Configurações e
+                Listas de Sites</button>
+            <button type="button" class="btn-aba" data-aba="abaAjuda">2. Central de Ajuda</button>
+            <button type="button" class="btn-aba" data-aba="abaLaboratorio">3. Testes</button>
+            <button type="button" class="btn-aba" data-aba="abaBeta">4. Beta</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- ==================================================================
+             ABA 1: CONFIGURACOES OPERACIONAIS, LISTA DE SITES E AVANCADO
+             ================================================================== -->
+        <div id="abaConfiguracoes" class="painel-aba ativa">
+            <!-- Seletor de Perfis de Uso -->
+            <section id="barraPerfisConfiguracoes" class="barra-perfis-box" aria-label="Perfis de Uso">
+                    <div class="barra-perfis-controles">
+                        <label for="selectPerfilAtivo" style="font-weight: 700; font-size: 13.5px; color: var(--texto-principal);">Perfil Ativo:</label>
+                        <select id="selectPerfilAtivo" class="seletor-estilizado" style="min-width: 180px;">
+                            <option value="padrao">Padrão</option>
+                            <option value="trabalho">Trabalho</option>
+                            <option value="casa">Casa</option>
+                            <option value="estudo">Estudo</option>
+                            <option value="leitura">Leitura / Pesquisa</option>
+                            <option value="reuniao">Apresentação / Reunião</option>
+                        </select>
+                        <button type="button" class="btn btn-primario" id="btnNovoPerfil">+ Novo Perfil</button>
+                        <button type="button" class="btn btn-secundario" id="btnRenomearPerfil" style="display: none;" disabled>Renomear</button>
+                        <button type="button" class="btn btn-secundario" id="btnExcluirPerfil" style="display: none;" disabled>Excluir</button>
+                    </div>
+                </section>
+
+                        <div data-slot-modulo="mod-copia" data-slot-tipo="opcoes"></div>
+
+                        <div data-slot-modulo="mod-colar" data-slot-tipo="opcoes"></div>
+
+                        <div data-slot-modulo="mod-input" data-slot-tipo="opcoes"></div>
+
+                        <div data-slot-modulo="mod-navegador" data-slot-tipo="opcoes"></div>
+
+                        <div data-slot-modulo="mod-produt" data-slot-tipo="opcoes"></div>
+
+                        <div data-slot-modulo="mod-fullscreen" data-slot-tipo="opcoes"></div>
+
+                        <div data-slot-modulo="mod-manut" data-slot-tipo="opcoes"></div>
+
+            <!-- Passo 2.4: Barra Global de Sincronizacao na Nuvem, Restauracao de Fabrica e Backup Geral -->
+            <section class="cartao" style="margin-top: 18px;">
+                <h2>Sincronização na Nuvem, Backup Geral e Restauração</h2>
+                <p class="subtitulo">
+                    Todas as configurações do perfil ativo são sincronizadas automaticamente na nuvem em todos
+                    os navegadores. O backup completo inclui todos os perfis cadastrados e as regras de Mapeamento Manual.
+                </p>
+                <div class="barra-botoes" style="margin-top: 8px;">
+                    <button type="button" class="btn btn-secundario" id="btnExportarJson" title="Exportar Configurações (.json)">⬇</button>
+                    <button type="button" class="btn btn-secundario" id="btnImportarJson" title="Importar Configurações (.json ou .md)">⬆</button>
+                    <input type="file" id="inputImportarArquivo" accept=".json,.md,application/json,text/markdown" style="display:none;">
+                    <button type="button" class="btn btn-secundario" id="btnRestaurarPadroes">Restaurar Padrões
+                        de Fábrica</button>
+                    <button type="button" class="btn btn-primario" id="btnSalvarConfiguracoes">Salvar</button>
+                </div>
+            </section>
+        </div>
+
+        <!-- ==================================================================
+             ABA 2: CENTRAL DE AJUDA COMPLETA (HELP BLUEPRINT PERPETUO)
+             ================================================================== -->
+        <div id="abaAjuda" class="painel-aba">
+                        <div data-slot-modulo="mod-copia" data-slot-tipo="ajuda"></div>
+
+                        <div data-slot-modulo="mod-XPath" data-slot-tipo="ajuda"></div>
+        </div>
+
+        <!-- ==================================================================
+             ABA 3: LABORATORIO DE TESTES E TABELAS (SANDBOX UNIFICADO)
+             ================================================================== -->
+        <div id="abaLaboratorio" class="painel-aba">
+            <div data-slot-modulo="mod-copia" data-slot-tipo="debug"></div>
+        </div>
+    
+        <!-- ==================================================================
+             ABA 4: CANAL BETA (MODULOS EXPERIMENTAIS ISOLADOS - FORA DO DEBUG)
+             ================================================================== -->
+                <div id="abaBeta" class="painel-aba">
+            <div data-slot-modulo="mod-automate" data-slot-tipo="opcoes"></div>
+        </div>
+    </div>
+
+    <div id="modalConfirmarResetPerfis" class="modal-perfis-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloModalResetPerfis">
+        <div class="modal-perfis-caixa">
+            <h3 id="tituloModalResetPerfis">Restaurar Configurações Iniciais</h3>
+            <p id="descModalResetPerfis">
+                Escolha se deseja restaurar apenas o perfil ativo ou todos os perfis?
+            </p>
+            <div class="modal-perfis-acoes">
+                <button type="button" class="btn btn-primario" id="btnResetPerfilAtual">Apenas este Perfil (<span id="lblNomePerfilModalReset">Padrão</span>)</button>
+                <button type="button" class="btn btn-secundario" id="btnResetTodosPerfis">Todos</button>
+                <button type="button" class="btn btn-secundario" id="btnResetCancelar">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalGerenciarPerfil" class="modal-perfis-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloModalGerenciarPerfil">
+        <div class="modal-perfis-caixa">
+            <h3 id="tituloModalGerenciarPerfil">Novo Perfil de Uso</h3>
+            <div class="modal-perfis-campo">
+                <label for="inputNomePerfilModal">Nome do Perfil</label>
+                <input type="text" id="inputNomePerfilModal" maxlength="40" placeholder="Ex.: Revisão, Plantão, Férias">
+            </div>
+            <div class="modal-perfis-campo" id="containerOrigemNovoPerfil">
+                <label for="selectOrigemNovoPerfil">Configuração Inicial</label>
+                <select id="selectOrigemNovoPerfil">
+                    <option value="padrao">Começar das configurações iniciais</option>
+                    <option value="copiar_atual">Copiar configurações do perfil atual</option>
+                </select>
+            </div>
+            <div class="modal-perfis-acoes">
+                <button type="button" class="btn btn-primario" id="btnConfirmarGerenciarPerfil">Salvar</button>
+                <button type="button" class="btn btn-secundario" id="btnCancelarGerenciarPerfil">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastNotificacao">Configurações salvas com sucesso!</div>
+
+    <!-- Passo 4.1: Scripts do motor carregados na ordem deterministica exata para habilitar o Sandbox e a Auditoria -->
+    <script src="cfg-defaults.js"></script>
+    <script src="../lib/lib-base-modulo.js"></script>
+    <script src="../lib/lib-montador-ui.js"></script>
+    <script src="../lib-constantes/lib-constantes-catalogo.js"></script>
+    <script src="../lib-constantes/lib-constantes.js"></script>
+    <script data-modulo-id="mod-anti-ampulheta" data-modulo-src="../mod-anti-ampulheta/mod-anti-ampulheta.js"></script>
+    <script src="../mod/mod-estilos-temas.js"></script>
+    <script src="../lib/lib-block-addon.js"></script>
+    <script src="../lib-verificadores/lib-verificadores-docs.js"></script>
+    <script src="../lib-verificadores/lib-verificadores-boletos.js"></script>
+    <script src="../lib-verificadores/lib-verificadores.js"></script>
+    <script src="../lib/lib-geradores.js"></script>
+    <script src="../lib/lib-urls.js"></script>
+    <script src="../lib/lib-escopo-url.js"></script>
+    <script src="../lib/lib-injecao.js"></script>
+    <script src="../lib/lib-ui-tela.js"></script>
+    <script src="../lib/lib-ui-ancorado.js"></script>
+    <script src="../lib-config/lib-config-helpers.js"></script>
+    <script src="../lib-config/lib-config-perfis.js"></script>
+    <script src="../lib-config/lib-config-exportacao.js"></script>
+    <script src="../lib-config/lib-config-icone.js"></script>
+    <script src="../lib-config/lib-config.js"></script>
+    <script src="../lib-seletor/lib-seletor-extratores.js"></script>
+    <script src="../lib-seletor/lib-seletor-dialogo.js"></script>
+    <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/xpath-inspetor-ui.js"></script>
+    <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/xpath-regras-inspetor.js"></script>
+    <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/mod-xpath.js"></script>
+    <script data-modulo-id="mod-colar" data-modulo-src="../mod-colar/colar-formatacao.js"></script>
+    <script data-modulo-id="mod-colar" data-modulo-src="../mod-colar/mod-colar.js"></script>
+    <script data-modulo-id="mod-input" data-modulo-src="../mod-input/input-orquestrador-mouse.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-synccfg.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-dom.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-teclado.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-politica-selecao.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/lib-copia-padroes.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/lib-copia-filtros-texto.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-aviso-auditoria.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-aviso-render.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-aviso-flutuante.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-clipboard.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-acumulador-tabela.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-acumulador.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-geometria.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-filtros-html-basico.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-filtros-html-niveis.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-filtros-html.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-filtros.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-validadores.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-minutas.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-visual-marcadores.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-visual-flash.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-visual.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-estagio1.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-estagio2.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-estagio3.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-estagio4.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-estagio5.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-estagio6.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-comportamento-links.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-comportamento-dom.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-progressao.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-copiar-nativo.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-copiar.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-monitor-dom.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/mod-copia.js"></script>
+    <script data-modulo-id="mod-input" data-modulo-src="../mod-input/input-botoes-laterais.js"></script>
+    <script data-modulo-id="mod-input" data-modulo-src="../mod-input/input-botao-meio.js"></script>
+    <script data-modulo-id="mod-input" data-modulo-src="../mod-input/input-teclado-campos.js"></script>
+    <script data-modulo-id="mod-input" data-modulo-src="../mod-input/input-atalho-f1.js"></script>
+    <script data-modulo-id="mod-input" data-modulo-src="../mod-input/input-caixa-rapida.js"></script>
+    <script data-modulo-id="mod-input" data-modulo-src="../mod-input/mod-input.js"></script>
+    <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-janela-unica.js"></script>
+    <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-anti-duplicacao.js"></script>
+    <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-ordenacao.js"></script>
+    <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-descarte.js"></script>
+    <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/mod-navegador.js"></script>
+    <script src="../lib-seletor/lib-seletor-pad.js"></script>
+    <script src="../lib-seletor/lib-seletor.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-espera.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-dialogos.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-parser-md.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-fluxo-tarefas.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-fluxo-movimentos.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-motor-fluxo.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-contextos.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-barra-pje.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/mod-automate.js"></script>
+    <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-selecionar.js"></script>
+    <script src="exemplos.js"></script>
+    <script src="mod-debug/debug-geradores.js"></script>
+    <script src="mod-debug/debug-verificadores.js"></script>
+    <script src="mod-debug/debug-mascaras.js"></script>
+    <script src="mod-debug/debug-selecao.js"></script>
+    <script src="mod-debug/debug-interface.js"></script>
+    <script src="mod-debug/debug-modulos.js"></script>
+    <script src="mod-debug/debug-fuzzing.js"></script>
+    <script src="mod-debug/mod-debug.js"></script>
+    <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/options-estilos-temas.js"></script>
+    <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/options-mapeamento.js"></script>
+    <script src="options-laboratorio.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-bem-estar-cards.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/lib-produt-bem-estar.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-resumo-ui.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-sync-nuvem.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-barra-backdrop.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-barra-injecao.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-estatisticas-inteligente.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-planos-inteligente.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-estado-trabalho.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-motor-descanso.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-motor-flexivel.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-motor-ciclos.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-barra-geometria.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/mod-produt.js"></script>
+    <script src="options.js"></script>
+    <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/options-pomodoro-inteligente.js"></script>
+    <script data-modulo-id="mod-fullscreen" data-modulo-src="../mod-fullscreen/options-fullscreen.js"></script>
+    <script src="editor_demo_helpers.js"></script>
+    <script src="editor_demo.js"></script>
+</body>
+
+</html>

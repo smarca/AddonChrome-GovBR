@@ -1,0 +1,414 @@
+/* ==========================================================================
+ * ARQUIVO: src/mod-fullscreen/mod-fullscreen.js
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * MÓDULO: mod-fullscreen - Personalização Completa do Modo Tela Cheia (F11) / Quiosque
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-fullscreen/mod-fullscreen.js
+ * - Classe Exportada: JusGovModuloFullscreen (self.JusGovModuloFullscreen / window.JusGovModuloFullscreen) extends BaseModulo
+ * - Responsabilidade: Fornecer barras configuráveis em Tela Cheia (Guias + Grupos de Abas, Barra de Endereços,
+ *   Favoritos/Bookmarks e Navegação) com 3 modos individuais (sempre / hover / oculto), posicionamento livre,
+ *   ocultação automática em reprodução de vídeo/mídia, tema claro/escuro sincronizado e atalho Alt+T.
+ * - Isolamento: 100% independente; pode ser removido sem afetar nenhum outro módulo.
+ * - Regras / Seções: ENG-00 (POO extends BaseModulo), ENG-01 (Isolamento), FEAT-109 (Seção 6.293)
+ * ========================================================================== */
+
+(function (raiz, fabrica) {
+    if (typeof define === 'function' && define.amd) {
+        define([], fabrica);
+    } else if (typeof module === 'object' && module.exports) {
+        module.exports = fabrica(raiz);
+    } else {
+        raiz.JusGovModuloFullscreen = fabrica(raiz);
+    }
+}(typeof self !== 'undefined' ? self : this, function (raiz) {
+    'use strict';
+
+    const Base = (raiz && typeof raiz.JusGovBaseModulo === 'function')
+        ? raiz.JusGovBaseModulo
+        : class BaseFallback {
+            constructor(nome) { this._nome = nome || 'BaseFallback'; }
+            inicializar() { return true; }
+            destruir() { return true; }
+        };
+
+    const PADROES_FULLSCREEN = Object.freeze({
+        fsModuloAtivo: true,
+        fsComGuias: true,
+        fsComBarraEnderecos: false,
+        fsEnderecosPrimeiro: false,
+        fsComFavoritos: false,
+        fsFavoritosEmbaixo: false,
+        fsTelaHome: true,
+        fsNovaJanelaModo: 'vazia', // 'vazia' | 'home'
+        fsIniciarTelaCheia: false,
+        fsModoGuias: 'hover',      // 'sempre' | 'hover' | 'oculto'
+        fsModoEnderecos: 'hover',  // 'sempre' | 'hover' | 'oculto'
+        fsModoFavoritos: 'hover',  // 'sempre' | 'hover' | 'oculto'
+        fsModoNavegacao: 'hover',  // 'sempre' | 'hover' | 'oculto'
+        fsPosicaoBarra: 'topo',    // 'topo' | 'base' | 'esquerda' | 'direita'
+        fsOcultarGruposRecolhidos: false,
+        fsOcultarEmMidia: true,
+        fsAtalhoAlternar: 'Alt+T',
+        fsFavoritosLista: []
+    });
+
+    function criarEl(tag, estilos, texto) {
+        const e = document.createElement(tag);
+        if (estilos) Object.assign(e.style, estilos);
+        if (texto !== undefined && texto !== null) e.textContent = String(texto);
+        return e;
+    }
+
+    class JusGovModuloFullscreen extends Base {
+        static get PADROES() {
+            return PADROES_FULLSCREEN;
+        }
+
+        static get NULL_OBJECT() {
+            return Object.freeze({ inicializar: () => false, destruir: () => false, alternarVisibilidade: () => false });
+        }
+
+        constructor() {
+            super('JusGovModuloFullscreen');
+            this.cfg = Object.assign({}, PADROES_FULLSCREEN);
+            this.host = null;
+            this.shadow = null;
+            this.visivelForcado = null;
+            this.expandidoHover = false;
+            this.abas = [];
+            this.grupos = [];
+            this._onKeyDown = null;
+            this._onResize = null;
+            this._onStorageChanged = null;
+            this._timerAtualizar = null;
+        }
+
+        inicializar() {
+            if (typeof window === 'undefined' || window !== window.top || typeof document === 'undefined') return false;
+            if (window.__jusgovFullscreenInstancia) return true;
+            window.__jusgovFullscreenInstancia = this;
+
+            this._carregarConfig(() => {
+                this._vincularEventosGlobais();
+                this._sincronizarInterface();
+            });
+            return true;
+        }
+
+        destruir() {
+            if (this._timerAtualizar) { clearInterval(this._timerAtualizar); this._timerAtualizar = null; }
+            if (this._onKeyDown) document.removeEventListener('keydown', this._onKeyDown, true);
+            if (this._onResize) window.removeEventListener('resize', this._onResize);
+            if (this.host && this.host.parentNode) this.host.remove();
+            this.host = null;
+            this.shadow = null;
+            return true;
+        }
+
+        _carregarConfig(cb) {
+            if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+                chrome.storage.local.get(Object.keys(PADROES_FULLSCREEN), (st) => {
+                    if (!chrome.runtime || !chrome.runtime.lastError) {
+                        this.cfg = Object.assign({}, PADROES_FULLSCREEN, st || {});
+                    }
+                    if (typeof cb === 'function') cb();
+                });
+            } else if (typeof cb === 'function') {
+                cb();
+            }
+        }
+
+        _estaEmTelaCheia() {
+            if (typeof window === 'undefined' || typeof screen === 'undefined') return false;
+            if (document.fullscreenElement) return true;
+            return Math.abs(window.innerHeight - screen.height) <= 4 && Math.abs(window.innerWidth - screen.width) <= 4;
+        }
+
+        _haVideoEmReproducao() {
+            if (!this.cfg.fsOcultarEmMidia) return false;
+            if (document.fullscreenElement && document.fullscreenElement.querySelector && document.fullscreenElement.querySelector('video')) return true;
+            const videos = document.querySelectorAll('video');
+            for (let i = 0; i < videos.length; i++) {
+                const v = videos[i];
+                if (v && !v.paused && !v.ended && v.readyState > 2 && v.offsetWidth >= 320) return true;
+            }
+            return false;
+        }
+
+        _vincularEventosGlobais() {
+            this._onKeyDown = (ev) => {
+                const atalho = String(this.cfg.fsAtalhoAlternar || 'Alt+T').toLowerCase();
+                const partes = atalho.split('+').map((p) => p.trim());
+                const teclaAlvo = partes[partes.length - 1];
+                const exigeAlt = partes.includes('alt');
+                const exigeCtrl = partes.includes('ctrl');
+                const exigeShift = partes.includes('shift');
+                if (ev.altKey === exigeAlt && ev.ctrlKey === exigeCtrl && ev.shiftKey === exigeShift && String(ev.key || '').toLowerCase() === teclaAlvo) {
+                    ev.preventDefault();
+                    this.alternarVisibilidade();
+                }
+            };
+            document.addEventListener('keydown', this._onKeyDown, true);
+
+            this._onResize = () => this._sincronizarInterface();
+            window.addEventListener('resize', this._onResize);
+
+            if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+                this._onStorageChanged = (changes, area) => {
+                    if (area !== 'local') return;
+                    let mudou = false;
+                    Object.keys(PADROES_FULLSCREEN).forEach((k) => {
+                        if (changes[k]) { this.cfg[k] = changes[k].newValue; mudou = true; }
+                    });
+                    if (mudou) this._sincronizarInterface();
+                };
+                chrome.storage.onChanged.addListener(this._onStorageChanged);
+            }
+        }
+
+        alternarVisibilidade() {
+            this.visivelForcado = this.visivelForcado === true ? false : true;
+            this._sincronizarInterface();
+            return this.visivelForcado;
+        }
+
+        _ipc(acao, payload = {}) {
+            return new Promise((res) => {
+                if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) { res(null); return; }
+                chrome.runtime.sendMessage(Object.assign({ acao }, payload), (r) => {
+                    if (chrome.runtime && chrome.runtime.lastError) { res(null); return; }
+                    res(r || null);
+                });
+            });
+        }
+
+        async _atualizarDadosAbas() {
+            const resp = await this._ipc('FULLSCREEN_LISTAR_ABAS');
+            if (resp && resp.sucesso) {
+                this.abas = Array.isArray(resp.abas) ? resp.abas : [];
+                this.grupos = Array.isArray(resp.grupos) ? resp.grupos : [];
+                this._renderizarConteudo();
+            }
+        }
+
+        _sincronizarInterface() {
+            if (!this.cfg.fsModuloAtivo) {
+                if (this.host) this.host.style.display = 'none';
+                return;
+            }
+            const deveExibir = (this.visivelForcado === true) || (this.visivelForcado !== false && this._estaEmTelaCheia() && !this._haVideoEmReproducao());
+            if (!deveExibir) {
+                if (this.host) this.host.style.display = 'none';
+                return;
+            }
+            this._garantirHost();
+            this.host.style.display = 'block';
+            this._atualizarDadosAbas();
+        }
+
+        _garantirHost() {
+            if (this.host && document.documentElement.contains(this.host)) return;
+            this.host = document.createElement('div');
+            this.host.id = 'jusgov-fullscreen-barra-host';
+            this.host.setAttribute('data-jusgov-ignore', 'true');
+            const pos = this.cfg.fsPosicaoBarra || 'topo';
+            const basePos = pos === 'base' ? 'bottom:0;left:0;right:0;' : (pos === 'esquerda' ? 'top:0;bottom:0;left:0;max-width:260px;' : (pos === 'direita' ? 'top:0;bottom:0;right:0;max-width:260px;' : 'top:0;left:0;right:0;'));
+            this.host.style.cssText = 'position:fixed !important;' + basePos + 'z-index:2147483645 !important;pointer-events:auto !important;font-family:system-ui,-apple-system,sans-serif !important;';
+            this.shadow = this.host.attachShadow({ mode: 'open' });
+            this.host.addEventListener('mouseenter', () => { this.expandidoHover = true; this._renderizarConteudo(); });
+            this.host.addEventListener('mouseleave', () => { this.expandidoHover = false; this._renderizarConteudo(); });
+            (document.documentElement || document.body).appendChild(this.host);
+        }
+
+        _barraVisivel(habilitada, modo) {
+            if (!habilitada) return false;
+            if (modo === 'oculto') return false;
+            if (modo === 'sempre') return true;
+            return this.expandidoHover || this.visivelForcado === true;
+        }
+
+        _renderizarConteudo() {
+            if (!this.shadow) return;
+            while (this.shadow.firstChild) this.shadow.removeChild(this.shadow.firstChild);
+
+            const escuro = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const bg = escuro ? 'rgba(15, 23, 42, 0.96)' : 'rgba(248, 250, 252, 0.97)';
+            const fg = escuro ? '#f8fafc' : '#0f172a';
+            const borda = escuro ? '#334155' : '#cbd5e1';
+
+            const gatilhoHover = criarEl('div', { height: '4px', width: '100%', background: 'transparent' });
+            this.shadow.appendChild(gatilhoHover);
+
+            const mostrarGuias = this._barraVisivel(this.cfg.fsComGuias, this.cfg.fsModoGuias);
+            const mostrarEnd = this._barraVisivel(this.cfg.fsComBarraEnderecos, this.cfg.fsModoEnderecos);
+            const mostrarFav = this._barraVisivel(this.cfg.fsComFavoritos, this.cfg.fsModoFavoritos);
+            const mostrarNav = this._barraVisivel(true, this.cfg.fsModoNavegacao);
+
+            if (!mostrarGuias && !mostrarEnd && !mostrarFav && !mostrarNav) return;
+
+            const wrap = criarEl('div', {
+                background: bg, color: fg, borderBottom: '1px solid ' + borda,
+                boxShadow: '0 4px 16px rgba(0,0,0,0.28)', fontSize: '12px',
+                display: 'flex', flexDirection: 'column', gap: '4px', padding: '4px 8px'
+            });
+
+            const construirBarraEnderecos = () => {
+                const row = criarEl('div', { display: 'flex', alignItems: 'center', gap: '4px' });
+                const btn = (txt, title, fn) => {
+                    const b = criarEl('button', { background: 'transparent', color: fg, border: '1px solid ' + borda, borderRadius: '4px', padding: '2px 6px', cursor: 'pointer', fontSize: '12px' }, txt);
+                    b.type = 'button'; b.title = title; b.addEventListener('click', fn); return b;
+                };
+                if (mostrarNav) {
+                    row.appendChild(btn('←', 'Voltar', () => history.back()));
+                    row.appendChild(btn('→', 'Avançar', () => history.forward()));
+                    row.appendChild(btn('↻', 'Recarregar', () => location.reload()));
+                    if (this.cfg.fsTelaHome) row.appendChild(btn('🏠', 'Início (Home)', () => this._ipc('FULLSCREEN_NAVEGAR_URL', { url: 'chrome://newtab/' })));
+                }
+                if (mostrarEnd) {
+                    const inp = criarEl('input', { flex: '1', padding: '3px 8px', borderRadius: '999px', border: '1px solid ' + borda, background: escuro ? '#020617' : '#ffffff', color: fg, fontSize: '12px' });
+                    inp.type = 'text';
+                    inp.value = location.href;
+                    inp.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') {
+                            let u = inp.value.trim();
+                            if (!/^https?:\/\//i.test(u) && !/^chrome:\/\//i.test(u)) u = u.includes('.') ? ('https://' + u) : ('https://www.google.com/search?q=' + encodeURIComponent(u));
+                            this._ipc('FULLSCREEN_NAVEGAR_URL', { url: u });
+                        }
+                    });
+                    row.appendChild(inp);
+                }
+                row.appendChild(btn('+', 'Nova Aba', () => this._ipc('FULLSCREEN_NOVA_ABA', { modo: this.cfg.fsNovaJanelaModo })));
+                return row;
+            };
+
+            const construirBarraGuias = () => {
+                const row = criarEl('div', { display: 'flex', alignItems: 'center', gap: '4px', overflowX: 'auto', paddingBottom: '2px' });
+                const mapaGrupos = new Map();
+                this.grupos.forEach((g) => mapaGrupos.set(g.id, g));
+                const gruposRenderizados = new Set();
+
+                this.abas.forEach((aba) => {
+                    const grp = aba.groupId > -1 ? mapaGrupos.get(aba.groupId) : null;
+                    if (grp && !gruposRenderizados.has(grp.id)) {
+                        gruposRenderizados.add(grp.id);
+                        const gBtn = criarEl('button', {
+                            padding: '2px 7px', borderRadius: '999px', border: '1px solid ' + borda,
+                            background: escuro ? '#1e293b' : '#e2e8f0', color: fg, fontSize: '11px', fontWeight: '700', cursor: 'pointer', flexShrink: '0'
+                        }, (grp.collapsed ? '▸ ' : '▾ ') + (grp.title || 'Grupo'));
+                        gBtn.type = 'button';
+                        gBtn.addEventListener('click', () => this._ipc('FULLSCREEN_ALTERNAR_GRUPO', { groupId: grp.id, collapsed: !grp.collapsed }).then(() => this._atualizarDadosAbas()));
+                        row.appendChild(gBtn);
+                    }
+                    if (grp && grp.collapsed && this.cfg.fsOcultarGruposRecolhidos) return;
+
+                    const tabEl = criarEl('div', {
+                        display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '3px 8px',
+                        borderRadius: '6px', cursor: 'pointer', flexShrink: '0', maxWidth: '175px',
+                        background: aba.active ? (escuro ? '#2563eb' : '#dbeafe') : (escuro ? '#1e293b' : '#f1f5f9'),
+                        color: aba.active && escuro ? '#ffffff' : fg,
+                        border: '1px solid ' + (aba.active ? '#3b82f6' : borda)
+                    });
+                    const tit = criarEl('span', { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, (aba.pinned ? '📌 ' : '') + (aba.title || 'Aba'));
+                    tit.addEventListener('click', () => this._ipc('FULLSCREEN_ATIVAR_ABA', { tabId: aba.id }));
+                    const btnFix = criarEl('span', { cursor: 'pointer', opacity: '0.7', fontSize: '10px' }, '📌');
+                    btnFix.title = aba.pinned ? 'Desafixar aba' : 'Fixar aba';
+                    btnFix.addEventListener('click', (e) => { e.stopPropagation(); this._ipc('FULLSCREEN_FIXAR_ABA', { tabId: aba.id, pinned: !aba.pinned }).then(() => this._atualizarDadosAbas()); });
+                    const btnFechar = criarEl('span', { cursor: 'pointer', opacity: '0.75', fontWeight: '700' }, '×');
+                    btnFechar.title = 'Fechar aba';
+                    btnFechar.addEventListener('click', (e) => { e.stopPropagation(); this._ipc('FULLSCREEN_FECHAR_ABA', { tabId: aba.id }).then(() => this._atualizarDadosAbas()); });
+                    tabEl.addEventListener('contextmenu', (evCtx) => {
+                        evCtx.preventDefault();
+                        evCtx.stopPropagation();
+                        const antM = this.shadow.getElementById('jg-fs-tab-ctxmenu');
+                        if (antM) antM.remove();
+                        const m = criarEl('div', {
+                            position: 'fixed', left: Math.min(window.innerWidth - 230, evCtx.clientX) + 'px', top: (evCtx.clientY + 4) + 'px',
+                            zIndex: '2147483647', background: '#0f172a', color: '#f8fafc', border: '1px solid #38bdf8',
+                            borderRadius: '7px', padding: '4px', display: 'flex', flexDirection: 'column', gap: '2px',
+                            boxShadow: '0 10px 28px rgba(0,0,0,0.65)', fontSize: '11.5px', minWidth: '215px'
+                        });
+                        m.id = 'jg-fs-tab-ctxmenu';
+                        const fecharM = () => { if (m.parentNode) m.remove(); };
+                        const addOp = (txt, fn, cor = '#e2e8f0') => {
+                            const b = criarEl('button', { textAlign: 'left', background: 'transparent', color: cor, border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }, txt);
+                            b.type = 'button';
+                            b.addEventListener('mouseenter', () => { b.style.background = '#1e293b'; });
+                            b.addEventListener('mouseleave', () => { b.style.background = 'transparent'; });
+                            b.addEventListener('click', () => { fecharM(); fn(); });
+                            m.appendChild(b);
+                        };
+                        addOp('🤖 ▶ Iniciar Automação nesta Guia (+Filhas)', () => {
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'guia_mestre' }, () => { });
+                            chrome.tabs && chrome.tabs.sendMessage && chrome.tabs.sendMessage(aba.id, { acao: 'AUTOMATE_PLAY_CONTEXTO', contextoId: '', escopoExecucao: 'guia_mestre' }, () => { });
+                        }, '#5eead4');
+                        addOp('🌐 Iniciar Automação Global (Browser)', () => {
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'global_browser' }, () => { });
+                            chrome.tabs && chrome.tabs.sendMessage && chrome.tabs.sendMessage(aba.id, { acao: 'AUTOMATE_PLAY_CONTEXTO', contextoId: '', escopoExecucao: 'global_browser' }, () => { });
+                        }, '#93c5fd');
+                        addOp('⏹ Parar Automação nesta Guia', () => {
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', tabId: aba.id }, () => { });
+                        }, '#fca5a5');
+                        addOp('⚡ Abrir Studio de Automação', () => {
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_STUDIO' }, () => { });
+                        }, '#e9d5ff');
+                        addOp(aba.pinned ? '📌 Desafixar Guia' : '📌 Fixar Guia', () => this._ipc('FULLSCREEN_FIXAR_ABA', { tabId: aba.id, pinned: !aba.pinned }).then(() => this._atualizarDadosAbas()));
+                        addOp('✕ Fechar Guia', () => this._ipc('FULLSCREEN_FECHAR_ABA', { tabId: aba.id }).then(() => this._atualizarDadosAbas()), '#f87171');
+                        this.shadow.appendChild(m);
+                        setTimeout(() => document.addEventListener('mousedown', fecharM, { once: true, capture: true }), 10);
+                    });
+                    tabEl.appendChild(tit); tabEl.appendChild(btnFix); tabEl.appendChild(btnFechar);
+                    row.appendChild(tabEl);
+                });
+                return row;
+            };
+
+            const construirBarraFavoritos = () => {
+                const favs = Array.isArray(this.cfg.fsFavoritosLista) ? this.cfg.fsFavoritosLista : [];
+                const row = criarEl('div', { display: 'flex', alignItems: 'center', gap: '6px', overflowX: 'auto', fontSize: '11px' });
+                if (favs.length === 0) {
+                    row.appendChild(criarEl('span', { opacity: '0.65' }, '⭐ Favoritos (adicione em Opções → Tela Cheia)'));
+                } else {
+                    favs.forEach((f) => {
+                        const a = criarEl('button', { background: 'transparent', color: fg, border: '1px solid ' + borda, borderRadius: '4px', padding: '1px 6px', cursor: 'pointer' }, '⭐ ' + (f.titulo || f.url));
+                        a.type = 'button';
+                        a.addEventListener('click', () => this._ipc('FULLSCREEN_NAVEGAR_URL', { url: f.url }));
+                        row.appendChild(a);
+                    });
+                }
+                return row;
+            };
+
+            if (this.cfg.fsEnderecosPrimeiro) {
+                if (mostrarEnd || mostrarNav) wrap.appendChild(construirBarraEnderecos());
+                if (mostrarGuias) wrap.appendChild(construirBarraGuias());
+            } else {
+                if (mostrarGuias) wrap.appendChild(construirBarraGuias());
+                if (mostrarEnd || mostrarNav) wrap.appendChild(construirBarraEnderecos());
+            }
+            if (mostrarFav && !this.cfg.fsFavoritosEmbaixo) wrap.appendChild(construirBarraFavoritos());
+
+            this.shadow.appendChild(wrap);
+            if (mostrarFav && this.cfg.fsFavoritosEmbaixo) {
+                const baseFav = criarEl('div', {
+                    position: 'fixed', bottom: '0', left: '0', right: '0',
+                    background: bg, color: fg, borderTop: '1px solid ' + borda, padding: '4px 8px'
+                });
+                baseFav.appendChild(construirBarraFavoritos());
+                this.shadow.appendChild(baseFav);
+            }
+        }
+    }
+
+    if (typeof window !== 'undefined' && typeof document !== 'undefined' && window === window.top) {
+        try {
+            const inst = new JusGovModuloFullscreen();
+            inst.inicializar();
+        } catch (_) { }
+    }
+
+    Object.freeze(JusGovModuloFullscreen.prototype);
+    return JusGovModuloFullscreen;
+}));

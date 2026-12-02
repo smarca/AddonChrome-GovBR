@@ -1,0 +1,155 @@
+<!-- ==========================================================================
+ * ARQUIVO: src/mod-colar/opcoes.html
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
+ *
+ * @MAPA-IA:
+ * - Arquivo: src/mod-colar/opcoes.html
+ * - Finalidade: Fragmento de Opções do módulo Colagem e Formatação
+ * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
+ * ========================================================================== -->
+<meta charset="UTF-8">
+<!-- Secao 2: Preferencias Gerais -->
+            <section class="cartao">
+                <h2>2. Preferências Gerais de Operação e Formatação</h2>
+                <p class="subtitulo">
+                    Escolha como a seleção inteligente e a cópia de textos devem funcionar no seu
+                    navegador. Todas as alterações entram em vigor imediatamente, sem precisar recarregar
+                    as páginas.
+                </p>
+
+                <!-- Nova linha: Remover Formatacoes (Somente Texto) e Nivel de Filtro de Estilos -->
+                <div class="caixa-opcao" style="flex-direction: column; align-items: stretch; gap: 14px; width: 100%;">
+                    <div
+                        style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; width: 100%;">
+                        <div>
+                            <h3 style="margin-bottom: 4px;">Remover Formatações (Somente Texto)</h3>
+                            <p>
+                                Quando marcado, copia apenas texto limpo, sem formatação visual. Desmarcado, preserva os estilos conforme o nível abaixo; fonte e tamanho originais são sempre limpos para se adaptarem ao destino.
+                            </p>
+                        </div>
+                        <input type="checkbox" id="checkOpcaoRemoverFormatacoes" checked
+                            style="width:20px;height:20px;cursor:pointer;flex-shrink:0;">
+                    </div>
+
+                    <div id="containerNivelFiltroEstilos"
+                        style="border-top: 1px dashed var(--borda-suave); padding-top: 14px; display: flex; flex-direction: column; gap: 12px; width: 100%;">
+                        <div id="linhaControleSliderNivel"
+                            style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; width: 100%; transition: opacity 0.2s ease;">
+                            <h3 style="margin: 0; font-size: 14px;">Nível de Formatação Preservada
+                                ao Copiar</h3>
+                            <div class="controle-slider-composto"
+                                style="flex-shrink: 0; width: 380px; box-sizing: border-box; justify-content: space-between;">
+                                <input type="range" id="optNivelFiltroEstilos" class="input-range-custom" min="1"
+                                    max="4" step="1" value="1" style="width: 130px; flex-shrink: 0;"
+                                    title="1: Básico (Inline / Mesclagem) | 2: Intermediário (Parágrafos e Tabelas) | 3: Avançado (Blocos e Listas) | 4: Estendido (Estrutura e Seções)">
+                                <span id="lblValorNivelFiltro" class="badge-valor-slider"
+                                    style="width: 210px; min-width: 210px; max-width: 210px; box-sizing: border-box; text-align: center; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">1
+                                    - Básico (Inline / Mesclagem)</span>
+                            </div>
+                        </div>
+
+                        <p id="lblDescNivelFiltroEstilos"
+                            style="margin: 0; font-size: 12.5px; color: var(--texto-secundario); line-height: 1.55;">
+                            <span id="blocoNiveisFormatacao"
+                                style="display: inline-block; transition: opacity 0.2s ease;">
+                                Escolha a quantidade de estilos mantidos ao copiar textos formatados (cada nível
+                                inclui os anteriores). O tipo e tamanho da fonte original são sempre limpos para
+                                combinar perfeitamente com seu editor de destino:
+                                <br>• <b>1 - Básico (Inline Puro para Mesclagem)</b>: Preserva exclusivamente
+                                <abbr class="dica-tags" title="Tags preservadas: b, strong">negrito</abbr>,
+                                <abbr class="dica-tags" title="Tags preservadas: i, em">itálico</abbr>,
+                                <abbr class="dica-tags" title="Tag preservada: u">sublinhado</abbr>,
+                                <abbr class="dica-tags" title="Tag preservada: s">tachado</abbr>,
+                                <abbr class="dica-tags" title="Tag preservada: sub (ex: H2O)">subscrito</abbr>,
+                                <abbr class="dica-tags" title="Tag preservada: sup (ex: 1º)">sobrescrito</abbr> e
+                                <abbr class="dica-tags" title="Tag de quebra de linha simples: br">quebras de linha simples</abbr>.
+                                Destinado a colar dentro do texto de outros aplicativos mesclando a formatação do destino.
+                                Sem blocos ou tabelas (parágrafos e blocos são convertidos em
+                                <abbr class="dica-tags" title="Convertidos para quebra de linha br">quebras simples</abbr>).
+                                <br>• <b>2 - Intermediário (Parágrafos, Alinhamento e Tabelas)</b>: Inclui o
+                                Nível 1 mais <abbr class="dica-tags" title="Tag HTML: p">parágrafos</abbr>,
+                                <abbr class="dica-tags" title="Tags/atributos: center, left, right, justify">alinhamentos</abbr>,
+                                <abbr class="dica-tags" title="Tags HTML: strong, em, mark, small, code, q, abbr, cite, span">formatações semânticas</abbr>
+                                e <abbr class="dica-tags" title="Tags de tabela: table, thead, tbody, tfoot, tr, th, td">tabelas completas</abbr>.
+                                <br>• <b>3 - Avançado (Blocos Estruturados, Listas e Cabeçalhos)</b>: Inclui o Nível 2
+                                mais <abbr class="dica-tags" title="Tag HTML: hr">linhas divisórias</abbr>,
+                                <abbr class="dica-tags" title="Tags HTML: ul, ol, li">listas</abbr>,
+                                <abbr class="dica-tags" title="Tags HTML: dl, dt, dd">listas de definição</abbr>,
+                                <abbr class="dica-tags" title="Tags HTML: h1 até h6">títulos hierárquicos</abbr>,
+                                <abbr class="dica-tags" title="Tag HTML: blockquote">citações em bloco</abbr>,
+                                <abbr class="dica-tags" title="Tag HTML: pre">texto pré-formatado</abbr> e
+                                <abbr class="dica-tags" title="Tag HTML: div (permite apenas position: relative; filtra fixed, absolute, z-index negativo, display none/grid/flex e transform)">divisões com filtro rigoroso</abbr>.
+                                <br>• <b>4 - Estendido (Estrutura de Página e Artigos)</b>: Inclui o Nível
+                                3 mais <abbr class="dica-tags" title="Tags HTML de seção e contorno: nav, main, article, aside, footer">tags de contorno e seções</abbr>.
+                                <abbr class="dica-tags" title="Tags de mídia bloqueadas: img, video, canvas">Mídias</abbr> e
+                                <abbr class="dica-tags" title="Atributo de origem externa bloqueado: src">atributos de origem externa</abbr>
+                                permanecem estritamente filtrados em todos os níveis.
+                            </span>
+                            <br><span
+                                style="display:inline-block; margin-top:4px; font-size:11.5px; color:var(--texto-secundario);">•
+                                <b>Regra de Ouro</b>: Em qualquer nível, clicar sobre um <b>dado
+                                    específico</b> (como CPF, CNPJ, Número de Processo, Data, Valor em
+                                Dinheiro, Telefone) ou sobre uma <b>palavra única</b> copia sempre em <b>somente
+                                    texto puro</b>. Frases, parágrafos e tabelas mantêm a
+                                formatação ativa.</span>
+                            <br><span
+                                style="display:inline-block; margin-top:4px; font-size:11.5px; color:var(--texto-secundario);">•
+                                <b>Filtros de Conteúdo e Sanitização Ativa (Permanente / Não
+                                    Desativável)</b>: Opera ativamente em todos os modos de cópia
+                                (inclusive no modo somente texto). Remove automaticamente caracteres inválidos,
+                                ocultos e de largura zero (zero-width, soft-hyphens, marcas de ordem de byte BOM),
+                                <abbr class="dica-tags" title="Códigos de controle ASCII menores que 32">caracteres de controle</abbr> e
+                                <abbr class="dica-tags" title="Espaços inquebráveis HTML (nbsp)">espaços rígidos</abbr>; suprime
+                                linhas em branco redundantes consecutivas e apara espaços supérfluos no
+                                início e fim de cada linha.</span>
+                        </p>
+                        <div id="blocoPadraoFonteCopiaWrap" style="margin-top: -4px; padding-top: 8px; border-top: 1px dashed var(--borda); display: flex; flex-direction: column; gap: 6px; width: 100%;">
+                            <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; user-select: none;">
+                                <input type="checkbox" id="optPadronizarFonteCopiaAtivo">
+                                <span>Mudar/Adicionar padrão de formatação (opcional)</span>
+                            </label>
+                            <div id="blocoPadraoFonteCopiaCampos" style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; transition: opacity 0.2s ease;">
+                                <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px;">
+                                    <span>Fonte:</span>
+                                    <input type="text" id="optFontePadraoCopia" list="listaFontesPadraoCopia" value="Arial" autocomplete="off"
+                                        placeholder="Digite ou pesquise a fonte..."
+                                        style="width: 220px; padding: 5px 8px; border: 1px solid var(--borda); border-radius: 6px; font-size: 12.5px; background: var(--bg-card); color: var(--texto-primario);">
+                                    <datalist id="listaFontesPadraoCopia">
+                                        <option value="Arial"></option>
+                                        <option value="Arial Narrow"></option>
+                                        <option value="Times New Roman"></option>
+                                        <option value="Calibri"></option>
+                                        <option value="Courier New"></option>
+                                        <option value="Tahoma"></option>
+                                        <option value="Verdana"></option>
+                                    </datalist>
+                                </label>
+                                <label style="display: flex; align-items: center; gap: 6px; font-size: 12.5px;">
+                                    <span>Tamanho (pt):</span>
+                                    <input type="text" id="optTamanhoFontePadraoCopia" list="listaTamanhosFontePadraoCopia" value="12" autocomplete="off"
+                                        placeholder="Ex.: 12"
+                                        style="width: 82px; padding: 5px 8px; border: 1px solid var(--borda); border-radius: 6px; font-size: 12.5px; background: var(--bg-card); color: var(--texto-primario);">
+                                    <datalist id="listaTamanhosFontePadraoCopia">
+                                        <option value="8"></option>
+                                        <option value="9"></option>
+                                        <option value="10"></option>
+                                        <option value="11"></option>
+                                        <option value="12"></option>
+                                        <option value="14"></option>
+                                        <option value="16"></option>
+                                        <option value="18"></option>
+                                        <option value="20"></option>
+                                        <option value="22"></option>
+                                        <option value="24"></option>
+                                        <option value="26"></option>
+                                    </datalist>
+                                </label>
+                            </div>
+                            <span style="font-size: 11.5px; color: var(--texto-secundario); line-height: 1.45;">
+                                Quando ativado, filtra todas as fontes e tamanhos originais do texto copiado e associa a fonte e o tamanho escolhidos acima a todo o texto formatado.
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </section>

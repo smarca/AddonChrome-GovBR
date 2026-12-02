@@ -1,0 +1,19 @@
+{
+  "versaoEsquema": 2,
+  "descricao": "Catálogo unificado de modos comportamentais de elementos (Interface, SemiFlexível, Textual e Editável) com URLs aplicáveis",
+  "tiposSuportados": [
+    { "id": "interface", "rotulo": "Interface", "descricao": "Controles de interface, menus, botões e links (desseleção / Alt)" },
+    { "id": "semiflexivel", "rotulo": "SemiFlexível", "descricao": "Cards e painéis com máscaras estruturadas clicáveis" },
+    { "id": "textual", "rotulo": "Textual", "descricao": "Áreas de leitura documental e texto corrido" },
+    { "id": "editavel", "rotulo": "Editável", "descricao": "Campos de entrada, textarea e editores ricos" }
+  ],
+  "sistemas": [
+    {
+      "id": "global",
+      "nome": "Web Genérica / Global",
+      "descricao": "Regras universais aplicáveis a todos os portais e sistemas web",
+      "urlsAplicaveis": ["*"]
+    }
+  ],
+  "elementos": []
+}
