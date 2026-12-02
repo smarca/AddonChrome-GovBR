@@ -134,6 +134,7 @@
                     if (alvo.windowId && chrome.windows) chrome.windows.update(alvo.windowId, { focused: true }).catch(() => { });
                     chrome.tabs.sendMessage(alvo.id, {
                         acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO',
+                abaOrigemId: (typeof window !== 'undefined' && window.__jusgovAbaOrigemId) || 0,
                         modoDestino: 'estilo_tema',
                         contextoId: temaId,
                         temaId

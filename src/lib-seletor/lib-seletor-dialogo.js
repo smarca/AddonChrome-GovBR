@@ -394,7 +394,7 @@
             btnFechar.textContent = '✕';
             btnFechar.setAttribute('aria-label', 'Fechar');
             btnFechar.style.cssText = 'background: transparent; border: none; color: #94a3b8; font-size: 18px; cursor: pointer; padding: 2px 6px; line-height: 1; border-radius: 4px;';
-            btnFechar.addEventListener('click', () => this.fecharModal());
+            btnFechar.addEventListener('click', () => { this.fecharModal(); if (typeof safeDeps.aoCancelar === 'function') safeDeps.aoCancelar(); });
 
             cabecalho.appendChild(infoCab);
             cabecalho.appendChild(btnFechar);
@@ -1157,7 +1157,7 @@
             btnCancelar.className = 'jusgov-dmg-btn jusgov-dmg-btn-sec';
             btnCancelar.style.cssText = 'padding: 6px 14px; font-size: 12px; background: #1e293b; color: #cbd5e1; border: 1px solid #475569; border-radius: 6px; cursor: pointer;';
             btnCancelar.textContent = 'Cancelar';
-            btnCancelar.addEventListener('click', () => this.fecharModal());
+            btnCancelar.addEventListener('click', () => { this.fecharModal(); if (typeof safeDeps.aoCancelar === 'function') safeDeps.aoCancelar(); });
 
             const btnSalvar = criarEl('button');
             btnSalvarRef = btnSalvar;

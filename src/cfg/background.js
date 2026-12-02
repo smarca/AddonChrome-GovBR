@@ -454,6 +454,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
         return true;
     }
+    if (msg.acao === 'JUSGOV_FOCAR_ABA_ORIGEM') {
+        const tId = Number(msg.tabId || 0);
+        const wId = Number(msg.windowId || 0);
+        if (wId && chrome.windows && chrome.windows.update) chrome.windows.update(wId, { focused: true }).catch(() => { });
+        if (tId && chrome.tabs && chrome.tabs.update) chrome.tabs.update(tId, { active: true }).catch(() => { });
+        sendResponse({ ok: true });
+        return false;
+    }
     if (msg.acao === 'AUTOMATE_ENCERRAR_SESSAO') {
         encerrarSessoesAutomate({
             contextoId: msg.contextoId || '',

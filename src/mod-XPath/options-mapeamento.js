@@ -587,7 +587,8 @@
                     const alvo = abas.find(a => !a.active) || abas[0];
                     await chrome.tabs.update(alvo.id, { active: true });
                     if (alvo.windowId && chrome.windows) chrome.windows.update(alvo.windowId, { focused: true }).catch(() => { });
-                    chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'mapeamento' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    const abaOrigMap = (chrome.tabs && typeof chrome.tabs.getCurrent === 'function') ? await new Promise((rC) => chrome.tabs.getCurrent((t) => rC(t || null))) : null;
+                    chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'mapeamento', abaOrigemId: abaOrigMap ? abaOrigMap.id : 0, janelaOrigemId: abaOrigMap ? abaOrigMap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                 });
 
                 on(this.#btnAdicionar, 'click', () => {

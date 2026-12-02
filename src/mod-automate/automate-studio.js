@@ -5534,7 +5534,8 @@
                 if (chrome.storage && chrome.storage.onChanged) chrome.storage.onChanged.addListener(onCapt);
                 await chrome.tabs.update(alvo.id, { active: true });
                 if (alvo.windowId && chrome.windows) chrome.windows.update(alvo.windowId, { focused: true }).catch(() => { });
-                chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: ob.id }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                const abaOrigCap = (chrome.tabs && typeof chrome.tabs.getCurrent === 'function') ? await new Promise((rC) => chrome.tabs.getCurrent((t) => rC(t || null))) : null;
+                chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: ob.id, abaOrigemId: abaOrigCap ? abaOrigCap.id : 0, janelaOrigemId: abaOrigCap ? abaOrigCap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             }));
             btnsSel.appendChild(this._btnIde('🧭 Mapeamento XPath/CSS', '#1e3a8a', '#bfdbfe', () => {
                 this.abrirMapeamentoManualAvancado(ctx, ob.subtelaId || '', (regrasNovas) => {
@@ -6151,7 +6152,8 @@
             if (chrome.storage && chrome.storage.onChanged) chrome.storage.onChanged.addListener(onCapt);
             await chrome.tabs.update(alvo.id, { active: true });
             if (alvo.windowId && chrome.windows) chrome.windows.update(alvo.windowId, { focused: true }).catch(() => { });
-            chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: idTemp }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            const abaOrigRap = (chrome.tabs && typeof chrome.tabs.getCurrent === 'function') ? await new Promise((rC) => chrome.tabs.getCurrent((t) => rC(t || null))) : null;
+            chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: idTemp, abaOrigemId: abaOrigRap ? abaOrigRap.id : 0, janelaOrigemId: abaOrigRap ? abaOrigRap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
         }
 
         abrirEditorObjetosLote(subtelaFiltro, listaIds, tituloLote) {

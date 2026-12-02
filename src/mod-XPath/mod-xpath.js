@@ -248,11 +248,19 @@
                     if (document.body) document.body.style.cursor = '';
                 } catch (_) { }
             };
+            const voltarParaAbaOrigem = () => {
+                const tabOrig = Number((opcoes && opcoes.abaOrigemId) || 0);
+                const winOrig = Number((opcoes && opcoes.janelaOrigemId) || 0);
+                if (tabOrig && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    chrome.runtime.sendMessage({ acao: 'JUSGOV_FOCAR_ABA_ORIGEM', tabId: tabOrig, windowId: winOrig }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                }
+            };
             const aoTeclaCaptura = (ev) => {
                 if (ev && ev.key === 'Escape') {
                     ev.preventDefault();
                     ev.stopPropagation();
                     limparCaptura();
+                    voltarParaAbaOrigem();
                 }
             };
             const aoClicarCaptura = (ev) => {
@@ -267,6 +275,9 @@
                 const depsCaptura = Object.assign({}, deps, {
                     modoDestino,
                     aoReselecionar: () => this.ativarModoCapturaObjeto(opcoes, deps),
+                    aoCancelar: () => {
+                        voltarParaAbaOrigem();
+                    },
                     aoConfirmarObjeto: (payloadObj) => {
                         if (typeof opcoes.aoConfirmarObjeto === 'function') opcoes.aoConfirmarObjeto(payloadObj);
                         if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
@@ -274,6 +285,7 @@
                                 jusgovUltimoObjetoCapturado: Object.assign({ ts: Date.now(), modoDestino, contextoId: opcoes.contextoId || '', objetoId: opcoes.objetoId || '' }, payloadObj)
                             }).catch(() => { });
                         }
+                        voltarParaAbaOrigem();
                     },
                     aoSalvarRegras: (novasRegras) => {
                         if (typeof deps.aoSalvarRegras === 'function') {
@@ -284,6 +296,7 @@
                                 chrome.storage.sync.set({ regrasMapeamentoElementos: atuais.concat(novasRegras || []) });
                             });
                         }
+                        voltarParaAbaOrigem();
                     }
                 });
                 if (alvo) this.#dialogo.executarInspecaoECapturaSeletorUnico(alvo, depsCaptura);
