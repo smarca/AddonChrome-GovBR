@@ -2378,6 +2378,10 @@
                 row.appendChild(dom('span', { fontSize: '10px', color: '#64748b' }, String(qtd)));
                 row.addEventListener('click', () => {
                     this.nosExpandidos[chave] = true;
+                    if (tipoVisao === 'variaveis') {
+                        this.abaVariaveisAtiva = 'todas';
+                        this.matrizSelecionadaId = '';
+                    }
                     if (tipoVisao) this.navegarPara({ tipo: tipoVisao, filtroSubtela: 'TODAS' });
                     else this.renderizar();
                 });
