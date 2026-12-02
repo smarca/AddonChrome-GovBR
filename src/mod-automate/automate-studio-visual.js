@@ -291,15 +291,6 @@
             });
             const topoRaizCol1 = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', flexWrap: 'wrap' });
             topoRaizCol1.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11px' }, '🏛️ Contexto (Janela Principal)'));
-            const acRaizCol1 = dom('div', { display: 'flex', gap: '3px', alignItems: 'center' });
-            acRaizCol1.appendChild(ide._microBtn('+Obj', 'Adicionar objeto DOM no Contexto', false, (ev) => { ev.stopPropagation(); ide._iniciarNovoObjeto(ctx, ''); }, '#34d399'));
-            acRaizCol1.appendChild(ide._microBtn('+Frame', 'Adicionar Subframe (iframe) no Contexto', false, (ev) => {
-                ev.stopPropagation();
-                ide.rascunhoNovaSubtelaVisual = { id: 'frm_' + Date.now().toString(36).slice(-3), nome: '', tipoContainer: 'iframe', paiSubtelaId: '', seletorFrame: '', rotas: '*' };
-                if (typeof ide.consultarSugestoesOnlineSubtela === 'function') ide.consultarSugestoesOnlineSubtela(ctx, 'iframe', '', true);
-                ide.renderizar();
-            }, '#38bdf8'));
-            topoRaizCol1.appendChild(acRaizCol1);
             cardRaizCol1.appendChild(topoRaizCol1);
             const badgesRaizCol1 = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' });
             const pFluxRaizCol1 = ide._pill(cmdsRaizCol1.length + ' fluxos', '#1e293b', '#a78bfa');
