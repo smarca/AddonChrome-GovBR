@@ -274,7 +274,46 @@
             return String(bruto || '').trim().replace(/\s+/g, '_').replace(/[^A-Za-z0-9_$-]/g, '');
         }
 
-        _gerarUidPorReferencia(textoBase, fallbackPrefixo = 'obj') {
+        _removerPrefixoPadrao(nome) {
+            return String(nome || '').trim().replace(/^(?:Obj|Var|Win|Cmd|v)_+/i, '');
+        }
+
+        _aplicarPrefixoUid(bruto, tipoPrefixo = '') {
+            const limpo = this._sanitizarUid(bruto);
+            if (!limpo || !tipoPrefixo) return limpo;
+            const raizPref = tipoPrefixo.replace(/_+$/, '');
+            const rxPref = new RegExp('^' + raizPref + '_+', 'i');
+            if (rxPref.test(limpo)) {
+                const resto = limpo.replace(rxPref, '');
+                return resto ? (tipoPrefixo + resto) : tipoPrefixo;
+            }
+            return tipoPrefixo + limpo;
+        }
+
+        _sugerirNomeComPai(tipoPrefixo, nomeBase = '', nomePai = '', nomeJanela = '') {
+            const partesBrutas = [nomeBase, nomePai, nomeJanela]
+                .map((x) => this._sanitizarUid(this._removerPrefixoPadrao(x)).replace(/^_+|_+$/g, ''))
+                .filter(Boolean);
+            const partesFinais = [];
+            partesBrutas.forEach((pt) => {
+                const ptLow = pt.toLowerCase();
+                const jaContido = partesFinais.some((ex) => {
+                    const exLow = ex.toLowerCase();
+                    return exLow === ptLow || exLow.includes(ptLow);
+                });
+                if (!jaContido) partesFinais.push(pt);
+            });
+            const miolo = partesFinais.join('_');
+            return miolo ? this._aplicarPrefixoUid(miolo, tipoPrefixo) : tipoPrefixo;
+        }
+
+        _obterNomeJanelaSubtela(ctx, subtelaId) {
+            if (!ctx || !subtelaId) return '';
+            const st = (Array.isArray(ctx.subtelas) ? ctx.subtelas : []).find((s) => s && s.id === subtelaId);
+            return st ? (st.nome || st.id || '') : '';
+        }
+
+        _gerarUidPorReferencia(textoBase, fallbackPrefixo = 'Obj') {
             const limpo = String(textoBase || '')
                 .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
                 .replace(/[^\p{L}\p{N}\s_-]+/gu, ' ')
@@ -284,7 +323,7 @@
                 .slice(0, 26);
             const sufixo = Math.random().toString(36).slice(2, 5);
             const base = limpo || fallbackPrefixo;
-            return this._sanitizarUid(base + '_' + sufixo);
+            return this._aplicarPrefixoUid(base + '_' + sufixo, 'Obj_');
         }
 
         obterMetaAcao(tipo) {
@@ -3029,7 +3068,7 @@
                 });
                 const bs = dom('div', { display: 'flex', gap: '4px' });
                 bs.appendChild(this._btnIde('Salvar', '#059669', '#ffffff', async () => {
-                    const uidSub = this._sanitizarUid(iNm.input.value);
+                    const uidSub = this._aplicarPrefixoUid(iNm.input.value, 'Win_');
                     const rotasVal = iRt.input.value.split('|').map((x) => x.trim()).filter(Boolean);
                     if (!uidSub || rotasVal.length === 0) {
                         this.avisoTexto = 'Informe um UID válido (sem espaços) e ao menos uma rota.';
@@ -3173,7 +3212,7 @@
                 const acoesCard = [
                     this._microBtn('↳+', 'Adicionar subtela filha desta tela', false, (ev) => {
                         ev.stopPropagation();
-                        this.rascunhoNovaSubtela = { nome: '', tipoContainer: 'janela', paiSubtelaId: st.id, rotas: '*' };
+                        this.rascunhoNovaSubtela = { nome: this._sugerirNomeComPai('Win_', '', st.nome || st.id, '') + '_', tipoContainer: 'janela', paiSubtelaId: st.id, rotas: '*' };
                         this.renderizar();
                     }, '#38bdf8'),
 
@@ -3278,7 +3317,7 @@
                         const modoAuto = (rotasNovas.length > 0 && titulosNovos.length > 0) ? 'e' : (titulosNovos.length > 0 ? 'titulo' : 'url');
                         const copiaSubs = clonar(subtelas);
                         const idSubAntigo = copiaSubs[idxSt].id;
-                        const uidNovoSub = this._sanitizarUid(iNmEd.input.value) || idSubAntigo;
+                        const uidNovoSub = this._aplicarPrefixoUid(iNmEd.input.value, 'Win_') || idSubAntigo;
                         if (uidNovoSub !== idSubAntigo && copiaSubs.some((s, i) => i !== idxSt && s.id === uidNovoSub)) {
                             this.avisoTexto = 'Já existe outra subtela com o UID "' + uidNovoSub + '".';
                             this.avisoTipo = 'erro'; this.renderizar(); return;
@@ -3713,9 +3752,13 @@
         // NIVEL 2: STUDIO DE COMANDOS (4 MODOS: LINHAS | FLUXO | SPLIT | JSON)
         // =====================================================================
         _iniciarNovoComando(ctx, gatilhoPadrao) {
-            const novoId = 'cmd_usr_' + Date.now().toString(36).slice(-4);
-            const sub = (ctx.subtelas && ctx.subtelas[0] && ctx.subtelas[0].id) || 'painel_tarefas';
-            const rotas = (ctx.subtelas && ctx.subtelas[0] && ctx.subtelas[0].rotas) || ctx.urlsBase || [];
+            const filtroStAt = (this.visaoAtual && this.visaoAtual.filtroSubtela && this.visaoAtual.filtroSubtela !== 'TODAS' && this.visaoAtual.filtroSubtela !== '__contexto__') ? this.visaoAtual.filtroSubtela : '';
+            const sub = filtroStAt || (ctx.subtelas && ctx.subtelas[0] && ctx.subtelas[0].id) || '';
+            const nomeJan = this._obterNomeJanelaSubtela(ctx, sub);
+            const sufixoC = Date.now().toString(36).slice(-4);
+            const novoId = this._sugerirNomeComPai('Cmd_', '', nomeJan, '') + (nomeJan ? '_' : '') + sufixoC;
+            const stObjC = (ctx.subtelas || []).find((s) => s && s.id === sub);
+            const rotas = (stObjC && stObjC.rotas) || ctx.urlsBase || [];
             this.cacheRascunhosCmd[novoId] = {
                 _novo: true,
                 _origem: 'usuario',
@@ -3812,7 +3855,7 @@
             const g1 = dom('div', { display: 'grid', gridTemplateColumns: '1.5fr 0.9fr 0.9fr 1.2fr auto', gap: '6px', alignItems: 'end', marginBottom: '6px' });
             const fId = this._inputIde('UID', cmd.id || '');
             fId.input.disabled = !cmd._novo;
-            if (cmd._novo) fId.input.addEventListener('input', () => { cmd.id = this._sanitizarUid(fId.input.value); this.marcarComandoSujo(); });
+            if (cmd._novo) fId.input.addEventListener('input', () => { cmd.id = this._aplicarPrefixoUid(fId.input.value, 'Cmd_'); this.marcarComandoSujo(); });
 
             const fNome = this._inputIde('Descrição curta', cmd.nome || '');
             fNome.input.addEventListener('input', () => { cmd.nome = fNome.input.value; this.marcarComandoSujo(); });
@@ -5081,9 +5124,11 @@
         // NIVEL 2: EDITOR IDE DE OBJETOS DA PAGINA
         // =====================================================================
         _iniciarNovoObjeto(ctx, subtelaIdPadrao = '') {
-            const idNovo = 'obj_' + Date.now().toString(36).slice(-4);
             const filtroStAt = (this.visaoAtual && this.visaoAtual.filtroSubtela && this.visaoAtual.filtroSubtela !== 'TODAS' && this.visaoAtual.filtroSubtela !== '__contexto__') ? this.visaoAtual.filtroSubtela : '';
             const subPad = subtelaIdPadrao !== '' ? String(subtelaIdPadrao || filtroStAt) : '';
+            const nomeJan = this._obterNomeJanelaSubtela(ctx, subPad);
+            const sufixoO = Date.now().toString(36).slice(-4);
+            const idNovo = this._sugerirNomeComPai('Obj_', '', nomeJan, '') + (nomeJan ? '_' : '') + sufixoO;
             this.cacheRascunhosObj[idNovo] = {
                 _novo: true,
                 _origem: 'usuario',
@@ -5103,7 +5148,8 @@
             const slot = this._garantirSlotVariaveisUsuario(ctx.id);
             const pac = this._obterPacoteVariaveisContexto(ctx);
             const listaAtual = Array.isArray(slot.vinculosDom) ? slot.vinculosDom.slice() : pac.vinculosDom.slice();
-            const nomeVarAuto = 'v_' + ob.id;
+            const nomeJanAuto = this._obterNomeJanelaSubtela(ctx, ob.subtelaId);
+            const nomeVarAuto = this._sugerirNomeComPai('Var_', '', ob.id, nomeJanAuto);
             const jaTemPorObj = listaAtual.some((v) => v && v.objeto === ob.id);
             const jaTemPorNome = listaAtual.some((v) => v && v.variavel === nomeVarAuto);
             if (!jaTemPorObj && !jaTemPorNome) {
@@ -5124,7 +5170,8 @@
             const idAntigo = this.visaoAtual.itemId;
             const ob = this.cacheRascunhosObj[idAntigo];
             if (!ob) return false;
-            const idNovo = this._sanitizarUid(ob.id);
+            const idNovo = this._aplicarPrefixoUid(ob.id, 'Obj_');
+            ob.id = idNovo;
             const selsLimpos = ob.seletores.filter((s) => String(s.expressao || '').trim());
             if (!idNovo || selsLimpos.length === 0) {
                 this.avisoTexto = 'Informe um UID válido (sem espaços) e ao menos 1 seletor válido.';
@@ -6876,7 +6923,14 @@
             const btnVerV = this._btnIde('🔄 Verificar na Guia', '#0f766e', '#ffffff', () => { if (!guiaAbV) return; this.consultarVariaveisVivasDaGuia(ctx); }, !guiaAbV);
             if (!guiaAbV) btnVerV.title = 'Abra uma guia do sistema compatível para verificar ao vivo';
             acsCabV.appendChild(btnVerV);
-            acsCabV.appendChild(this._btnIde('+ Vínculo DOM', '#0e7490', '#ffffff', () => { this.rascunhoNovoVinculoDom = { variavel: 'v_Nova', objeto: Object.keys(objsCtx)[0] || '', indice: '1', propriedade: 'Text', eventos: 'auto', aoMudarRotina: '', transformacoes: '', regex: '' }; this.renderizar(); }));
+            acsCabV.appendChild(this._btnIde('+ Vínculo DOM', '#0e7490', '#ffffff', () => {
+                const obj0 = Object.keys(objsCtx)[0] || '';
+                const def0 = obj0 ? objsCtx[obj0] : null;
+                const jan0 = def0 ? this._obterNomeJanelaSubtela(ctx, def0.subtelaId) : '';
+                const varSug0 = obj0 ? this._sugerirNomeComPai('Var_', '', obj0, jan0) : 'Var_Nova';
+                this.rascunhoNovoVinculoDom = { variavel: varSug0, objeto: obj0, indice: '1', propriedade: 'Text', eventos: 'auto', aoMudarRotina: '', transformacoes: '', regex: '' };
+                this.renderizar();
+            }));
             cabV.appendChild(acsCabV);
             secV.appendChild(cabV);
             if (this.rascunhoNovoVinculoDom) {
@@ -6949,7 +7003,7 @@
                 });
 
                 const salvarVinculo = async (continuarMesmoObj = false) => {
-                    const nm = iVn.input.value.trim().replace(/^this\./, '').replace(/\s+/g, '_');
+                    const nm = this._aplicarPrefixoUid(iVn.input.value.trim().replace(/^this\./, ''), 'Var_');
                     const propEsc = sPr.input.value.trim() || 'Text';
                     const obAlvo = propEsc.toLowerCase() === 'pagetitle' ? '__page__' : iOb.input.value.trim();
                     if (!nm || !obAlvo) return;
@@ -6971,9 +7025,11 @@
                     slot.vinculosDom = lista;
                     if (continuarMesmoObj) {
                         const qtdObj = lista.filter((x) => x && x.objeto === obAlvo).length;
-                        const baseObj = obAlvo === '__page__' ? 'Pagina' : obAlvo.replace(/[^A-Za-z0-9_$-]/g, '_').slice(0, 22);
+                        const defAlvo = objsCtx[obAlvo] || null;
+                        const janAlvo = defAlvo ? this._obterNomeJanelaSubtela(ctx, defAlvo.subtelaId) : '';
+                        const baseSug = this._sugerirNomeComPai('Var_', '', obAlvo === '__page__' ? 'Pagina' : obAlvo, janAlvo);
                         this.rascunhoNovoVinculoDom = {
-                            variavel: 'v_' + baseObj + '_' + (qtdObj + 1),
+                            variavel: baseSug + '_' + (qtdObj + 1),
                             objeto: obAlvo,
                             indice: idxItem,
                             propriedade: 'Text',
@@ -7036,10 +7092,11 @@
                 }
                 hdrGrp.appendChild(esqGrp);
                 const btnAddObj = this._microBtn('+ Variável', 'Adicionar nova variável associada a @' + idObjGrp, false, () => {
-                    const baseObj = idObjGrp === '__page__' ? 'Pagina' : String(idObjGrp).replace(/[^A-Za-z0-9_$-]/g, '_').slice(0, 22);
+                    const janGrp = objDef ? this._obterNomeJanelaSubtela(ctx, objDef.subtelaId) : '';
+                    const baseSugGrp = this._sugerirNomeComPai('Var_', '', idObjGrp === '__page__' ? 'Pagina' : idObjGrp, janGrp);
                     const prim = listaDoObj[0] || {};
                     this.rascunhoNovoVinculoDom = {
-                        variavel: 'v_' + baseObj + '_' + (listaDoObj.length + 1),
+                        variavel: baseSugGrp + '_' + (listaDoObj.length + 1),
                         objeto: idObjGrp,
                         indice: prim.indice || (objDef && objDef.indicePadrao) || '1',
                         propriedade: 'Text',
@@ -7155,7 +7212,7 @@
             const chavesE = Object.keys(pac.escalares).sort().filter((k) => !q || k.toLowerCase().includes(q) || JSON.stringify(pac.escalares[k]).toLowerCase().includes(q));
             const cabEsc = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', padding: '5px 8px', background: '#0f172a', borderRadius: '6px', borderLeft: '3px solid #a3e635' });
             cabEsc.appendChild(dom('strong', { color: '#a3e635', fontSize: '12px' }, '📌 Variáveis & Listas (' + chavesE.length + ')'));
-            cabEsc.appendChild(this._btnIde('+ Variável / Lista', '#0369a1', '#ffffff', () => { this.rascunhoNovaVarEscalar = { nome: 'v_Nova', tipo: 'string', valor: '' }; this.renderizar(); }));
+            cabEsc.appendChild(this._btnIde('+ Variável / Lista', '#0369a1', '#ffffff', () => { this.rascunhoNovaVarEscalar = { nome: 'Var_Nova', tipo: 'string', valor: '' }; this.renderizar(); }));
             secE.appendChild(cabEsc);
             if (this.rascunhoNovaVarEscalar) {
                 const re = this.rascunhoNovaVarEscalar;
@@ -7165,7 +7222,7 @@
                 const iVl = this._inputIde('Valor Inicial (Lista: itens por vírgula ou JSON)', re.valor);
                 const be = dom('div', { display: 'flex', gap: '4px' });
                 be.appendChild(this._btnIde('Salvar', '#059669', '#fff', async () => {
-                    const nm = iNm.input.value.trim().replace(/^this\./, '').replace(/\s+/g, '_'); if (!nm) return;
+                    const nm = this._aplicarPrefixoUid(iNm.input.value.trim().replace(/^this\./, ''), 'Var_'); if (!nm) return;
                     const tp = sTp.select.value, raw = iVl.input.value; let valConv = raw;
                     if (tp === 'number') valConv = Number(raw) || 0;
                     else if (tp === 'boolean') valConv = (raw === 'true' || raw === '1' || raw === 'sim');

@@ -243,7 +243,7 @@
                 }
                 const lnBt = dom('div', { display: 'flex', gap: '4px', justifyContent: 'flex-end', alignItems: 'center' });
                 lnBt.appendChild(ide._btnIde('Salvar', '#059669', '#ffffff', async () => {
-                    const uidVal = typeof ide._sanitizarUid === 'function' ? ide._sanitizarUid(iNm.input.value) : iNm.input.value.trim().replace(/\s+/g, '_');
+                    const uidVal = typeof ide._aplicarPrefixoUid === 'function' ? ide._aplicarPrefixoUid(iNm.input.value, 'Win_') : (typeof ide._sanitizarUid === 'function' ? ide._sanitizarUid(iNm.input.value) : iNm.input.value.trim().replace(/\s+/g, '_'));
                     const rotasArr = iRt.input.value.split('|').map((x) => x.trim()).filter(Boolean);
                     if (!uidVal || rotasArr.length === 0) return;
                     if (subtelas.some((s) => s.id === uidVal)) {
