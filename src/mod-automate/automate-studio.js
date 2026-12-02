@@ -1057,8 +1057,11 @@
                     if (ficouOn) {
                         await this.executarPseudoTesteContexto(ctxAlvo, false, false);
                     } else {
+                        if (ctxAlvo && this.estadoTesteVivo) delete this.estadoTesteVivo[ctxAlvo.id];
+                        this.variaveisVivasGuia = null;
+                        this.inspecaoObjetoVivo = {};
                         this.avisoTexto = 'Nenhuma guia compatível aberta encontrada.';
-                        this.avisoTipo = 'info';
+                        this.avisoTipo = 'alerta';
                         this.renderizar();
                     }
                 }
@@ -7381,10 +7384,12 @@
                     this.avisoTipo = 'ok';
                 }
             } else {
+                if (this.estadoTesteVivo) delete this.estadoTesteVivo[ctx.id];
                 this.variaveisVivasGuia = null;
+                this.inspecaoObjetoVivo = {};
                 if (!silencioso) {
                     this.avisoTexto = alvos.length === 0
-                        ? 'Nenhuma guia aberta compatível com este contexto.'
+                        ? 'Nenhuma guia compatível aberta encontrada.'
                         : 'Recarregue a(s) guia(s) do sistema para habilitar a pseudo-execução ao vivo.';
                     this.avisoTipo = 'alerta';
                 }
