@@ -5887,7 +5887,9 @@
             box.appendChild(boxAfe);
 
             const pacVarsEdObj = this._obterPacoteVariaveisContexto(ctx);
-            const varsDoObj = (pacVarsEdObj.vinculosDom || []).filter((v) => v && v.objeto === ob.id);
+            const varsDoObj = (pacVarsEdObj.vinculosDom || [])
+                .filter((v) => v && v.objeto === ob.id)
+                .sort((a, b) => String(a.variavel || '').localeCompare(String(b.variavel || ''), 'pt-BR', { sensitivity: 'base' }));
             if (!this._varsObjExpandido) this._varsObjExpandido = {};
             const expVarsObj = this._varsObjExpandido[ob.id] !== undefined ? Boolean(this._varsObjExpandido[ob.id]) : (varsDoObj.length <= 10);
             const boxVarsObj = dom('div', { marginTop: '8px', padding: '7px 9px', background: '#0b1120', border: '1px solid #164e63', borderRadius: '5px', display: 'flex', flexDirection: 'column', gap: '5px' });
@@ -7346,7 +7348,8 @@
                 if (!gruposObj.has(chaveObj)) gruposObj.set(chaveObj, []);
                 gruposObj.get(chaveObj).push(b);
             });
-            gruposObj.forEach((listaDoObj, idObjGrp) => {
+            Array.from(gruposObj.keys()).sort((a, b) => String(a || '').localeCompare(String(b || ''), 'pt-BR', { sensitivity: 'base' })).forEach((idObjGrp) => {
+                const listaDoObj = gruposObj.get(idObjGrp).slice().sort((a, b) => String(a.variavel || '').localeCompare(String(b.variavel || ''), 'pt-BR', { sensitivity: 'base' }));
                 const objDef = (idObjGrp && idObjGrp !== '__page__') ? objsCtx[idObjGrp] : null;
                 const selsObj = objDef ? this.normalizarSeletores(objDef) : [];
                 const sel0Obj = selsObj[0] || null;
