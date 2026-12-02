@@ -155,20 +155,30 @@
                 const y = Number(e.clientY) || 0;
                 this._ultMouse = { x, y, alvo: e.target || null };
                 if (e.ctrlKey && e.altKey && e.shiftKey) {
-                    this._ancoraInspetorCongelado = { x, y };
+                    this._ancoraInspetorCongelado = { x, y, ts: Date.now() };
                     const elAlvo = this._resolverElementoRealPagina(e.target && e.target.ownerDocument, x, y, e.target);
                     if (elAlvo) {
                         this.#regrasEInspetor.atualizarInspetorTempoReal(x, y, elAlvo);
                     }
                     return true;
                 }
-                if (this.#regrasEInspetor.temPainelInspetorVisivel()) {
-                    const anc = this._ancoraInspetorCongelado;
-                    if (anc && Math.abs(x - anc.x) <= 8 && Math.abs(y - anc.y) <= 8) {
+                const visLocal = this.#regrasEInspetor.temPainelInspetorVisivel();
+                const ancGlobal = (typeof window !== 'undefined' && window.__JUSGOV_INSPETOR_ANCORA__) ? window.__JUSGOV_INSPETOR_ANCORA__ : null;
+                const anc = this._ancoraInspetorCongelado || ancGlobal;
+                if (visLocal) {
+                    if (anc && Math.abs(x - anc.x) <= 12 && Math.abs(y - anc.y) <= 12) {
                         return false;
                     }
                     this._ancoraInspetorCongelado = null;
+                    try { if (typeof window !== 'undefined') window.__JUSGOV_INSPETOR_ANCORA__ = null; } catch (_) { }
                     this.#regrasEInspetor.ocultarInspetorTempoReal();
+                    this.#regrasEInspetor.notificarOutrosFramesOcultarInspetor();
+                } else if (this._ancoraInspetorCongelado) {
+                    const ancSub = this._ancoraInspetorCongelado;
+                    if (Math.abs(x - ancSub.x) <= 12 && Math.abs(y - ancSub.y) <= 12) {
+                        return false;
+                    }
+                    this._ancoraInspetorCongelado = null;
                     this.#regrasEInspetor.notificarOutrosFramesOcultarInspetor();
                 }
             } catch (_) { }

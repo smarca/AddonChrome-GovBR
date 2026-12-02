@@ -3200,7 +3200,33 @@
             restaurarSelecaoCampoEditavel: () => restaurarSelecaoCampoEditavelSeNecessario(),
             aoMensagemCrossFrame: (evMsg) => {
                 const d = evMsg && evMsg.data;
-                if (!d || d.__jusgovAcao !== 'OCULTAR_INSPETOR_TEMPO_REAL') return;
+                if (!d) return;
+                if (d.__jusgovAcao === 'PROJETAR_INSPETOR_NO_TOP' && d.dadosCartao) {
+                    let ox = 0;
+                    let oy = 0;
+                    try {
+                        const frms = document.querySelectorAll('iframe, frame');
+                        for (let i = 0; i < frms.length; i++) {
+                            if (frms[i].contentWindow === evMsg.source) {
+                                const r = frms[i].getBoundingClientRect();
+                                ox = r.left;
+                                oy = r.top;
+                                break;
+                            }
+                        }
+                    } catch (_) { }
+                    const xSoma = (Number(d.x) || 0) + ox;
+                    const ySoma = (Number(d.y) || 0) + oy;
+                    if (window.top && window !== window.top && window.parent && window.parent !== window) {
+                        try {
+                            window.parent.postMessage({ __jusgovAcao: 'PROJETAR_INSPETOR_NO_TOP', origemId: d.origemId, x: xSoma, y: ySoma, dadosCartao: d.dadosCartao }, '*');
+                        } catch (_) { }
+                    } else if (regrasEInspetor && typeof regrasEInspetor.renderizarDadosInspetorNoTop === 'function') {
+                        regrasEInspetor.renderizarDadosInspetorNoTop(xSoma, ySoma, d.dadosCartao);
+                    }
+                    return;
+                }
+                if (d.__jusgovAcao !== 'OCULTAR_INSPETOR_TEMPO_REAL') return;
                 if (d.origemId !== regrasEInspetor.obterIdFrameInspetor()) ocultarInspetorTempoReal(d.origemId);
                 if (window.frames && window.frames.length > 0 && d.__nivelRepasse !== 3) {
                     const proxNivel = (typeof d.__nivelRepasse === 'number') ? (d.__nivelRepasse + 1) : 1;

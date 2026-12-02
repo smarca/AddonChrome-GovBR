@@ -189,56 +189,7 @@
             this._p_ultimoAlvoValidoInspecionado = base;
 
             const ctxUi = this._p_obterContextoRaizUi();
-            const docUi = ctxUi.docUi || document;
             const winUi = ctxUi.winUi || window;
-
-            try { if (winUi) winUi.__JUSGOV_INSPETOR_ULTIMO_UPDATE_TS__ = Date.now(); } catch (_) { }
-            /* Reutiliza o painel ativo (inclusive se criado por outro frame no mesmo docUi) para eliminar 100% o piscar cross-frame */
-            let painel = (this._p_painelInspetorEl && this._p_painelInspetorEl.isConnected && this._p_painelInspetorEl.ownerDocument === docUi)
-                ? this._p_painelInspetorEl
-                : docUi.getElementById('jusgov-inspetor-tempo-real');
-            const todosPaineis = docUi.querySelectorAll('#jusgov-inspetor-tempo-real, [data-jusgov-inspetor="true"]');
-            for (let i = 0; i < todosPaineis.length; i++) {
-                if (todosPaineis[i] !== painel) {
-                    try { if (typeof todosPaineis[i].hidePopover === 'function') todosPaineis[i].hidePopover(); } catch (_) { }
-                    try { todosPaineis[i].remove(); } catch (_) { }
-                }
-            }
-            if (painel) {
-                painel.setAttribute('data-jusgov-origem-frame', this._p_idFrameInspetor);
-            } else {
-                this.notificarOutrosFramesOcultarInspetor();
-                painel = docUi.createElement('div');
-                painel.id = 'jusgov-inspetor-tempo-real';
-                painel.setAttribute('data-jusgov-ignore', 'true');
-                painel.setAttribute('data-jusgov-inspetor', 'true');
-                painel.setAttribute('data-jusgov-origem-frame', this._p_idFrameInspetor);
-                if (typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype) {
-                    painel.setAttribute('popover', 'manual');
-                }
-                painel.style.cssText = 'position: fixed !important; left: -9999px; top: -9999px; inset: auto !important; right: auto !important; bottom: auto !important; margin: 0 !important; z-index: 2147483647 !important; isolation: isolate !important; pointer-events: none !important; cursor: default !important; background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid #38bdf8; border-radius: 8px; padding: 8px 10px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; line-height: 1.45; box-shadow: 0 10px 25px rgba(0,0,0,0.55); max-width: 420px; word-break: break-word;';
-                const fecharAoPassarMouseSemModificador = (ev) => {
-                    if (ev && ev.ctrlKey && ev.altKey && ev.shiftKey) return;
-                    try { if (typeof painel.hidePopover === 'function') painel.hidePopover(); } catch (_) { }
-                    try { if (painel && painel.parentNode) painel.parentNode.removeChild(painel); } catch (_) { }
-                    this.ocultarInspetorTempoReal();
-                    this.notificarOutrosFramesOcultarInspetor();
-                };
-                painel.addEventListener('mouseenter', fecharAoPassarMouseSemModificador);
-                painel.addEventListener('mousemove', fecharAoPassarMouseSemModificador);
-            }
-            if (!painel.isConnected) {
-                docUi.body.appendChild(painel);
-            }
-            if (typeof painel.showPopover === 'function') {
-                try {
-                    if (!painel.matches || !painel.matches(':popover-open')) {
-                        painel.showPopover();
-                    }
-                } catch (_) { }
-            }
-            this._p_painelInspetorEl = painel;
-
             const fnCampo = typeof ehCampoEditavelOverride === 'function' ? ehCampoEditavelOverride : this._p_ehCampoEditavelFn;
             const ehCampoEditavel = Boolean(fnCampo(base));
             const diag = this.obterDiagnosticoElemento(base);
@@ -261,103 +212,164 @@
                 ? ` class="${base.className.trim().split(/\s+/).slice(0, 4).join(' ')}"`
                 : '';
 
-            this._p_painelInspetorEl.replaceChildren();
-            const l1 = docUi.createElement('div');
-            l1.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid #334155; padding-bottom: 4px;';
-            const badgeTipo = docUi.createElement('span');
-            badgeTipo.style.cssText = `font-weight: 700; color: ${ehCampoEditavel ? '#c084fc' : infoTipo.cor};`;
-            badgeTipo.textContent = ehCampoEditavel ? '● Campo Editável (Regra de Ouro)' : `● ${infoTipo.nome}`;
-            const badgeOrigem = docUi.createElement('span');
-            badgeOrigem.style.cssText = 'font-size: 10px; color: #94a3b8; background: #1e293b; padding: 1px 6px; border-radius: 4px;';
-            badgeOrigem.textContent = ehCampoEditavel ? 'Edição Nativa' : diag.origem;
-            l1.append(badgeTipo, badgeOrigem);
-
-            const l2 = docUi.createElement('div');
-            l2.style.cssText = 'font-family: monospace; font-size: 10px; color: #cbd5e1; margin-bottom: 3px;';
-            l2.textContent = `Elemento: <${tag}${idStr}${nameStr}${typeStr}${roleStr}${clsStr}>`;
-            this._p_painelInspetorEl.append(l1, l2);
-
+            const attrsSimples = [];
             try {
-                const attrsSimples = [];
                 const txtFull = String(base.innerText || base.textContent || '').replace(/\s+/g, ' ').trim();
                 let ownTxt = '';
                 const chNodes = base.childNodes || [];
                 for (let ci = 0; ci < chNodes.length; ci++) {
-                    if (chNodes[ci] && chNodes[ci].nodeType === 3) {
-                        ownTxt += (chNodes[ci].nodeValue || '');
-                    }
+                    if (chNodes[ci] && chNodes[ci].nodeType === 3) ownTxt += (chNodes[ci].nodeValue || '');
                 }
                 ownTxt = ownTxt.replace(/\s+/g, ' ').trim();
                 const trunc = (s) => s.length > 72 ? (s.slice(0, 72) + '...') : s;
                 if (txtFull) attrsSimples.push({ k: 'Text', v: '"' + trunc(txtFull) + '"' });
                 if (ownTxt) attrsSimples.push({ k: 'Own Text', v: '"' + trunc(ownTxt) + '"' });
-                if (['input', 'textarea', 'select', 'option'].includes(tag) && base.value !== undefined && String(base.value) !== '') {
-                    attrsSimples.push({ k: 'Value', v: '"' + trunc(String(base.value)) + '"' });
-                }
-                if (Boolean(base.disabled || (base.hasAttribute && base.hasAttribute('disabled')))) {
-                    attrsSimples.push({ k: 'Disabled', v: 'true' });
-                }
-                if (Boolean(base.readOnly || (base.hasAttribute && base.hasAttribute('readonly')))) {
-                    attrsSimples.push({ k: 'ReadOnly', v: 'true' });
-                }
-                if (tag === 'input' && (typeAttr === 'checkbox' || typeAttr === 'radio')) {
-                    attrsSimples.push({ k: 'Checked', v: String(Boolean(base.checked)) });
-                }
-                if (tag === 'option' && typeof base.selected === 'boolean') {
-                    attrsSimples.push({ k: 'Selected', v: String(Boolean(base.selected)) });
-                }
+                if (['input', 'textarea', 'select', 'option'].includes(tag) && base.value !== undefined && String(base.value) !== '') attrsSimples.push({ k: 'Value', v: '"' + trunc(String(base.value)) + '"' });
+                if (Boolean(base.disabled || (base.hasAttribute && base.hasAttribute('disabled')))) attrsSimples.push({ k: 'Disabled', v: 'true' });
+                if (Boolean(base.readOnly || (base.hasAttribute && base.hasAttribute('readonly')))) attrsSimples.push({ k: 'ReadOnly', v: 'true' });
+                if (tag === 'input' && (typeAttr === 'checkbox' || typeAttr === 'radio')) attrsSimples.push({ k: 'Checked', v: String(Boolean(base.checked)) });
+                if (tag === 'option' && typeof base.selected === 'boolean') attrsSimples.push({ k: 'Selected', v: String(Boolean(base.selected)) });
                 const titleVal = base.getAttribute ? base.getAttribute('title') : '';
                 if (titleVal) attrsSimples.push({ k: 'Title', v: '"' + trunc(titleVal.trim()) + '"' });
                 const ariaVal = base.getAttribute ? base.getAttribute('aria-label') : '';
                 if (ariaVal) attrsSimples.push({ k: 'Aria-Label', v: '"' + trunc(ariaVal.trim()) + '"' });
                 const hrefVal = base.getAttribute ? base.getAttribute('href') : '';
                 if (hrefVal) attrsSimples.push({ k: 'Href', v: '"' + trunc(hrefVal.trim()) + '"' });
+            } catch (_) { }
 
-                if (attrsSimples.length > 0) {
-                    const boxAttrs = docUi.createElement('div');
-                    boxAttrs.style.cssText = 'font-family: monospace; font-size: 9.5px; color: #a7f3d0; margin-top: 3px; padding: 3px 5px; background: rgba(2, 6, 23, 0.75); border: 1px solid #1e293b; border-radius: 4px; display: flex; flex-direction: column; gap: 1px;';
-                    attrsSimples.forEach((a) => {
-                        const lnA = docUi.createElement('div');
-                        const spK = docUi.createElement('span');
-                        spK.style.cssText = 'color: #38bdf8; font-weight: 700;';
-                        spK.textContent = a.k + ': ';
-                        const spV = docUi.createElement('span');
-                        spV.style.cssText = (a.k === 'Disabled' || a.k === 'ReadOnly') ? 'color: #fca5a5;' : 'color: #a7f3d0;';
-                        spV.textContent = a.v;
-                        lnA.append(spK, spV);
-                        boxAttrs.appendChild(lnA);
-                    });
-                    this._p_painelInspetorEl.appendChild(boxAttrs);
+            const trilhaDados = Array.isArray(diag.trilha) ? diag.trilha.map((etapa) => {
+                const corEtapa = coresTipo[etapa.tipo] ? coresTipo[etapa.tipo].cor : '#94a3b8';
+                const nomeEtapa = coresTipo[etapa.tipo] ? coresTipo[etapa.tipo].nome : etapa.tipo;
+                const tagParada = etapa.parou ? ' [PAROU]' : (etapa.passo.startsWith('4.') ? ' [continua]' : '');
+                const textoEtapa = etapa.descricao ? `${etapa.passo}: ${etapa.descricao} → ${nomeEtapa}${tagParada}` : `${etapa.passo}: ${nomeEtapa}${tagParada}`;
+                return { corEtapa, textoEtapa, decisivo: Boolean(etapa.decisivo && !ehCampoEditavel), observacao: etapa.observacao || '' };
+            }) : [];
+
+            const dadosCartao = {
+                origemId: this._p_idFrameInspetor,
+                corTipo: ehCampoEditavel ? '#c084fc' : infoTipo.cor,
+                rotuloTipo: ehCampoEditavel ? '● Campo Editável (Regra de Ouro)' : `● ${infoTipo.nome}`,
+                rotuloOrigem: ehCampoEditavel ? 'Edição Nativa' : diag.origem,
+                elementoStr: `Elemento: <${tag}${idStr}${nameStr}${typeStr}${roleStr}${clsStr}>`,
+                attrsSimples,
+                ehCampoEditavel,
+                trilha: trilhaDados,
+                dominioCompleto: this._p_obterDominioCompletoUrl(base, winUi)
+            };
+
+            const xLocalRaiz = x + ctxUi.offsetX;
+            const yLocalRaiz = y + ctxUi.offsetY;
+            const ehSubframeCrossOrigin = Boolean(typeof window !== 'undefined' && window.top && ctxUi.winUi !== window.top && ctxUi.winUi && ctxUi.winUi.parent && ctxUi.winUi.parent !== ctxUi.winUi);
+            if (ehSubframeCrossOrigin) {
+                try {
+                    this.ocultarInspetorTempoReal();
+                    ctxUi.winUi.parent.postMessage({ __jusgovAcao: 'PROJETAR_INSPETOR_NO_TOP', origemId: this._p_idFrameInspetor, x: xLocalRaiz, y: yLocalRaiz, dadosCartao }, '*');
+                    return;
+                } catch (_) { }
+            }
+            this.renderizarDadosInspetorNoTop(xLocalRaiz, yLocalRaiz, dadosCartao);
+        }
+
+        renderizarDadosInspetorNoTop(xTela, yTela, dadosCartao) {
+            if (!dadosCartao || typeof document === 'undefined' || !document.body) return;
+            const ctxUi = this._p_obterContextoRaizUi();
+            const docUi = ctxUi.docUi || document;
+            const winUi = ctxUi.winUi || window;
+            const origemEfetiva = dadosCartao.origemId || this._p_idFrameInspetor;
+
+            try {
+                if (winUi) {
+                    const agoraTs = Date.now();
+                    winUi.__JUSGOV_INSPETOR_ULTIMO_UPDATE_TS__ = agoraTs;
+                    winUi.__JUSGOV_INSPETOR_ANCORA__ = { x: Number(xTela) || 0, y: Number(yTela) || 0, ts: agoraTs };
                 }
             } catch (_) { }
 
-            if (ehCampoEditavel) {
+            let painel = (this._p_painelInspetorEl && this._p_painelInspetorEl.isConnected && this._p_painelInspetorEl.ownerDocument === docUi)
+                ? this._p_painelInspetorEl
+                : docUi.getElementById('jusgov-inspetor-tempo-real');
+            const todosPaineis = docUi.querySelectorAll('#jusgov-inspetor-tempo-real, [data-jusgov-inspetor="true"]');
+            for (let i = 0; i < todosPaineis.length; i++) {
+                if (todosPaineis[i] !== painel) {
+                    try { if (typeof todosPaineis[i].hidePopover === 'function') todosPaineis[i].hidePopover(); } catch (_) { }
+                    try { todosPaineis[i].remove(); } catch (_) { }
+                }
+            }
+            const origemAnterior = painel ? painel.getAttribute('data-jusgov-origem-frame') : null;
+            if (painel) {
+                painel.setAttribute('data-jusgov-origem-frame', origemEfetiva);
+                if (origemAnterior !== origemEfetiva) this.notificarOutrosFramesOcultarInspetor(origemEfetiva);
+            } else {
+                this.notificarOutrosFramesOcultarInspetor(origemEfetiva);
+                painel = docUi.createElement('div');
+                painel.id = 'jusgov-inspetor-tempo-real';
+                painel.setAttribute('data-jusgov-ignore', 'true');
+                painel.setAttribute('data-jusgov-inspetor', 'true');
+                painel.setAttribute('data-jusgov-origem-frame', origemEfetiva);
+                if (typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype) painel.setAttribute('popover', 'manual');
+                painel.style.cssText = 'position: fixed !important; left: -9999px; top: -9999px; inset: auto !important; right: auto !important; bottom: auto !important; margin: 0 !important; z-index: 2147483647 !important; isolation: isolate !important; pointer-events: none !important; cursor: default !important; background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid #38bdf8; border-radius: 8px; padding: 8px 10px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; line-height: 1.45; box-shadow: 0 10px 25px rgba(0,0,0,0.55); max-width: 420px; word-break: break-word;';
+                const fecharAoPassarMouseSemModificador = (ev) => {
+                    if (ev && ev.ctrlKey && ev.altKey && ev.shiftKey) return;
+                    try { if (typeof painel.hidePopover === 'function') painel.hidePopover(); } catch (_) { }
+                    try { if (painel && painel.parentNode) painel.parentNode.removeChild(painel); } catch (_) { }
+                    this.ocultarInspetorTempoReal();
+                    this.notificarOutrosFramesOcultarInspetor();
+                };
+                painel.addEventListener('mouseenter', fecharAoPassarMouseSemModificador);
+                painel.addEventListener('mousemove', fecharAoPassarMouseSemModificador);
+            }
+            if (!painel.isConnected) docUi.body.appendChild(painel);
+            if (typeof painel.showPopover === 'function') {
+                try { if (!painel.matches || !painel.matches(':popover-open')) painel.showPopover(); } catch (_) { }
+            }
+            this._p_painelInspetorEl = painel;
+            this._p_painelInspetorEl.replaceChildren();
+
+            const l1 = docUi.createElement('div');
+            l1.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid #334155; padding-bottom: 4px;';
+            const badgeTipo = docUi.createElement('span');
+            badgeTipo.style.cssText = `font-weight: 700; color: ${dadosCartao.corTipo || '#34d399'};`;
+            badgeTipo.textContent = dadosCartao.rotuloTipo || '● Textual';
+            const badgeOrigem = docUi.createElement('span');
+            badgeOrigem.style.cssText = 'font-size: 10px; color: #94a3b8; background: #1e293b; padding: 1px 6px; border-radius: 4px;';
+            badgeOrigem.textContent = dadosCartao.rotuloOrigem || '';
+            l1.append(badgeTipo, badgeOrigem);
+
+            const l2 = docUi.createElement('div');
+            l2.style.cssText = 'font-family: monospace; font-size: 10px; color: #cbd5e1; margin-bottom: 3px;';
+            l2.textContent = dadosCartao.elementoStr || '';
+            this._p_painelInspetorEl.append(l1, l2);
+
+            if (Array.isArray(dadosCartao.attrsSimples) && dadosCartao.attrsSimples.length > 0) {
+                const boxAttrs = docUi.createElement('div');
+                boxAttrs.style.cssText = 'font-family: monospace; font-size: 9.5px; color: #a7f3d0; margin-top: 3px; padding: 3px 5px; background: rgba(2, 6, 23, 0.75); border: 1px solid #1e293b; border-radius: 4px; display: flex; flex-direction: column; gap: 1px;';
+                dadosCartao.attrsSimples.forEach((a) => {
+                    const lnA = docUi.createElement('div');
+                    const spK = docUi.createElement('span'); spK.style.cssText = 'color: #38bdf8; font-weight: 700;'; spK.textContent = a.k + ': ';
+                    const spV = docUi.createElement('span'); spV.style.cssText = (a.k === 'Disabled' || a.k === 'ReadOnly') ? 'color: #fca5a5;' : 'color: #a7f3d0;'; spV.textContent = a.v;
+                    lnA.append(spK, spV); boxAttrs.appendChild(lnA);
+                });
+                this._p_painelInspetorEl.appendChild(boxAttrs);
+            }
+            if (dadosCartao.ehCampoEditavel) {
                 const l3 = docUi.createElement('div');
                 l3.style.cssText = 'font-family: monospace; font-size: 10px; font-weight: 700; color: #c084fc;';
                 l3.textContent = 'Comportamento: Edição livre (nunca intercepta clique/seleção)';
                 this._p_painelInspetorEl.appendChild(l3);
             }
-
-            if (Array.isArray(diag.trilha) && diag.trilha.length > 0) {
+            if (Array.isArray(dadosCartao.trilha) && dadosCartao.trilha.length > 0) {
                 const boxTrilha = docUi.createElement('div');
                 boxTrilha.style.cssText = 'font-family: monospace; font-size: 9.5px; margin-top: 5px; border-top: 1px dashed #334155; padding-top: 4px; display: flex; flex-direction: column; gap: 2px;';
-                diag.trilha.forEach((etapa) => {
+                dadosCartao.trilha.forEach((etapa) => {
                     const linhaT = docUi.createElement('div');
-                    const corEtapa = coresTipo[etapa.tipo] ? coresTipo[etapa.tipo].cor : '#94a3b8';
-                    const nomeEtapa = coresTipo[etapa.tipo] ? coresTipo[etapa.tipo].nome : etapa.tipo;
-                    const tagParada = etapa.parou ? ' [PAROU]' : (etapa.passo.startsWith('4.') ? ' [continua]' : '');
-                    const textoEtapa = etapa.descricao
-                        ? `${etapa.passo}: ${etapa.descricao} → ${nomeEtapa}${tagParada}`
-                        : `${etapa.passo}: ${nomeEtapa}${tagParada}`;
-                    if (etapa.decisivo && !ehCampoEditavel) {
-                        linhaT.style.cssText = `color: #f8fafc; background: rgba(56, 189, 248, 0.14); border-left: 2px solid ${corEtapa}; padding: 1px 5px; border-radius: 3px; font-weight: 700;`;
-                        linhaT.textContent = `★ ${textoEtapa}`;
+                    if (etapa.decisivo) {
+                        linhaT.style.cssText = `color: #f8fafc; background: rgba(56, 189, 248, 0.14); border-left: 2px solid ${etapa.corEtapa}; padding: 1px 5px; border-radius: 3px; font-weight: 700;`;
+                        linhaT.textContent = `★ ${etapa.textoEtapa}`;
                     } else {
                         linhaT.style.cssText = 'color: #94a3b8; padding-left: 7px;';
-                        linhaT.textContent = `• ${textoEtapa}`;
+                        linhaT.textContent = `• ${etapa.textoEtapa}`;
                     }
                     boxTrilha.appendChild(linhaT);
-
                     if (etapa.observacao) {
                         const linhaObs = docUi.createElement('div');
                         linhaObs.style.cssText = 'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10px; color: #fbbf24; font-style: italic; padding-left: 14px; margin-bottom: 2px;';
@@ -367,16 +379,11 @@
                 });
                 this._p_painelInspetorEl.appendChild(boxTrilha);
             }
-
-            const dominioCompleto = this._p_obterDominioCompletoUrl(base, winUi);
-            if (dominioCompleto) {
+            if (dadosCartao.dominioCompleto) {
                 const barraStatus = docUi.createElement('div');
                 barraStatus.style.cssText = 'font-family: monospace; font-size: 9.5px; color: #94a3b8; margin-top: 5px; border-top: 1px solid #334155; padding-top: 3px; display: flex; align-items: center; justify-content: space-between; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;';
-                const spanDom = docUi.createElement('span');
-                spanDom.style.cssText = 'color: #7dd3fc; overflow: hidden; text-overflow: ellipsis;';
-                spanDom.textContent = `🌐 ${dominioCompleto}`;
-                barraStatus.appendChild(spanDom);
-                this._p_painelInspetorEl.appendChild(barraStatus);
+                const spanDom = docUi.createElement('span'); spanDom.style.cssText = 'color: #7dd3fc; overflow: hidden; text-overflow: ellipsis;'; spanDom.textContent = `🌐 ${dadosCartao.dominioCompleto}`;
+                barraStatus.appendChild(spanDom); this._p_painelInspetorEl.appendChild(barraStatus);
             }
 
             const rectPainel = this._p_painelInspetorEl.getBoundingClientRect();
@@ -386,25 +393,15 @@
             const deslocamentoCursor = 16;
             const vwUi = Math.max(winUi.innerWidth || 0, docUi.documentElement ? docUi.documentElement.clientWidth : 0, 320);
             const vhUi = Math.max(winUi.innerHeight || 0, docUi.documentElement ? docUi.documentElement.clientHeight : 0, 240);
-            const xTela = x + ctxUi.offsetX;
-            const yTela = y + ctxUi.offsetY;
-
             let left = xTela + deslocamentoCursor;
-            if (left + larguraPainel > vwUi - margemTela) {
-                left = xTela - larguraPainel - deslocamentoCursor;
-            }
+            if (left + larguraPainel > vwUi - margemTela) left = xTela - larguraPainel - deslocamentoCursor;
             left = Math.max(margemTela, Math.min(left, vwUi - larguraPainel - margemTela));
-
             let top = yTela + deslocamentoCursor;
-            if (top + alturaPainel > vhUi - margemTela) {
-                top = yTela - alturaPainel - deslocamentoCursor;
-            }
+            if (top + alturaPainel > vhUi - margemTela) top = yTela - alturaPainel - deslocamentoCursor;
             top = Math.max(margemTela, Math.min(top, vhUi - alturaPainel - margemTela));
-
             this._p_painelInspetorEl.style.left = `${Math.round(left)}px`;
             this._p_painelInspetorEl.style.top = `${Math.round(top)}px`;
         }
-
         obterDiagnosticoRegraDetalhado(el, apenasUsuario = false) {
             if (!el) return null;
             const base = (el.nodeType === Node.TEXT_NODE) ? el.parentElement : el;
