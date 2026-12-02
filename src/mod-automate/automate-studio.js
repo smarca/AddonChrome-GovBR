@@ -4587,13 +4587,10 @@
                 marginBottom: '8px'
             });
 
-            const g1 = dom('div', { display: 'grid', gridTemplateColumns: '1.5fr 0.9fr 0.9fr 1.2fr auto', gap: '6px', alignItems: 'end', marginBottom: '6px' });
+            const g1 = dom('div', { display: 'grid', gridTemplateColumns: '1.5fr 1.1fr 1.2fr auto', gap: '6px', alignItems: 'end', marginBottom: '6px' });
             const fId = this._inputIde('UID', cmd.id || '');
             fId.input.disabled = !cmd._novo;
             if (cmd._novo) fId.input.addEventListener('input', () => { cmd.id = this._aplicarPrefixoUid(fId.input.value, 'Cmd_'); this.marcarComandoSujo(); });
-
-            const fNome = this._inputIde('Descrição curta', cmd.nome || '');
-            fNome.input.addEventListener('input', () => { cmd.nome = fNome.input.value; this.marcarComandoSujo(); });
 
             const opsEscopoCmd = [{ valor: '', rotulo: '🏛️ Contexto (Nível Raiz / Multi-Tela)' }].concat(
                 (ctx.subtelas || []).map((s) => ({ valor: s.id, rotulo: (s.tipoContainer === 'iframe' ? '🪟 ' : '📍 ') + (s.nome || s.id) }))
@@ -4637,29 +4634,60 @@
             chkWrap.appendChild(chkAtivo);
             chkWrap.appendChild(dom('span', null, 'Ativo'));
 
-            g1.appendChild(fId.wrap); g1.appendChild(fNome.wrap); g1.appendChild(fSub.wrap); g1.appendChild(fTipoRot.wrap); g1.appendChild(chkWrap);
+            g1.appendChild(fId.wrap); g1.appendChild(fSub.wrap); g1.appendChild(fTipoRot.wrap); g1.appendChild(chkWrap);
             metaBox.appendChild(g1);
 
             const g2 = dom('div', { display: 'grid', gridTemplateColumns: '1.15fr 0.9fr 0.75fr 1fr', gap: '6px', alignItems: 'end' });
-            const fParamsIn = this._inputIde('Parâmetros de Entrada (vírgula)', cmd.parametrosEntrada || '');
+            const fParamsIn = this._inputIde('Parâmetros de Entrada (locais ou existentes, vírgula)', cmd.parametrosEntrada || '');
             fParamsIn.input.placeholder = 'Ex: procId, modo = "Sequencial"';
+            fParamsIn.input.title = 'Variáveis existentes ou locais (ex: procId, modo = "Sequencial"). Variáveis declaradas aqui existem apenas no escopo local desta rotina.';
             fParamsIn.input.addEventListener('input', () => { cmd.parametrosEntrada = fParamsIn.input.value; this.marcarComandoSujo(); });
 
-            const fSaida = this._inputIde(cmd.tipoRotina === 'funcao' ? 'Retorno / Saída da Função' : 'Variável de Saída (opcional)', cmd.retornoSaida || '');
-            fSaida.input.placeholder = cmd.tipoRotina === 'funcao' ? 'Ex: v_Resultado (ou use return)' : 'Ex: v_Ok (opcional)';
-            fSaida.input.addEventListener('input', () => { cmd.retornoSaida = fSaida.input.value; this.marcarComandoSujo(); });
+            const slotVarsSaida = this._garantirSlotVariaveisUsuario(ctx.id);
+            const varsSaidaLista = (slotVarsSaida && Array.isArray(slotVarsSaida.escalares)) ? slotVarsSaida.escalares : [];
+            const opsSaida = [{ valor: '', rotulo: '(Nenhuma)' }].concat(
+                varsSaidaLista.map((v) => ({ valor: v.nome, rotulo: v.nome }))
+            );
+            const saidaAtual = String(cmd.retornoSaida || '').trim();
+            if (saidaAtual && !opsSaida.some((o) => o.valor === saidaAtual)) {
+                opsSaida.push({ valor: saidaAtual, rotulo: saidaAtual + ' (legado)' });
+            }
+            opsSaida.push({ valor: '__nova__', rotulo: '+ Criar nova variável...' });
+            const fSaida = this._selectIde(cmd.tipoRotina === 'funcao' ? 'Retorno / Saída da Função' : 'Variável de Saída (opcional)', opsSaida, saidaAtual);
+            fSaida.select.addEventListener('change', () => {
+                if (fSaida.select.value === '__nova__') {
+                    const novoNome = window.prompt('Nome da nova variável escalar de contexto (ex: Var_Resultado):', 'Var_');
+                    if (novoNome && novoNome.trim()) {
+                        const limpoNome = novoNome.trim().replace(/[^a-zA-Z0-9_]/g, '_');
+                        if (!slotVarsSaida.escalares.some((v) => v.nome === limpoNome)) {
+                            slotVarsSaida.escalares.push({ nome: limpoNome, tipo: 'texto', valorPadrao: '', descricao: 'Criada como saída de ' + (cmd.id || 'comando') });
+                        }
+                        cmd.retornoSaida = limpoNome;
+                        this.marcarComandoSujo();
+                    }
+                    this.renderizar();
+                    return;
+                }
+                cmd.retornoSaida = fSaida.select.value;
+                this.marcarComandoSujo();
+            });
 
             const fExecModo = this._selectIde('Concorrência', [
                 { valor: 'false', rotulo: '⏭ Sequencial (Padrão)' },
                 { valor: 'true', rotulo: '⚡ Paralela no Contexto' }
             ], cmd.execucaoParalela === true ? 'true' : 'false');
+            fExecModo.select.title = 'Mesmo marcado como Sequencial, se este comando for acionado por Eventos, executará naturalmente em Paralelo (todos os Eventos são paralelos).';
             fExecModo.select.addEventListener('change', () => {
                 cmd.execucaoParalela = (fExecModo.select.value === 'true');
                 this.marcarComandoSujo();
             });
 
-            const fDesc = this._inputIde('Descrição', cmd.descricao || '');
-            fDesc.input.addEventListener('input', () => { cmd.descricao = fDesc.input.value; this.marcarComandoSujo(); });
+            const fDesc = this._inputIde('Descrição', cmd.descricao || cmd.nome || '');
+            fDesc.input.addEventListener('input', () => {
+                cmd.descricao = fDesc.input.value;
+                cmd.nome = fDesc.input.value;
+                this.marcarComandoSujo();
+            });
 
             g2.appendChild(fParamsIn.wrap); g2.appendChild(fSaida.wrap); g2.appendChild(fExecModo.wrap); g2.appendChild(fDesc.wrap);
             metaBox.appendChild(g2);
