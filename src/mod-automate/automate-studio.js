@@ -768,6 +768,43 @@
             return lista;
         }
 
+        _criarBadgeOnlineOffline(online, tipOn = '', tipOff = '', ctxRef = null) {
+            const on = Boolean(online);
+            const pill = dom('span', {
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '2px 7px',
+                borderRadius: '999px',
+                fontSize: '10px',
+                fontWeight: '700',
+                background: on ? '#064e3b' : '#1e293b',
+                color: on ? '#6ee7b7' : '#94a3b8',
+                border: '1px solid ' + (on ? '#059669' : '#475569'),
+                cursor: on ? 'default' : 'pointer',
+                userSelect: 'none'
+            }, on ? '● Online' : '○ Offline');
+            pill.title = on
+                ? (tipOn || 'Guia compatível aberta - validações e sugestões ao vivo ativas')
+                : (tipOff || 'Offline - clique para verificar guias abertas e tentar ficar Online');
+            if (!on) {
+                pill.addEventListener('click', async (ev) => {
+                    ev.stopPropagation();
+                    const ctxAlvo = ctxRef || (typeof this.obterContextoAtual === 'function' ? this.obterContextoAtual() : null);
+                    if (!ctxAlvo) return;
+                    pill.textContent = '↻ Verificando...';
+                    pill.style.color = '#fcd34d';
+                    const ficouOn = await this.atualizarPresencaGuiaCtx(ctxAlvo, true);
+                    this.avisoTexto = ficouOn
+                        ? 'Conectado Online com guia compatível!'
+                        : 'Nenhuma guia compatível aberta encontrada.';
+                    this.avisoTipo = ficouOn ? 'ok' : 'info';
+                    this.renderizar();
+                });
+            }
+            return pill;
+        }
+
         normalizarSeletores(obj) {
             if (!obj || typeof obj !== 'object') return [];
             if (Array.isArray(obj.seletores) && obj.seletores.length > 0) {
@@ -1386,7 +1423,7 @@
                 topo.appendChild(dom('strong', { fontSize: '13.5px', color: '#f8fafc' }, '🏛️ ' + (ctx.nome || ctx.id)));
                 const badgesTopo = dom('div', { display: 'flex', alignItems: 'center', gap: '4px' });
                 if (this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] !== undefined) {
-                    badgesTopo.appendChild(this._criarBadgeOnlineOffline(this.guiaAbertaPorCtx[ctx.id] !== false));
+                    badgesTopo.appendChild(this._criarBadgeOnlineOffline(this.guiaAbertaPorCtx[ctx.id] !== false, "", "", ctx));
                 }
                 badgesTopo.appendChild(this._btnIde(
                     ctxHabilitado ? '✅ Habilitado' : '⛔ Desabilitado',
@@ -2855,6 +2892,55 @@
                 await this.persistirTudo(msg);
             };
 
+            const idsSubSetWs = new Set(subtelas.map((s) => s.id));
+            const objsRaizWs = Object.keys(objsCtx).sort().filter((id) => {
+                const sid = String((objsCtx[id] && objsCtx[id].subtelaId) || '');
+                return !sid || sid === '__contexto__' || !idsSubSetWs.has(sid);
+            });
+            const cmdsRaizWs = todosCmds.filter((c) => {
+                const sid = String((c && c.subtelaId) || '');
+                return !sid || sid === '__contexto__' || !idsSubSetWs.has(sid);
+            });
+            const cardRaizCtx = dom('div', { padding: '9px 11px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '7px', display: 'flex', flexDirection: 'column', gap: '6px' });
+            const topoRaizCtx = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
+            const esqRaizCtx = dom('div', { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
+            esqRaizCtx.appendChild(dom('strong', { color: '#38bdf8', fontSize: '12px' }, '🏛️ Contexto (Janela Principal)'));
+            esqRaizCtx.appendChild(this._pill(cmdsRaizWs.length + ' fluxos', '#1e293b', '#a78bfa'));
+            esqRaizCtx.appendChild(this._pill(objsRaizWs.length + ' objetos DOM', '#1e293b', '#fcd34d'));
+            topoRaizCtx.appendChild(esqRaizCtx);
+            const acRaizCtx = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap' });
+            acRaizCtx.appendChild(this._microBtn('+Objeto', 'Criar novo objeto DOM diretamente no Contexto', false, () => this._iniciarNovoObjeto(ctx, ''), '#34d399'));
+            acRaizCtx.appendChild(this._microBtn('+Subframe', 'Adicionar Subframe (iframe) na janela principal', false, () => {
+                this.rascunhoNovaSubtela = { nome: '', tipoContainer: 'iframe', paiSubtelaId: '', rotas: '*' };
+                this.renderizar();
+            }, '#38bdf8'));
+            topoRaizCtx.appendChild(acRaizCtx);
+            cardRaizCtx.appendChild(topoRaizCtx);
+            if (Array.isArray(ctx.urlsBase) && ctx.urlsBase.length > 0) {
+                const wrapUB = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px' });
+                ctx.urlsBase.forEach((u) => wrapUB.appendChild(this._pill('🌐 ' + u, '#020617', '#7dd3fc')));
+                cardRaizCtx.appendChild(wrapUB);
+            }
+            if (cmdsRaizWs.length > 0 || objsRaizWs.length > 0) {
+                const wrapItensRaiz = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', paddingTop: '4px', borderTop: '1px dashed #1e293b' });
+                cmdsRaizWs.forEach((c) => {
+                    const pC = this._pill('⚡ ' + (c.nome || c.id), '#1e1b4b', '#c4b5fd');
+                    pC.style.cursor = 'pointer';
+                    pC.title = 'Abrir fluxo "' + (c.nome || c.id) + '"';
+                    pC.addEventListener('click', () => this.abrirItemEmAba('editor_cmd', c.id, c.nome || c.id));
+                    wrapItensRaiz.appendChild(pC);
+                });
+                objsRaizWs.forEach((idO) => {
+                    const pO = this._pill('@' + idO, '#020617', '#fde68a');
+                    pO.style.cursor = 'pointer';
+                    pO.title = 'Abrir objeto DOM "@' + idO + '"';
+                    pO.addEventListener('click', () => this.abrirItemEmAba('editor_objeto', idO, idO));
+                    wrapItensRaiz.appendChild(pO);
+                });
+                cardRaizCtx.appendChild(wrapItensRaiz);
+            }
+            col.corpo.appendChild(cardRaizCtx);
+
             const ordenadas = this.motorVisual.ordenarSubtelasHierarquia(subtelas);
             ordenadas.forEach(({ st, idxOriginal: idxSt, nivel }) => {
                 const estadosSt = Array.isArray(st.estadosSubtela) ? st.estadosSubtela : [];
@@ -3316,7 +3402,7 @@
             const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '8px', flexWrap: 'wrap' });
             const topoEsqObj = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
             topoEsqObj.appendChild(dom('strong', { color: '#f8fafc', fontSize: '12.5px' }, '🧩 Objetos da Página no Contexto (' + Object.keys(objs).length + ')'));
-            topoEsqObj.appendChild(this._criarBadgeOnlineOffline(!(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false)));
+            topoEsqObj.appendChild(this._criarBadgeOnlineOffline(!(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false), "", "", ctx));
             topo.appendChild(topoEsqObj);
 
             const inp = dom('input', { padding: '4px 8px', borderRadius: '4px', border: '1px solid #334155', background: '#020617', color: '#f8fafc', fontSize: '11.5px', minWidth: '220px' });
@@ -5697,19 +5783,22 @@
                 return area;
             }
             const lote = this.rascunhoLoteObjetos;
-            const opSubs = (ctx.subtelas || []).map((s) => ({ valor: s.id, rotulo: s.nome || s.id }));
+            const opSubsLote = [{ valor: '', rotulo: '🏛️ Contexto (Janela Principal)' }].concat(
+                (ctx.subtelas || []).map((s) => ({ valor: s.id, rotulo: (s.tipoContainer === 'iframe' ? '🪟 ' : '📍 ') + (s.nome || s.id) }))
+            );
             const cab = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '8px', padding: '8px 10px', background: '#1e293b', border: '1px solid #f59e0b', borderRadius: '6px' });
             cab.appendChild(dom('strong', { color: '#fde68a', fontSize: '12.5px' }, '🧩 Edição Múltipla em Lote - ' + lote.titulo + ' (' + lote.itens.length + ' objetos)'));
             cab.appendChild(this._btnIde('💾 Salvar Lote (Ctrl+S)', '#059669', '#ffffff', () => this._salvarObjetosLoteAtual(ctx)));
             area.appendChild(cab);
 
-            const barraMassa = dom('div', { display: 'grid', gridTemplateColumns: '1.1fr 1.2fr auto', gap: '6px', alignItems: 'end', marginBottom: '8px', padding: '6px 10px', background: '#0f172a', border: '1px dashed #475569', borderRadius: '6px' });
-            const sMassaSub = this._selectIde('Mover Todos para Subtela/Painel', [{ valor: '', rotulo: '-- Manter individual --' }].concat(opSubs), lote.subtelaMassa || '');
-            const iMassaFrm = this._inputIde('Aplicar Cadeia de iframes a Todos (vírgula)', lote.framesMassa || '');
-            barraMassa.appendChild(sMassaSub.wrap); barraMassa.appendChild(iMassaFrm.wrap);
+            const barraMassa = dom('div', { display: 'grid', gridTemplateColumns: '1.4fr auto', gap: '6px', alignItems: 'end', marginBottom: '8px', padding: '6px 10px', background: '#0f172a', border: '1px dashed #475569', borderRadius: '6px' });
+            const sMassaSub = this._selectIde('Mover Todos para Janela / Subtela / Subframe', [{ valor: '__manter__', rotulo: '-- Manter individual --' }].concat(opSubsLote), lote.subtelaMassa || '__manter__');
+            barraMassa.appendChild(sMassaSub.wrap);
             barraMassa.appendChild(this._btnIde('⚡ Aplicar a Todos do Lote', '#0284c7', '#ffffff', () => {
-                const nvSub = sMassaSub.select.value, nvFrm = iMassaFrm.input.value;
-                lote.itens.forEach((it) => { if (nvSub) it.subtelaId = nvSub; if (nvFrm.trim() !== '') it.frames = nvFrm.trim(); });
+                const nvSub = sMassaSub.select.value;
+                if (nvSub !== '__manter__') {
+                    lote.itens.forEach((it) => { it.subtelaId = nvSub; });
+                }
                 this.renderizar();
             }));
             area.appendChild(barraMassa);
@@ -6213,7 +6302,7 @@
             this.testeContinuo = null;
         }
 
-        async atualizarPresencaGuiaCtx(ctx) {
+        async atualizarPresencaGuiaCtx(ctx, forcarRender = false) {
             if (!ctx || !ctx.id) return false;
             if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') {
                 this.guiaAbertaPorCtx[ctx.id] = false;
@@ -6222,13 +6311,19 @@
             try {
                 const abas = (await chrome.tabs.query({})).filter((a) => a && a.id && /^https?:\/\//i.test(String(a.url || '')));
                 const urlsCtx = Array.isArray(ctx.urlsBase) ? ctx.urlsBase : [];
-                const tem = abas.some((a) => urlsCtx.some((u) => {
-                    const pref = String(u || '').trim().toLowerCase().replace(/\/?\*+$/, '').replace(/\/+$/, '');
-                    return pref && String(a.url || '').toLowerCase().startsWith(pref);
-                }));
+                const tem = abas.some((a) => {
+                    const aNorm = String(a.url || '').toLowerCase().replace(/^https?:\/\//i, '//');
+                    return urlsCtx.some((u) => {
+                        const bruto = String(u || '').trim().toLowerCase();
+                        if (!bruto) return false;
+                        if (bruto === '*' || bruto === '<all_urls>' || bruto === '*://*/*') return true;
+                        const pref = bruto.replace(/^https?:\/\//i, '//').replace(/^\*:\/\//i, '//').replace(/\/?\*+$/, '').replace(/\/+$/, '');
+                        return pref && aNorm.startsWith(pref);
+                    });
+                });
                 const mudou = this.guiaAbertaPorCtx[ctx.id] !== tem;
                 this.guiaAbertaPorCtx[ctx.id] = tem;
-                if (mudou && this.contextoAbertoId === ctx.id) this.renderizar();
+                if ((mudou || forcarRender) && (this.contextoAbertoId === ctx.id || !this.contextoAbertoId)) this.renderizar();
                 return tem;
             } catch (_) {
                 this.guiaAbertaPorCtx[ctx.id] = false;
@@ -6346,7 +6441,7 @@
             const cabV = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '6px', padding: '5px 8px', background: '#0f172a', borderRadius: '6px', borderLeft: '3px solid #22d3ee' });
             const esqCabV = dom('div', { display: 'flex', alignItems: 'center', gap: '8px' });
             esqCabV.appendChild(dom('strong', { color: '#22d3ee', fontSize: '12px' }, '🎯 Vínculos Objeto / Atributo / Função / Evento (' + pac.vinculosDom.length + ')'));
-            esqCabV.appendChild(this._criarBadgeOnlineOffline(!(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false)));
+            esqCabV.appendChild(this._criarBadgeOnlineOffline(!(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false), "", "", ctx));
             cabV.appendChild(esqCabV);
             const acsCabV = dom('div', { display: 'flex', gap: '5px', alignItems: 'center' });
             const guiaAbV = !(this.guiaAbertaPorCtx && this.guiaAbertaPorCtx[ctx.id] === false);

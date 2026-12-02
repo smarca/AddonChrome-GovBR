@@ -143,6 +143,11 @@
 
             document.addEventListener('mouseleave', p((evLeave) => {
                 if ((evLeave && evLeave.ctrlKey && evLeave.altKey && evLeave.shiftKey) || window.__JUSGOV_MODO_BARALHO__) return;
+                if (typeof window !== 'undefined' && window.self !== window.top) return;
+                const saiuViewport = !evLeave || evLeave.isTrusted === false ||
+                    evLeave.clientX <= 0 || evLeave.clientY <= 0 ||
+                    evLeave.clientX >= window.innerWidth || evLeave.clientY >= window.innerHeight;
+                if (!saiuViewport) return;
                 if (typeof d.ocultarInspetorEmTodosFrames === 'function') d.ocultarInspetorEmTodosFrames();
             }), { signal });
             document.addEventListener('visibilitychange', p(() => {

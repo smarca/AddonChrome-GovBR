@@ -106,7 +106,7 @@
                 ide.renderizar();
             }));
             const badgeConexao = ide._criarBadgeOnlineOffline
-                ? ide._criarBadgeOnlineOffline(guiaAberta, 'Guia compatível aberta - validações e sugestões ao vivo ativas', 'Nenhuma guia compatível aberta - edição offline completa ativa')
+                ? ide._criarBadgeOnlineOffline(guiaAberta, 'Guia compatível aberta - validações e sugestões ao vivo ativas', 'Offline - clique para verificar guias abertas e tentar ficar Online', ctx)
                 : dom('span', {
                     padding: '2px 7px',
                     borderRadius: '999px',
@@ -213,6 +213,57 @@
                 fBox.appendChild(iNm.wrap); fBox.appendChild(sPaiVis.wrap); fBox.appendChild(iRt.wrap); fBox.appendChild(lnBt);
                 colRotas.corpo.appendChild(fBox);
             }
+            const idsSubSetCol1 = new Set(subtelas.map((s) => s.id));
+            const objsRaizCol1 = Object.keys(objs).sort().filter((id) => {
+                const sid = String((objs[id] && objs[id].subtelaId) || '');
+                return !sid || sid === '__contexto__' || !idsSubSetCol1.has(sid);
+            });
+            const cmdsRaizCol1 = cmds.filter((c) => {
+                const sid = String((c && c.subtelaId) || '');
+                return !sid || sid === '__contexto__' || !idsSubSetCol1.has(sid);
+            });
+            const cardRaizCol1 = dom('div', {
+                padding: '7px 9px',
+                background: '#0f172a',
+                border: '1px solid #38bdf8',
+                borderRadius: '6px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '5px'
+            });
+            const topoRaizCol1 = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '4px', flexWrap: 'wrap' });
+            topoRaizCol1.appendChild(dom('strong', { color: '#38bdf8', fontSize: '11px' }, '🏛️ Contexto (Janela Principal)'));
+            const acRaizCol1 = dom('div', { display: 'flex', gap: '3px', alignItems: 'center' });
+            acRaizCol1.appendChild(ide._microBtn('+Obj', 'Adicionar objeto DOM no Contexto', false, (ev) => { ev.stopPropagation(); ide._iniciarNovoObjeto(ctx, ''); }, '#34d399'));
+            acRaizCol1.appendChild(ide._microBtn('+Frame', 'Adicionar Subframe (iframe) no Contexto', false, (ev) => {
+                ev.stopPropagation();
+                ide.rascunhoNovaSubtelaVisual = { id: 'frm_' + Date.now().toString(36).slice(-3), nome: '', tipoContainer: 'iframe', paiSubtelaId: '', seletorFrame: '', rotas: '*' };
+                ide.renderizar();
+            }, '#38bdf8'));
+            topoRaizCol1.appendChild(acRaizCol1);
+            cardRaizCol1.appendChild(topoRaizCol1);
+            const badgesRaizCol1 = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' });
+            badgesRaizCol1.appendChild(ide._pill(cmdsRaizCol1.length + ' fluxos', '#1e293b', '#a78bfa'));
+            badgesRaizCol1.appendChild(ide._pill(objsRaizCol1.length + ' objetos DOM', '#1e293b', '#fcd34d'));
+            cardRaizCol1.appendChild(badgesRaizCol1);
+            if (cmdsRaizCol1.length > 0 || objsRaizCol1.length > 0) {
+                const listaRaizCol1 = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '3px', paddingTop: '3px', borderTop: '1px dashed #1e293b' });
+                cmdsRaizCol1.forEach((c) => {
+                    const pC = ide._pill('⚡ ' + (c.nome || c.id), '#1e1b4b', '#c4b5fd');
+                    pC.style.cursor = 'pointer';
+                    pC.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_cmd', c.id, c.nome || c.id); });
+                    listaRaizCol1.appendChild(pC);
+                });
+                objsRaizCol1.forEach((idO) => {
+                    const pO = ide._pill('@' + idO, '#020617', '#fde68a');
+                    pO.style.cursor = 'pointer';
+                    pO.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_objeto', idO, idO); });
+                    listaRaizCol1.appendChild(pO);
+                });
+                cardRaizCol1.appendChild(listaRaizCol1);
+            }
+            colRotas.corpo.appendChild(cardRaizCol1);
+
             const subsOrdVis = this.ordenarSubtelasHierarquia(subtelas);
             subsOrdVis.forEach(({ st, idxOriginal, nivel }) => {
                 const rotasSt = (Array.isArray(st.rotas) ? st.rotas : []).map((x) => String(x || '').trim()).filter(Boolean);
@@ -398,7 +449,7 @@
                 barraJanela.addEventListener('mouseleave', () => { barraJanela.style.background = '#1e293b'; barraJanela.style.color = '#e2e8f0'; });
                 barraJanela.addEventListener('click', () => {
                     if (typeof ide.abrirEditorObjetosLote === 'function') {
-                        ide.abrirEditorObjetosLote(st.id, idsDaSub, st.nome || st.id);
+                        ide.abrirEditorObjetosLote(st.id || '__contexto__', idsDaSub, st.nome || st.id);
                     }
                 });
                 barraJanela.appendChild(dom('span', null, st.nome));
@@ -462,25 +513,36 @@
                             const sTpIn = document.createElement('select');
                             Object.assign(sTpIn.style, { padding: '2px', borderRadius: '3px', background: '#0f172a', color: '#f8fafc', border: '1px solid #334155', fontSize: '10px' });
                             ['CSS', 'XPATH'].forEach((t) => { const op = dom('option', null, t); op.value = t; if (t === String(edO.tipo || 'CSS').toUpperCase()) op.selected = true; sTpIn.appendChild(op); });
+                            sTpIn.addEventListener('change', () => { edO.tipo = sTpIn.value; });
                             const inpExIn = document.createElement('input');
                             inpExIn.type = 'text';
                             inpExIn.value = edO.expressao || '';
                             Object.assign(inpExIn.style, { padding: '2px 5px', borderRadius: '3px', background: '#0f172a', color: '#a7f3d0', border: '1px solid #38bdf8', fontSize: '10px', fontFamily: 'Consolas, monospace' });
-                            const acIn = dom('div', { display: 'flex', gap: '2px' });
-                            acIn.appendChild(ide._microBtn('✓', 'Confirmar edição direta', false, async (ev) => {
-                                ev.stopPropagation();
+                            inpExIn.addEventListener('input', () => { edO.expressao = inpExIn.value; });
+                            const confirmarInline = async () => {
                                 const exprN = inpExIn.value.trim();
                                 if (!exprN) return;
                                 const tipoN = sTpIn.value.toLowerCase();
                                 const baseObj = JSON.parse(JSON.stringify(o));
                                 delete baseObj._origem; delete baseObj._editado;
+                                baseObj.contextoId = baseObj.contextoId || ctx.id;
                                 baseObj.seletor = exprN;
                                 baseObj.tipo = tipoN;
                                 baseObj.seletores = Array.isArray(baseObj.seletores) && baseObj.seletores.length > 0 ? baseObj.seletores : [{ tipo: tipoN, expressao: exprN }];
-                                baseObj.seletores[0] = { tipo: tipoN, expressao: exprN };
+                                baseObj.seletores[0] = Object.assign({}, baseObj.seletores[0] || {}, { tipo: tipoN, expressao: exprN });
                                 ide.objetosUsuario[idObj] = baseObj;
                                 ide.objEditInline = null;
                                 await ide.persistirTudo('Seletor de "@' + idObj + '" atualizado!');
+                            };
+                            inpExIn.addEventListener('keydown', (kev) => {
+                                if (kev.key === 'Enter') { kev.preventDefault(); confirmarInline(); }
+                                else if (kev.key === 'Escape') { kev.preventDefault(); ide.objEditInline = null; ide.renderizar(); }
+                            });
+                            requestAnimationFrame(() => { try { inpExIn.focus(); } catch (_) { } });
+                            const acIn = dom('div', { display: 'flex', gap: '2px' });
+                            acIn.appendChild(ide._microBtn('✓', 'Confirmar edição direta', false, async (ev) => {
+                                ev.stopPropagation();
+                                await confirmarInline();
                             }, '#34d399'));
                             acIn.appendChild(ide._microBtn('✕', 'Cancelar edição', false, (ev) => {
                                 ev.stopPropagation();
