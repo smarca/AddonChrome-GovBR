@@ -77,27 +77,14 @@
 
 'use strict';
 
-/* Passo 1.1: Padroes de fabrica imutaveis para restauracao imediata (sem <all_urls>) */
-const PADROES_FABRICA_TURBO = Object.freeze([
-    '*://*.jus.br/*',
-    '*://*.gov.br/*',
-    '*://*.mp.br/*',
-    '*://*.def.br/*',
-    '*://gemini.google.com/*',
-    '*://serasa-judicial.serasaexperian.com.br/*',
-    '*://frontend.prd.cnj.cloud/*',
-    '*://sso.cloud.pje.jus.br/*'
-]);
+/* Passo 1.1: Padroes resolvidos dinamicamente de src/cfg/perfis.json e src/cfg/regras-sistema.json via JusGovCfgDefaults */
+const obterPadroesFabricaTurbo = () => (typeof JusGovCfgDefaults !== 'undefined' && Array.isArray(JusGovCfgDefaults.PADROES_DEFAULT_TURBO))
+    ? JusGovCfgDefaults.PADROES_DEFAULT_TURBO
+    : Object.freeze([]);
 
-const PADROES_FABRICA_AMPULETAS = Object.freeze([
-    '*://*.jus.br/*',
-    '*://*.pje.jus.br/*',
-    '*://pje.jus.br/*',
-    '*://*pje*.jus.br/*',
-    '*://*pje*.*.jus.br/*',
-    '*://frontend.prd.cnj.cloud/*',
-    '*://sso.cloud.pje.jus.br/*'
-]);
+const obterPadroesFabricaExcecoes = () => (typeof JusGovCfgDefaults !== 'undefined' && Array.isArray(JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES))
+    ? JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES
+    : Object.freeze([]);
 
 /* Regras de Mapeamento Manual Avancado de Elementos (XPath / CSS) Padroes de Fabrica (Secao 6.20) - Padrao vazio conforme Seção 6.85 */
 const PADROES_FABRICA_REGRAS_MAPEAMENTO = Object.freeze([]);
@@ -113,21 +100,15 @@ const ROTULOS_TEMPO_CONFERENCIA_DOCUMENTOS_HTML = Object.freeze([
     '5s',
     'Até Interação'
 ]);
-const PRESETS_MARCADOR_CONTEUDO_COLADO = (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.obterPresetsMarcadorColado === 'function')
+const obterPresetsMarcadorConteudoColado = () => (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.obterPresetsMarcadorColado === 'function')
     ? JusGovCfgDefaults.obterPresetsMarcadorColado()
-    : Object.freeze({
-        verde_forense: { corContorno: '#0d9488', corFundo: '#ccfbf1' },
-        marca_texto_classico: { corContorno: '#ca8a04', corFundo: '#fef08a' },
-        azul_indigo: { corContorno: '#4f46e5', corFundo: '#e0e7ff' },
-        ambar_suave: { corContorno: '#d97706', corFundo: '#fef3c7' },
-        alto_contraste: { corContorno: '#1e293b', corFundo: '#e2e8f0' }
-    });
+    : Object.freeze({});
 const COR_PADRAO_FLASH_BORDER = '#0d9488';
 const COR_PADRAO_FUNDO_MARCADOR = '#ccfbf1';
 const LIMITE_MAXIMO_CONTADOR_OPERACIONAL = 900000000;
-const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.PROMPT_F1_GEMINI_PADRAO === 'string')
-    ? JusGovCfgDefaults.PROMPT_F1_GEMINI_PADRAO
-    : "'{{TEXTO}}' :  [SE_NORMATIVO] Transcrever os normativos aplicaveis; [SE_TEXTO_COMUM] Identificar e transcrever de forma condensada as leis aplicaveis ao caso e aplica-las a frase; Explicar de forma sucinta e bem condensada; Apontar jurisprudencias superiores a respeito;";
+const obterPromptF1GeminiPadrao = () => (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.obterPromptF1GeminiPadrao() === 'string')
+    ? JusGovCfgDefaults.obterPromptF1GeminiPadrao()
+    : '';
 
 (typeof window.JusGovAguardarMontagemUI === 'function' ? window.JusGovAguardarMontagemUI : (fn) => document.addEventListener('DOMContentLoaded', fn))(() => {
     /* Exibir versao oficial dinamica do manifesto no subtitulo do cabecalho */
@@ -184,14 +165,8 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
     const btnOptModoDesligado = document.getElementById('btnOptModoDesligado');
     const detalhesListaDominiosMotor = document.getElementById('detalhesListaDominiosMotor');
 
-    const PADROES_FABRICA_EXCECOES = Object.freeze([
-        '*://*/*jogos*',
-        '*://*/*games*',
-        '*://*jogos*/*',
-        '*://*games*/*'
-    ]);
     let cacheUrlsTurboPermitidas = [];
-    let cacheUrlsTurboExcecoes = [...PADROES_FABRICA_EXCECOES];
+    let cacheUrlsTurboExcecoes = [...obterPadroesFabricaExcecoes()];
     let modoListaAtualTextarea = 'global';
 
     function sincronizarListaUrlsComModo(modoDestino, salvarTextareaAntes = false) {
@@ -201,7 +176,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
             if (modoListaAtualTextarea === 'global') {
                 cacheUrlsTurboExcecoes = linhasAtuais;
             } else {
-                cacheUrlsTurboPermitidas = linhasAtuais.length > 0 ? linhasAtuais : [...PADROES_FABRICA_TURBO];
+                cacheUrlsTurboPermitidas = linhasAtuais.length > 0 ? linhasAtuais : [...obterPadroesFabricaTurbo()];
             }
         }
         modoListaAtualTextarea = modoNorm;
@@ -242,7 +217,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
             if (ajudaListaUrlsTurbo) ajudaListaUrlsTurbo.textContent = 'Escolha se a seleção inteligente deve atuar em todos os sites ou apenas nos domínios listados abaixo.';
             if (resumoListaUrlsTurbo) resumoListaUrlsTurbo.textContent = '🌐 Exibir / Editar Lista de Domínios';
             if (textoUrlsTurbo) {
-                const listaMostrar = cacheUrlsTurboPermitidas.length > 0 ? cacheUrlsTurboPermitidas : PADROES_FABRICA_TURBO;
+                const listaMostrar = cacheUrlsTurboPermitidas.length > 0 ? cacheUrlsTurboPermitidas : obterPadroesFabricaTurbo();
                 textoUrlsTurbo.value = listaMostrar.join('\n');
             }
         }
@@ -770,7 +745,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
 
     function normalizarPresetMarcadorColado(val) {
         const v = String(val || '').trim().toLowerCase();
-        if (PRESETS_MARCADOR_CONTEUDO_COLADO[v]) return v;
+        if (obterPresetsMarcadorConteudoColado()[v]) return v;
         return 'verde_forense';
     }
 
@@ -918,7 +893,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
     }
 
     function criarAmostraTemaDom(chavePreset) {
-        const p = PRESETS_MARCADOR_CONTEUDO_COLADO[chavePreset] || PRESETS_MARCADOR_CONTEUDO_COLADO.verde_forense;
+        const p = obterPresetsMarcadorConteudoColado()[chavePreset] || obterPresetsMarcadorConteudoColado().verde_forense;
         const sp = document.createElement('span');
         sp.textContent = '1';
         sp.style.cssText = `display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;font-size:10px;font-weight:800;border:2px solid ${p.corContorno};background:${p.corFundo};color:${p.corContorno};box-sizing:border-box;flex-shrink:0;`;
@@ -1432,8 +1407,8 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
                 const estrutura = configuradorPerfis.garantirEstruturaPerfis({});
                 atualizarBarraPerfisUI(estrutura.listaPerfis, estrutura.perfilAtivoId);
             }
-            cacheUrlsTurboPermitidas = [...PADROES_FABRICA_TURBO];
-            cacheUrlsTurboExcecoes = [...PADROES_FABRICA_EXCECOES];
+            cacheUrlsTurboPermitidas = [...obterPadroesFabricaTurbo()];
+            cacheUrlsTurboExcecoes = [...obterPadroesFabricaExcecoes()];
             sincronizarListaUrlsComModo('global', false);
             renderizarListaRegrasMapeamento(PADROES_FABRICA_REGRAS_MAPEAMENTO);
             atualizarRotuloSliderConferencia();
@@ -1587,7 +1562,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
             if (optPromptF1Gemini) {
                 optPromptF1Gemini.value = (typeof dados.promptF1Gemini === 'string' && dados.promptF1Gemini.trim().length > 0)
                     ? dados.promptF1Gemini
-                    : PROMPT_F1_GEMINI_PADRAO;
+                    : obterPromptF1GeminiPadrao();
                 ajustarELimitarLinhasPromptIA();
             }
 
@@ -1613,7 +1588,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
             if (optTipoContornoMarcadorColado) {
                 optTipoContornoMarcadorColado.value = normalizarTipoContornoMarcadorColado(dados.tipoContornoMarcadorColado);
             }
-            const presetAtivo = PRESETS_MARCADOR_CONTEUDO_COLADO[optPresetMarcadorColado ? optPresetMarcadorColado.value : 'verde_forense'] || PRESETS_MARCADOR_CONTEUDO_COLADO.verde_forense;
+            const presetAtivo = obterPresetsMarcadorConteudoColado()[optPresetMarcadorColado ? optPresetMarcadorColado.value : 'verde_forense'] || obterPresetsMarcadorConteudoColado().verde_forense;
             if (optCorContornoMarcadorColado) {
                 optCorContornoMarcadorColado.value = normalizarCorHex(dados.corContornoMarcadorColado || presetAtivo.corContorno);
             }
@@ -1700,10 +1675,10 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
                 : [];
             cacheUrlsTurboPermitidas = urlsFiltradas.length > 0
                 ? [...urlsFiltradas]
-                : [...PADROES_FABRICA_TURBO];
+                : [...obterPadroesFabricaTurbo()];
             cacheUrlsTurboExcecoes = Array.isArray(dados.urlsTurboExcecoes)
                 ? dados.urlsTurboExcecoes.filter(u => typeof u === 'string' && u.trim() !== '')
-                : [...PADROES_FABRICA_EXCECOES];
+                : [...obterPadroesFabricaExcecoes()];
 
             sincronizarListaUrlsComModo(modoAtual, false);
             const regrasCarregadas = Array.isArray(dados.regrasMapeamentoElementos)
@@ -1795,9 +1770,9 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
         if (modoListaAtualTextarea === 'global') {
             cacheUrlsTurboExcecoes = linhasTextareaAtual;
         } else {
-            cacheUrlsTurboPermitidas = linhasTextareaAtual.length > 0 ? linhasTextareaAtual : [...PADROES_FABRICA_TURBO];
+            cacheUrlsTurboPermitidas = linhasTextareaAtual.length > 0 ? linhasTextareaAtual : [...obterPadroesFabricaTurbo()];
         }
-        const novasUrlsTurbo = cacheUrlsTurboPermitidas.length > 0 ? [...cacheUrlsTurboPermitidas] : [...PADROES_FABRICA_TURBO];
+        const novasUrlsTurbo = cacheUrlsTurboPermitidas.length > 0 ? [...cacheUrlsTurboPermitidas] : [...obterPadroesFabricaTurbo()];
         const novasUrlsExcecoes = [...cacheUrlsTurboExcecoes];
         const manterBasica = checkOpcaoRemoverFormatacoes ? !checkOpcaoRemoverFormatacoes.checked : false;
         const sepValor = optAcumuladorSeparador
@@ -1873,7 +1848,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
             posicaoAvisosValidacao: optPosicaoAvisosValidacao ? optPosicaoAvisosValidacao.value : 'abaixo',
             converterCabecalhoPjeAtivo: optConverterCabecalhoPje ? optConverterCabecalhoPje.checked : true,
             atalhoF1GeminiAtivo: optAtalhoF1GeminiAtivo ? optAtalhoF1GeminiAtivo.checked : true,
-            promptF1Gemini: (optPromptF1Gemini && optPromptF1Gemini.value.trim().length > 0) ? optPromptF1Gemini.value.trim() : PROMPT_F1_GEMINI_PADRAO,
+            promptF1Gemini: (optPromptF1Gemini && optPromptF1Gemini.value.trim().length > 0) ? optPromptF1Gemini.value.trim() : obterPromptF1GeminiPadrao(),
             tempoExibicaoAlertaMs: -1,
             tempoFlashBorderMs: tempoFlashMs,
             corFlashBorder: corFlash,
@@ -1905,7 +1880,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
             pomodoroEstiloMinipopup: optPomodoroEstiloMinipopup
                 ? (['micro', 'compacto', 'normal', 'expandido'].includes(optPomodoroEstiloMinipopup.value) ? optPomodoroEstiloMinipopup.value : 'compacto')
                 : 'compacto',
-            urlsTurbo: novasUrlsTurbo.length > 0 ? novasUrlsTurbo : [...PADROES_FABRICA_TURBO],
+            urlsTurbo: novasUrlsTurbo.length > 0 ? novasUrlsTurbo : [...obterPadroesFabricaTurbo()],
             urlsTurboExcecoes: novasUrlsExcecoes,
             regrasMapeamentoElementos: moduloMapeamento.obterRegrasAtuais()
         };
@@ -2314,7 +2289,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
     });
     adicionarOuvinteSeguro(optPresetMarcadorColado, 'change', () => {
         const presetChave = optPresetMarcadorColado ? normalizarPresetMarcadorColado(optPresetMarcadorColado.value) : 'verde_forense';
-        const presetCores = PRESETS_MARCADOR_CONTEUDO_COLADO[presetChave] || PRESETS_MARCADOR_CONTEUDO_COLADO.verde_forense;
+        const presetCores = obterPresetsMarcadorConteudoColado()[presetChave] || obterPresetsMarcadorConteudoColado().verde_forense;
         if (optCorContornoMarcadorColado) optCorContornoMarcadorColado.value = presetCores.corContorno;
         if (optCorFundoMarcadorColado) optCorFundoMarcadorColado.value = presetCores.corFundo;
         atualizarPreviewsVisuaisMarcadorEFlash();
@@ -2492,7 +2467,7 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
     /* Passo 4.2.0: Botao para restaurar individualmente o modelo de prompt F1 ao padrao original */
     if (btnRestaurarPromptF1Padrao && optPromptF1Gemini) {
         adicionarOuvinteSeguro(btnRestaurarPromptF1Padrao, 'click', () => {
-            optPromptF1Gemini.value = PROMPT_F1_GEMINI_PADRAO;
+            optPromptF1Gemini.value = obterPromptF1GeminiPadrao();
             ajustarELimitarLinhasPromptIA();
             salvarConfiguracoes();
             exibirToast('Modelo de comando restaurado para o padrão original!');
@@ -3182,11 +3157,11 @@ const PROMPT_F1_GEMINI_PADRAO = (typeof JusGovCfgDefaults !== 'undefined' && typ
                 if (changes.promptF1Gemini !== undefined && optPromptF1Gemini) {
                     optPromptF1Gemini.value = (typeof changes.promptF1Gemini.newValue === 'string')
                         ? changes.promptF1Gemini.newValue
-                        : PROMPT_F1_GEMINI_PADRAO;
+                        : obterPromptF1GeminiPadrao();
                 }
                 if (changes.urlsTurbo !== undefined && Array.isArray(changes.urlsTurbo.newValue)) {
                     const listaLimpa = changes.urlsTurbo.newValue.filter(u => u && u !== '<all_urls>');
-                    cacheUrlsTurboPermitidas = listaLimpa.length > 0 ? [...listaLimpa] : [...PADROES_FABRICA_TURBO];
+                    cacheUrlsTurboPermitidas = listaLimpa.length > 0 ? [...listaLimpa] : [...obterPadroesFabricaTurbo()];
                     if (modoListaAtualTextarea !== 'global' && textoUrlsTurbo) {
                         textoUrlsTurbo.value = cacheUrlsTurboPermitidas.join('\n');
                     }

@@ -149,19 +149,19 @@
             try {
                 const parsed = new URL(url);
                 const host = parsed.hostname.toLowerCase();
+                const rs = (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.obterDominiosJusGov === 'function')
+                    ? JusGovCfgDefaults.obterDominiosJusGov()
+                    : ((typeof globalThis !== 'undefined' && globalThis.__JUSGOV_REGRAS_SISTEMA_JSON__ && globalThis.__JUSGOV_REGRAS_SISTEMA_JSON__.dominiosJusGov)
+                        ? globalThis.__JUSGOV_REGRAS_SISTEMA_JSON__.dominiosJusGov
+                        : null);
+                if (!rs) return false;
+                const sufixos = Array.isArray(rs.sufixosHost) ? rs.sufixosHost : [];
+                const exatos = Array.isArray(rs.hostsExatos) ? rs.hostsExatos : [];
+                const subs = Array.isArray(rs.substringsHost) ? rs.substringsHost : [];
                 return (
-                    host.endsWith('.jus.br') ||
-                    host.endsWith('.gov.br') ||
-                    host.endsWith('.leg.br') ||
-                    host.endsWith('.mp.br') ||
-                    host === 'frontend.prd.cnj.cloud' ||
-                    host.endsWith('.cnj.cloud') ||
-                    host === 'sso.cloud.pje.jus.br' ||
-                    host.includes('pje') ||
-                    host.includes('eproc') ||
-                    host.includes('projudi') ||
-                    host.includes('seeu') ||
-                    host.includes('saj')
+                    sufixos.some((s) => s && host.endsWith(String(s).toLowerCase())) ||
+                    exatos.some((e) => e && host === String(e).toLowerCase()) ||
+                    subs.some((sub) => sub && host.includes(String(sub).toLowerCase()))
                 );
             } catch (_) {
                 return false;

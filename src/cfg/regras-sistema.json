@@ -134,13 +134,18 @@
     "url": { "gradTop": "#1a73e8", "gradBot": "#1557b0", "borda": "#0f3c7a", "raio": "#fbbc04", "rotulo": "URL" },
     "desligado": { "gradTop": "#64748b", "gradBot": "#475569", "borda": "#334155", "raio": "#cbd5e1", "rotulo": "OFF" }
   },
+  "dominiosJusGov": {
+    "sufixosHost": [".jus.br", ".gov.br", ".leg.br", ".mp.br", ".cnj.cloud"],
+    "hostsExatos": ["frontend.prd.cnj.cloud", "sso.cloud.pje.jus.br"],
+    "substringsHost": ["pje", "eproc", "projudi", "seeu", "saj"]
+  },
   "sistemasJudiciais": [
-    { "id": "pje", "nome": "PJe", "css": "pje-anti-ampulheta.css", "padraoRegex": "\\bpje\\b|pje\\.|\\.jus\\.br/pje|frontend\\.prd\\.cnj\\.cloud|sso\\.cloud\\.pje\\.jus\\.br" },
-    { "id": "eproc", "nome": "Eproc", "css": "eproc-anti-ampulheta.css", "padraoRegex": "\\beproc\\b|eproc\\." },
-    { "id": "pdpj", "nome": "PDPJ", "css": "pdpj-stf-stj-anti-ampulheta.css", "padraoRegex": "\\bpdpj\\b|\\bprevjud\\b|stf\\.jus\\.br|stj\\.jus\\.br" },
-    { "id": "projudi", "nome": "Projudi", "css": "seeu-projudi-anti-ampulheta.css", "padraoRegex": "\\bprojudi\\b|projudi\\." },
-    { "id": "saj", "nome": "SAJ", "css": "saj-anti-ampulheta.css", "padraoRegex": "\\besaj\\b|\\bsaj\\b|esaj\\.|tjsp\\.jus\\.br/esaj" },
-    { "id": "creta", "nome": "Creta", "css": "creta-anti-ampulheta.css", "padraoRegex": "\\bcreta\\b|creta\\." },
-    { "id": "seeu", "nome": "SEEU", "css": "seeu-projudi-anti-ampulheta.css", "padraoRegex": "\\bseeu\\b|seeu\\." }
+    { "id": "pje", "nome": "PJe", "nomeCompleto": "PJe - Processo Judicial Eletrônico", "padraoHostFallback": "//*.jus.br/*", "css": "pje-anti-ampulheta.css", "padraoRegex": "\\bpje\\b|pje\\.|\\.jus\\.br/pje|frontend\\.prd\\.cnj\\.cloud|sso\\.cloud\\.pje\\.jus\\.br" },
+    { "id": "eproc", "nome": "Eproc", "nomeCompleto": "Eproc - Processo Eletrônico", "padraoHostFallback": "//eproc*.jus.br/*", "css": "eproc-anti-ampulheta.css", "padraoRegex": "\\beproc\\b|eproc\\." },
+    { "id": "pdpj", "nome": "PDPJ", "nomeCompleto": "PDPJ-Br / STF / STJ", "padraoHostFallback": "//*.pdpj.jus.br/*", "css": "pdpj-stf-stj-anti-ampulheta.css", "padraoRegex": "\\bpdpj\\b|\\bprevjud\\b|stf\\.jus\\.br|stj\\.jus\\.br" },
+    { "id": "projudi", "nome": "Projudi", "nomeCompleto": "SEEU / Projudi", "padraoHostFallback": "//projudi*.jus.br/*", "css": "seeu-projudi-anti-ampulheta.css", "padraoRegex": "\\bprojudi\\b|projudi\\." },
+    { "id": "saj", "nome": "SAJ", "nomeCompleto": "SAJ / e-SAJ", "padraoHostFallback": "//esaj*.jus.br/*", "css": "saj-anti-ampulheta.css", "padraoRegex": "\\besaj\\b|\\bsaj\\b|esaj\\.|tjsp\\.jus\\.br/esaj" },
+    { "id": "creta", "nome": "Creta", "nomeCompleto": "Creta JEF (TRF5)", "padraoHostFallback": "//*.trf5.jus.br/*", "css": "creta-anti-ampulheta.css", "padraoRegex": "\\bcreta\\b|creta\\." },
+    { "id": "seeu", "nome": "SEEU", "nomeCompleto": "SEEU / Projudi", "padraoHostFallback": "//seeu.pje.jus.br/*", "css": "seeu-projudi-anti-ampulheta.css", "padraoRegex": "\\bseeu\\b|seeu\\." }
   ]
 }

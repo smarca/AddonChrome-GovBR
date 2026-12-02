@@ -456,6 +456,7 @@
         const cfgDefInit = raiz.JusGovCfgDefaults || (typeof window !== 'undefined' ? window.JusGovCfgDefaults : null);
         if (cfgDefInit) {
             if (typeof cfgDefInit.carregarDadosForensesJson === 'function') cfgDefInit.carregarDadosForensesJson().catch(() => { });
+            if (typeof cfgDefInit.carregarCatalogoPerfisJson === 'function') cfgDefInit.carregarCatalogoPerfisJson().catch(() => { });
             if (typeof cfgDefInit.carregarRegrasSistemaJson === 'function') cfgDefInit.carregarRegrasSistemaJson().catch(() => { });
         }
     } catch (_) { }

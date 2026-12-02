@@ -306,7 +306,7 @@
     /* Passo 1.2: Variaveis de controle de estado monomorficas em tempo real */
     let modoExecucao = 'global';
     let listaUrlsPermitidas = [];
-    let listaUrlsExcecoes = ['*://*/*jogos*', '*://*/*games*', '*://*jogos*/*', '*://*games*/*'];
+    let listaUrlsExcecoes = (typeof window !== 'undefined' && window.JusGovCfgDefaults && Array.isArray(window.JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES)) ? [...window.JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES] : [];
     let manterFormatacaoBasica = false;
     let nivelFiltroFormatacao = 'basico';
     let padronizarFonteCopiaAtivo = false;

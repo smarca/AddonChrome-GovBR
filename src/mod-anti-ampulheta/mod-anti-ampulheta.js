@@ -81,17 +81,6 @@
         'generico-anti-ampulheta.css'
     ]);
 
-    /* Matriz ordenada de prioridade dos sistemas judiciais (Seção 6.103 / FEAT-20 - fallback caso JSON não carregado) */
-    const MATRIZ_SISTEMAS_JUDICIAIS_FALLBACK = Object.freeze([
-        Object.freeze({ id: 'pje', nome: 'PJe', css: 'pje-anti-ampulheta.css', padrao: /\bpje\b|pje\.|\.jus\.br\/pje|frontend\.prd\.cnj\.cloud|sso\.cloud\.pje\.jus\.br/i }),
-        Object.freeze({ id: 'eproc', nome: 'Eproc', css: 'eproc-anti-ampulheta.css', padrao: /\beproc\b|eproc\./i }),
-        Object.freeze({ id: 'pdpj', nome: 'PDPJ', css: 'pdpj-stf-stj-anti-ampulheta.css', padrao: /\bpdpj\b|\bprevjud\b|stf\.jus\.br|stj\.jus\.br/i }),
-        Object.freeze({ id: 'projudi', nome: 'Projudi', css: 'seeu-projudi-anti-ampulheta.css', padrao: /\bprojudi\b|projudi\./i }),
-        Object.freeze({ id: 'saj', nome: 'SAJ', css: 'saj-anti-ampulheta.css', padrao: /\besaj\b|\bsaj\b|esaj\.|tjsp\.jus\.br\/esaj/i }),
-        Object.freeze({ id: 'creta', nome: 'Creta', css: 'creta-anti-ampulheta.css', padrao: /\bcreta\b|creta\./i }),
-        Object.freeze({ id: 'seeu', nome: 'SEEU', css: 'seeu-projudi-anti-ampulheta.css', padrao: /\bseeu\b|seeu\./i })
-    ]);
-
     let _cacheSistemasJsonRef = null;
     let _cacheSistemasCompilados = null;
 
@@ -100,7 +89,7 @@
             ? JusGovCfgDefaults.obterRegrasSistema()
             : (typeof self !== 'undefined' ? self.__JUSGOV_REGRAS_SISTEMA_JSON__ : null);
         const lista = rs && Array.isArray(rs.sistemasJudiciais) ? rs.sistemasJudiciais : null;
-        if (!lista || lista.length === 0) return MATRIZ_SISTEMAS_JUDICIAIS_FALLBACK;
+        if (!lista || lista.length === 0) return Object.freeze([]);
         if (_cacheSistemasJsonRef === lista && _cacheSistemasCompilados) return _cacheSistemasCompilados;
         _cacheSistemasJsonRef = lista;
         _cacheSistemasCompilados = Object.freeze(lista.map((s) => Object.freeze({
@@ -507,8 +496,14 @@
                 }
             }
 
+            const domCfg = (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.obterDominiosJusGov === 'function')
+                ? JusGovCfgDefaults.obterDominiosJusGov()
+                : ((typeof self !== 'undefined' && self.__JUSGOV_REGRAS_SISTEMA_JSON__ && self.__JUSGOV_REGRAS_SISTEMA_JSON__.dominiosJusGov)
+                    ? self.__JUSGOV_REGRAS_SISTEMA_JSON__.dominiosJusGov
+                    : null);
+            const sufixosJudiciais = (domCfg && Array.isArray(domCfg.sufixosHost)) ? domCfg.sufixosHost : [];
             let ehPJeOuTribunal = Boolean(sistemaIdentificado) ||
-                dominio.includes('.jus.br') ||
+                sufixosJudiciais.some((suf) => suf && dominio.endsWith(String(suf).toLowerCase())) ||
                 (typeof window !== 'undefined' && window.__JUSGOV_TESTE_BLINDAR_CSS__ === true);
 
             if (!ehPJeOuTribunal && typeof window !== 'undefined' && window.self !== window.top && this.#ativo) {

@@ -429,9 +429,9 @@
                 cfg.el.style.borderColor = ativa ? cfg.corBorda : '#334155';
                 cfg.el.style.borderBottomColor = ativa ? '#1e293b' : '#334155';
                 cfg.el.style.marginBottom = ativa ? '-1px' : '0';
-                cfg.el.style.background = ativa ? '#1e293b' : 'transparent';
-                cfg.el.style.color = ativa ? cfg.corTxt : '';
-                cfg.el.style.opacity = ativa ? '1' : '0.72';
+                cfg.el.style.background = ativa ? '#1e293b' : 'rgba(30, 41, 59, 0.45)';
+                cfg.el.style.color = ativa ? cfg.corTxt : '#cbd5e1';
+                cfg.el.style.opacity = ativa ? '1' : '0.92';
                 cfg.el.style.fontWeight = ativa ? '700' : '500';
             });
             const ehEstilos = aba === 'estilos';

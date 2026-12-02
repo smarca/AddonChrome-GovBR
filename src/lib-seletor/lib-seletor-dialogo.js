@@ -863,13 +863,24 @@
             } catch (_) { }
             const detectarSistemaAuto = (u, h) => {
                 const s = `${h} ${u}`.toLowerCase();
-                if (/\bpje\b|pje\.|\.jus\.br\/pje|frontend\.prd\.cnj\.cloud/.test(s)) return { id: 'pje', nome: 'PJe - Processo Judicial Eletrônico', padrao: `*://${h || '*.jus.br'}/*` };
-                if (/\beproc\b|eproc\./.test(s)) return { id: 'eproc', nome: 'Eproc - Processo Eletrônico', padrao: `*://${h || 'eproc*.jus.br'}/*` };
-                if (/\bpdpj\b|prevjud|stf\.jus\.br|stj\.jus\.br/.test(s)) return { id: 'pdpj', nome: 'PDPJ-Br / STF / STJ', padrao: `*://${h || '*.pdpj.jus.br'}/*` };
-                if (/\bseeu\b|\bprojudi\b/.test(s)) return { id: 'seeu_projudi', nome: 'SEEU / Projudi', padrao: `*://${h || 'seeu.pje.jus.br'}/*` };
-                if (/\besaj\b|\bsaj\b/.test(s)) return { id: 'saj', nome: 'SAJ / e-SAJ', padrao: `*://${h || 'esaj*.jus.br'}/*` };
-                if (/\bcreta\b|trf5\.jus\.br\/jef/.test(s)) return { id: 'creta', nome: 'Creta JEF (TRF5)', padrao: `*://${h || '*.trf5.jus.br'}/*` };
-                return { id: hostAtual ? hostAtual.replace(/[^a-z0-9]+/g, '_') : 'global', nome: hostAtual || 'Web Genérica / Global', padrao: hostAtual ? `*://${hostAtual}/*` : '*' };
+                const rs = (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.obterRegrasSistema === 'function')
+                    ? JusGovCfgDefaults.obterRegrasSistema()
+                    : ((typeof globalThis !== 'undefined' && globalThis.__JUSGOV_REGRAS_SISTEMA_JSON__) ? globalThis.__JUSGOV_REGRAS_SISTEMA_JSON__ : null);
+                const listaSis = (rs && Array.isArray(rs.sistemasJudiciais)) ? rs.sistemasJudiciais : [];
+                for (let i = 0; i < listaSis.length; i++) {
+                    const sis = listaSis[i];
+                    if (!sis || !sis.padraoRegex) continue;
+                    try {
+                        if (new RegExp(String(sis.padraoRegex), 'i').test(s)) {
+                            return {
+                                id: sis.id || 'sistema',
+                                nome: sis.nomeCompleto || sis.nome || sis.id,
+                                padrao: h ? `//${h}/*` : (sis.padraoHostFallback || '*')
+                            };
+                        }
+                    } catch (_) { }
+                }
+                return { id: hostAtual ? hostAtual.replace(/[^a-z0-9]+/g, '_') : 'global', nome: hostAtual || 'Web Genérica / Global', padrao: hostAtual ? `//${hostAtual}/*` : '*' };
             };
             const sisDetectado = detectarSistemaAuto(urlPaginaAtual, hostAtual);
             const secContextoUrl = criarEl('div');

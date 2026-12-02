@@ -78,16 +78,9 @@
             return {
                 versaoEsquema: 1,
                 perfilPadraoId: 'padrao',
-                chavesGlobais: ['regrasMapeamentoElementos', 'perfilAtivoId', 'listaPerfis'],
+                chavesGlobais: [],
                 configPadrao: {},
-                perfisPredefinidos: [
-                    { id: 'padrao', nome: 'Padrão', predefinido: true, sobrescritas: {} },
-                    { id: 'trabalho', nome: 'Trabalho', predefinido: true, sobrescritas: {} },
-                    { id: 'casa', nome: 'Casa', predefinido: true, sobrescritas: {} },
-                    { id: 'estudo', nome: 'Estudo', aliases: ['estudar'], predefinido: true, sobrescritas: {} },
-                    { id: 'leitura', nome: 'Leitura / Pesquisa', aliases: ['leitura', 'pesquisa'], predefinido: true, sobrescritas: {} },
-                    { id: 'reuniao', nome: 'Apresentação / Reunião', aliases: ['reuniao', 'apresentacao'], predefinido: true, sobrescritas: {} }
-                ]
+                perfisPredefinidos: []
             };
         }
 
@@ -243,7 +236,7 @@
             if (!Array.isArray(config.urlsTurboExcecoes)) {
                 config.urlsTurboExcecoes = Array.isArray(padraoPerfil.urlsTurboExcecoes)
                     ? [...padraoPerfil.urlsTurboExcecoes]
-                    : ['*://*/*jogos*', '*://*/*games*', '*://*jogos*/*', '*://*games*/*'];
+                    : ((obterDefaultsModulo() && Array.isArray(obterDefaultsModulo().PADROES_DEFAULT_EXCECOES)) ? [...obterDefaultsModulo().PADROES_DEFAULT_EXCECOES] : []);
                 precisaSalvar = true;
             }
             if (!Array.isArray(config.urlsAmpuletas) || config.urlsAmpuletas.length === 0) {

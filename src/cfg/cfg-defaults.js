@@ -67,16 +67,9 @@
     const CATALOGO_PERFIS_MINIMO = Object.freeze({
         versaoEsquema: 1,
         perfilPadraoId: 'padrao',
-        chavesGlobais: Object.freeze(['regrasMapeamentoElementos', 'urlsTurbo', 'urlsTurboExcecoes', 'perfilAtivoId', 'listaPerfis']),
+        chavesGlobais: Object.freeze([]),
         configPadrao: Object.freeze({}),
-        perfisPredefinidos: Object.freeze([
-            Object.freeze({ id: 'padrao', nome: 'Padrão', predefinido: true, sobrescritas: Object.freeze({}) }),
-            Object.freeze({ id: 'trabalho', nome: 'Trabalho', predefinido: true, sobrescritas: Object.freeze({}) }),
-            Object.freeze({ id: 'casa', nome: 'Casa', predefinido: true, sobrescritas: Object.freeze({}) }),
-            Object.freeze({ id: 'estudo', nome: 'Estudo', aliases: Object.freeze(['estudar']), predefinido: true, sobrescritas: Object.freeze({}) }),
-            Object.freeze({ id: 'leitura', nome: 'Leitura / Pesquisa', aliases: Object.freeze(['leitura', 'pesquisa']), predefinido: true, sobrescritas: Object.freeze({}) }),
-            Object.freeze({ id: 'reuniao', nome: 'Apresentação / Reunião', aliases: Object.freeze(['reuniao', 'apresentacao']), predefinido: true, sobrescritas: Object.freeze({}) })
-        ])
+        perfisPredefinidos: Object.freeze([])
     });
 
     function clonarValorConfig(valor) {
@@ -145,14 +138,13 @@
     const REGRAS_SISTEMA_MINIMO = Object.freeze({
         versaoEsquema: 1,
         niveisFiltroHtml: Object.freeze({}),
-        presetsMarcadorColado: Object.freeze({
-            verde_forense: Object.freeze({ id: 'verde_forense', nome: 'Verde Forense Suave', corContorno: '#0d9488', corFundo: '#ccfbf1', opacidadeFundo: 0.28, estiloBadge: 'sobrescrito' })
-        }),
+        presetsMarcadorColado: Object.freeze({}),
         excecoesAutenticacao: Object.freeze({ larguraMaxPopup: 820, alturaMaxPopup: 750, dominiosAuth: Object.freeze([]), regexFronteiraAuth: '' }),
         antiDuplicacao: Object.freeze({ paramsRemover: Object.freeze([]) }),
-        ordenacaoGuias: Object.freeze({ sufixosSld: Object.freeze([]), paletaGrupos: Object.freeze(['blue', 'cyan', 'green', 'yellow', 'orange', 'red', 'purple', 'pink']) }),
+        ordenacaoGuias: Object.freeze({ sufixosSld: Object.freeze([]), paletaGrupos: Object.freeze([]) }),
         manutencao: Object.freeze({ idadesLimpezaMs: Object.freeze({}) }),
         iconeExtensaoPaletas: Object.freeze({}),
+        dominiosJusGov: Object.freeze({ sufixosHost: Object.freeze([]), hostsExatos: Object.freeze([]), substringsHost: Object.freeze([]) }),
         sistemasJudiciais: Object.freeze([])
     });
 
@@ -350,6 +342,18 @@
         return mapa;
     }
 
+    function obterDominiosJusGov() {
+        const rs = obterRegrasSistema();
+        const d = (rs && rs.dominiosJusGov && typeof rs.dominiosJusGov === 'object')
+            ? rs.dominiosJusGov
+            : REGRAS_SISTEMA_MINIMO.dominiosJusGov;
+        return {
+            sufixosHost: Array.isArray(d.sufixosHost) ? d.sufixosHost : [],
+            hostsExatos: Array.isArray(d.hostsExatos) ? d.hostsExatos : [],
+            substringsHost: Array.isArray(d.substringsHost) ? d.substringsHost : []
+        };
+    }
+
     function obterCatalogoPerfis(catalogoOpcional = null) {
         if (catalogoOpcional && typeof catalogoOpcional === 'object' && catalogoOpcional.configPadrao) {
             return congelarCatalogoPerfis(catalogoOpcional);
@@ -412,6 +416,10 @@
             const urls = obterCatalogoPerfis().configPadrao.urlsAmpuletas;
             return Array.isArray(urls) ? urls : Object.freeze([]);
         },
+        get PADROES_DEFAULT_EXCECOES() {
+            const urls = obterCatalogoPerfis().configPadrao.urlsTurboExcecoes;
+            return Array.isArray(urls) ? urls : Object.freeze([]);
+        },
         PADROES_DEFAULT_REGRAS_MAPEAMENTO,
         get PRESETS_MARCADOR_COLADO() {
             return obterPresetsMarcadorColado();
@@ -431,6 +439,7 @@
         obterDadosForenses,
         obterRegrasSistema,
         obterPresetsMarcadorColado,
+        obterDominiosJusGov,
         obterDefinicaoPerfilPredefinido,
         obterConfigBasePadrao,
         obterConfigPadraoParaPerfil

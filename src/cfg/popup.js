@@ -130,7 +130,7 @@
     let hostnameAbaAtual = '';
     let mascaraDominioAbaAtual = '';
     let cacheUrlsTurbo = [];
-    let cacheUrlsTurboExcecoes = ['*://*/*jogos*', '*://*/*games*', '*://*jogos*/*', '*://*games*/*'];
+    let cacheUrlsTurboExcecoes = (typeof JusGovCfgDefaults !== 'undefined' && Array.isArray(JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES)) ? [...JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES] : [];
     let modoOperacionalAtual = 'global';
 
     /*
@@ -842,6 +842,9 @@
     }
 
     function carregarEstadoInicial() {
+        if (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.carregarCatalogoPerfisJson === 'function') {
+            JusGovCfgDefaults.carregarCatalogoPerfisJson(typeof chrome !== 'undefined' ? chrome : null).catch(() => { });
+        }
         /* Passo 3.1: Ler chaves salvas na nuvem com sobreposicao local pendente (anti-cota) */
         if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
             chrome.storage.sync.get([
@@ -879,7 +882,7 @@
                 cacheUrlsTurbo = Array.isArray(cfg.urlsTurbo) ? cfg.urlsTurbo : [];
                 cacheUrlsTurboExcecoes = Array.isArray(cfg.urlsTurboExcecoes)
                     ? cfg.urlsTurboExcecoes
-                    : ['*://*/*jogos*', '*://*/*games*', '*://*jogos*/*', '*://*games*/*'];
+                    : ((typeof JusGovCfgDefaults !== 'undefined' && Array.isArray(JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES)) ? [...JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES] : []);
 
                 if (Array.isArray(cfg.listaPerfis) && cfg.listaPerfis.length > 0) {
                     renderizarSeletorPerfisPopup(cfg.listaPerfis, cfg.perfilAtivoId || 'padrao');
