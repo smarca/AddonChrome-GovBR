@@ -282,13 +282,13 @@ const obterPromptF1GeminiPadrao = () => (typeof JusGovCfgDefaults !== 'undefined
     if ((optAutomateEscopoPadrao || optAutomatePartidaPadrao) && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
         chrome.storage.local.get(['jusgovAutomatePrefsPadrao'], (dLoc) => {
             const pr = (dLoc && dLoc.jusgovAutomatePrefsPadrao) || {};
-            if (optAutomateEscopoPadrao && pr.escopoExecucao) optAutomateEscopoPadrao.value = pr.escopoExecucao;
+            if (optAutomateEscopoPadrao) optAutomateEscopoPadrao.value = pr.escopoExecucao || 'global_browser';
             if (optAutomatePartidaPadrao && pr.modoPartida) optAutomatePartidaPadrao.value = pr.modoPartida;
         });
         const salvarPrefsAutoPad = () => {
             chrome.storage.local.set({
                 jusgovAutomatePrefsPadrao: {
-                    escopoExecucao: optAutomateEscopoPadrao ? optAutomateEscopoPadrao.value : 'guia_mestre',
+                    escopoExecucao: optAutomateEscopoPadrao ? optAutomateEscopoPadrao.value : 'global_browser',
                     modoPartida: optAutomatePartidaPadrao ? optAutomatePartidaPadrao.value : 'manual_guia'
                 }
             });

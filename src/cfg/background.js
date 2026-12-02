@@ -426,7 +426,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         garantirHidratacaoGenealogiaESessoes().then(async () => {
             const tId = Number(msg.tabId || (sender && sender.tab && sender.tab.id) || 0);
             const ctxId = String(msg.contextoId || 'padrao').trim();
-            const escopo = msg.escopoExecucao === 'global_browser' ? 'global_browser' : 'guia_mestre';
+            const escopo = msg.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
             const chave = escopo === 'global_browser' ? ('global::' + ctxId) : ('guia::' + ctxId + '::' + tId);
             const ses = {
                 chave,
@@ -667,10 +667,10 @@ function obterAncestralidadeGuia(tabId) {
     return ancestrais;
 }
 
-function resolverAutorizacaoSessaoGuia(tabId, contextoId, escopoCfg = 'guia_mestre', modoPartidaCfg = 'manual_guia') {
+function resolverAutorizacaoSessaoGuia(tabId, contextoId, escopoCfg = 'global_browser', modoPartidaCfg = 'manual_guia') {
     const tId = Number(tabId);
     const ctxId = String(contextoId || '').trim();
-    const escopo = escopoCfg === 'global_browser' ? 'global_browser' : 'guia_mestre';
+    const escopo = escopoCfg === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
     const partida = modoPartidaCfg === 'auto_url' ? 'auto_url' : 'manual_guia';
 
     const sesGlobal = sessoesAutomateAtivas.get('global::' + ctxId);

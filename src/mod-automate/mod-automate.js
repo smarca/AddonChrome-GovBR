@@ -688,7 +688,7 @@
             this._persistirSessaoMonitorGlobal();
             this._iniciarMonitorLocalPje(payload);
             const ctxCfgAtivo = ctxsUrl.find((c) => c && c.id === idCtx) || ctxsUrl[0] || {};
-            const escopoAtivo = this._escopoForcadoSessao || ctxCfgAtivo.escopoExecucao || 'guia_mestre';
+            const escopoAtivo = this._escopoForcadoSessao || ctxCfgAtivo.escopoExecucao || 'global_browser';
             const partidaAtiva = ctxCfgAtivo.modoPartida || 'manual_guia';
             if (typeof window !== 'undefined' && window === window.top && typeof this.enviarComandoBackground === 'function') {
                 if (this._papelGuiaAutomate !== 'filha') {
@@ -1423,7 +1423,7 @@
                                         const cComp = ctxsComp[ci];
                                         const rAut = await inst.enviarComandoBackground('AUTOMATE_CONSULTAR_AUTORIZACAO_GUIA', {
                                             contextoId: cComp.id,
-                                            escopoExecucao: cComp.escopoExecucao || 'guia_mestre',
+                                            escopoExecucao: cComp.escopoExecucao || 'global_browser',
                                             modoPartida: cComp.modoPartida || 'manual_guia'
                                         }).catch(() => null);
                                         if (rAut && rAut.autorizada) {
@@ -1717,7 +1717,7 @@
                                 if (typeof inst.enviarComandoBackground === 'function') {
                                     infoAut = await inst.enviarComandoBackground('AUTOMATE_CONSULTAR_AUTORIZACAO_GUIA', {
                                         contextoId: c.id,
-                                        escopoExecucao: c.escopoExecucao || 'guia_mestre',
+                                        escopoExecucao: c.escopoExecucao || 'global_browser',
                                         modoPartida: c.modoPartida || 'manual_guia'
                                     }).catch(() => null);
                                     if (infoAut && infoAut.tabMestreId) {
@@ -1729,7 +1729,7 @@
                                     id: c.id,
                                     nome: c.nome,
                                     nomeCurto: c.nomeCurto,
-                                    escopoExecucao: (infoAut && infoAut.escopoEfetivo) || c.escopoExecucao || 'guia_mestre',
+                                    escopoExecucao: (infoAut && infoAut.escopoEfetivo) || c.escopoExecucao || 'global_browser',
                                     modoPartida: c.modoPartida || 'manual_guia',
                                     papelGuia: (infoAut && infoAut.papel) || (ex && ex.ativo ? 'mestre' : 'inativa_manual'),
                                     tabMestreId: (infoAut && infoAut.tabMestreId) || 0,
@@ -1767,7 +1767,7 @@
                             const ctxsDisp = inst.listarContextosCompativeisComUrl();
                             const idAlvoPlay = String(msg.contextoId || (ctxsDisp[0] && ctxsDisp[0].id) || '');
                             inst._escopoForcadoSessao = msg.escopoExecucao || '';
-                            inst._papelGuiaAutomate = msg.escopoExecucao === 'global_browser' ? 'global_browser' : 'mestre';
+                            inst._papelGuiaAutomate = msg.escopoExecucao === 'guia_mestre' ? 'mestre' : 'global_browser';
                             if (inst.motorFluxo && idAlvoPlay) inst.motorFluxo.contextoAtivoId = idAlvoPlay;
                             if (typeof inst._carregarParametrosStorage === 'function') await inst._carregarParametrosStorage(idAlvoPlay);
                             const modoSalvo = inst.motorFluxo ? String(inst.motorFluxo.obterVariavel('v_CFGSelecionar', 'Silente')) : 'Silente';

@@ -392,7 +392,7 @@
             linhaBadgesModo.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;font-size:9px;color:#475569;';
             const spEscopo = document.createElement('span');
             spEscopo.style.cssText = 'padding:1px 5px;border-radius:4px;background:#e0f2fe;color:#0369a1;font-weight:700;';
-            spEscopo.textContent = ctx.escopoExecucao === 'global_browser' ? '🌐 Global (Browser Mestre)' : '📑 Guia Mestre (Browser Observa)';
+            spEscopo.textContent = ctx.escopoExecucao === 'guia_mestre' ? '📑 Guia Mestre (Browser Observa)' : '🌐 Global (Browser Mestre)';
             const spPartida = document.createElement('span');
             spPartida.style.cssText = 'padding:1px 5px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:600;';
             spPartida.textContent = ctx.modoPartida === 'auto_url' ? '⚡ Auto URL' : '✋ Manual (Guia+Filhas)';
@@ -488,7 +488,7 @@
                 const rowTopG = document.createElement('div');
                 rowTopG.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;';
                 const topG = document.createElement('strong');
-                const tagEsc = tg.escopoExecucao === 'global_browser' ? '🌐 Global' : `👑 Guia #${tg.tabOrigemId}`;
+                const tagEsc = tg.escopoExecucao === 'guia_mestre' ? `👑 Guia #${tg.tabOrigemId}` : '🌐 Global';
                 topG.textContent = `${tg.estado === 'pausada' ? '⏸' : '●'} ${tg.contextoId} [${tagEsc}] · ${tg.modo || 'Ativo'} · ⏱ ${formatarDuracaoCurtaPopup(tg.inicioTs)}`;
                 const btnStopRem = document.createElement('button');
                 btnStopRem.type = 'button';

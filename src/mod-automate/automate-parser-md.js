@@ -916,7 +916,8 @@
                         else if (chv === 'configuracaoInicial') ctxAtual.configuracaoInicial = vlr;
                         else if (chv === 'urlsBase') ctxAtual.urlsBase = vlr.split('|').map((x) => x.trim()).filter(Boolean);
                         else if (chv === 'dominiosAutoAtivacao') ctxAtual.dominiosAutoAtivacao = vlr.split('|').map((x) => x.trim()).filter(Boolean);
-                        else if (chv === 'escopoExecucao') ctxAtual.escopoExecucao = vlr.trim() === 'global_browser' ? 'global_browser' : 'guia_mestre';
+                        else if (chv === 'escopoExecucao') ctxAtual.escopoExecucao = vlr.trim() === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
+                        else if (chv === 'permitirExecucoesParalelas') ctxAtual.permitirExecucoesParalelas = (vlr.trim() === 'true');
                         else if (chv === 'modoPartida') ctxAtual.modoPartida = vlr.trim() === 'auto_url' ? 'auto_url' : 'manual_guia';
                     }
                 }
@@ -1331,7 +1332,8 @@
                 out.push(`- canal: ${ctx.canal || 'beta'}`);
                 out.push(`- habilitado: ${ctx.habilitado !== false}`);
                 out.push(`- urlsBase: ${(ctx.urlsBase || []).join(' | ')}`);
-                out.push(`- escopoExecucao: ${ctx.escopoExecucao === 'global_browser' ? 'global_browser' : 'guia_mestre'}`);
+                out.push(`- escopoExecucao: ${ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser'}`);
+                out.push(`- permitirExecucoesParalelas: ${ctx.permitirExecucoesParalelas === true}`);
                 out.push(`- modoPartida: ${ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia'}`);
                 out.push(`- dominiosAutoAtivacao: ${(ctx.dominiosAutoAtivacao || []).join(' | ')}`);
                 out.push('');

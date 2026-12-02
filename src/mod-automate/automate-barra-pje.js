@@ -1841,7 +1841,7 @@
                     contextoId: ctxId,
                     tabOrigemId: tabOrig,
                     urlOrigem: String(request.urlOrigem || (sender && sender.tab && sender.tab.url) || ''),
-                    escopoExecucao: request.escopoExecucao === 'global_browser' ? 'global_browser' : 'guia_mestre',
+                    escopoExecucao: request.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser',
                     modoPartida: request.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia',
                     modo: String(request.modo || 'Silente'),
                     estado: 'executando',

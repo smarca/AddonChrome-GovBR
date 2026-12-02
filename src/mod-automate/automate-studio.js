@@ -1506,7 +1506,7 @@
                 card.appendChild(urlsWrap);
 
                 const metricas = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '6px' });
-                metricas.appendChild(this._pill(ctx.escopoExecucao === 'global_browser' ? '🌐 Global (Browser)' : '📑 Guia Mestre', '#0f172a', '#38bdf8'));
+                metricas.appendChild(this._pill(ctx.escopoExecucao === 'guia_mestre' ? '📑 Guia Mestre' : '🌐 Global (Browser)', '#0f172a', '#38bdf8'));
                 metricas.appendChild(this._pill(ctx.modoPartida === 'auto_url' ? '⚡ Auto URL' : '✋ Manual (+Filhas)', '#0f172a', '#fbbf24'));
                 metricas.appendChild(this._pill('🌐 ' + subtelas.length + ' subtelas', '#0f172a', '#cbd5e1'));
                 metricas.appendChild(this._pill('⚡ ' + eventos.length + ' eventos ativos', '#0f172a', '#34d399'));
@@ -1789,7 +1789,8 @@
                 }
                 this.contextosUsuario.push({
                     id, nome, canal: 'beta', origem: 'usuario', isolamento: 'fechado_poo', habilitado: true,
-                    escopoExecucao: r.escopoExecucao || 'guia_mestre',
+                    permitirExecucoesParalelas: r.permitirExecucoesParalelas === true,
+                    escopoExecucao: r.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser',
                     modoPartida: r.modoPartida || 'manual_guia',
                     urlsBase: urls,
                     dominiosAutoAtivacao: urls.map((u) => u.replace(/\/+$/, '') + '/*'),
@@ -2422,7 +2423,7 @@
 
         _wsConfiguracoesContexto(area, ctx) {
             const ctxHabAtual = ctx.habilitado !== false;
-            const permParalelo = ctx.permitirExecucoesParalelas !== false;
+            const permParalelo = ctx.permitirExecucoesParalelas === true;
             const salvarCampoCtx = async (patch, msg) => {
                 Object.assign(ctx, patch);
                 const idxCu = this.contextosUsuario.findIndex((x) => x && x.id === ctx.id);
@@ -2443,7 +2444,7 @@
             grpToggles.appendChild(this._btnIde(permParalelo ? '⚡ Múltiplas Execuções Paralelas: SIM' : '🔒 Execução Única (Sem Paralelismo)', permParalelo ? '#0369a1' : '#334155', '#ffffff', () => {
                 salvarCampoCtx({ permitirExecucoesParalelas: !permParalelo }, 'Execuções paralelas ' + (!permParalelo ? 'permitidas' : 'desativadas') + ' para "' + (ctx.nome || ctx.id) + '".');
             }));
-            const escAtual = ctx.escopoExecucao === 'global_browser' ? 'global_browser' : 'guia_mestre';
+            const escAtual = ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
             grpToggles.appendChild(this._btnIde(escAtual === 'global_browser' ? '🌐 Escopo: Global (Mestre = Browser)' : '📑 Escopo: Guia Mestre (Browser Observa)', escAtual === 'global_browser' ? '#4f46e5' : '#0f766e', '#ffffff', () => {
                 const prox = escAtual === 'global_browser' ? 'guia_mestre' : 'global_browser';
                 salvarCampoCtx({ escopoExecucao: prox }, 'Escopo alterado para ' + (prox === 'global_browser' ? 'Global (Browser Mestre).' : 'Guia Mestre (Browser Observador).'));
