@@ -284,6 +284,7 @@
                                 idx: idxOriginal,
                                 nome: st.nome || st.id,
                                 tipoContainer: st.tipoContainer || 'janela',
+                                seletorFrame: st.seletorFrame || '',
                                 paiSubtelaId: st.paiSubtelaId || '',
                                 rotas: rotasSt.join(' | '),
                                 titulos: titsSt.join(' | '),

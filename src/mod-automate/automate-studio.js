@@ -3107,6 +3107,7 @@
                             idx: idxSt,
                             nome: st.nome || st.id,
                             tipoContainer: st.tipoContainer || 'janela',
+                            seletorFrame: st.seletorFrame || '',
                             paiSubtelaId: st.paiSubtelaId || '',
                             rotas: rotasSt.join(' | '),
                             titulos: titsSt.join(' | '),
@@ -3144,11 +3145,13 @@
                     const opPaisEd = [{ valor: '', rotulo: '-- Nenhuma (Raiz) --' }].concat(
                         subtelas.filter((s) => s.id !== st.id).map((s) => ({ valor: s.id, rotulo: s.nome || s.id }))
                     );
-                    const gEd = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.85fr 1fr 1.8fr auto', gap: '6px', alignItems: 'end' });
+                    const ehFrmEd = (ed.tipoContainer || 'janela') === 'iframe';
+                    const gEd = dom('div', { display: 'grid', gridTemplateColumns: ehFrmEd ? '1fr 0.85fr 1fr 1.2fr 1.6fr auto' : '1fr 0.85fr 1fr 1.8fr auto', gap: '6px', alignItems: 'end' });
                     const gTit = dom('div', { display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '6px', alignItems: 'end' });
                     const iNmEd = this._inputIde('UID / Descrição', ed.nome);
                     const sTpEd = this._selectIde('Tipo', [{ valor: 'janela', rotulo: 'Janela / Guia' }, { valor: 'iframe', rotulo: 'Subframe (iframe)' }], ed.tipoContainer || 'janela');
                     const sPaiEd = this._selectIde('Subtela Pai', opPaisEd, ed.paiSubtelaId || '');
+                    const iFrmEd = this._inputIde('Seletor do iframe (CSS, ex: iframe#ngFrame)', ed.seletorFrame || '');
                     const iRtEd = this._inputIde('URLs / Rotas (* = URL Base, /rota/* ou https://externa/*, sep. por |)', ed.rotas);
                     const iTitEd = this._inputIde('Título(s) da Janela (coringa * ou ?, ex: titulo*qualquer, ou RegExp, sep. por |)', ed.titulos || '');
                     const iVarTitEd = this._inputIde('Variável Retorno Título/RegExp (opcional)', ed.variavelRetornoTitulo || '');
@@ -3175,6 +3178,7 @@
                     iNmEd.input.addEventListener('input', () => { ed.nome = iNmEd.input.value; });
                     sTpEd.select.addEventListener('change', () => { ed.tipoContainer = sTpEd.select.value; this.renderizar(); });
                     sPaiEd.select.addEventListener('change', () => { ed.paiSubtelaId = sPaiEd.select.value; });
+                    iFrmEd.input.addEventListener('input', () => { ed.seletorFrame = iFrmEd.input.value; });
                     iRtEd.input.addEventListener('input', () => { ed.rotas = iRtEd.input.value; atualizarPreview(); });
                     iTitEd.input.addEventListener('input', () => { ed.titulos = iTitEd.input.value; atualizarPreview(); });
                     iVarTitEd.input.addEventListener('input', () => { ed.variavelRetornoTitulo = iVarTitEd.input.value; });
