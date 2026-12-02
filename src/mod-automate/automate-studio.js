@@ -81,7 +81,7 @@
         { acao: 'CONTINUE', icone: '⏭️', cor: '#fb923c', tag: 'NEXT', rotuloCurto: 'Próximo Loop', rotulo: 'Avançar para Próxima Iteração (Continue)' },
         { acao: 'COMMENT', icone: '💬', cor: '#64748b', tag: 'REM', rotuloCurto: 'Comentário', rotulo: 'Comentário Documental no Fluxo' },
         { acao: 'REGION', icone: '📁', cor: '#64748b', tag: 'REGION', rotuloCurto: 'Região Dobrável', rotulo: 'Agrupar Passos em Região Nomeada' },
-        { acao: 'ERROR_BLOCK', icone: '🛡️', cor: '#10b981', tag: 'ERR.BLK', rotuloCurto: 'Erro no Bloco', rotulo: 'Bloco Protegido com Política de Erro (PAD)' },
+        { acao: 'ERROR_BLOCK', icone: '🛡️', cor: '#10b981', tag: 'ERR.BLK', rotuloCurto: 'Erro no Bloco', rotulo: 'Bloco Protegido com Política de Erro' },
         { acao: 'STOP_FLOW', icone: '🛑', cor: '#ef4444', tag: 'STOP', rotuloCurto: 'Parar Fluxo', rotulo: 'Interromper Execução do Fluxo' },
         { acao: 'DIALOG_MESSAGE', icone: '💬', cor: '#60a5fa', tag: 'DLG.MSG', rotuloCurto: 'Diálogo Mensagem', rotulo: 'Exibir Diálogo de Mensagem c/ Timeout' },
         { acao: 'DIALOG_INPUT', icone: '⌨️', cor: '#60a5fa', tag: 'DLG.IN', rotuloCurto: 'Diálogo Entrada', rotulo: 'Solicitar Valor ao Usuário' },
@@ -1816,7 +1816,7 @@
                         await this.persistirTudo('Contexto "' + (ctx.nome || ctx.id) + '" ' + (novoEstado ? 'habilitado (visível no Play).' : 'desabilitado (oculto no Play).'));
                     }
                 ));
-                badgesTopo.appendChild(this._pill(ctx._origem === 'interno' ? 'INTERNO · PAD' : 'USUÁRIO', '#020617', '#38bdf8'));
+                badgesTopo.appendChild(this._pill(ctx._origem === 'interno' ? 'INTERNO' : 'USUÁRIO', '#020617', '#38bdf8'));
                 topo.appendChild(badgesTopo);
                 card.appendChild(topo);
 
