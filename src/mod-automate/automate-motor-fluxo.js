@@ -1089,7 +1089,19 @@
 
                 case 'CLICK': {
                     if (!this.seletores) return false;
-                    const okClick = Boolean(this.seletores.clicarElemento(passo.objeto, variaveisLocais));
+                    const alvoRaw = String(passo.objeto || '').trim();
+                    let alvoResolvido = alvoRaw;
+                    if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, alvoRaw)) {
+                        const vAlvo = variaveisLocais[alvoRaw];
+                        if (vAlvo && vAlvo.nodeType === 1) {
+                            let okEl = false;
+                            try { if (typeof vAlvo.click === 'function') { vAlvo.click(); okEl = true; } } catch (_) { }
+                            if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, okEl);
+                            return okEl;
+                        }
+                        if (typeof vAlvo === 'string' && vAlvo.trim()) alvoResolvido = vAlvo.trim();
+                    }
+                    const okClick = Boolean(this.seletores.clicarElemento(alvoResolvido, variaveisLocais));
                     if (passo.variavelResultado) {
                         this.definirVariavel(passo.variavelResultado, okClick);
                     }
@@ -1799,6 +1811,16 @@
                         this.definirVariavel(varRet, retornoSub);
                     }
                     return retornoSub;
+                }
+
+                case 'CALL_EVENT': {
+                    const nomeEv = this.interpolarTexto(String(passo.evento || passo.nome || ''), variaveisLocais).trim();
+                    if (!nomeEv) return null;
+                    const argsBrutos = (passo.argumentos && typeof passo.argumentos === 'object') ? passo.argumentos : {};
+                    const escopoEv = Object.assign({}, variaveisLocais, argsBrutos);
+                    const retEv = await this.executarEventoPorNome(nomeEv, escopoEv, true);
+                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, retEv);
+                    return retEv;
                 }
 
                 case 'READ_SUBTELA_STATES': {
@@ -3157,9 +3179,56 @@
                         this.dadosAutomate.fluxosDeclarativos[chave]) {
                         return this.executarFluxoDeclarativo(chave, parametros);
                     }
+                    // Ou se refere a um Evento cadastrado em ctx.eventos (permite chamar evento como funcao/comando)
+                    const temEv = this._buscarEventoPorNomeOuId(chave, ctxBusca);
+                    if (temEv && !(parametros && parametros.__ignorarOverrideBd === ('EVT:' + chave))) {
+                        return this.executarEventoPorNome(chave, Object.assign({}, parametros, { __ignorarOverrideBd: 'EVT:' + chave }), true);
+                    }
                     return null;
                 }
             }
+        }
+
+        _buscarEventoPorNomeOuId(nomeOuId, ctxIdPref = '') {
+            if (!this.dadosAutomate || !nomeOuId) return null;
+            const chaveLow = String(nomeOuId).trim().toLowerCase();
+            if (!chaveLow) return null;
+            const listaCtx = []
+                .concat(Array.isArray(this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : [])
+                .concat(Array.isArray(this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []);
+            const ordenar = ctxIdPref
+                ? listaCtx.filter((c) => c && c.id === ctxIdPref).concat(listaCtx.filter((c) => c && c.id !== ctxIdPref))
+                : listaCtx;
+            for (let i = 0; i < ordenar.length; i++) {
+                const c = ordenar[i];
+                if (!c || !Array.isArray(c.eventos)) continue;
+                const achou = c.eventos.find((ev) => ev && (String(ev.id || '').toLowerCase() === chaveLow || String(ev.nome || '').toLowerCase() === chaveLow));
+                if (achou) return { evento: achou, contexto: c };
+            }
+            return null;
+        }
+
+        async executarEventoPorNome(nomeOuIdEvento, variaveisIniciais = {}, forcarAtivo = false) {
+            const achado = this._buscarEventoPorNomeOuId(nomeOuIdEvento, (variaveisIniciais && variaveisIniciais.__contextoExecId) || this.contextoAtivoId);
+            if (!achado || !achado.evento) return null;
+            const ev = achado.evento;
+            if (ev.ativo === false && !forcarAtivo) return null;
+            const cmds = Array.isArray(ev.comandos) ? ev.comandos.filter(Boolean) : [];
+            if (cmds.length === 0) return [];
+            const escopoBase = Object.assign({}, variaveisIniciais, {
+                __contextoExecId: achado.contexto.id || this.contextoAtivoId,
+                _Evento_Atual: ev.nome || ev.id,
+                _Evento_Tipo: ev.tipoEvento || '',
+                _Evento_Objeto: ev.objetoId || ''
+            });
+            if (ev.modoExecucao === 'paralelo') {
+                return Promise.all(cmds.map((cid) => this.executarSubfluxoPorNome(cid, Object.assign({}, escopoBase))));
+            }
+            const res = [];
+            for (let i = 0; i < cmds.length; i++) {
+                res.push(await this.executarSubfluxoPorNome(cmds[i], Object.assign({}, escopoBase)));
+            }
+            return res;
         }
 
         /**

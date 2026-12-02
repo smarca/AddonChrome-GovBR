@@ -157,7 +157,7 @@
                 canvas.appendChild(faixaAmb);
             }
 
-            // Pipeline Visual em 3 Colunas: SUBTELAS (ROTAS) ➔ EVENTOS & FLUXOS ➔ MAPA DE OBJETOS DA PAGINA
+            // Pipeline Visual em 3 Colunas (ordem de criacao): 1. TELAS -> 2. OBJETOS -> 3. COMANDOS
             const gradePipeline = dom('div', {
                 display: 'grid',
                 gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
@@ -165,17 +165,18 @@
                 alignItems: 'start'
             });
 
+            const evsCtx = typeof ide.obterEventosContexto === 'function' ? ide.obterEventosContexto(ctx) : [];
             const col1Amp = ide.mapaVisualAmpliado.col1 !== undefined ? ide.mapaVisualAmpliado.col1 : (subtelas.length <= 4 && Object.keys(objs).length <= 28);
-            const col2Amp = ide.mapaVisualAmpliado.col2 !== undefined ? ide.mapaVisualAmpliado.col2 : (eventos.length <= 5 && subfluxos.length <= 15);
-            const col3Amp = ide.mapaVisualAmpliado.col3 !== undefined ? ide.mapaVisualAmpliado.col3 : (Object.keys(objs).length <= 16);
+            const col2Amp = ide.mapaVisualAmpliado.col2 !== undefined ? ide.mapaVisualAmpliado.col2 : (Object.keys(objs).length <= 16);
+            const col3Amp = ide.mapaVisualAmpliado.col3 !== undefined ? ide.mapaVisualAmpliado.col3 : (eventos.length <= 5 && subfluxos.length <= 15);
             const col1Full = ide.mapaVisualAmpliado.col1 === true && !tudoAmp;
             const col2Full = ide.mapaVisualAmpliado.col2 === true && !tudoAmp;
             const col3Full = ide.mapaVisualAmpliado.col3 === true && !tudoAmp;
 
-            // COLUNA 1: Subtelas & Rotas (com pílulas clicáveis + botão '+' + Ampliar)
+            // COLUNA 1: Telas (com pílulas clicáveis + botão '+' + Ampliar)
             const sugCacheAtual = (ide.sugestoesOnlineCache && ide.sugestoesOnlineCache[ctx.id]) || null;
             const colRotas = this._criarColunaVisual(
-                '🌐 1. Subtelas & Rotas de Entrada',
+                '🌐 1. Telas',
                 '#38bdf8',
                 [{ texto: subtelas.length + ' rotas', dica: 'Gerenciar todas as telas, subtelas e rotas', onClick: () => ide.navegarPara({ tipo: 'subtelas' }) }],
                 () => {
@@ -380,101 +381,15 @@
             if (col1Full) colRotas.wrap.style.gridColumn = '1 / -1';
             gradePipeline.appendChild(colRotas.wrap);
 
-            // COLUNA 2: Eventos Reativos + Principais Subfluxos (com badges clicáveis + botão '+')
-            const colEventos = this._criarColunaVisual(
-                '⚡ 2. Eventos Ativos & Orquestração',
-                '#34d399',
-                [
-                    { texto: eventos.length + ' eventos', cor: '#34d399', dica: 'Clique para editar os ' + eventos.length + ' eventos ativos', onClick: () => ide.navegarPara({ tipo: 'eventos' }) },
-                    { texto: subfluxos.length + ' subfluxos', cor: '#c084fc', dica: 'Clique para editar os ' + subfluxos.length + ' subfluxos', onClick: () => ide.navegarPara({ tipo: 'comandos' }) }
-                ],
-                () => ide._iniciarNovoComando(ctx, 'ao_abrir_pagina'),
-                'Adicionar novo Evento Reativo ou Fluxo',
-                () => { ide.mapaVisualAmpliado.col2 = !col2Amp; ide.renderizar(); },
-                col2Amp
-            );
-            eventos.forEach((ev) => {
-                const card = dom('div', {
-                    padding: '8px 10px',
-                    background: '#0f172a',
-                    border: '1px solid #1e293b',
-                    borderLeft: '3px solid ' + (ev.ativo !== false ? '#34d399' : '#64748b'),
-                    borderRadius: '6px',
-                    cursor: 'pointer'
-                });
-                card.addEventListener('click', () => ide.abrirItemEmAba('editor_comando', ev.id, ev.nome || ev.id));
-
-                const cab = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' });
-                cab.appendChild(dom('strong', { color: '#f8fafc', fontSize: '11.5px' }, (ev.ativo !== false ? '🟢 ' : '⚪ ') + (ev.nome || ev.id)));
-                const btnToggle = ide._microBtn(ev.ativo !== false ? 'ON' : 'OFF', 'Alternar ativação imediata do evento', false, async (e) => {
-                    e.stopPropagation();
-                    await ide.alternarAtivoComandoRapido(ctx, ev);
-                }, ev.ativo !== false ? '#34d399' : '#94a3b8');
-                cab.appendChild(btnToggle);
-                card.appendChild(cab);
-
-                card.appendChild(dom('div', { fontSize: '10.5px', color: '#94a3b8', marginTop: '3px', fontFamily: 'Consolas, monospace' },
-                    'Gatilho: ' + ev.gatilho + '  •  ' + ide.contarPassosTotais(ev.passos) + ' nós'));
-                if (col2Amp && Array.isArray(ev.passos) && ev.passos.length > 0) {
-                    const linNos = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '3px', marginTop: '5px', paddingTop: '4px', borderTop: '1px dashed #1e293b' });
-                    ev.passos.slice(0, 10).forEach((p, idxP) => {
-                        const ac = String((p && p.acao) || 'STEP').toUpperCase();
-                        const meta = ide.obterMetaAcao(ac);
-                        const res = (p && (p.subfluxo || p.objeto || p.variavel || p.substatus)) ? String(p.subfluxo || p.objeto || p.variavel || p.substatus).slice(0, 16) : '';
-                        const chN = dom('span', { padding: '1px 5px', borderRadius: '3px', background: '#020617', border: '1px solid #334155', color: meta.cor || '#cbd5e1', fontFamily: 'Consolas, monospace', fontSize: '9.5px', cursor: 'pointer' }, meta.tag + (res ? ':' + res : ''));
-                        chN.title = 'Clique para editar nó #' + (idxP + 1) + ' (' + ac + ')';
-                        chN.addEventListener('click', (e) => {
-                            e.stopPropagation();
-                            ide.abrirItemEmAba('editor_comando', ev.id, ev.nome || ev.id);
-                            ide.caminhoLinhaSelecionada = [idxP];
-                            ide.caminhoLinhaEditando = [idxP];
-                            ide.renderizar();
-                        });
-                        linNos.appendChild(chN);
-                    });
-                    card.appendChild(linNos);
-                }
-                colEventos.corpo.appendChild(card);
-            });
-            if (col2Amp && subfluxos.length > 0) {
-                const boxSubs = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '6px', background: '#0b1120', border: '1px solid #1e293b', borderRadius: '6px' });
-                boxSubs.appendChild(dom('div', { width: '100%', fontSize: '10px', color: '#c084fc', fontWeight: '700' }, '📜 Sub-rotinas (' + subfluxos.length + ' - clique para editar):'));
-                subfluxos.forEach((sb) => {
-                    const chS = dom('span', { padding: '2px 6px', borderRadius: '4px', background: '#0f172a', border: '1px solid #334155', color: '#e2e8f0', fontSize: '10px', cursor: 'pointer' }, (sb.nome || sb.id).slice(0, 28) + ' (' + ide.contarPassosTotais(sb.passos) + ')');
-                    chS.title = 'Editar sub-rotina "' + (sb.nome || sb.id) + '"';
-                    chS.addEventListener('click', () => ide.abrirItemEmAba('editor_comando', sb.id, sb.nome || sb.id));
-                    boxSubs.appendChild(chS);
-                });
-                colEventos.corpo.appendChild(boxSubs);
-            }
-
-            const btnVerTodosFluxos = dom('button', {
-                width: '100%',
-                padding: '6px',
-                marginTop: '4px',
-                borderRadius: '5px',
-                border: '1px dashed #475569',
-                background: 'rgba(30, 41, 59, 0.5)',
-                color: '#cbd5e1',
-                fontSize: '11px',
-                fontWeight: '600',
-                cursor: 'pointer'
-            }, '📜 Explorar todas as ' + subfluxos.length + ' Sub-rotinas do Contexto ➔');
-            btnVerTodosFluxos.type = 'button';
-            btnVerTodosFluxos.addEventListener('click', () => ide.navegarPara({ tipo: 'comandos' }));
-            colEventos.corpo.appendChild(btnVerTodosFluxos);
-            if (col2Full) colEventos.wrap.style.gridColumn = '1 / -1';
-            gradePipeline.appendChild(colEventos.wrap);
-
-            // COLUNA 3: Wireframe Esquemático de Objetos da Página por Subtela (Edição 1 a 1, em Lote e botão '+')
+            // COLUNA 2: Objetos (Wireframe por Tela/Subtela) (Edição 1 a 1, em Lote e botão '+')
             const colDom = this._criarColunaVisual(
-                '🧩 3. Mapa Visual de Objetos (Wireframe)',
+                '🧩 2. Objetos',
                 '#f59e0b',
                 [{ texto: Object.keys(objs).length + ' elementos', dica: 'Clique para listar/editar todos os objetos DOM', onClick: () => ide.navegarPara({ tipo: 'objetos' }) }],
                 () => ide._iniciarNovoObjeto(ctx),
                 'Adicionar novo Objeto DOM ao contexto',
-                () => { ide.mapaVisualAmpliado.col3 = !col3Amp; ide.renderizar(); },
-                col3Amp
+                () => { ide.mapaVisualAmpliado.col2 = !col2Amp; ide.renderizar(); },
+                col2Amp
             );
             const dicaWire = dom('div', { fontSize: '10px', color: '#94a3b8', padding: '2px 4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' });
             dicaWire.appendChild(dom('span', null, '💡 Clique no título p/ lote · + cria no painel · Ctrl+Clique seleciona vários · Clique simples edita 1 a 1'));
@@ -559,8 +474,8 @@
                     vinculosPorObj[v.objeto].push(v);
                 });
 
-                const nuvemChips = col3Amp
-                    ? dom('div', { padding: '6px', display: 'grid', gridTemplateColumns: col3Full ? 'repeat(auto-fill, minmax(310px, 1fr))' : '1fr', gap: '4px' })
+                const nuvemChips = col2Amp
+                    ? dom('div', { padding: '6px', display: 'grid', gridTemplateColumns: col2Full ? 'repeat(auto-fill, minmax(310px, 1fr))' : '1fr', gap: '4px' })
                     : dom('div', { padding: '6px', display: 'flex', flexWrap: 'wrap', gap: '4px' });
                 idsDaSub.forEach((idObj) => {
                     const o = objs[idObj];
@@ -576,7 +491,7 @@
                     const bordaChip = marcadoLote ? '1px solid #34d399' : (objOk ? '1px solid #059669' : (objErro ? '1px solid #ef4444' : (objStale ? '1px dashed #d97706' : (o._editado ? '1px solid #f59e0b' : '1px solid #334155'))));
                     const corNomeObj = marcadoLote ? '#6ee7b7' : (objErro ? '#fca5a5' : (objOk ? '#6ee7b7' : (objStale ? '#fbbf24' : (o._editado ? '#fde68a' : '#7dd3fc'))));
                     const sufStatusCompacto = objOk ? (' ✓' + infoObjVivo.qtd) : (objErro ? ' ✕0' : (objStale ? (' ⏱' + infoObjVivo.ultimoQtd) : ''));
-                    const chip = col3Amp
+                    const chip = col2Amp
                         ? dom('div', {
                             display: 'flex',
                             flexDirection: 'column',
@@ -599,7 +514,7 @@
                             fontSize: '10.5px',
                             cursor: 'pointer'
                         }, (marcadoLote ? '✓ @' : '@') + idObj + sufStatusCompacto + (varsObj.length > 0 ? ' · 🔗' + varsObj.length : ''));
-                    if (col3Amp) {
+                    if (col2Amp) {
                         const editandoEste = ide.objEditInline && ide.objEditInline.id === idObj;
                         if (editandoEste) {
                             const edO = ide.objEditInline;
@@ -607,7 +522,7 @@
                             linEd.addEventListener('click', (ev) => ev.stopPropagation());
                             const sTpIn = document.createElement('select');
                             Object.assign(sTpIn.style, { padding: '2px', borderRadius: '3px', background: '#0f172a', color: '#f8fafc', border: '1px solid #334155', fontSize: '10px' });
-                            ['CSS', 'XPATH'].forEach((t) => { const op = dom('option', null, t); op.value = t; if (t === String(edO.tipo || 'CSS').toUpperCase()) op.selected = true; sTpIn.appendChild(op); });
+                            ['CSS', 'XPATH', 'TEXTO'].forEach((t) => { const op = dom('option', null, t); op.value = t; if (t === String(edO.tipo || 'CSS').toUpperCase()) op.selected = true; sTpIn.appendChild(op); });
                             sTpIn.addEventListener('change', () => { edO.tipo = sTpIn.value; });
                             const inpExIn = document.createElement('input');
                             inpExIn.type = 'text';
@@ -753,8 +668,105 @@
                 });
                 janela.appendChild(nuvemChips); colDom.corpo.appendChild(janela);
             });
-            if (col3Full) colDom.wrap.style.gridColumn = '1 / -1';
+            if (col2Full) colDom.wrap.style.gridColumn = '1 / -1';
             gradePipeline.appendChild(colDom.wrap);
+
+            // COLUNA 3: Comandos (Rotinas & Eventos) (com badges clicáveis + botão '+')
+            const colEventos = this._criarColunaVisual(
+                '⚡ 3. Comandos',
+                '#34d399',
+                [
+                    { texto: subfluxos.length + eventos.length + ' comandos', cor: '#c084fc', dica: 'Clique para listar/editar todos os comandos', onClick: () => ide.navegarPara({ tipo: 'comandos' }) },
+                    { texto: evsCtx.length + ' eventos', cor: '#34d399', dica: 'Clique para gerenciar Eventos associados a Telas e Objetos', onClick: () => ide.navegarPara({ tipo: 'eventos' }) }
+                ],
+                () => ide._iniciarNovoComando(ctx, 'manual'),
+                'Adicionar novo Comando (Função / Procedimento)',
+                () => { ide.mapaVisualAmpliado.col3 = !col3Amp; ide.renderizar(); },
+                col3Amp
+            );
+            eventos.forEach((ev) => {
+                const card = dom('div', {
+                    padding: '8px 10px',
+                    background: '#0f172a',
+                    border: '1px solid #1e293b',
+                    borderLeft: '3px solid ' + (ev.ativo !== false ? '#34d399' : '#64748b'),
+                    borderRadius: '6px',
+                    cursor: 'pointer'
+                });
+                card.addEventListener('click', () => ide.abrirItemEmAba('editor_comando', ev.id, ev.nome || ev.id));
+
+                const cab = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' });
+                cab.appendChild(dom('strong', { color: '#f8fafc', fontSize: '11.5px' }, (ev.ativo !== false ? '🟢 ' : '⚪ ') + (ev.nome || ev.id)));
+                const btnToggle = ide._microBtn(ev.ativo !== false ? 'ON' : 'OFF', 'Alternar ativação imediata do evento', false, async (e) => {
+                    e.stopPropagation();
+                    await ide.alternarAtivoComandoRapido(ctx, ev);
+                }, ev.ativo !== false ? '#34d399' : '#94a3b8');
+                cab.appendChild(btnToggle);
+                card.appendChild(cab);
+
+                card.appendChild(dom('div', { fontSize: '10.5px', color: '#94a3b8', marginTop: '3px', fontFamily: 'Consolas, monospace' },
+                    'Gatilho: ' + ev.gatilho + '  •  ' + ide.contarPassosTotais(ev.passos) + ' nós'));
+                if (col3Amp && Array.isArray(ev.passos) && ev.passos.length > 0) {
+                    const linNos = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '3px', marginTop: '5px', paddingTop: '4px', borderTop: '1px dashed #1e293b' });
+                    ev.passos.slice(0, 10).forEach((p, idxP) => {
+                        const ac = String((p && p.acao) || 'STEP').toUpperCase();
+                        const meta = ide.obterMetaAcao(ac);
+                        const res = (p && (p.subfluxo || p.objeto || p.variavel || p.substatus)) ? String(p.subfluxo || p.objeto || p.variavel || p.substatus).slice(0, 16) : '';
+                        const chN = dom('span', { padding: '1px 5px', borderRadius: '3px', background: '#020617', border: '1px solid #334155', color: meta.cor || '#cbd5e1', fontFamily: 'Consolas, monospace', fontSize: '9.5px', cursor: 'pointer' }, meta.tag + (res ? ':' + res : ''));
+                        chN.title = 'Clique para editar nó #' + (idxP + 1) + ' (' + ac + ')';
+                        chN.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            ide.abrirItemEmAba('editor_comando', ev.id, ev.nome || ev.id);
+                            ide.caminhoLinhaSelecionada = [idxP];
+                            ide.caminhoLinhaEditando = [idxP];
+                            ide.renderizar();
+                        });
+                        linNos.appendChild(chN);
+                    });
+                    card.appendChild(linNos);
+                }
+                colEventos.corpo.appendChild(card);
+            });
+            if (col3Amp && subfluxos.length > 0) {
+                const boxSubs = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '6px', background: '#0b1120', border: '1px solid #1e293b', borderRadius: '6px' });
+                boxSubs.appendChild(dom('div', { width: '100%', fontSize: '10px', color: '#c084fc', fontWeight: '700' }, '📜 Comandos (' + subfluxos.length + ' - clique para editar):'));
+                subfluxos.forEach((sb) => {
+                    const chS = dom('span', { padding: '2px 6px', borderRadius: '4px', background: '#0f172a', border: '1px solid #334155', color: '#e2e8f0', fontSize: '10px', cursor: 'pointer' }, (sb.nome || sb.id).slice(0, 28) + ' (' + ide.contarPassosTotais(sb.passos) + ')');
+                    chS.title = 'Editar sub-rotina "' + (sb.nome || sb.id) + '"';
+                    chS.addEventListener('click', () => ide.abrirItemEmAba('editor_comando', sb.id, sb.nome || sb.id));
+                    boxSubs.appendChild(chS);
+                });
+                colEventos.corpo.appendChild(boxSubs);
+            }
+
+            if (col3Amp && evsCtx.length > 0) {
+                const boxEvs = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', padding: '6px', background: '#0b1120', border: '1px solid #065f46', borderRadius: '6px' });
+                boxEvs.appendChild(dom('div', { width: '100%', fontSize: '10px', color: '#34d399', fontWeight: '700' }, '🔔 Eventos Associados (' + evsCtx.length + '):'));
+                evsCtx.forEach((evC) => {
+                    const chE = dom('span', { padding: '2px 6px', borderRadius: '4px', background: '#0f172a', border: '1px solid #1e293b', color: evC.ativo !== false ? '#6ee7b7' : '#64748b', fontSize: '10px', cursor: 'pointer' }, (evC.nome || evC.id) + ' [' + (evC.tipoEvento || evC.gatilho || '') + ']');
+                    chE.title = 'Gerenciar evento "' + (evC.nome || evC.id) + '"';
+                    chE.addEventListener('click', () => { ide.rascunhoEvento = JSON.parse(JSON.stringify(evC)); ide.navegarPara({ tipo: 'eventos' }); });
+                    boxEvs.appendChild(chE);
+                });
+                colEventos.corpo.appendChild(boxEvs);
+            }
+            const btnVerTodosFluxos = dom('button', {
+                width: '100%',
+                padding: '6px',
+                marginTop: '4px',
+                borderRadius: '5px',
+                border: '1px dashed #475569',
+                background: 'rgba(30, 41, 59, 0.5)',
+                color: '#cbd5e1',
+                fontSize: '11px',
+                fontWeight: '600',
+                cursor: 'pointer'
+            }, '📜 Explorar todos os Comandos do Contexto ➔');
+            btnVerTodosFluxos.type = 'button';
+            btnVerTodosFluxos.addEventListener('click', () => ide.navegarPara({ tipo: 'comandos' }));
+            colEventos.corpo.appendChild(btnVerTodosFluxos);
+            if (col3Full) colEventos.wrap.style.gridColumn = '1 / -1';
+            gradePipeline.appendChild(colEventos.wrap);
 
             canvas.appendChild(gradePipeline);
             return canvas;

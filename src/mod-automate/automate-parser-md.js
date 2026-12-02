@@ -1209,6 +1209,11 @@
                 const { pos, kw } = parsearChamadaJg(mCall[2]);
 
                 if (fnLow === 'msgbox' || fnLow === 'alert') return { acao: 'MSGBOX', mensagem: pos[0] !== undefined ? pos[0] : (kw.mensagem ?? kw.texto ?? ''), variavelDestino: varDest || kw.dest || undefined, confirmar: Boolean(varDest || kw.confirmar) };
+                if (fnLow === 'dispararevento' || fnLow === 'event.trigger' || fnLow === 'evento') return { acao: 'CALL_EVENT', evento: pos[0] || kw.evento || kw.event || '', variavelDestino: varDest || kw.dest || undefined };
+                if (/\.click$/i.test(fn) && fnLow !== 'web.click') {
+                    const alvoObjClick = fn.replace(/\.click$/i, '').replace(/^obj\./i, '');
+                    return { acao: 'CLICK', objeto: alvoObjClick, variavelResultado: varDest || kw.dest || kw.destino };
+                }
                 if (fnLow === 'status') return { acao: 'SET_STATUS', substatus: pos[0] || kw.substatus || '', status: kw.status };
                 if (fnLow === 'wait') return { acao: 'WAIT_MS', ms: Number(pos[0] || kw.ms) || 250 };
                 if (fnLow === 'subscreen.read' || fnLow === 'subtela.read') return { acao: 'READ_SUBTELA_STATES', subtelaId: pos[0] || kw.id || '' };
@@ -1295,6 +1300,11 @@
                     const nomeSub = fnLow === 'call' ? String(pos[0] || '') : fn.slice(5);
                     return { acao: 'CALL_SUBFLOW', subfluxo: nomeSub, variavelDestino: varDest || undefined, execucaoParalela: kw.paralelo === true };
                 }
+            }
+
+            const mCallEv = exprDir.match(/^CALL_EVENT\s+["']?([A-Za-z0-9_.:-]+)["']?(?:\(\))?$/i);
+            if (mCallEv) {
+                return { acao: 'CALL_EVENT', evento: mCallEv[1], variavelDestino: varDest || undefined };
             }
 
             const mCallKw = exprDir.match(/^call\s+([A-Za-z0-9_.:-]+)(?:\(\))?$/i);
@@ -1627,6 +1637,7 @@
                 if (ac === 'VAR_INC') { linhas.push(`${pad}${pref}this.${p.variavel} += ${p.valor ?? 1}`); return; }
                 if (ac === 'VAR_DEC') { linhas.push(`${pad}${pref}this.${p.variavel} -= ${p.valor ?? 1}`); return; }
                 if (ac === 'CALL_SUBFLOW') { linhas.push(`${pad}${pref}${p.variavelDestino ? `this.${p.variavelDestino} = ` : ''}this.${p.subfluxo}()`); return; }
+                if (ac === 'CALL_EVENT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `this.${p.variavelDestino} = ` : ''}dispararEvento(${formatarStrJg(p.evento || '')})`); return; }
                 if (ac === 'SET_STATUS') { linhas.push(`${pad}${pref}status(${formatarStrJg(p.substatus || p.status || '')})`); return; }
                 if (ac === 'WAIT_MS') { linhas.push(`${pad}${pref}wait(${p.ms || 250})`); return; }
                 const fmtAlvoObj = (ob) => { const s = String(ob || ''); return (/^[A-Za-z_][A-Za-z0-9_\[\].ºª-]*$/.test(s) && !s.startsWith('obj.')) ? `obj.${s}` : formatarStrJg(s); };

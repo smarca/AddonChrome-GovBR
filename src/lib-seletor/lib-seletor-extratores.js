@@ -817,12 +817,29 @@
                 return idx;
             };
 
-            const attrsRelevantes = ['name', 'type', 'role', 'aria-label', 'data-testid', 'placeholder'];
+            const attrsRelevantes = ['title', 'aria-label', 'aria-description', 'placeholder', 'value', 'alt', 'data-original-title', 'data-bs-original-title', 'data-tooltip', 'data-tip', 'data-title', 'data-label', 'name', 'type', 'role', 'data-testid'];
 
             if (tipoSeletor === 'CSS (Simples)') {
                 if (idCss) {
                     add(`ID próprio (#${idValido})`, idCss);
                     add(`Tag + ID (${tagNome}#${idValido})`, `${tagNome}${idCss}`);
+                }
+                attrsRelevantes.slice(0, 8).forEach((attr) => {
+                    const vAttr = baseEl.getAttribute && baseEl.getAttribute(attr);
+                    if (vAttr && vAttr.length <= 60) {
+                        const esc = vAttr.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                        add(`Visual [${attr}]`, `[${attr}="${esc}"]`);
+                        add(`Tag + [${attr}]`, `${tagNome}[${attr}="${esc}"]`);
+                    }
+                });
+                const paiBtn = baseEl.closest ? baseEl.closest('a, button, [role="button"]') : null;
+                if (paiBtn && paiBtn !== baseEl && classesLimpiasParaCss.length > 0) {
+                    add(`Ícone -> Botão/Link pai (.${classesLimpiasParaCss[0]} << a, button)`, `.${this._escaparIdentCss(classesLimpiasParaCss[0])} << a, button`);
+                    const titPai = paiBtn.getAttribute && (paiBtn.getAttribute('title') || paiBtn.getAttribute('aria-label'));
+                    if (titPai && titPai.length <= 60) {
+                        const escP = titPai.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+                        add(`Botão/Link pai [title/aria]`, `[title="${escP}"], [aria-label="${escP}"]`);
+                    }
                 }
                 if (classesLimpiasParaCss.length > 0) {
                     const clsCombBruto = classesLimpiasParaCss.slice(0, 3).join('.');
@@ -893,9 +910,10 @@
                         add(`Qualquer @${attr}`, `//*[@${attr}=${lit}]`);
                     }
                 });
-                const textoCurto = (baseEl.innerText || baseEl.textContent || '').replace(/\s+/g, ' ').trim();
-                if (textoCurto.length >= 2 && textoCurto.length <= 36) {
+                const textoCurto = (baseEl.innerText || baseEl.textContent || baseEl.value || '').replace(/\s+/g, ' ').trim();
+                if (textoCurto.length >= 2 && textoCurto.length <= 48) {
                     const litTxt = this._escaparXPathLiteral(textoCurto);
+                    add(`Texto ou @value ("${textoCurto.slice(0, 20)}")`, `//*[normalize-space(text())=${litTxt} or @value=${litTxt}]`);
                     add(`Texto exato ("${textoCurto.slice(0, 20)}")`, `//${tagNome}[normalize-space(.)=${litTxt}]`);
                     add(`Contém texto ("${textoCurto.slice(0, 20)}")`, `//${tagNome}[contains(normalize-space(.), ${litTxt})]`);
                 }

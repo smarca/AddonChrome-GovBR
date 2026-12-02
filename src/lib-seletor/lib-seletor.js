@@ -466,11 +466,91 @@
             return { definicao: null, indiceZero: null };
         }
 
+        _extrairTextosVisuaisElemento(el) {
+            if (!el || el.nodeType !== 1) return [];
+            const setTxt = new Set();
+            const add = (v) => {
+                const s = String(v || '').replace(/\s+/g, ' ').trim();
+                if (s) setTxt.add(s);
+            };
+            add(typeof el.innerText === 'string' ? el.innerText : '');
+            add(el.textContent);
+            add(this.extrairTextoElemento(el, true));
+            if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'OPTION') add(el.value);
+            if (typeof el.getAttribute === 'function') {
+                ['value', 'placeholder', 'title', 'aria-label', 'aria-description', 'alt', 'data-original-title', 'data-bs-original-title', 'data-tooltip', 'data-tip', 'data-title', 'data-label', 'data-content', 'tooltip'].forEach((atr) => {
+                    add(el.getAttribute(atr));
+                });
+                const doc = el.ownerDocument;
+                if (doc) {
+                    ['aria-labelledby', 'aria-describedby'].forEach((refAtr) => {
+                        const ids = String(el.getAttribute(refAtr) || '').trim().split(/\s+/).filter(Boolean);
+                        ids.forEach((idR) => {
+                            try { const rel = doc.getElementById(idR); if (rel) add(rel.textContent); } catch (_) { }
+                        });
+                    });
+                    if (el.id) {
+                        try {
+                            const lbl = doc.querySelector('label[for="' + el.id.replace(/"/g, '\\"') + '"]');
+                            if (lbl) add(lbl.textContent);
+                        } catch (_) { }
+                    }
+                }
+            }
+            return Array.from(setTxt);
+        }
+
+        executarSeletorTextoVisual(expressao, contextoDOM) {
+            if (!expressao || !contextoDOM || typeof contextoDOM.querySelectorAll !== 'function') return [];
+            let raw = String(expressao || '').trim();
+            raw = raw.replace(/^(?:text|texto|visual|tip)\s*:\s*/i, '').trim();
+            let tagFiltro = '';
+            const mTag = raw.match(/^([a-z][a-z0-9_-]*)\s*:\s*(.+)$/i);
+            if (mTag) {
+                tagFiltro = mTag[1].toLowerCase();
+                raw = mTag[2].trim();
+            }
+            const unquote = (s) => s.replace(/^["']|["']$/g, '').trim();
+            const alvo = unquote(raw);
+            if (!alvo) return [];
+            const usaWildcard = alvo.includes('*') || alvo.includes('?');
+            let rxAlvo = null;
+            if (usaWildcard) {
+                try {
+                    rxAlvo = new RegExp('^' + alvo.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'i');
+                } catch (_) { rxAlvo = null; }
+            }
+            const alvoLow = alvo.toLowerCase();
+            const candidatos = Array.from(contextoDOM.querySelectorAll(tagFiltro || 'input, button, a, select, textarea, [role="button"], [role="menuitem"], [role="tab"], [onclick], label, span, i, div, td, th, h1, h2, h3, h4'));
+            const batidos = [];
+            candidatos.forEach((el) => {
+                if (!el || (el.closest && el.closest('[data-jusgov-ignore="true"]'))) return;
+                const textos = this._extrairTextosVisuaisElemento(el);
+                const casou = textos.some((t) => rxAlvo ? rxAlvo.test(t) : (t.toLowerCase() === alvoLow));
+                if (casou) batidos.push(el);
+            });
+            if (batidos.length <= 1) return batidos;
+            const ehInterativo = (el) => /^(BUTTON|A|INPUT|SELECT|TEXTAREA|LABEL)$/i.test(el.tagName || '') || (el.hasAttribute && (el.hasAttribute('onclick') || el.getAttribute('role') === 'button' || el.getAttribute('role') === 'menuitem'));
+            const internos = batidos.filter((el) => !batidos.some((outro) => outro !== el && el.contains && el.contains(outro)));
+            const listaFinal = internos.length > 0 ? internos : batidos;
+            return listaFinal.sort((a, b) => (ehInterativo(b) ? 1 : 0) - (ehInterativo(a) ? 1 : 0));
+        }
+
         resolverDescritorUnico(descritorSeletor, contextoDOM, variaveisLocais = {}) {
             if (!descritorSeletor || !contextoDOM || descritorSeletor.desabilitado === true || descritorSeletor.desativado === true) return [];
             let tipo = String(descritorSeletor.tipo || 'css').toLowerCase();
             let expressaoInterpolada = this.interpolarTemplate(String(descritorSeletor.expressao || ''), variaveisLocais);
             if (!expressaoInterpolada) return [];
+            if (tipo !== 'xpath' && expressaoInterpolada.includes('>>>')) {
+                expressaoInterpolada = expressaoInterpolada.replace(/\s*>>>\s*/g, ' >> ');
+            }
+            let cadeiaSubida = [];
+            if (tipo !== 'xpath' && expressaoInterpolada.includes('<<')) {
+                const partesSub = expressaoInterpolada.split('<<').map((s) => s.trim()).filter(Boolean);
+                expressaoInterpolada = partesSub.shift() || '';
+                cadeiaSubida = partesSub;
+                if (!expressaoInterpolada) return [];
+            }
             if (tipo !== 'xpath' && expressaoInterpolada.includes('>>')) {
                 const segmentos = expressaoInterpolada.split('>>').map((s) => s.trim()).filter(Boolean);
                 let docAtual = contextoDOM;
@@ -496,7 +576,41 @@
             }
 
             let elementosBase = [];
-            if (tipo === 'xpath') {
+            const rodarCssComWildcard = (raizDoc, exprCss) => {
+                if (!raizDoc || typeof raizDoc.querySelectorAll !== 'function') return [];
+                const tentarQuery = (sel) => {
+                    let res = [];
+                    try { res = Array.from(raizDoc.querySelectorAll(sel)); } catch (_) { res = []; }
+                    if (res.length === 0) {
+                        const buscarShadow = (raiz, prof) => {
+                            if (!raiz || prof > 4 || typeof raiz.querySelectorAll !== 'function') return;
+                            const todos = raiz.querySelectorAll('*');
+                            for (let si = 0; si < todos.length; si++) {
+                                const sr = todos[si] && todos[si].shadowRoot;
+                                if (sr) {
+                                    try {
+                                        const achados = Array.from(sr.querySelectorAll(sel));
+                                        if (achados.length > 0) res.push(...achados);
+                                    } catch (_) { }
+                                    buscarShadow(sr, prof + 1);
+                                }
+                            }
+                        };
+                        buscarShadow(raizDoc, 0);
+                    }
+                    return res;
+                };
+                let achados = tentarQuery(exprCss);
+                if (achados.length === 0 && />\s*\*+\s*>/.test(exprCss)) {
+                    const exprDesc = exprCss.replace(/\s*>\s*\*+\s*>\s*/g, ' ').trim();
+                    achados = tentarQuery(exprDesc);
+                }
+                return achados;
+            };
+
+            if (tipo === 'texto' || tipo === 'visual' || tipo === 'tip' || (tipo !== 'xpath' && /^(?:text|texto|visual|tip)\s*:/i.test(expressaoInterpolada))) {
+                elementosBase = this.executarSeletorTextoVisual(expressaoInterpolada, contextoDOM);
+            } else if (tipo === 'xpath') {
                 elementosBase = this.executarSeletorXpath(expressaoInterpolada, contextoDOM);
             } else if (tipo === 'pad_custom') {
                 elementosBase = this.executarSeletorPadCustom(expressaoInterpolada, contextoDOM);
@@ -504,29 +618,20 @@
                 if (/:eq\(\d+\)|\[[A-Za-z]+@=|\[Text/i.test(expressaoInterpolada)) {
                     elementosBase = this.executarSeletorPadCustom(expressaoInterpolada, contextoDOM);
                 } else {
-                    try {
-                        elementosBase = Array.from(contextoDOM.querySelectorAll(expressaoInterpolada));
-                        if (elementosBase.length === 0 && typeof contextoDOM.querySelectorAll === 'function') {
-                            const buscarShadow = (raiz, prof) => {
-                                if (!raiz || prof > 4 || typeof raiz.querySelectorAll !== 'function') return;
-                                const todos = raiz.querySelectorAll('*');
-                                for (let si = 0; si < todos.length; si++) {
-                                    const sr = todos[si] && todos[si].shadowRoot;
-                                    if (sr) {
-                                        try {
-                                            const achados = Array.from(sr.querySelectorAll(expressaoInterpolada));
-                                            if (achados.length > 0) elementosBase.push(...achados);
-                                        } catch (_) { }
-                                        buscarShadow(sr, prof + 1);
-                                    }
-                                }
-                            };
-                            buscarShadow(contextoDOM, 0);
-                        }
-                    } catch (eCss) {
-                        elementosBase = [];
-                    }
+                    elementosBase = rodarCssComWildcard(contextoDOM, expressaoInterpolada);
                 }
+            }
+
+            if (cadeiaSubida.length > 0 && elementosBase.length > 0) {
+                cadeiaSubida.forEach((selAnc) => {
+                    const novos = [];
+                    elementosBase.forEach((el) => {
+                        if (!el) return;
+                        const alvoAnc = selAnc === '*' ? el.parentElement : (el.closest ? el.closest(selAnc) : null);
+                        if (alvoAnc && !novos.includes(alvoAnc)) novos.push(alvoAnc);
+                    });
+                    elementosBase = novos;
+                });
             }
 
             if (descritorSeletor.indice !== undefined && descritorSeletor.indice !== null && descritorSeletor.indice !== '') {
@@ -680,8 +785,12 @@
          * @returns {boolean}
          */
         clicarElemento(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
-            const elemento = this.localizarElemento(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
+            let elemento = this.localizarElemento(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
             if (!elemento) return false;
+            if (/^(i|svg|path|use)$/i.test(elemento.tagName || '') && elemento.closest) {
+                const interativoPai = elemento.closest('a, button, [role="button"], [onclick]');
+                if (interativoPai) elemento = interativoPai;
+            }
 
             try {
                 if (typeof elemento.focus === 'function') {

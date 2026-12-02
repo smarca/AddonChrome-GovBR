@@ -206,7 +206,8 @@
                 if (mapa.has(cu.id)) {
                     const prev = mapa.get(cu.id);
                     mapa.set(cu.id, Object.assign({}, prev, JSON.parse(JSON.stringify(cu)), {
-                        subtelas: Array.isArray(cu.subtelas) && cu.subtelas.length > 0 ? cu.subtelas : prev.subtelas
+                        subtelas: Array.isArray(cu.subtelas) && cu.subtelas.length > 0 ? cu.subtelas : prev.subtelas,
+                        eventos: Array.isArray(cu.eventos) ? cu.eventos : prev.eventos
                     }));
                 } else {
                     mapa.set(cu.id, JSON.parse(JSON.stringify(cu)));
