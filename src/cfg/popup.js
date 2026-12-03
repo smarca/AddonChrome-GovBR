@@ -246,6 +246,7 @@
         }
         const contextos = (painel && Array.isArray(painel.contextos)) ? painel.contextos : [];
         const temCtx = contextos.length > 0;
+        if (temCtx) listaContextosAutomatePopup.style.display = 'flex';
         const automateAtivo = Boolean(checkAutomatePje && checkAutomatePje.checked);
 
         if (containerAutomatePje && automateAtivo && temCtx && containerAutomatePje.dataset.usuarioFechou !== '1') {

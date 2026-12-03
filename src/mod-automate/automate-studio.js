@@ -1465,34 +1465,41 @@
                     }
 
                     // Importação EXTERNA:
+                    // Regra de Hash (UX-38): sem hash -> importa desabilitado; com hash válido -> preserva habilitação da configuração importada; nunca ignora contextos.
+                    const forcarDesabPorHash = !verHash.temHash;
                     const atuais = this.listarContextos();
                     const ehBackupTodos = (tipoExpArq === 'backup_todos') || (contextosImp.length > 1 && tipoExpArq !== 'contexto_unico');
                     if (ehBackupTodos) {
-                        // Backup global de todos: restaura somente os que já existem (mesmo id ou nome), ignora demais, importa desabilitado inicialmente
                         if (globaisImp.length > 0) this.globaisUsuario = globaisImp;
-                        let restaurados = 0;
-                        let ignorados = 0;
+                        let atualizados = 0;
+                        let criados = 0;
                         contextosImp.forEach((ci) => {
                             if (!ci || (!ci.id && !ci.nome)) return;
                             const matchExist = atuais.find((c) => c.id === ci.id || (ci.nome && c.nome && c.nome.toLowerCase() === ci.nome.toLowerCase()));
-                            if (!matchExist) { ignorados++; return; }
-                            this._aplicarContextoImportado(ci, matchExist.id, matchExist.nome, ci.urlsBase || matchExist.urlsBase, false, true);
-                            restaurados++;
+                            if (matchExist) {
+                                this._aplicarContextoImportado(ci, matchExist.id, matchExist.nome, ci.urlsBase || matchExist.urlsBase, false, forcarDesabPorHash);
+                                atualizados++;
+                            } else {
+                                const novoId = this._sanitizarUid(ci.id || ci.nome) || ('ctx_' + Date.now().toString(36).slice(-4) + '_' + criados);
+                                this._aplicarContextoImportado(ci, novoId, ci.nome || novoId, ci.urlsBase, false, forcarDesabPorHash);
+                                criados++;
+                            }
                         });
                         this.cacheRascunhosCmd = {};
                         this.cacheRascunhosObj = {};
-                        await this.persistirTudo(`Backup restaurado (desabilitados inicialmente): ${restaurados} contexto(s) atualizado(s), ${ignorados} ignorado(s).`);
+                        const notaHash = forcarDesabPorHash ? ' (sem hash: importados desabilitados)' : ' (hash válido)';
+                        await this.persistirTudo(`Backup importado${notaHash}: ${atualizados} atualizado(s), ${criados} novo(s).`);
                     } else {
-                        // Importação externa de 1 contexto único: encontra pelo nome/id nos atuais (sobrescreve se existir, cria se não existir)
                         const ci = contextosImp[0];
                         const matchExist = atuais.find((c) => c.id === ci.id || (ci.nome && c.nome && c.nome.toLowerCase() === ci.nome.toLowerCase()));
                         const idAlvo = matchExist ? matchExist.id : (this._sanitizarUid(ci.id || ci.nome) || ('ctx_' + Date.now().toString(36).slice(-4)));
-                        this._aplicarContextoImportado(ci, idAlvo, ci.nome || idAlvo, ci.urlsBase, false, false);
+                        this._aplicarContextoImportado(ci, idAlvo, ci.nome || idAlvo, ci.urlsBase, false, forcarDesabPorHash);
                         this.cacheRascunhosCmd = {};
                         this.cacheRascunhosObj = {};
+                        const notaHash = forcarDesabPorHash ? ' (sem hash: desabilitado)' : '';
                         await this.persistirTudo(matchExist
-                            ? `Contexto "${ci.nome || idAlvo}" sobrescrito com sucesso!`
-                            : `Novo contexto "${ci.nome || idAlvo}" importado com sucesso!`);
+                            ? `Contexto "${ci.nome || idAlvo}" sobrescrito com sucesso${notaHash}!`
+                            : `Novo contexto "${ci.nome || idAlvo}" importado com sucesso${notaHash}!`);
                     }
                 } catch (err) {
                     this.avisoTexto = 'Falha ao importar arquivo: ' + String(err && err.message ? err.message : err);
