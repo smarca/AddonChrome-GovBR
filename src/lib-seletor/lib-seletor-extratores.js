@@ -738,10 +738,33 @@
                     const expr = item && item.expressao ? String(item.expressao).trim() : '';
                     const tipoSeletor = item && item.tipoSeletor ? String(item.tipoSeletor) : '';
                     if (!expr) return;
-                    const ehXPath = tipoSeletor.toLowerCase().includes('xpath') || expr.startsWith('/') || expr.startsWith('(');
-                    const avaliacao = ehXPath
-                        ? this.avaliarXPathCrossFrame(expr, doc)
-                        : this.avaliarCssCrossFrame(expr, doc);
+                    const tipoLow = tipoSeletor.toLowerCase();
+                    const ehXPath = tipoLow.includes('xpath') || expr.startsWith('/') || expr.startsWith('(');
+                    const matchQsaJs = expr.match(/^Array\.from\(document\.querySelectorAll\(['"]([^'"]+)['"]\)\)\.find\(.+?===\s*['"]([^'"]+)['"]\)/i);
+                    let avaliacao;
+                    if (matchQsaJs) {
+                        const tagAlvo = matchQsaJs[1];
+                        const txtAlvo = matchQsaJs[2].trim().toLowerCase();
+                        const nosQsa = [];
+                        try {
+                            doc.querySelectorAll(tagAlvo).forEach((el) => {
+                                const v = String(el.value || el.textContent || '').trim().toLowerCase();
+                                if (v === txtAlvo) nosQsa.push(el);
+                            });
+                            avaliacao = { nos: nosQsa, invalida: false };
+                        } catch (_) {
+                            avaliacao = { nos: [], invalida: true };
+                        }
+                    } else if (ehXPath) {
+                        avaliacao = this.avaliarXPathCrossFrame(expr, doc);
+                    } else {
+                        avaliacao = this.avaliarCssCrossFrame(expr, doc);
+                        if (avaliacao.invalida && tipoLow.includes('text')) {
+                            const lit = this._escaparXPathLiteral(expr);
+                            const xpTxt = '//*[normalize-space(text())=' + lit + ' or normalize-space(.)=' + lit + ' or @value=' + lit + ']';
+                            avaliacao = this.avaliarXPathCrossFrame(xpTxt, doc);
+                        }
+                    }
                     if (avaliacao.invalida) {
                         algumaInvalida = true;
                         return;
