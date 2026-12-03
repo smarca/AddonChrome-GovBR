@@ -7224,6 +7224,27 @@
             const btns = dom('div', { display: 'flex', gap: '6px' });
             const txt = dom('textarea', { width: '100%', minHeight: '420px', flex: '1', padding: '10px', background: '#020617', color: '#93c5fd', border: '1px solid #334155', borderRadius: '6px', fontFamily: 'Consolas, monospace', fontSize: '11.5px', lineHeight: '1.45', boxSizing: 'border-box' });
             txt.value = specTexto; txt.readOnly = true;
+            const baixarSpec = async (arqNome, rotulo) => {
+                try {
+                    const urlExt = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function')
+                        ? chrome.runtime.getURL('src/mod-automate/specs/' + arqNome)
+                        : ('../mod-automate/specs/' + arqNome);
+                    const r = await fetch(urlExt);
+                    const conteudo = (r && r.ok) ? await r.text() : txt.value;
+                    const blob = new Blob([conteudo], { type: 'text/markdown;charset=utf-8' });
+                    const urlB = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = urlB; a.download = arqNome;
+                    document.body.appendChild(a); a.click(); a.remove();
+                    setTimeout(() => URL.revokeObjectURL(urlB), 1000);
+                    this.avisoTexto = 'Download iniciado: ' + rotulo; this.avisoTipo = 'ok'; this.renderizar();
+                } catch (_) {
+                    this.avisoTexto = 'Falha ao baixar ' + arqNome; this.avisoTipo = 'erro'; this.renderizar();
+                }
+            };
+            btns.appendChild(this._btnIde('⬇ Linguagem Marca', '#0f766e', '#ffffff', () => baixarSpec('17_ESPECIFICACAO_LINGUAGEM_MARCA.md', 'Linguagem Marca')));
+            btns.appendChild(this._btnIde('⬇ Formato .md', '#0369a1', '#ffffff', () => baixarSpec('18_ESPECIFICACAO_FORMATO_MD_MARCA.md', 'Formato .md')));
+            btns.appendChild(this._btnIde('⬇ Formato .json', '#1d4ed8', '#ffffff', () => baixarSpec('19_ESPECIFICACAO_FORMATO_JSON_MARCA.md', 'Formato .json')));
             btns.appendChild(this._btnIde('📋 Copy Spec for AI', '#6d28d9', '#ffffff', async () => { try { await navigator.clipboard.writeText(txt.value); } catch (_) { txt.select(); document.execCommand('copy'); } this.avisoTexto = 'Formal .jg Spec copied to clipboard!'; this.avisoTipo = 'ok'; this.renderizar(); }));
             btns.appendChild(this._btnIde('Close', '#334155', '#e2e8f0', () => ov.remove()));
             topo.appendChild(btns); card.appendChild(topo); card.appendChild(txt);
