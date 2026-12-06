@@ -365,8 +365,12 @@
         validarExpressaoSeletor(expressao, tipoSeletor = '') {
             if (typeof expressao !== 'string' || !expressao.trim()) return false;
             const expr = this.normalizarExpressaoAtributoCss(expressao, tipoSeletor);
+            const tipoLow = typeof tipoSeletor === 'string' ? tipoSeletor.toLowerCase() : '';
             try {
-                const ehXPath = (typeof tipoSeletor === 'string' && tipoSeletor.toLowerCase().includes('xpath')) || expr.startsWith('/') || expr.startsWith('(');
+                if (/^Array\.from\(document\.querySelectorAll\(/i.test(expr) || /^iframe\.contentDocument\.querySelector\(/i.test(expr)) {
+                    return true;
+                }
+                const ehXPath = tipoLow.includes('xpath') || expr.startsWith('/') || expr.startsWith('(');
                 if (ehXPath) {
                     if (typeof document !== 'undefined' && typeof document.evaluate === 'function') {
                         const segsVal = this._dividirSegmentosXPathCrossFrame(expr);
@@ -376,8 +380,13 @@
                     }
                     return true;
                 }
+                if (tipoLow.includes('text')) {
+                    return true;
+                }
+                const exprCss = expr.includes('<<') ? expr.split('<<')[0].trim() : expr;
+                if (!exprCss) return false;
                 if (typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function') {
-                    document.createDocumentFragment().querySelector(expr);
+                    document.createDocumentFragment().querySelector(exprCss);
                 }
                 return true;
             } catch (_) {

@@ -53,7 +53,8 @@
             const st = docRef.createElement('style');
             st.id = 'jusgov-estilo-dialogo-mapeamento';
             st.textContent = [
-                '#jusgov-modal-mapeamento-regra { position: fixed !important; inset: 0 !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 8px !important; border: none !important; outline: none !important; z-index: 2147483647 !important; isolation: isolate !important; pointer-events: auto !important; display: flex !important; align-items: center !important; justify-content: center !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; font-size: 13px !important; line-height: 1.35 !important; letter-spacing: normal !important; text-align: left !important; color: #f8fafc !important; zoom: 1 !important; transform: none !important; color-scheme: dark !important; }',
+                '#jusgov-modal-mapeamento-regra { --dmg-bg: #ffffff; --dmg-surface: #f1f3f4; --dmg-input: #ffffff; --dmg-fg: #202124; --dmg-muted: #5f6368; --dmg-border: #dadce0; --dmg-primary: #1a73e8; position: fixed !important; inset: 0 !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 8px !important; border: none !important; outline: none !important; z-index: 2147483647 !important; isolation: isolate !important; pointer-events: auto !important; display: flex !important; align-items: center !important; justify-content: center !important; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; font-size: 13px !important; line-height: 1.35 !important; letter-spacing: normal !important; text-align: left !important; color: var(--dmg-fg) !important; zoom: 1 !important; transform: none !important; color-scheme: light dark !important; }',
+                '@media (prefers-color-scheme: dark) { #jusgov-modal-mapeamento-regra { --dmg-bg: #202124; --dmg-surface: #292a2d; --dmg-input: #171717; --dmg-fg: #e8eaed; --dmg-muted: #9aa0a6; --dmg-border: #3c4043; --dmg-primary: #8ab4f8; } }',
                 '#jusgov-modal-mapeamento-regra:popover-open { position: fixed !important; inset: 0 !important; margin: 0 !important; z-index: 2147483647 !important; display: flex !important; }',
                 '#jusgov-modal-mapeamento-regra *, #jusgov-modal-mapeamento-regra *::before, #jusgov-modal-mapeamento-regra *::after { box-sizing: border-box !important; text-transform: none !important; text-shadow: none !important; float: none !important; }',
                 '#jusgov-modal-mapeamento-regra *:not([data-jusgov-ignore="true"]):not(option):not(style) { display: none !important; }',
@@ -190,7 +191,22 @@
             card.style.cssText = 'background: #0f172a; border: 1px solid #334155; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.6); transition: opacity 0.2s ease; width: min(96vw, 840px); max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; color: #f8fafc; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; box-sizing: border-box;';
 
             const cabecalho = criarEl('div');
-            cabecalho.style.cssText = 'display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #334155; padding-bottom: 4px; gap: 10px;';
+            cabecalho.style.cssText = 'display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--dmg-border, #334155); padding-bottom: 4px; gap: 10px; cursor: move; user-select: none;';
+            (() => {
+                let dragAtivo = false, startX = 0, startY = 0, offX = 0, offY = 0;
+                cabecalho.addEventListener('mousedown', (ev) => {
+                    if (ev.button !== 0) return;
+                    const tg = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : '';
+                    if (tg === 'button' || tg === 'input' || tg === 'select' || tg === 'textarea') return;
+                    dragAtivo = true; startX = ev.clientX - offX; startY = ev.clientY - offY;
+                });
+                docUi.addEventListener('mousemove', (ev) => {
+                    if (!dragAtivo) return;
+                    offX = ev.clientX - startX; offY = ev.clientY - startY;
+                    card.style.transform = `translate(${offX}px, ${offY}px)`;
+                });
+                docUi.addEventListener('mouseup', () => { dragAtivo = false; });
+            })();
 
             const infoCab = criarEl('div');
             infoCab.style.cssText = 'flex: 1; min-width: 0;';
@@ -207,7 +223,7 @@
             if (typeof safeDeps.obterDiagnosticoElemento === 'function') {
                 try {
                     diagAtualCaptura = safeDeps.obterDiagnosticoElemento(baseEl);
-                    if (diagAtualCaptura && diagAtualCaptura.tipo) {
+                    if (!ehModoCapturaObjeto && diagAtualCaptura && diagAtualCaptura.tipo && /usu[aá]rio/i.test(String(diagAtualCaptura.origem || ''))) {
                         const mapaCoresAtual = {
                             interface: { rot: 'Interface', cor: '#fbbf24' },
                             semiflexivel: { rot: 'SemiFlexível', cor: '#38bdf8' },
@@ -318,7 +334,38 @@
                 descAlvo.appendChild(chipId);
             }
 
-            /* Linha 2: Campo Selecionado (2..5 linhas com resize vertical e scroll) + Pai/Filho empilhados à direita */
+            /* Linha 1.5: Text e Own Text (se diferentes), altura inicial 1.2 linhas */
+            const txtFullEl = String((baseEl && (baseEl.innerText || baseEl.textContent)) || '').replace(/\s+/g, ' ').trim();
+            const ownTxtEl = (typeof this._extrairOwnText === 'function') ? this._extrairOwnText(baseEl) : '';
+            let descTextoEl = null;
+            if (txtFullEl || ownTxtEl) {
+                descTextoEl = criarEl('div');
+                const mostrarAmbosTxt = Boolean(ownTxtEl && ownTxtEl !== txtFullEl);
+                descTextoEl.style.cssText = mostrarAmbosTxt
+                    ? `font-family:${fonteCondensada};font-size:12px;color:#94a3b8;margin-top:4px;display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%;`
+                    : `font-family:${fonteCondensada};font-size:12px;color:#94a3b8;margin-top:4px;display:flex;align-items:flex-start;gap:6px;width:100%;`;
+                const montarCaixaTxt = (rot, val) => {
+                    const wrap = criarEl('div');
+                    wrap.style.cssText = 'display:flex;align-items:flex-start;gap:5px;flex:1;min-width:0;';
+                    const lb = criarEl('span');
+                    lb.style.cssText = 'font-weight:600;color:#cbd5e1;flex-shrink:0;padding-top:3px;white-space:nowrap;';
+                    lb.textContent = rot;
+                    const ta = criarEl('textarea');
+                    ta.className = 'jusgov-dmg-text-info';
+                    ta.readOnly = true;
+                    ta.rows = 1;
+                    ta.value = val;
+                    ta.title = val;
+                    ta.style.cssText = `font-family:${fonteCondensada};font-stretch:condensed;font-size:12px;line-height:1.2;color:#e2e8f0;background:#0f172a;border:1px solid #475569;padding:2px 6px;border-radius:4px;flex:1;min-width:0;min-height:22px;height:22px;max-height:60px;overflow-y:auto;resize:vertical;box-sizing:border-box;`;
+                    wrap.appendChild(lb);
+                    wrap.appendChild(ta);
+                    return wrap;
+                };
+                descTextoEl.appendChild(montarCaixaTxt('Text:', txtFullEl || ownTxtEl));
+                if (mostrarAmbosTxt) descTextoEl.appendChild(montarCaixaTxt('Own Text:', ownTxtEl));
+            }
+
+            /* Linha 2: Campo Selecionado (2.2 linhas iniciais com resize vertical e scroll) + Pai/Filho empilhados à direita */
             const detalheAtual = this.formatarTagDetalhada(baseEl);
             const textoDetalheInicial = detalheAtual.completo || `<${tagNome}>`;
             const descDetalheEl = criarEl('div');
@@ -333,7 +380,7 @@
             codeDetalhe.value = textoDetalheInicial;
             codeDetalhe.textContent = textoDetalheInicial;
             codeDetalhe.title = textoDetalheInicial;
-            codeDetalhe.style.cssText = `font-family:${fonteCondensada};font-stretch:condensed;font-size:12.5px;letter-spacing:-0.015em;line-height:1.3;color:#a5f3fc;background:#0f172a;border:1px solid #475569;padding:3px 6px;border-radius:4px;flex:1;min-width:0;min-height:38px;height:38px;max-height:88px;overflow-y:auto;scrollbar-width:thin;resize:vertical;box-sizing:border-box;`;
+            codeDetalhe.style.cssText = `font-family:${fonteCondensada};font-stretch:condensed;font-size:12.5px;letter-spacing:-0.015em;line-height:1.3;color:#a5f3fc;background:#0f172a;border:1px solid #475569;padding:3px 6px;border-radius:4px;flex:1;min-width:0;min-height:43px;height:43px;max-height:88px;overflow-y:auto;scrollbar-width:thin;resize:vertical;box-sizing:border-box;`;
 
             const boxNavPaiFilho = criarEl('div');
             boxNavPaiFilho.style.cssText = `display:flex;flex-direction:column;gap:2px;flex-shrink:0;font-family:${fonteCondensada};`;
@@ -393,6 +440,7 @@
 
             infoCab.appendChild(titulo);
             infoCab.appendChild(descAlvo);
+            if (descTextoEl) infoCab.appendChild(descTextoEl);
             infoCab.appendChild(descDetalheEl);
 
             const btnFechar = criarEl('button');
@@ -451,7 +499,7 @@
             lblSecSeletores.textContent = 'Selecione os tipos de pesquisa a cadastrar (cada opção gera uma regra individual):';
             secSeletores.appendChild(lblSecSeletores);
 
-            const txtBaseDlg = String((baseEl && (baseEl.value || (baseEl.getAttribute && (baseEl.getAttribute('title') || baseEl.getAttribute('aria-label'))) || baseEl.innerText || baseEl.textContent)) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+            const txtBaseDlg = String((baseEl && (baseEl.innerText || baseEl.textContent || baseEl.value || (baseEl.getAttribute && (baseEl.getAttribute('title') || baseEl.getAttribute('aria-label'))))) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
             const listaTipos = [
                 { tipoSeletor: 'CSS (Simples)', valor: seletores.cssSimples, padrao: true },
                 { tipoSeletor: 'CSS (Hierárquico)', valor: seletores.seletorCss, padrao: !seletores.cssSimples },
@@ -605,6 +653,9 @@
                     sugestoesLinha = this.gerarSugestoesSeletor(item.tipoSeletor, baseEl, item.valor, seletores);
                 } catch (_) {
                     sugestoesLinha = [];
+                }
+                if (sugestoesLinha.length > 0 && !sugestoesLinha.some((s) => s.val === item.valor)) {
+                    item.valor = sugestoesLinha[0].val;
                 }
                 let selSugestaoLinha = null;
                 if (sugestoesLinha.length > 0) {

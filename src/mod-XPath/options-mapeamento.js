@@ -139,8 +139,12 @@
         validarExpressaoSeletor(expressao, tipoSeletor = '') {
             if (typeof expressao !== 'string' || !expressao.trim()) return true;
             const expr = this.normalizarExpressaoAtributo(expressao, tipoSeletor);
+            const tipoLow = typeof tipoSeletor === 'string' ? tipoSeletor.toLowerCase() : '';
             try {
-                const ehXPath = (typeof tipoSeletor === 'string' && tipoSeletor.toLowerCase().includes('xpath')) || expr.startsWith('/') || expr.startsWith('(');
+                if (/^Array\.from\(document\.querySelectorAll\(/i.test(expr) || /^iframe\.contentDocument\.querySelector\(/i.test(expr)) {
+                    return true;
+                }
+                const ehXPath = tipoLow.includes('xpath') || expr.startsWith('/') || expr.startsWith('(');
                 if (ehXPath) {
                     const rxSeg = /(\/iframe(?:\[[^\]]*\])?)(?=\/html(?:\[\d+\])?(?:\/|\[|$))/gi;
                     let ult = 0;
@@ -157,7 +161,10 @@
                     });
                     return true;
                 }
-                document.createDocumentFragment().querySelector(expr);
+                if (tipoLow.includes('text')) return true;
+                const exprCss = expr.includes('<<') ? expr.split('<<')[0].trim() : expr;
+                if (!exprCss) return false;
+                document.createDocumentFragment().querySelector(exprCss);
                 return true;
             } catch (_) {
                 return false;

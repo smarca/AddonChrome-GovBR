@@ -648,11 +648,123 @@
         /**
          * Avalia seletor CSS suportando travessia recursiva de <iframe> (... > iframe... > html > ...).
          */
+        _extrairOwnText(el) {
+            if (!el || !el.childNodes) return '';
+            let out = '';
+            try {
+                for (let i = 0; i < el.childNodes.length; i++) {
+                    const ch = el.childNodes[i];
+                    if (ch && ch.nodeType === 3) out += ch.nodeValue || '';
+                }
+            } catch (_) { }
+            return out.replace(/\s+/g, ' ').trim();
+        }
+
+        avaliarTextCrossFrame(exprBruta, docReferencia = null) {
+            const expr = String(exprBruta || '').trim();
+            if (!expr) return { nos: [], invalida: false };
+            const docRef = docReferencia || (typeof document !== 'undefined' ? document : null);
+            if (!docRef) return { nos: [], invalida: false };
+
+            const coletarDocs = () => {
+                const lista = [docRef];
+                try {
+                    const ancestrais = this._obterDocumentosAncestraisAcessiveis(docRef);
+                    const docRaiz = ancestrais[0] || docRef;
+                    this._coletarSubDocumentosAcessiveis(docRaiz).forEach((d) => {
+                        if (d && !lista.includes(d)) lista.push(d);
+                    });
+                } catch (_) { }
+                return lista;
+            };
+
+            // 1) Array.from(document.querySelectorAll('tag')).find(...)
+            const mQsa = expr.match(/^Array\.from\(document\.querySelectorAll\(['"]([^'"]+)['"]\)\)\.find\(.+?===\s*(['"])([\s\S]*?)\2\)/i);
+            if (mQsa) {
+                const tagAlvo = mQsa[1];
+                const txtAlvo = mQsa[3].replace(/\\'/g, "'").replace(/\\"/g, '"').replace(/\s+/g, ' ').trim().toLowerCase();
+                const nos = [];
+                const vistos = new Set();
+                coletarDocs().forEach((d) => {
+                    if (!d || typeof d.querySelectorAll !== 'function') return;
+                    try {
+                        d.querySelectorAll(tagAlvo).forEach((el) => {
+                            if (!el || vistos.has(el)) return;
+                            const v = String(el.value || el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                            if (v === txtAlvo) { vistos.add(el); nos.push(el); }
+                        });
+                    } catch (_) { }
+                });
+                return { nos, invalida: false };
+            }
+
+            // 2) iframe.contentDocument.querySelector('...')
+            const mIfr = expr.match(/^iframe\.contentDocument\.querySelector\(['"](.+?)['"]\)$/i);
+            if (mIfr && mIfr[1]) {
+                return this.avaliarCssCrossFrame(mIfr[1], docRef);
+            }
+
+            // 3) XPath dentro da linha Text
+            if (expr.startsWith('/') || expr.startsWith('(')) {
+                return this.avaliarXPathCrossFrame(expr, docRef);
+            }
+
+            // 4) Seletor CSS de atributo ([title="..."], tag[value="..." i])
+            if (expr.startsWith('[') || /^[a-z0-9_-]+\[[^\]]+\]$/i.test(expr)) {
+                const resCss = this.avaliarCssCrossFrame(expr, docRef);
+                if (!resCss.invalida) return resCss;
+            }
+
+            // 5) Texto exato / Own Text normalizado
+            const alvoNorm = expr.replace(/\s+/g, ' ').trim().toLowerCase();
+            if (!alvoNorm) return { nos: [], invalida: false };
+            const candidatos = [];
+            const vistos = new Set();
+            coletarDocs().forEach((d) => {
+                if (!d || typeof d.querySelectorAll !== 'function') return;
+                try {
+                    const todos = d.querySelectorAll('body *');
+                    for (let i = 0; i < todos.length; i++) {
+                        const el = todos[i];
+                        if (!el || vistos.has(el) || (el.closest && el.closest('[data-jusgov-ignore="true"]'))) continue;
+                        const tag = (el.tagName || '').toLowerCase();
+                        if (tag === 'script' || tag === 'style' || tag === 'noscript' || tag === 'template') continue;
+                        const ownT = this._extrairOwnText(el).toLowerCase();
+                        const fullT = String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                        const valT = String(el.value || (el.getAttribute && el.getAttribute('value')) || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                        const titT = String((el.getAttribute && (el.getAttribute('title') || el.getAttribute('aria-label'))) || '').replace(/\s+/g, ' ').trim().toLowerCase();
+                        if (ownT === alvoNorm || fullT === alvoNorm || valT === alvoNorm || titT === alvoNorm) {
+                            vistos.add(el);
+                            candidatos.push(el);
+                        }
+                    }
+                } catch (_) { }
+            });
+            // Prefere nos mais especificos (remove ancestrais que so casam por conter um filho ja casado)
+            const filtrados = candidatos.filter((el) => !candidatos.some((outro) => outro !== el && el.contains && el.contains(outro)));
+            return { nos: filtrados.length > 0 ? filtrados : candidatos, invalida: false };
+        }
+
         avaliarCssCrossFrame(seletorCss, docReferencia = null) {
             const sel = String(seletorCss || '').trim();
             if (!sel) return { nos: [], invalida: false };
             const docRef = docReferencia || (typeof document !== 'undefined' ? document : null);
             if (!docRef) return { nos: [], invalida: false };
+            if (sel.includes('<<')) {
+                const partesP = sel.split('<<');
+                const baseRes = this.avaliarCssCrossFrame(partesP[0].trim(), docRef);
+                if (baseRes.invalida) return baseRes;
+                const alvoPaiSel = partesP.slice(1).join('<<').trim();
+                const pais = [];
+                const vistosP = new Set();
+                baseRes.nos.forEach((no) => {
+                    try {
+                        const p = no && no.closest ? no.closest(alvoPaiSel) : null;
+                        if (p && !vistosP.has(p)) { vistosP.add(p); pais.push(p); }
+                    } catch (_) { }
+                });
+                return { nos: pais, invalida: false };
+            }
 
             if (/iframe[^>]*>\s*html\b/i.test(sel)) {
                 const segsCss = sel.split(/\s*>\s*(?=html\b)/i).filter(Boolean);
@@ -742,31 +854,15 @@
                     const tipoSeletor = item && item.tipoSeletor ? String(item.tipoSeletor) : '';
                     if (!expr) return;
                     const tipoLow = tipoSeletor.toLowerCase();
-                    const ehXPath = tipoLow.includes('xpath') || expr.startsWith('/') || expr.startsWith('(');
-                    const matchQsaJs = expr.match(/^Array\.from\(document\.querySelectorAll\(['"]([^'"]+)['"]\)\)\.find\(.+?===\s*['"]([^'"]+)['"]\)/i);
+                    const ehText = tipoLow.includes('text') || /^Array\.from\(document\.querySelectorAll\(/i.test(expr) || /^iframe\.contentDocument\.querySelector\(/i.test(expr);
+                    const ehXPath = !ehText && (tipoLow.includes('xpath') || expr.startsWith('/') || expr.startsWith('('));
                     let avaliacao;
-                    if (matchQsaJs) {
-                        const tagAlvo = matchQsaJs[1];
-                        const txtAlvo = matchQsaJs[2].trim().toLowerCase();
-                        const nosQsa = [];
-                        try {
-                            doc.querySelectorAll(tagAlvo).forEach((el) => {
-                                const v = String(el.value || el.textContent || '').trim().toLowerCase();
-                                if (v === txtAlvo) nosQsa.push(el);
-                            });
-                            avaliacao = { nos: nosQsa, invalida: false };
-                        } catch (_) {
-                            avaliacao = { nos: [], invalida: true };
-                        }
+                    if (ehText) {
+                        avaliacao = this.avaliarTextCrossFrame(expr, doc);
                     } else if (ehXPath) {
                         avaliacao = this.avaliarXPathCrossFrame(expr, doc);
                     } else {
                         avaliacao = this.avaliarCssCrossFrame(expr, doc);
-                        if (avaliacao.invalida && tipoLow.includes('text')) {
-                            const lit = this._escaparXPathLiteral(expr);
-                            const xpTxt = '//*[normalize-space(text())=' + lit + ' or normalize-space(.)=' + lit + ' or @value=' + lit + ']';
-                            avaliacao = this.avaliarXPathCrossFrame(xpTxt, doc);
-                        }
                     }
                     if (avaliacao.invalida) {
                         algumaInvalida = true;
@@ -855,12 +951,16 @@
             const idCss = idValido ? `#${this._escaparIdentCss(idValido)}` : '';
 
             const docOwner = baseEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+            const domRealDisponivel = Boolean(docOwner && typeof docOwner.querySelectorAll === 'function');
             const contarOcorrenciasSeletor = (valSeletor) => {
-                if (!valSeletor || !docOwner) return 0;
+                if (!valSeletor || !domRealDisponivel) return -1;
                 try {
-                    const resAval = tipoSeletor.startsWith('XPath')
-                        ? this.avaliarXPathCrossFrame(valSeletor, docOwner)
-                        : this.avaliarCssCrossFrame(valSeletor, docOwner);
+                    const ehTxt = tipoSeletor === 'Text' || /^Array\.from\(document\.querySelectorAll\(/i.test(valSeletor) || /^iframe\.contentDocument\.querySelector\(/i.test(valSeletor);
+                    const resAval = ehTxt
+                        ? this.avaliarTextCrossFrame(valSeletor, docOwner)
+                        : (tipoSeletor.startsWith('XPath')
+                            ? this.avaliarXPathCrossFrame(valSeletor, docOwner)
+                            : this.avaliarCssCrossFrame(valSeletor, docOwner));
                     if (resAval.invalida) return 0;
                     return resAval.nos.filter(no => no && (!no.closest || !no.closest('[data-jusgov-ignore="true"]'))).length;
                 } catch (_) {
@@ -871,10 +971,11 @@
             const add = (rotulo, val, forcar = false) => {
                 if (!val || sugestoes.some(s => s.val === val)) return;
                 const qtd = contarOcorrenciasSeletor(val);
-                /* Retira seletores muito genericos que casam com dezenas/milhares de elementos (ex.: > 30) */
-                if (!forcar && (qtd === 0 || qtd > 30)) return;
+                // Regra estrita (BUG-153): nunca exibir opcao com 0 correspondencias no DOM vivo!
+                if (domRealDisponivel && qtd <= 0) return;
+                if (!forcar && qtd > 30) return;
                 const sufixoQtd = qtd === 1 ? ' [único]' : (qtd > 1 ? ` [${qtd}]` : '');
-                sugestoes.push({ rotulo: `${rotulo}${sufixoQtd}`, val });
+                sugestoes.push({ rotulo: `${rotulo}${sufixoQtd}`, val, _qtd: qtd > 0 ? qtd : 999 });
             };
 
             const calcularIndiceTipo = (el) => {
@@ -923,10 +1024,20 @@
                 }
                 let anc = baseEl.parentElement;
                 let profAnc = 0;
-                while (anc && anc !== document.body && profAnc < 5) {
-                    if (anc.id && typeof anc.id === 'string' && anc.id.trim()) {
-                        add(`ID ancestral (#${anc.id.trim()})`, `#${this._escaparIdentCss(anc.id.trim())}`);
+                while (anc && anc !== (docOwner && docOwner.body) && profAnc < 5) {
+                    const ancId = (anc.id && typeof anc.id === 'string') ? anc.id.trim() : '';
+                    if (ancId) {
+                        const ancCss = `#${this._escaparIdentCss(ancId)}`;
+                        if (classesLimpiasParaCss.length > 0) {
+                            add(`Ancestral + Classe (${ancCss} ${tagNome}.${classesLimpiasParaCss[0]})`, `${ancCss} ${tagNome}.${this._escaparIdentCss(classesLimpiasParaCss[0])}`);
+                        }
+                        add(`Ancestral + Tag (${ancCss} ${tagNome})`, `${ancCss} ${tagNome}`);
+                        add(`ID ancestral (${ancCss})`, ancCss);
                         break;
+                    }
+                    const ancCls = this._obterClassesOrdenadasCss(anc).filter((c) => !c.includes(':') && !c.startsWith('_ngcontent'));
+                    if (ancCls.length > 0 && classesLimpiasParaCss.length > 0 && profAnc < 2) {
+                        add(`Contêiner + Classe (.${ancCls[0]} ${tagNome}.${classesLimpiasParaCss[0]})`, `.${this._escaparIdentCss(ancCls[0])} ${tagNome}.${this._escaparIdentCss(classesLimpiasParaCss[0])}`);
                     }
                     anc = anc.parentElement;
                     profAnc++;
@@ -1023,45 +1134,45 @@
                 }
             } else if (tipoSeletor === 'Text') {
                 const txtFull = String(baseEl.innerText || baseEl.textContent || '').replace(/\s+/g, ' ').trim();
-                let ownTxt = '';
-                try {
-                    if (baseEl.childNodes) {
-                        for (let ci = 0; ci < baseEl.childNodes.length; ci++) {
-                            if (baseEl.childNodes[ci] && baseEl.childNodes[ci].nodeType === 3) ownTxt += baseEl.childNodes[ci].nodeValue || '';
-                        }
-                        ownTxt = ownTxt.replace(/\s+/g, ' ').trim();
-                    }
-                } catch (_) { }
+                const ownTxt = this._extrairOwnText(baseEl);
                 const valAttr = String(baseEl.value || (baseEl.getAttribute && baseEl.getAttribute('value')) || '').trim();
                 const titAttr = String((baseEl.getAttribute && (baseEl.getAttribute('title') || baseEl.getAttribute('aria-label'))) || '').trim();
-                const txtRef = (valAttr || ownTxt || txtFull || titAttr || '').slice(0, 80);
-                const addTxt = (rotulo, val) => {
-                    if (val && !sugestoes.some(s => s.val === val)) sugestoes.push({ rotulo, val });
-                };
-                if (txtFull) addTxt('Text (Texto exato)', txtFull.slice(0, 80));
-                if (ownTxt && ownTxt !== txtFull) addTxt('Own Text (Texto próprio)', ownTxt.slice(0, 80));
+                const txtRef = (ownTxt || txtFull || valAttr || titAttr || '').slice(0, 80);
+                if (txtFull) {
+                    const tCut = txtFull.slice(0, 80);
+                    add('Text (Texto exato)', tCut, true);
+                    add(`Tag + Texto (//${tagNome}[normalize-space(.)=...])`, `//${tagNome}[normalize-space(.)=${this._escaparXPathLiteral(tCut)}]`, true);
+                }
+                if (ownTxt && ownTxt !== txtFull) {
+                    const oCut = ownTxt.slice(0, 80);
+                    add('Own Text (Texto próprio)', oCut, true);
+                    add(`Tag + Own Text (//${tagNome}[normalize-space(text())=...])`, `//${tagNome}[normalize-space(text())=${this._escaparXPathLiteral(oCut)}]`, true);
+                }
                 if (valAttr) {
                     const escV = valAttr.replace(/"/g, '\\"');
-                    addTxt('querySelector ([value="..." i])', `${tagNome}[value="${escV}" i]`);
+                    add('Atributo ([value="..." i])', `${tagNome}[value="${escV}" i]`, true);
                 }
                 if (titAttr) {
                     const escT = titAttr.replace(/"/g, '\\"');
-                    addTxt('Visual ([title/aria-label])', `[title="${escT}"], [aria-label="${escT}"]`);
+                    add('Visual ([title/aria-label])', `[title="${escT}"], [aria-label="${escT}"]`, true);
                 }
                 if (txtRef) {
                     const escQ = txtRef.replace(/'/g, "\\'");
-                    addTxt('querySelectorAll (Tag + Text/Value)', `Array.from(document.querySelectorAll('${tagNome}')).find(el => (el.value || el.textContent || '').trim().toLowerCase() === '${escQ.toLowerCase()}')`);
-                    addTxt('evaluate (XPath Text/@value)', `//*[normalize-space(text())=${this._escaparXPathLiteral(txtRef)} or @value=${this._escaparXPathLiteral(txtRef)}]`);
-                    if (this._obterFrameAncestral(baseEl)) {
-                        addTxt('iframe.contentDocument.querySelector', `iframe.contentDocument.querySelector('${tagNome}[value="${txtRef.replace(/"/g, '\\"')}"]')`);
-                    }
+                    add('querySelectorAll (Tag + Text/Value)', `Array.from(document.querySelectorAll('${tagNome}')).find(el => (el.value || el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim().toLowerCase() === '${escQ.toLowerCase()}')`, true);
                 }
             }
 
             if (valorPadrao && !sugestoes.some(s => s.val === valorPadrao)) {
-                sugestoes.unshift({ rotulo: 'Padrão calculado', val: valorPadrao });
+                const qtdPad = contarOcorrenciasSeletor(valorPadrao);
+                if (!domRealDisponivel || qtdPad > 0) {
+                    const sufPad = qtdPad === 1 ? ' [único]' : (qtdPad > 1 ? ` [${qtdPad}]` : '');
+                    sugestoes.unshift({ rotulo: `Padrão calculado${sufPad}`, val: valorPadrao, _qtd: qtdPad > 0 ? qtdPad : 999 });
+                }
             }
-            return sugestoes;
+            // Ordena priorizando seletores unitarios ([unico]) e pequenos grupos (2..10)
+            const pesoQtd = (q) => (q === 1 ? 0 : (q <= 10 ? 1 : (q <= 30 ? 2 : 3)));
+            sugestoes.sort((a, b) => pesoQtd(a._qtd || 999) - pesoQtd(b._qtd || 999));
+            return sugestoes.map((s) => ({ rotulo: s.rotulo, val: s.val }));
         }
     }
 
