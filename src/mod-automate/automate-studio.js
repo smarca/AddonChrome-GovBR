@@ -3239,7 +3239,7 @@
                 { icone: '📜', titulo: 'Comandos & Subfluxos', qtd: subfluxos.length + ' fluxos', desc: 'Todos os subfluxos importados do PAD e rotinas reutilizáveis.', ir: 'comandos' },
                 { icone: '🧩', titulo: 'Objetos da Página', qtd: Object.keys(objs).length + ' objetos', desc: 'Seletores CSS e XPath limpos com validação e navegação Pai/Filho.', ir: 'objetos' },
                 { icone: '🌐', titulo: 'Subtelas & Rotas', qtd: subtelas.length + ' subtelas', desc: 'Rotas específicas onde cada conjunto de objetos e eventos atua.', ir: 'subtelas' },
-                { icone: '🔢', titulo: 'Variáveis & Listas', qtd: Object.keys(this._obterPacoteVariaveisContexto(ctx).escalares).length + ' vars', desc: 'Declaração, valores iniciais e verificação ao vivo (texto, número, booleano, lista).', ir: 'variaveis', aba: 'escalares' },
+                { icone: '🔢', titulo: 'Variáveis Contexto', qtd: Object.keys(this._obterPacoteVariaveisContexto(ctx).escalares).length + ' vars', desc: 'Declaração, valores iniciais e verificação ao vivo (texto, número, booleano, lista).', ir: 'variaveis', aba: 'escalares' },
                 { icone: '🎯', titulo: 'Vínculos DOM & Matrizes', qtd: Object.keys(this._obterPacoteVariaveisContexto(ctx).matrizes).length + ' matrizes', desc: 'Associação Variável <-> Objeto[1..N]/Evento e matrizes 2D genéricas editáveis.', ir: 'variaveis', aba: 'matrizes' }
             ].forEach((c) => {
                 const box = dom('div', { padding: '9px 10px', background: '#1e293b', border: '1px solid #334155', borderRadius: '6px', cursor: 'pointer' });
@@ -4684,7 +4684,7 @@
             fParamsIn.input.addEventListener('input', () => { cmd.parametrosEntrada = fParamsIn.input.value; this.marcarComandoSujo(); });
 
             const pacVarsCmd = this._obterPacoteVariaveisContexto(ctx);
-            const domBoundSet = new Set((pacVarsCmd.vinculos || []).map((b) => b && b.variavel).filter(Boolean));
+            const domBoundSet = new Set((pacVarsCmd.vinculosDom || []).map((b) => b && b.variavel).filter(Boolean));
             const varsSaidaNomes = Object.keys(pacVarsCmd.escalares || {}).filter((nm) => !domBoundSet.has(nm)).sort();
             const opsSaida = [{ valor: '', rotulo: '(Nenhuma)' }].concat(varsSaidaNomes.map((nm) => ({ valor: nm, rotulo: nm })));
             const saidaAtual = String(cmd.retornoSaida || '').trim();
@@ -8195,7 +8195,8 @@
             const abaAt = this.abaVariaveisAtiva || 'todas', q = this.buscaLista.trim().toLowerCase();
             const barra = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '8px', padding: '7px 10px', background: '#1e293b', border: '1px solid #334155', borderRadius: '6px' });
             const abasEsq = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap' });
-            [{ id: 'todas', rot: '📋 Todas' }, { id: 'escalares', rot: '📌 Variáveis & Listas (' + Object.keys(pac.escalares).length + ')' }, { id: 'vinculos', rot: '🎯 Vínculos DOM/Eventos (' + pac.vinculosDom.length + ')' }, { id: 'matrizes', rot: '📊 Matrizes 2D (' + Object.keys(pac.matrizes).length + ')' }, { id: 'semaforos', rot: '🚦 Semáforos & Globais' }].forEach((ab) => {
+            const totalLocaisCtx = this.obterComandosContexto(ctx).reduce((acc, c) => acc + (Array.isArray(c && c.variaveisLocais) ? c.variaveisLocais.length : 0), 0);
+            [{ id: 'todas', rot: '📋 Todas' }, { id: 'vinculos', rot: '🎯 Vínculos DOM/Eventos (' + pac.vinculosDom.length + ')' }, { id: 'locais', rot: '🔒 Variáveis Locais (' + totalLocaisCtx + ')' }, { id: 'escalares', rot: '📌 Variáveis Contexto (' + Object.keys(pac.escalares).length + ')' }, { id: 'matrizes', rot: '📊 Matrizes 2D (' + Object.keys(pac.matrizes).length + ')' }, { id: 'semaforos', rot: '🚦 Semáforos & Globais' }].forEach((ab) => {
                 abasEsq.appendChild(this._btnIde(ab.rot, abaAt === ab.id ? '#2563eb' : '#0f172a', '#f8fafc', () => { this.abaVariaveisAtiva = ab.id; this.renderizar(); }));
             });
             barra.appendChild(abasEsq);
@@ -8208,6 +8209,7 @@
             barra.appendChild(acoesDir); area.appendChild(barra);
             if (this.variaveisVivasGuia) area.appendChild(dom('div', { marginBottom: '8px', padding: '4px 8px', background: '#042f2e', border: '1px solid #0d9488', borderRadius: '4px', fontSize: '11px', color: '#99f6e4', fontFamily: 'Consolas, monospace' }, '🟢 Guia ativa: "' + (this.variaveisVivasGuia.titulo || '-') + '" (' + (this.variaveisVivasGuia.url || '').slice(0, 75) + ')'));
             if (abaAt === 'todas' || abaAt === 'vinculos') this._renderSecaoVinculosDom(area, ctx, pac, objsCtx, vivas, q);
+            if (abaAt === 'todas' || abaAt === 'locais') this._renderSecaoLocais(area, ctx, q);
             if (abaAt === 'todas' || abaAt === 'escalares') this._renderSecaoEscalares(area, ctx, pac, vivas, q);
             if (abaAt === 'todas' || abaAt === 'matrizes') this._renderSecaoMatrizes(area, ctx, pac, q);
             if (abaAt === 'todas' || abaAt === 'semaforos') this._renderSecaoSemaforos(area, ctx);
@@ -8603,10 +8605,35 @@
                     }
                     const spGuia = dom('span', { color: corGuia, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderBottom: bordaGuia }, txtGuia);
                     if (tipGuia) spGuia.title = tipGuia;
-                    addTd(rowB, spGuia, { maxWidth: '340px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+                    addTd(rowB, spGuia, { maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+                    if (b.desabilitado) rowB.style.opacity = '0.48';
+
+                    const refsB = this._mapearReferenciasVariavelContexto(ctx, b.variavel);
+                    const bxUsoB = dom('div', { display: 'inline-flex', gap: '3px', flexWrap: 'wrap', alignItems: 'center' });
+                    if (refsB.itensNavegaveis.length === 0) {
+                        bxUsoB.appendChild(dom('span', { color: '#475569', fontSize: '9.5px', fontStyle: 'italic' }, 'sem uso'));
+                    } else {
+                        refsB.itensNavegaveis.slice(0, 3).forEach((it) => {
+                            const chB = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `⚡ ${it.rotulo}`);
+                            chB.type = 'button';
+                            chB.title = `${it.rotulo} - Leituras: ${it.leituras} (clique para abrir)`;
+                            chB.addEventListener('click', () => { if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', it.id, it.rotulo || it.id); } });
+                            bxUsoB.appendChild(chB);
+                        });
+                        if (refsB.itensNavegaveis.length > 3) bxUsoB.appendChild(dom('span', { color: '#94a3b8', fontSize: '9.5px' }, `+${refsB.itensNavegaveis.length - 3}`));
+                    }
+                    addTd(rowB, bxUsoB, { maxWidth: '260px' });
 
                     const acB = dom('div', { display: 'inline-flex', gap: '3px' });
                     acB.appendChild(this._microBtn('✎', 'Editar vínculo', false, () => { this.rascunhoNovoVinculoDom = Object.assign(clonar(b), { _origemEdicao: clonar(b) }); this.renderizar(); }, '#38bdf8'));
+                    acB.appendChild(this._microBtn(b.desabilitado ? '🚫' : '✓', b.desabilitado ? 'Reativar vínculo' : 'Desabilitar vínculo', false, async () => {
+                        const slot = this._garantirSlotVariaveisUsuario(ctx.id);
+                        const cp = clonar(pac.vinculosDom);
+                        const alvoB = cp.find((x) => x && x.variavel === b.variavel && x.objeto === b.objeto);
+                        if (alvoB) alvoB.desabilitado = !Boolean(alvoB.desabilitado);
+                        slot.vinculosDom = cp;
+                        await this.persistirTudo(`Vínculo "${b.variavel}" ${alvoB && alvoB.desabilitado ? 'desabilitado' : 'reativado'}.`);
+                    }, b.desabilitado ? '#94a3b8' : '#34d399'));
                     acB.appendChild(this._microBtn('×', 'Remover variável associada', false, async () => {
                         const slot = this._garantirSlotVariaveisUsuario(ctx.id);
                         const cp = pac.vinculosDom.filter((x) => !(x && x.variavel === b.variavel && x.objeto === b.objeto));
@@ -8774,7 +8801,7 @@
                 return true;
             }
             const refs = this._mapearReferenciasVariavelContexto(ctx, nomeAntigo);
-            const ehVinculoDom = Array.isArray(pac.vinculos) && pac.vinculos.some((b) => b && b.variavel === nomeNovo);
+            const ehVinculoDom = Array.isArray(pac.vinculosDom) && pac.vinculosDom.some((b) => b && b.variavel === nomeNovo);
             if (ehVinculoDom) {
                 if (refs.escritas.length > 0) {
                     const listaE = refs.escritas.slice(0, 8).map((e) => `• ${e.rotulo} (${e.detalhe})`).join('\n');
@@ -8801,11 +8828,61 @@
             return true;
         }
 
+        _renderSecaoLocais(area, ctx, q) {
+            const cmdsComLocais = this.obterComandosContexto(ctx).filter((c) => c && Array.isArray(c.variaveisLocais) && c.variaveisLocais.length > 0);
+            const totalLoc = cmdsComLocais.reduce((acc, c) => acc + c.variaveisLocais.length, 0);
+            const secL = dom('div', { marginBottom: '12px' });
+            const cabL = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', padding: '5px 8px', background: '#0f172a', borderRadius: '6px', borderLeft: '3px solid #c084fc' });
+            cabL.appendChild(dom('strong', { color: '#c084fc', fontSize: '12px' }, '🔒 Variáveis Locais por Função (' + totalLoc + ')'));
+            secL.appendChild(cabL);
+            if (cmdsComLocais.length === 0) {
+                secL.appendChild(dom('div', { fontSize: '11px', color: '#64748b', fontStyle: 'italic', padding: '4px 8px' }, 'Nenhuma variável local declarada ainda. Abra uma função/comando e clique em "+ Local".'));
+                area.appendChild(secL);
+                return;
+            }
+            cmdsComLocais.forEach((cmd) => {
+                const varsFiltradas = cmd.variaveisLocais.filter((vl) => !q || String(vl.nome || '').toLowerCase().includes(q) || String(cmd.nome || cmd.id || '').toLowerCase().includes(q));
+                if (varsFiltradas.length === 0) return;
+                const grp = dom('div', { marginBottom: '6px', background: '#0b1120', border: '1px solid #312e81', borderRadius: '6px', overflow: 'hidden' });
+                const topG = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: '#1e1b4b', fontSize: '11px' });
+                topG.appendChild(dom('strong', { color: '#e0e7ff' }, `⚡ ${cmd.nome || cmd.id} (${varsFiltradas.length})`));
+                topG.appendChild(this._microBtn('Abrir Função', 'Ir para o editor desta função', false, () => this.abrirItemEmAba('editor_comando', cmd.id, cmd.nome || cmd.id), '#a5b4fc'));
+                grp.appendChild(topG);
+                varsFiltradas.forEach((vl, idxL) => {
+                    const rowL = dom('div', { display: 'grid', gridTemplateColumns: '185px 70px minmax(140px, 1fr) minmax(150px, 1fr) auto', gap: '6px', alignItems: 'center', padding: '3px 8px', borderTop: '1px solid #1e293b', fontFamily: 'Consolas, monospace', fontSize: '11px', opacity: vl.desabilitado ? '0.48' : '1' });
+                    rowL.appendChild(dom('strong', { color: '#c4b5fd' }, vl.nome));
+                    rowL.appendChild(this._pill(vl.tipo || 'string', '#020617', '#a5b4fc'));
+                    rowL.appendChild(dom('span', { color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, JSON.stringify(vl.valor ?? '')));
+                    const refsL = this._mapearReferenciasVariavelContexto(ctx, vl.nome);
+                    const usoCmd = refsL.itensNavegaveis.find((it) => it.tipo === 'comando' && it.id === cmd.id);
+                    const spUsoL = dom('button', { background: '#0f172a', color: usoCmd ? '#7dd3fc' : '#475569', border: '1px solid #334155', borderRadius: '3px', padding: '0 5px', fontSize: '9.5px', cursor: 'pointer', justifySelf: 'start' }, usoCmd ? `⚡ ${usoCmd.leituras}L / ${usoCmd.escritas}E` : 'sem uso na função');
+                    spUsoL.type = 'button';
+                    spUsoL.addEventListener('click', () => { if (usoCmd && usoCmd.caminhoPrimeiro) this.caminhoLinhaSelecionada = usoCmd.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', cmd.id, cmd.nome || cmd.id); });
+                    rowL.appendChild(spUsoL);
+                    const acL = dom('div', { display: 'flex', gap: '3px' });
+                    const salvarCmdLocal = async (msgTxt) => {
+                        const cp = clonar(cmd);
+                        const idxU = (this.comandosUsuario || []).findIndex((c) => c && c.id === cp.id);
+                        if (idxU >= 0) this.comandosUsuario[idxU] = cp; else { this.comandosOverrides = this.comandosOverrides || {}; this.comandosOverrides[cp.id] = cp; }
+                        if (this.cacheRascunhosCmd && this.cacheRascunhosCmd[cp.id]) this.cacheRascunhosCmd[cp.id] = clonar(cp);
+                        await this.persistirTudo(msgTxt);
+                    };
+                    acL.appendChild(this._microBtn('✎', 'Editar na função', false, () => this.abrirItemEmAba('editor_comando', cmd.id, cmd.nome || cmd.id), '#38bdf8'));
+                    acL.appendChild(this._microBtn(vl.desabilitado ? '🚫' : '✓', vl.desabilitado ? 'Reativar local' : 'Desabilitar local', false, async () => { vl.desabilitado = !Boolean(vl.desabilitado); await salvarCmdLocal(`Local "${vl.nome}" ${vl.desabilitado ? 'desabilitada' : 'reativada'}.`); }, vl.desabilitado ? '#94a3b8' : '#34d399'));
+                    acL.appendChild(this._microBtn('×', 'Excluir variável local', false, async () => { cmd.variaveisLocais.splice(idxL, 1); await salvarCmdLocal(`Local "${vl.nome}" removida.`); }, '#fca5a5'));
+                    rowL.appendChild(acL);
+                    grp.appendChild(rowL);
+                });
+                secL.appendChild(grp);
+            });
+            area.appendChild(secL);
+        }
+
         _renderSecaoEscalares(area, ctx, pac, vivas, q) {
             const secE = dom('div', { marginBottom: '12px' });
             const chavesE = Object.keys(pac.escalares).sort().filter((k) => !q || k.toLowerCase().includes(q) || JSON.stringify(pac.escalares[k]).toLowerCase().includes(q));
             const cabEsc = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', padding: '5px 8px', background: '#0f172a', borderRadius: '6px', borderLeft: '3px solid #a3e635' });
-            cabEsc.appendChild(dom('strong', { color: '#a3e635', fontSize: '12px' }, '📌 Variáveis & Listas (' + chavesE.length + ')'));
+            cabEsc.appendChild(dom('strong', { color: '#a3e635', fontSize: '12px' }, '📌 Variáveis Contexto (' + chavesE.length + ')'));
             cabEsc.appendChild(this._btnIde('+ Variável / Lista', '#0369a1', '#ffffff', () => { this.rascunhoNovaVarEscalar = { nome: 'Var_Nova', tipo: 'string', valor: '' }; this.renderizar(); }));
             secE.appendChild(cabEsc);
 
@@ -8813,7 +8890,7 @@
             const dl = document.createElement('datalist');
             dl.id = dlId;
             Object.keys(pac.escalares || {}).sort().forEach((nm) => { const o = document.createElement('option'); o.value = nm; o.label = 'Variável escalar (unir)'; dl.appendChild(o); });
-            (pac.vinculos || []).forEach((b) => { if (b && b.variavel) { const o = document.createElement('option'); o.value = b.variavel; o.label = '🔒 Vínculo DOM (somente leitura)'; dl.appendChild(o); } });
+            (pac.vinculosDom || []).forEach((b) => { if (b && b.variavel) { const o = document.createElement('option'); o.value = b.variavel; o.label = '🔒 Vínculo DOM (somente leitura)'; dl.appendChild(o); } });
             secE.appendChild(dl);
 
             if (this.rascunhoNovaVarEscalar) {
@@ -8872,7 +8949,7 @@
                         chipU.type = 'button';
                         chipU.title = `${it.rotulo} - Leituras: ${it.leituras} | Atribuições: ${it.escritas} (clique para abrir)`;
                         chipU.addEventListener('click', () => {
-                            if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.navegarPara({ tipo: 'comando', id: it.id }); }
+                            if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', it.id, it.rotulo || it.id); }
                         });
                         bxUsos.appendChild(chipU);
                     });
@@ -8880,8 +8957,20 @@
                 }
                 row.appendChild(bxUsos);
 
+                const slotDesab = this._garantirSlotVariaveisUsuario(ctx.id);
+                const desabList = Array.isArray(slotDesab.desabilitadas) ? slotDesab.desabilitadas : [];
+                const estaDesabVar = desabList.includes(k);
+                if (estaDesabVar) row.style.opacity = '0.48';
+
                 const acs = dom('div', { display: 'flex', gap: '3px' });
-                acs.appendChild(this._microBtn('✎', 'Editar, renomear ou unir variável', false, () => { this._editandoVarEscalarNome = editandoEsta ? null : k; this.renderizar(); }, '#38bdf8'));
+                acs.appendChild(this._microBtn('✎', 'Editar, renomear ou substituir por vínculo DOM', false, () => { this._editandoVarEscalarNome = editandoEsta ? null : k; this.renderizar(); }, '#38bdf8'));
+                acs.appendChild(this._microBtn(estaDesabVar ? '🚫' : '✓', estaDesabVar ? 'Reativar variável' : 'Desabilitar variável', false, async () => {
+                    const s = this._garantirSlotVariaveisUsuario(ctx.id);
+                    if (!Array.isArray(s.desabilitadas)) s.desabilitadas = [];
+                    if (s.desabilitadas.includes(k)) s.desabilitadas = s.desabilitadas.filter((x) => x !== k);
+                    else s.desabilitadas.push(k);
+                    await this.persistirTudo(`Variável "${k}" ${s.desabilitadas.includes(k) ? 'desabilitada' : 'reativada'}.`);
+                }, estaDesabVar ? '#94a3b8' : '#34d399'));
                 if (pac.editadasEscalares[k] !== undefined && pac.originaisEscalares[k] !== undefined) acs.appendChild(this._microBtn('↺', 'Restaurar padrão', false, async () => { delete this._garantirSlotVariaveisUsuario(ctx.id).escalares[k]; await this.persistirTudo('Padrão de "' + k + '" restaurado.'); }, '#fbbf24'));
                 acs.appendChild(this._microBtn('×', 'Remover variável', false, async () => { const s = this._garantirSlotVariaveisUsuario(ctx.id); delete s.escalares[k]; if (pac.originaisEscalares[k] !== undefined && !s.ocultas.includes(k)) s.ocultas.push(k); await this.persistirTudo('Variável "' + k + '" removida.'); }, '#fca5a5'));
                 row.appendChild(acs);
@@ -8899,6 +8988,15 @@
                     bEd.appendChild(this._btnIde('Cancelar', '#334155', '#e2e8f0', () => { this._editandoVarEscalarNome = null; this.renderizar(); }));
                     grEd.appendChild(iEdNm.wrap); grEd.appendChild(sEdTp.wrap); grEd.appendChild(iEdVl.wrap); grEd.appendChild(bEd);
                     pnEd.appendChild(grEd);
+                    if (Array.isArray(pac.vinculosDom) && pac.vinculosDom.length > 0) {
+                        const opsDomSub = [{ valor: '', rotulo: '-- Ou selecionar Vínculo DOM (somente leitura) para substituir esta variável --' }]
+                            .concat(pac.vinculosDom.filter((b) => b && b.variavel).map((b) => ({ valor: b.variavel, rotulo: `🎯 ${b.variavel} (${b.objeto || 'DOM'})` })));
+                        const sDomSub = this._selectIde('Substituir por Variável Vinculada a Objeto (recomendado)', opsDomSub, '');
+                        sDomSub.select.addEventListener('change', () => {
+                            if (sDomSub.select.value) iEdNm.input.value = sDomSub.select.value;
+                        });
+                        pnEd.appendChild(sDomSub.wrap);
+                    }
 
                     if (refs.itensNavegaveis.length > 0) {
                         const bxDet = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', fontSize: '10px', color: '#94a3b8' });
@@ -8906,7 +9004,7 @@
                         refs.itensNavegaveis.forEach((it) => {
                             const bt = dom('button', { background: '#1e293b', color: it.escritas > 0 ? '#fbbf24' : '#38bdf8', border: '1px solid #334155', borderRadius: '4px', padding: '1px 6px', fontSize: '10px', cursor: 'pointer' }, `${it.rotulo} (👁${it.leituras} ✎${it.escritas})`);
                             bt.type = 'button';
-                            bt.addEventListener('click', () => { if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.navegarPara({ tipo: 'comando', id: it.id }); } });
+                            bt.addEventListener('click', () => { if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', it.id, it.rotulo || it.id); } });
                             bxDet.appendChild(bt);
                         });
                         pnEd.appendChild(bxDet);
@@ -9091,7 +9189,7 @@
                     usosMat.forEach((u) => {
                         const bt = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 5px', fontSize: '10px', cursor: 'pointer' }, `⚡ ${u.rotulo} (${u.qtd})`);
                         bt.type = 'button';
-                        bt.addEventListener('click', () => { if (u.caminhoPrimeiro) this.caminhoLinhaSelecionada = u.caminhoPrimeiro; this.navegarPara({ tipo: 'comando', id: u.id }); });
+                        bt.addEventListener('click', () => { if (u.caminhoPrimeiro) this.caminhoLinhaSelecionada = u.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', u.id, u.rotulo || u.id); });
                         barUsoM.appendChild(bt);
                     });
                 }
