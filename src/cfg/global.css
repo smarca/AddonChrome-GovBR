@@ -469,3 +469,39 @@ a {
     gap: 8px;
     flex-wrap: wrap;
 }
+
+/* Padrao global de barras de rolagem ultra-finas sem botoes de seta (UX-50) */
+*,
+*::before,
+*::after {
+    scrollbar-width: thin;
+    scrollbar-color: var(--borda-padrao) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 5px;
+    height: 5px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--borda-padrao);
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--texto-secundario);
+}
+
+::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}

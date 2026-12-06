@@ -89,7 +89,7 @@
 
         static obterCssTokensShadow(preferencia = 'auto', densidade = 'compacto') {
             const t = JusGovLibUiTema.obterTokensCss(JusGovLibUiTema.resolverTemaEfetivo(preferencia), densidade);
-            return `:host { color-scheme: ${t.colorScheme}; --jg-bg: ${t.bgSuperficie}; --jg-bg-elev: ${t.bgElevado}; --jg-fg: ${t.fg}; --jg-fg-muted: ${t.fgSecundario}; --jg-border: ${t.borda}; --jg-accent: ${t.acento}; --jg-ok: ${t.ok}; --jg-warn: ${t.alerta}; --jg-err: ${t.erro}; --jg-shadow: ${t.sombra}; --jg-font: ${t.fontBase}; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--jg-fg); }`;
+            return `:host { color-scheme: ${t.colorScheme}; --jg-bg: ${t.bgSuperficie}; --jg-bg-elev: ${t.bgElevado}; --jg-fg: ${t.fg}; --jg-fg-muted: ${t.fgSecundario}; --jg-border: ${t.borda}; --jg-accent: ${t.acento}; --jg-ok: ${t.ok}; --jg-warn: ${t.alerta}; --jg-err: ${t.erro}; --jg-shadow: ${t.sombra}; --jg-font: ${t.fontBase}; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--jg-fg); } *, *::before, *::after { scrollbar-width: thin; scrollbar-color: var(--jg-border) transparent; } ::-webkit-scrollbar { width: 5px; height: 5px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--jg-border); border-radius: 999px; } ::-webkit-scrollbar-thumb:hover { background: var(--jg-fg-muted); } ::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; } ::-webkit-scrollbar-corner { background: transparent; }`;
         }
 
         static observarTema(raizEl, preferencia = 'auto', densidade = 'normal', cb = null) {

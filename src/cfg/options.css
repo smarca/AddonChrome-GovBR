@@ -969,8 +969,14 @@ textarea.editable-demo {
 }
 
 .clipboard-preview-box::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 5px;
+    height: 5px;
+}
+
+.clipboard-preview-box::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
 }
 
 .clipboard-preview-box::-webkit-scrollbar-track {

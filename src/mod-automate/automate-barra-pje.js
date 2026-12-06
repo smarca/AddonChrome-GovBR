@@ -744,6 +744,10 @@
             box.id = idCon;
             box.setAttribute('data-jusgov-ignore', 'true');
             box.style.cssText = `position:fixed !important;right:12px !important;bottom:22px !important;width:${largAtual}px !important;height:${altAtual}px !important;min-width:260px !important;min-height:160px !important;max-width:calc(100vw - 24px) !important;max-height:calc(100vh - 36px) !important;z-index:2147483647 !important;background:#0b1120 !important;color:#f8fafc !important;border:1px solid #14b8a6 !important;border-radius:7px !important;box-shadow:0 8px 26px rgba(0,0,0,0.55) !important;font-family:'Arial Narrow','Roboto Condensed','Bahnschrift Condensed','Liberation Sans Narrow',Arial,sans-serif !important;font-size:10px !important;line-height:1.25 !important;display:flex !important;flex-direction:column !important;overflow:hidden !important;isolation:isolate !important;box-sizing:border-box !important;`;
+            const stScrollMc = doc.createElement('style');
+            stScrollMc.setAttribute('data-jusgov-ignore', 'true');
+            stScrollMc.textContent = '#jusgov-automate-mini-console, #jusgov-automate-mini-console * { scrollbar-width: thin !important; scrollbar-color: #334155 transparent !important; } #jusgov-automate-mini-console ::-webkit-scrollbar { width: 5px !important; height: 5px !important; } #jusgov-automate-mini-console ::-webkit-scrollbar-track { background: transparent !important; } #jusgov-automate-mini-console ::-webkit-scrollbar-thumb { background: #334155 !important; border-radius: 999px !important; } #jusgov-automate-mini-console ::-webkit-scrollbar-thumb:hover { background: #64748b !important; } #jusgov-automate-mini-console ::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; }';
+            box.appendChild(stScrollMc);
 
             const iniciarResize = (modo) => (ev) => {
                 if (ev.button !== 0) return;

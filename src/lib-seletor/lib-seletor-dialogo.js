@@ -73,7 +73,14 @@
                 '#jusgov-modal-mapeamento-regra .jusgov-dmg-btn-test { padding: 3px 8px !important; font-size: 11px !important; font-weight: 500 !important; line-height: 1.2 !important; background: #1e293b !important; color: #38bdf8 !important; border: 1px solid #0284c7 !important; border-radius: 5px !important; }',
                 '#jusgov-modal-mapeamento-regra .jusgov-dmg-btn-close { padding: 2px 6px !important; font-size: 18px !important; line-height: 1 !important; background: transparent !important; color: #94a3b8 !important; border: none !important; border-radius: 4px !important; }',
                 '#jusgov-modal-mapeamento-regra .jusgov-dmg-btn-nav { width: 58px !important; height: 18px !important; padding: 0 4px !important; font-size: 11px !important; line-height: 1 !important; }',
-                '#jusgov-modal-mapeamento-regra .jusgov-dmg-btn-tag { padding: 0 3px !important; font-size: 12px !important; line-height: 1.2 !important; }'
+                '#jusgov-modal-mapeamento-regra .jusgov-dmg-btn-tag { padding: 0 3px !important; font-size: 12px !important; line-height: 1.2 !important; }',
+                '#jusgov-modal-mapeamento-regra, #jusgov-modal-mapeamento-regra * { scrollbar-width: thin !important; scrollbar-color: var(--dmg-border, #475569) transparent !important; }',
+                '#jusgov-modal-mapeamento-regra ::-webkit-scrollbar { width: 5px !important; height: 5px !important; }',
+                '#jusgov-modal-mapeamento-regra ::-webkit-scrollbar-track { background: transparent !important; }',
+                '#jusgov-modal-mapeamento-regra ::-webkit-scrollbar-thumb { background: var(--dmg-border, #475569) !important; border-radius: 999px !important; }',
+                '#jusgov-modal-mapeamento-regra ::-webkit-scrollbar-thumb:hover { background: var(--dmg-muted, #94a3b8) !important; }',
+                '#jusgov-modal-mapeamento-regra ::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; }',
+                '#jusgov-modal-mapeamento-regra ::-webkit-scrollbar-corner { background: transparent !important; }'
             ].join('\n');
             return st;
         }
