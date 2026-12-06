@@ -114,6 +114,11 @@
             this._reajustarPosicaoBarraAtiva = null;
             this.execucoesPorContexto = {};
             this._ehAbaFilhaCriadaNaAutomacao = false;
+            this._telemetriaSubframes = {};
+            this._logsSubframes = [];
+            this._tarefaSubframe = '';
+            this._processoSubframe = '';
+            this._idFrameLocal = 'fr_' + Math.random().toString(36).slice(2, 8);
 
             this._inicializarSubmodulos(opcoes);
         }
@@ -180,7 +185,8 @@
                     espera: this.espera,
                     dialogos: this.dialogos,
                     ponteAbas: (acao, payload) => this.enviarComandoBackground(acao, payload),
-                    onStatus: (texto, detalhe) => this._notificarStatusBarraTopo(texto, detalhe)
+                    onStatus: (texto, detalhe) => this._notificarStatusBarraTopo(texto, detalhe),
+                    onTelemetria: (snap) => this._tratarTelemetriaMotorLocal(snap)
                 });
             }
         }
@@ -608,15 +614,46 @@
             }
         }
 
+        _tratarTelemetriaMotorLocal(snap) {
+            if (!snap || typeof snap !== 'object') return;
+            if (typeof window !== 'undefined' && window === window.top) {
+                if (typeof this._agendarAtualizacaoMiniConsole === 'function') this._agendarAtualizacaoMiniConsole();
+                return;
+            }
+            if (typeof this.enviarComandoBackground === 'function') {
+                const agora = Date.now();
+                const temLog = Boolean(snap.novoLog);
+                if (!temLog && this._ultimoEnvioTelSubTs && (agora - this._ultimoEnvioTelSubTs < 120)) return;
+                this._ultimoEnvioTelSubTs = agora;
+                this.enviarComandoBackground('AUTOMATE_BROADCAST_ABA', {
+                    subAcao: 'AUTOMATE_TELEMETRIA_SUBFRAME',
+                    payload: {
+                        frameId: this._idFrameLocal,
+                        contextoId: snap.contextoId || '',
+                        ativas: Array.isArray(snap.ativas) ? snap.ativas : [],
+                        novoLog: snap.novoLog || null,
+                        tarefa: snap.tarefa || '',
+                        processo: snap.processo || ''
+                    }
+                }).catch(() => { });
+            }
+        }
+
         iniciarAutomacaoContexto(contextoId = '', modo = 'Silente') {
             const ctxsUrl = (typeof this.listarContextosCompativeisComUrl === 'function') ? this.listarContextosCompativeisComUrl() : [];
             const idAlvo = String(contextoId || (ctxsUrl[0] && ctxsUrl[0].id) || 'pje_trf1_1g');
+            const ctxDef = ctxsUrl.find((c) => c && c.id === idAlvo) || null;
+            if (this.motorFluxo && idAlvo) {
+                this.motorFluxo.contextoAtivoId = idAlvo;
+                this.motorFluxo.definirVariavel('v_CFGSelecionar', String(modo || 'Silente'));
+            }
             const existente = this.execucoesPorContexto[idAlvo];
             if (existente && existente.ativo) {
+                existente.modo = String(modo || existente.modo || 'Silente');
                 if (existente.pausado) {
                     existente.pausado = false;
                     this._persistirSessaoMonitorGlobal();
-                    this.atualizarStatusBarra(`${existente.modo || modo} ●`, `Automação retomada (${idAlvo})`);
+                    this.atualizarStatusBarra(`${existente.modo} ●`, `Automação retomada (${idAlvo})`);
                     this.renderizarOuRemoverBarraControlePje(true);
                 }
                 return existente;
@@ -624,6 +661,7 @@
             this.execucoesPorContexto[idAlvo] = {
                 ativo: true,
                 pausado: false,
+                sempreAtivo: Boolean(ctxDef && ctxDef.sempreAtivo),
                 modo: String(modo || 'Silente'),
                 inicioTs: Date.now(),
                 ciclos: 0,
@@ -694,10 +732,16 @@
         iniciarMonitorAutomacao(modo = 'Silente', contextoIdOpcional = '') {
             const ctxsUrl = (typeof this.listarContextosCompativeisComUrl === 'function') ? this.listarContextosCompativeisComUrl() : [];
             const idCtx = String(contextoIdOpcional || (ctxsUrl[0] && ctxsUrl[0].id) || '');
+            const ctxCfgEncontrado = ctxsUrl.find((c) => c && c.id === idCtx) || ctxsUrl[0] || {};
+            if (this.motorFluxo && idCtx) {
+                this.motorFluxo.contextoAtivoId = idCtx;
+                this.motorFluxo.definirVariavel('v_CFGSelecionar', String(modo || 'Silente'));
+            }
             if (idCtx && !this.execucoesPorContexto[idCtx]) {
                 this.execucoesPorContexto[idCtx] = {
                     ativo: true,
                     pausado: false,
+                    sempreAtivo: Boolean(ctxCfgEncontrado && ctxCfgEncontrado.sempreAtivo),
                     modo: String(modo || 'Silente'),
                     inicioTs: Date.now(),
                     ciclos: 0,
@@ -710,6 +754,11 @@
             this.minimizado = true;
             this.modoMonitor = String(modo || 'Silente');
             const payload = {
+                contextoId: idCtx,
+                urlTopoAba: (typeof location !== 'undefined' && location.href) ? location.href : '',
+                tituloTopoAba: (typeof document !== 'undefined' && document.title) ? document.title : '',
+                sempreAtivo: Boolean(ctxCfgEncontrado && ctxCfgEncontrado.sempreAtivo),
+                variaveis: (this.motorFluxo && typeof this.motorFluxo.exportarEstadoVariaveis === 'function') ? this.motorFluxo.exportarEstadoVariaveis(idCtx) : {},
                 modo: this.modoMonitor,
                 pausado: false,
                 visualizarAutos: this.motorFluxo ? (this.motorFluxo.obterVariavel('v_VisualizarAutos', true) !== false) : true,
@@ -752,8 +801,25 @@
                 if (typeof this.espera.definirAbortar === 'function') this.espera.definirAbortar(true);
             }
             this._pararMonitorLocalPje();
-            this.minimizado = false;
+            this.consoleExpandido = false;
+            this.fechadaNaAba = true;
+            this._ehAbaFilhaCriadaNaAutomacao = false;
+            this._telemetriaSubframes = {};
+            if (typeof this._pararTimerMiniConsole === 'function') this._pararTimerMiniConsole();
             this._persistirSessaoMonitorGlobal();
+            if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
+            try {
+                const docRm = this.documentoRaiz || (typeof document !== 'undefined' ? document : null);
+                if (docRm) {
+                    ['jusgov-automate-mini-console', 'jusgov-automate-pje-barra', 'jusgov-automate-dialog-overlay'].forEach((idRm) => {
+                        const elRm = docRm.getElementById(idRm);
+                        if (elRm) {
+                            try { if (typeof elRm.hidePopover === 'function') elRm.hidePopover(); } catch (_) { }
+                            if (elRm.parentNode) elRm.parentNode.removeChild(elRm);
+                        }
+                    });
+                }
+            } catch (_) { }
             if (estavaAtivo && typeof window !== 'undefined' && window === window.top && typeof this.enviarComandoBackground === 'function') {
                 this.enviarComandoBackground('AUTOMATE_TAREFA_GLOBAL_PARAR', {}).catch(() => { });
                 this.enviarComandoBackground('AUTOMATE_BROADCAST_ABA', {
@@ -899,28 +965,59 @@
         async _iniciarMonitorLocalPje(opcoes = {}) {
             this._pararMonitorLocalPje();
             this._monitorLocalPausado = Boolean(opcoes && opcoes.pausado);
+            if (opcoes && opcoes.contextoId) this._contextoForcadoAbaId = String(opcoes.contextoId);
+            if (opcoes && opcoes.urlTopoAba) this._urlTopoAba = String(opcoes.urlTopoAba);
+            if (opcoes && opcoes.tituloTopoAba) this._tituloTopoAba = String(opcoes.tituloTopoAba);
             if (this.espera) {
                 if (typeof this.espera.definirAbortar === 'function') this.espera.definirAbortar(false);
                 if (typeof this.espera.definirPausado === 'function') this.espera.definirPausado(this._monitorLocalPausado);
             }
             this.monitorAtivo = true;
-            this.modoMonitor = String((opcoes && opcoes.modo) || this.modoMonitor || 'Manual');
-            this._iniciarMotorEventosGenerico();
-            let docPainel = this._obterDocumentoPainelPje();
-            if (!docPainel && typeof window !== 'undefined' && window !== window.top) {
-                // Em iframe filho (ex: frame-tarefa): dispara gatilho de carga 1 unica vez e nao cria polling duplicado
-                if (/\/pje\/Processo\//i.test(String(window.location && window.location.href || ''))) {
-                    this._executarTopicoSinteseUmaVez('').catch(() => { });
-                }
-                return;
-            }
-
-            const visualizarAutos = (opcoes && opcoes.visualizarAutos !== undefined) ? Boolean(opcoes.visualizarAutos) : true;
-            const marcarLidos = (opcoes && opcoes.marcarLidos !== undefined) ? Boolean(opcoes.marcarLidos) : true;
+            this.modoMonitor = String((opcoes && opcoes.modo) || this.modoMonitor || 'Silente');
 
             if (!this.dadosAutomate || !this.dadosAutomate.repositorioObjetos || Object.keys(this.dadosAutomate.repositorioObjetos).length === 0 || !Array.isArray(this.dadosAutomate.comandosInternos) || this.dadosAutomate.comandosInternos.length === 0) {
                 await this.carregarDadosDeclarativos().catch(() => { });
             }
+
+            const ctxsCompLocal = (typeof this.listarContextosCompativeisComUrl === 'function') ? this.listarContextosCompativeisComUrl() : [];
+            const idCtxLocal = String((opcoes && opcoes.contextoId) || this._contextoForcadoAbaId || (ctxsCompLocal[0] && ctxsCompLocal[0].id) || '');
+            const ctxObjLocal = ctxsCompLocal.find((c) => c && c.id === idCtxLocal) || ctxsCompLocal[0] || null;
+            const sempreAtivoLocal = Boolean((opcoes && opcoes.sempreAtivo) || (ctxObjLocal && ctxObjLocal.sempreAtivo));
+            if (idCtxLocal && !this.execucoesPorContexto[idCtxLocal]) {
+                this.execucoesPorContexto[idCtxLocal] = {
+                    ativo: true,
+                    pausado: this._monitorLocalPausado,
+                    sempreAtivo: sempreAtivoLocal,
+                    modo: this.modoMonitor,
+                    inicioTs: Date.now(),
+                    ciclos: 0,
+                    ultimoAlvo: '',
+                    ultimoSubstatus: ''
+                };
+            }
+            if (this.motorFluxo) {
+                if (idCtxLocal) this.motorFluxo.contextoAtivoId = idCtxLocal;
+                this.motorFluxo._urlTopoAba = this._urlTopoAba || '';
+                if (opcoes && opcoes.variaveis && typeof opcoes.variaveis === 'object' && Object.keys(opcoes.variaveis).length > 0) {
+                    this.motorFluxo.importarEstadoVariaveis(opcoes.variaveis, false);
+                }
+                this.motorFluxo.definirVariavel('v_CFGSelecionar', this.modoMonitor);
+                this.motorFluxo.sincronizarVariaveisVinculadasDom('init', null, idCtxLocal ? { __contextoExecId: idCtxLocal } : {});
+            }
+
+            this._iniciarMotorEventosGenerico();
+            let docPainel = this._obterDocumentoPainelPje();
+            if (!docPainel && typeof window !== 'undefined' && window !== window.top) {
+                const urlSub = String((window.location && window.location.href) || '');
+                if (/\/pje\/Processo\//i.test(urlSub)) {
+                    this._executarTopicoSinteseUmaVez('').catch(() => { });
+                    return;
+                }
+                if (!this.ehContextoPjePermitido(urlSub)) return;
+            }
+
+            const visualizarAutos = (opcoes && opcoes.visualizarAutos !== undefined) ? Boolean(opcoes.visualizarAutos) : true;
+            const marcarLidos = (opcoes && opcoes.marcarLidos !== undefined) ? Boolean(opcoes.marcarLidos) : true;
 
             // Mesmo se der Play na tela inicial (antes de entrar em qualquer tarefa), mantem observador vivo!
             const cnjInicial = docPainel ? this._extrairCnjProcessoAtualPainel(docPainel) : '';
@@ -966,6 +1063,8 @@
                     const urlFrameAtual = (typeof window !== 'undefined' && window.location) ? window.location.href : '';
                     if (this.motorFluxo && typeof this.motorFluxo.executarComandosPorGatilho === 'function') {
                         await this.motorFluxo.executarComandosPorGatilho('ao_selecionar_processo', urlFrameAtual, {
+                            'Var_Selecionado-Processo': cnjAtual,
+                            _Processo_Agora_Tarefa: cnjAtual,
                             _Processo_Agora_Tarefa_N: cnjAtual,
                             _Processo_Anterior_Tarefa_N: cnjAnterior,
                             _Processo_Curto: curto,
@@ -989,20 +1088,29 @@
                     this._processandoNovoProc = false;
                 }            };
 
-            // Se ja ha processo selecionado sem janela de Autos aberta, dispara imediatamente a abertura dele (+ Topico-Sintese)!
-            if (cnjInicial && !autosInicialJaAberto) {
+            // Em modo ativo nao-Silente (Manual, Visivel, Sequencial, Loop), inicia o orquestrador principal no frame do painel
+            if (this.modoMonitor !== 'Silente' && docPainel && this.motorFluxo && !this._loopOrquestradorEmCurso) {
+                this._loopOrquestradorEmCurso = true;
+                (async () => {
+                    try {
+                        while (this.monitorAtivo && !(this.espera && this.espera.abortarAtivo)) {
+                            if (this._monitorLocalPausado || this.estaContextoPausado()) {
+                                await new Promise((r) => setTimeout(r, 400));
+                                continue;
+                            }
+                            this.motorFluxo.definirVariavel('v_inConfig', false);
+                            this.motorFluxo.definirVariavel('v_CFGSelecionar', this.modoMonitor);
+                            await this.motorFluxo.executarSubfluxoPorNome('main', idCtxLocal ? { __contextoForcado: idCtxLocal } : {});
+                            if (!sempreAtivoLocal) break;
+                            await new Promise((r) => setTimeout(r, 600));
+                        }
+                    } catch (_) { } finally {
+                        this._loopOrquestradorEmCurso = false;
+                    }
+                })();
+            } else if (cnjInicial) {
+                this._ultimoCnjAberto = '';
                 verificarNovoProcesso().catch(() => { });
-            } else if (cnjInicial && autosInicialJaAberto && typeof this.enviarComandoBackground === 'function') {
-                // Ja tem janela de Autos aberta: aciona apenas Topico-Sintese 1 vez se aplicavel
-                this.enviarComandoBackground('AUTOMATE_BROADCAST_ABA', {
-                    subAcao: 'AUTOMATE_EXECUTAR_TOPICO_SINTESE_UMA_VEZ',
-                    payload: { cnj: cnjInicial }
-                }).catch(() => { });
-            } else if (this.modoMonitor === 'Sequencial' && !cnjInicial && docPainel) {
-                const primeiroLink = docPainel.querySelector('#agrupador-etiqueta-aberta a.selecionarProcesso, #processosTarefa a.selecionarProcesso');
-                if (primeiroLink && typeof primeiroLink.click === 'function') {
-                    primeiroLink.click();
-                }
             }
 
             // 3) Listener de clique cross-iframe (reativa automaticamente apos entrar em tarefa vindo da tela inicial)
@@ -1120,7 +1228,7 @@
             this._mapaEstadoObjetosEv = new Map();
             this._mapaSubtelasAtivasEv = new Map();
             this._eventosPaiDisparados = new Set();
-            this._chavesEventosDedup = new Set();
+            this._chavesEventosDedup = new Map();
             const docsEv = new WeakSet();
             const iframesEv = new WeakSet();
             this._limpadoresEventosGen = [];
@@ -1164,9 +1272,9 @@
                     if (!filtroFn(ev, ctx, urlAt, titAt)) return;
                     if (ev.executarUmaVezPor && this.motorFluxo) {
                         const chDedup = this.motorFluxo.interpolarTexto(String(ev.executarUmaVezPor), extraVars).trim();
-                        const chFull = (ev.id || ev.nome) + '::' + chDedup;
-                        if (chDedup && this._chavesEventosDedup.has(chFull)) return;
-                        if (chDedup) this._chavesEventosDedup.add(chFull);
+                        const idEvDedup = String(ev.id || ev.nome || 'evt');
+                        if (chDedup && this._chavesEventosDedup.get(idEvDedup) === chDedup) return;
+                        if (chDedup) this._chavesEventosDedup.set(idEvDedup, chDedup);
                     }
                     if (ev.id) this._eventosPaiDisparados.add(ev.id);
                     this.motorFluxo.executarEventoPorNome(ev.id || ev.nome, Object.assign({ __contextoExecId: ctx.id, _Url_Atual: urlAt }, extraVars)).catch(() => { });
@@ -1447,6 +1555,11 @@
             this._reajustarPosicaoBarraAtiva = null;
             this.execucoesPorContexto = {};
             this._ehAbaFilhaCriadaNaAutomacao = false;
+            this._telemetriaSubframes = {};
+            this._logsSubframes = [];
+            this._tarefaSubframe = '';
+            this._processoSubframe = '';
+            this._idFrameLocal = 'fr_' + Math.random().toString(36).slice(2, 8);
         }
 
         _gerarSeletorGravacaoDom(el) {
@@ -2051,8 +2164,11 @@
                             inst.pararAutomacaoContexto(msg.contextoId || '', { origemBackground: Boolean(msg.origemBackground) });
                             if (!inst.possuiExecucaoAtiva()) {
                                 inst.abortarExecucao();
-                                inst.minimizado = false;
-                                inst.atualizarStatusBarra('Parado', 'Automação interrompida pelo usuário');
+                                inst.consoleExpandido = false;
+                                inst.fechadaNaAba = true;
+                                inst._ehAbaFilhaCriadaNaAutomacao = false;
+                                inst._telemetriaSubframes = {};
+                                if (typeof inst._pararTimerMiniConsole === 'function') inst._pararTimerMiniConsole();
                                 inst.renderizarOuRemoverBarraControlePje(true);
                             }
                         } else {
@@ -2095,10 +2211,11 @@
                     if (msg.acao === 'AUTOMATE_PARAR' && window === window.top) {
                         if (typeof inst.pararMonitorAutomacao === 'function') inst.pararMonitorAutomacao();
                         inst.abortarExecucao();
-                        inst.minimizado = false;
-                        if (typeof inst.atualizarStatusBarra === 'function') {
-                            inst.atualizarStatusBarra('Parado', 'Automação interrompida pelo usuário');
-                        }
+                        inst.consoleExpandido = false;
+                        inst.fechadaNaAba = true;
+                        inst._ehAbaFilhaCriadaNaAutomacao = false;
+                        inst._telemetriaSubframes = {};
+                        if (typeof inst._pararTimerMiniConsole === 'function') inst._pararTimerMiniConsole();
                         inst.renderizarOuRemoverBarraControlePje(true);
                         sendResponse({ sucesso: true, executando: false });
                         return false;
@@ -2173,6 +2290,24 @@
                         if (typeof inst.atualizarStatusBarra === 'function') {
                             inst.atualizarStatusBarra(msg.statusObj || msg.texto, msg.detalhe || "");
                         }
+                        if (typeof sendResponse === 'function') sendResponse({ sucesso: true });
+                        return false;
+                    }
+                    if (msg.acao === 'AUTOMATE_TELEMETRIA_SUBFRAME' && window === window.top) {
+                        const fid = String(msg.frameId || 'sub');
+                        inst._telemetriaSubframes = inst._telemetriaSubframes || {};
+                        inst._telemetriaSubframes[fid] = {
+                            ts: Date.now(),
+                            ativas: Array.isArray(msg.ativas) ? msg.ativas : []
+                        };
+                        if (msg.tarefa) inst._tarefaSubframe = String(msg.tarefa);
+                        if (msg.processo) inst._processoSubframe = String(msg.processo);
+                        if (msg.novoLog && typeof msg.novoLog === 'object') {
+                            inst._logsSubframes = inst._logsSubframes || [];
+                            inst._logsSubframes.push(msg.novoLog);
+                            if (inst._logsSubframes.length > 150) inst._logsSubframes.shift();
+                        }
+                        if (typeof inst._agendarAtualizacaoMiniConsole === 'function') inst._agendarAtualizacaoMiniConsole();
                         if (typeof sendResponse === 'function') sendResponse({ sucesso: true });
                         return false;
                     }

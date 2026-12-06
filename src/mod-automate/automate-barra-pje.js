@@ -753,12 +753,26 @@
                 if (ev.button !== 0) return;
                 ev.stopPropagation();
                 ev.preventDefault();
+                this._redimensionandoMiniConsole = true;
                 const xIni = ev.clientX;
                 const yIni = ev.clientY;
                 const rect = box.getBoundingClientRect();
                 const wIni = rect.width;
                 const hIni = rect.height;
+                const alvoCap = ev.currentTarget;
+                const pid = ev.pointerId;
+                try { if (alvoCap && typeof alvoCap.setPointerCapture === 'function' && pid !== undefined) alvoCap.setPointerCapture(pid); } catch (_) { }
+
+                const shield = doc.createElement('div');
+                shield.setAttribute('data-jusgov-ignore', 'true');
+                const curShield = modo === 'w' ? 'ew-resize' : (modo === 'n' ? 'ns-resize' : 'nwse-resize');
+                shield.style.cssText = `position:fixed !important;inset:0 !important;z-index:2147483647 !important;background:transparent !important;cursor:${curShield} !important;user-select:none !important;touch-action:none !important;`;
+                if (doc.body) doc.body.appendChild(shield);
+
+                let encerrado = false;
                 const onMove = (em) => {
+                    if (encerrado) return;
+                    if (typeof em.buttons === 'number' && em.buttons === 0) { encerrarResize(); return; }
                     const maxW = Math.max(260, ((typeof window !== 'undefined' && window.innerWidth) || 1024) - 24);
                     const maxH = Math.max(160, ((typeof window !== 'undefined' && window.innerHeight) || 700) - 36);
                     if (modo === 'nw' || modo === 'w') {
@@ -772,25 +786,37 @@
                         box.style.setProperty('height', nh + 'px', 'important');
                     }
                 };
-                const onUp = () => {
-                    doc.removeEventListener('mousemove', onMove);
-                    doc.removeEventListener('mouseup', onUp);
+                const onEsc = (ek) => { if (ek && ek.key === 'Escape') encerrarResize(); };
+                const encerrarResize = () => {
+                    if (encerrado) return;
+                    encerrado = true;
+                    this._redimensionandoMiniConsole = false;
+                    try { if (alvoCap && typeof alvoCap.releasePointerCapture === 'function' && pid !== undefined) alvoCap.releasePointerCapture(pid); } catch (_) { }
+                    if (shield.parentNode) shield.parentNode.removeChild(shield);
+                    window.removeEventListener('pointermove', onMove, true);
+                    window.removeEventListener('pointerup', encerrarResize, true);
+                    window.removeEventListener('pointercancel', encerrarResize, true);
+                    window.removeEventListener('blur', encerrarResize, true);
+                    doc.removeEventListener('keydown', onEsc, true);
                 };
-                doc.addEventListener('mousemove', onMove);
-                doc.addEventListener('mouseup', onUp);
+                window.addEventListener('pointermove', onMove, true);
+                window.addEventListener('pointerup', encerrarResize, true);
+                window.addEventListener('pointercancel', encerrarResize, true);
+                window.addEventListener('blur', encerrarResize, true);
+                doc.addEventListener('keydown', onEsc, true);
             };
 
             // Bordas invisiveis de redimensionamento (esquerda e topo)
             const bordaEsq = doc.createElement('div');
             bordaEsq.setAttribute('data-jusgov-ignore', 'true');
-            bordaEsq.style.cssText = 'position:absolute;left:0;top:12px;bottom:0;width:5px;cursor:ew-resize;z-index:5;';
-            bordaEsq.addEventListener('mousedown', iniciarResize('w'));
+            bordaEsq.style.cssText = 'position:absolute;left:0;top:12px;bottom:0;width:6px;cursor:ew-resize;z-index:5;touch-action:none;';
+            bordaEsq.addEventListener('pointerdown', iniciarResize('w'));
             box.appendChild(bordaEsq);
 
             const bordaTopo = doc.createElement('div');
             bordaTopo.setAttribute('data-jusgov-ignore', 'true');
-            bordaTopo.style.cssText = 'position:absolute;left:12px;right:0;top:0;height:4px;cursor:ns-resize;z-index:5;';
-            bordaTopo.addEventListener('mousedown', iniciarResize('n'));
+            bordaTopo.style.cssText = 'position:absolute;left:12px;right:0;top:0;height:5px;cursor:ns-resize;z-index:5;touch-action:none;';
+            bordaTopo.addEventListener('pointerdown', iniciarResize('n'));
             box.appendChild(bordaTopo);
 
             const cab = doc.createElement('div');
@@ -804,7 +830,7 @@
             alcaResize.title = 'Arraste para redimensionar a mini-janela (duplo clique = tamanho padrão)';
             alcaResize.textContent = '⤡';
             alcaResize.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;color:#38bdf8;font-size:11px;cursor:nwse-resize;flex-shrink:0;border-radius:3px;background:rgba(56,189,248,0.12);';
-            alcaResize.addEventListener('mousedown', iniciarResize('nw'));
+            alcaResize.style.touchAction = 'none'; alcaResize.addEventListener('pointerdown', iniciarResize('nw'));
             alcaResize.addEventListener('dblclick', (ev) => {
                 ev.stopPropagation();
                 this._miniConsoleLarguraPx = 395;
@@ -846,6 +872,7 @@
 
             // Atualizacao ao vivo enquanto o console estiver aberto (cronometro, internos em execucao e logs)
             this._timerRefreshMiniConsole = setInterval(() => {
+                if (this._redimensionandoMiniConsole) return;
                 if (!box.isConnected || this.minimizado || !this.consoleExpandido) {
                     this._pararTimerMiniConsole();
                     return;
@@ -1165,13 +1192,21 @@
                 statusTxt.textContent = textoStatusAtual;
                 statusTxt.title = tipExecucao;
 
-                alcaLarguraEsq.addEventListener('mousedown', (ev) => {
+                alcaLarguraEsq.style.setProperty('touch-action', 'none', 'important');
+                alcaLarguraEsq.addEventListener('pointerdown', (ev) => {
                     if (ev.button !== 0) return;
                     ev.stopPropagation();
                     ev.preventDefault();
                     const xIni = ev.clientX;
                     const wIni = Math.max(120, Math.round(statusTxt.getBoundingClientRect().width || 240));
+                    const shieldW = doc.createElement('div');
+                    shieldW.setAttribute('data-jusgov-ignore', 'true');
+                    shieldW.style.cssText = 'position:fixed !important;inset:0 !important;z-index:2147483647 !important;background:transparent !important;cursor:ew-resize !important;user-select:none !important;touch-action:none !important;';
+                    if (doc.body) doc.body.appendChild(shieldW);
+                    let encW = false;
                     const onMoveW = (em) => {
+                        if (encW) return;
+                        if (typeof em.buttons === 'number' && em.buttons === 0) { onUpW(); return; }
                         const maxW = Math.max(220, Math.min(920, Math.round((window.innerWidth || 1000) * 0.78)));
                         const novaW = Math.max(120, Math.min(maxW, Math.round(wIni + (xIni - em.clientX))));
                         this.larguraStatusPx = novaW;
@@ -1180,16 +1215,23 @@
                         if (typeof this._reajustarPosicaoBarraAtiva === 'function') this._reajustarPosicaoBarraAtiva();
                     };
                     const onUpW = () => {
-                        doc.removeEventListener('mousemove', onMoveW);
-                        doc.removeEventListener('mouseup', onUpW);
+                        if (encW) return;
+                        encW = true;
+                        if (shieldW.parentNode) shieldW.parentNode.removeChild(shieldW);
+                        window.removeEventListener('pointermove', onMoveW, true);
+                        window.removeEventListener('pointerup', onUpW, true);
+                        window.removeEventListener('pointercancel', onUpW, true);
+                        window.removeEventListener('blur', onUpW, true);
                         try {
                             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local && Number.isFinite(this.larguraStatusPx)) {
                                 chrome.storage.local.set({ jusgovAutomateBarraLarguraPx: this.larguraStatusPx }).catch(() => { });
                             }
                         } catch (_) { }
                     };
-                    doc.addEventListener('mousemove', onMoveW);
-                    doc.addEventListener('mouseup', onUpW);
+                    window.addEventListener('pointermove', onMoveW, true);
+                    window.addEventListener('pointerup', onUpW, true);
+                    window.addEventListener('pointercancel', onUpW, true);
+                    window.addEventListener('blur', onUpW, true);
                 });
                 alcaLarguraEsq.addEventListener('dblclick', (ev) => {
                     ev.stopPropagation();
@@ -1251,8 +1293,11 @@
                                     }
                                     if (!this.possuiExecucaoAtiva()) {
                                         this.abortarExecucao();
-                                        this.minimizado = false;
-                                        this.atualizarStatusBarra('Parado', 'Automação interrompida pelo usuário');
+                                        this.consoleExpandido = false;
+                                        this.fechadaNaAba = true;
+                                        this._ehAbaFilhaCriadaNaAutomacao = false;
+                                        this._telemetriaSubframes = {};
+                                        this._pararTimerMiniConsole();
                                         this.renderizarOuRemoverBarraControlePje(true);
                                     }
                                 }

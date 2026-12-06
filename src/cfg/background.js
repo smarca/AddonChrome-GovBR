@@ -796,7 +796,13 @@ async function encerrarSessoesAutomate(filtro = {}) {
             }
         }
     });
-    if (filtro.tabMestreId) abasNotificar.add(Number(filtro.tabMestreId));
+    if (filtro.tabMestreId) {
+        abasNotificar.add(Number(filtro.tabMestreId));
+        obterDescendentesRecursivosGuia(filtro.tabMestreId).forEach((d) => abasNotificar.add(d.tabId));
+    } else {
+        notificarTodasAbas = true;
+    }
+    if (abasNotificar.size === 0) notificarTodasAbas = true;
     persistirSessoesAutomate();
     try {
         const instAutoSw = (typeof instanciaModuloAutomate !== 'undefined') ? instanciaModuloAutomate : null;
@@ -858,7 +864,13 @@ async function pausarOuRetomarSessoesAutomate(filtro = {}) {
             obterDescendentesRecursivosGuia(ses.tabMestreId).forEach((d) => abasNotificar.add(d.tabId));
         }
     });
-    if (filtro.tabMestreId) abasNotificar.add(Number(filtro.tabMestreId));
+    if (filtro.tabMestreId) {
+        abasNotificar.add(Number(filtro.tabMestreId));
+        obterDescendentesRecursivosGuia(filtro.tabMestreId).forEach((d) => abasNotificar.add(d.tabId));
+    } else {
+        notificarTodasAbas = true;
+    }
+    if (abasNotificar.size === 0) notificarTodasAbas = true;
     persistirSessoesAutomate();
     try {
         const instAutoSw = (typeof instanciaModuloAutomate !== 'undefined') ? instanciaModuloAutomate : null;

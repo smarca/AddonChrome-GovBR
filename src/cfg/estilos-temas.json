@@ -80,13 +80,6 @@
       "declaracoesCss": "cursor: auto !important; overflow-y: auto !important; pointer-events: auto !important;"
     },
     {
-      "id": "est_content_visibility_lista",
-      "nome": "Renderização Sob Demanda em Listas Longas",
-      "categoria": "fluidez",
-      "descricao": "Adia o cálculo de layout de itens fora da área visível em listagens grandes de processos e documentos.",
-      "declaracoesCss": "content-visibility: auto !important; contain-intrinsic-size: auto 76px !important;"
-    },
-    {
       "id": "est_preservar_progresso_lote",
       "nome": "Preservar Operação em Lote / Progressbar",
       "categoria": "protecao",
@@ -265,29 +258,6 @@
           "estiloId": "est_preservar_toast_alerta",
           "urlsEspecificas": [],
           "observacao": "Preserva integralmente avisos vermelhos/amarelos de erro ou alerta",
-          "ativo": true
-        }
-      ]
-    },
-    {
-      "id": "tema_acelerar_listas_longas_pje",
-      "nome": "Acelerar Listas Longas de Processos e Timeline (PJe)",
-      "descricao": "Aplica renderização sob demanda (content-visibility) nos itens fora da área visível na listagem de processos e na árvore dos autos digitais.",
-      "ativo": true,
-      "somenteLeituraEstrutura": false,
-      "urlsAplicaveis": [
-        "//*.jus.br/pje*",
-        "//pje*.jus.br/*",
-        "//frontend.prd.cnj.cloud/*"
-      ],
-      "regras": [
-        {
-          "id": "reg_pje_content_visibility",
-          "tipoSeletor": "CSS",
-          "expressao": "processo-datalist-card, #processosTarefa li, #divTimeLine .media",
-          "estiloId": "est_content_visibility_lista",
-          "urlsEspecificas": [],
-          "observacao": "Evita recalcular layout de centenas de processos ou peças fora da tela",
           "ativo": true
         }
       ]
