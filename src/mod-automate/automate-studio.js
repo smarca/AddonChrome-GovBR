@@ -4784,13 +4784,13 @@
                 marginBottom: '8px'
             });
 
+            if (this.modoEditorComando === 'md' || this.modoEditorComando === 'json') this.modoEditorComando = 'codigo';
             const esqModos = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap' });
             [
                 { id: 'split', rotulo: '◫ Split (Código + Fluxograma)' },
-                { id: 'md', rotulo: '📝 Markdown (.md)' },
                 { id: 'fluxo', rotulo: '🎨 Fluxograma Visual' },
                 { id: 'linhas', rotulo: '☰ Código Condensado' },
-                { id: 'json', rotulo: '{ } AST JSON' }
+                { id: 'codigo', rotulo: '👁 Visualizar (.md / .json)' }
             ].forEach((m) => {
                 esqModos.appendChild(this._btnIde(
                     m.rotulo,
@@ -4849,49 +4849,40 @@
             barraModos.appendChild(dirAcoes);
             area.appendChild(barraModos);
 
-            // Renderizacao de acordo com o modo escolhido
-            if (this.modoEditorComando === 'md') {
+            // Renderizacao de acordo com o modo escolhido (Visualizador unificado somente leitura .md / .json)
+            if (this.modoEditorComando === 'codigo') {
+                const fmt = this.formatoVisualizacaoCodigo === 'json' ? 'json' : 'md';
                 const parserMd = this._obterParserMd();
-                const txtMd = dom('textarea', {
-                    width: '100%', minHeight: '420px', resize: 'vertical', padding: '10px',
-                    background: '#020617', color: '#fde68a', border: '1px solid #334155',
-                    borderRadius: '6px', fontFamily: 'Consolas, "Cascadia Code", monospace', fontSize: '12px', lineHeight: '1.45', boxSizing: 'border-box'
-                });
-                txtMd.value = parserMd ? parserMd.serializarPassosParaJg(cmd.passos || [], 0).join('\n') : '';
-                txtMd.addEventListener('change', () => {
-                    if (!parserMd) return;
-                    this.empilharUndoComando();
-                    cmd.passos = parserMd.compilarBlocoJgParaPassos(txtMd.value.split(/\r?\n/));
-                    this.marcarComandoSujo();
-                    this.avisoTexto = 'Pseudocódigo OO (.md / jg) compilado para AST com sucesso!';
-                    this.avisoTipo = 'ok';
-                });
-                area.appendChild(txtMd);
-                return area;
-            }
-
-            if (this.modoEditorComando === 'json') {
-                const txt = dom('textarea', {
-                    width: '100%', minHeight: '420px', resize: 'vertical', padding: '8px',
-                    background: '#020617', color: '#a7f3d0', border: '1px solid #334155',
-                    borderRadius: '6px', fontFamily: 'Consolas, monospace', fontSize: '11.5px', boxSizing: 'border-box'
-                });
-                txt.value = JSON.stringify(cmd.passos, null, 2);
-                txt.addEventListener('change', () => {
-                    try {
-                        const parsed = JSON.parse(txt.value);
-                        if (Array.isArray(parsed)) {
-                            this.empilharUndoComando();
-                            cmd.passos = parsed;
-                            this.marcarComandoSujo();
-                        }
-                    } catch (e) {
-                        this.avisoTexto = 'JSON inválido: ' + e.message;
-                        this.avisoTipo = 'erro';
-                        this.renderizar();
+                const conteudoCod = fmt === 'json'
+                    ? JSON.stringify(cmd.passos || [], null, 2)
+                    : (parserMd ? parserMd.serializarPassosParaJg(cmd.passos || [], 0).join('\n') : '');
+                const wrapCod = dom('div', { display: 'flex', flexDirection: 'column', gap: '6px' });
+                const barCod = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', padding: '5px 8px', background: '#0f172a', border: '1px solid #334155', borderRadius: '6px' });
+                const esqCod = dom('div', { display: 'flex', gap: '4px', alignItems: 'center' });
+                esqCod.appendChild(this._btnIde('📄 Marca (.md)', fmt === 'md' ? '#0284c7' : '#1e293b', '#ffffff', () => { this.formatoVisualizacaoCodigo = 'md'; this.renderizar(); }));
+                esqCod.appendChild(this._btnIde('{ } JSON', fmt === 'json' ? '#0284c7' : '#1e293b', '#ffffff', () => { this.formatoVisualizacaoCodigo = 'json'; this.renderizar(); }));
+                esqCod.appendChild(dom('span', { color: '#94a3b8', fontSize: '10.5px', marginLeft: '6px' }, '🔒 Somente leitura - edite pelo Código Condensado ou Fluxograma'));
+                barCod.appendChild(esqCod);
+                barCod.appendChild(this._btnIde('📋 Copiar', '#334155', '#e2e8f0', () => {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(conteudoCod).then(() => {
+                            this.avisoTexto = 'Código copiado para a área de transferência!';
+                            this.avisoTipo = 'ok';
+                            this.renderizar();
+                        }).catch(() => { });
                     }
+                }));
+                wrapCod.appendChild(barCod);
+                const txtView = dom('textarea', {
+                    width: '100%', minHeight: '420px', resize: 'vertical', padding: '10px',
+                    background: '#020617', color: fmt === 'json' ? '#a7f3d0' : '#fde68a', border: '1px solid #334155',
+                    borderRadius: '6px', fontFamily: 'Consolas, "Cascadia Code", monospace', fontSize: '12px', lineHeight: '1.45', boxSizing: 'border-box',
+                    cursor: 'default', opacity: '0.96'
                 });
-                area.appendChild(txt);
+                txtView.readOnly = true;
+                txtView.value = conteudoCod;
+                wrapCod.appendChild(txtView);
+                area.appendChild(wrapCod);
                 return area;
             }
 
@@ -8925,6 +8916,114 @@
             });
             secE.appendChild(gradeE); area.appendChild(secE);
         }
+        _mapearUsosMatrizContexto(ctx, idMatriz, colOpc = '') {
+            const idM = String(idMatriz || '').trim();
+            const col = String(colOpc || '').trim();
+            const usos = [];
+            if (!idM || !ctx) return usos;
+            const escM = idM.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const escC = col ? col.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+            const rxMat = new RegExp(`(?:table\\.|this\\.)${escM}(?![A-Za-z0-9_$-])`);
+            const rxColMap = col ? new RegExp(`(?:^|,)\\s*${escC}\\s*:`) : null;
+            const rxColProp = col ? new RegExp(`${escM}\\[[^\\]]*\\]\\.${escC}(?![A-Za-z0-9_$-])`) : null;
+
+            this.obterComandosContexto(ctx).forEach((cmd) => {
+                if (!cmd) return;
+                let qtd = 0;
+                let camPrim = '';
+                const varrer = (lista, camBase) => {
+                    if (!Array.isArray(lista)) return;
+                    lista.forEach((p, idx) => {
+                        if (!p || typeof p !== 'object') return;
+                        const cam = camBase.concat([idx]);
+                        const ac = String(p.acao || p.tipo || '').toUpperCase();
+                        let bateu = false;
+                        if (ac === 'TABLE_LOOKUP' && (!p.tabela || p.tabela === idM)) {
+                            if (!col) bateu = true;
+                            else if (p.colunaBusca === col || (rxColMap && rxColMap.test(String(p.mapearColunas || '')))) bateu = true;
+                        }
+                        ['fx', 'expressao', 'expressaoLista'].forEach((cf) => {
+                            if (typeof p[cf] === 'string') {
+                                if (!col && rxMat.test(p[cf])) bateu = true;
+                                else if (col && rxColProp && rxColProp.test(p[cf])) bateu = true;
+                            }
+                        });
+                        if (bateu) { qtd++; if (!camPrim) camPrim = JSON.stringify(cam); }
+                        if (Array.isArray(p.passos)) varrer(p.passos, cam.concat(['passos']));
+                        if (Array.isArray(p.entao)) varrer(p.entao, cam.concat(['entao']));
+                        if (Array.isArray(p.senao)) varrer(p.senao, cam.concat(['senao']));
+                        if (Array.isArray(p.tentar)) varrer(p.tentar, cam.concat(['tentar']));
+                        if (Array.isArray(p.capturar)) varrer(p.capturar, cam.concat(['capturar']));
+                        if (Array.isArray(p.ramos)) p.ramos.forEach((rm, ir) => varrer(rm, cam.concat(['ramos', ir])));
+                        if (Array.isArray(p.casos)) p.casos.forEach((cs, ic) => varrer(cs && cs.passos, cam.concat(['casos', ic, 'passos'])));
+                    });
+                };
+                varrer(cmd.passos || [], []);
+                if (qtd > 0) usos.push({ id: cmd.id, rotulo: cmd.nome || cmd.id, qtd, caminhoPrimeiro: camPrim });
+            });
+            return usos;
+        }
+
+        _substituirReferenciaMatrizOuColunaContexto(ctx, tabelaAlvo, opcoes = {}) {
+            const idM = String(tabelaAlvo || '').trim();
+            const novoId = String(opcoes.novoIdMatriz || '').trim();
+            const colAnt = String(opcoes.colAntiga || '').trim();
+            const colNov = String(opcoes.colNova || '').trim();
+            let comandosAlterados = 0;
+            let totalSubstituicoes = 0;
+            if (!idM || !ctx) return { comandosAlterados, totalSubstituicoes };
+            const escM = idM.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const escCA = colAnt ? colAnt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') : '';
+
+            const varrerSub = (lista) => {
+                let alt = false;
+                if (!Array.isArray(lista)) return false;
+                lista.forEach((p) => {
+                    if (!p || typeof p !== 'object') return;
+                    const ac = String(p.acao || p.tipo || '').toUpperCase();
+                    if (ac === 'TABLE_LOOKUP' && (!p.tabela || p.tabela === idM)) {
+                        if (novoId && p.tabela === idM) { p.tabela = novoId; alt = true; totalSubstituicoes++; }
+                        if (colAnt && colNov) {
+                            if (p.colunaBusca === colAnt) { p.colunaBusca = colNov; alt = true; totalSubstituicoes++; }
+                            if (typeof p.mapearColunas === 'string') {
+                                const nvM = p.mapearColunas.replace(new RegExp(`(^|,)(\\s*)${escCA}(\\s*:)`, 'g'), `$1$2${colNov}$3`);
+                                if (nvM !== p.mapearColunas) { p.mapearColunas = nvM; alt = true; totalSubstituicoes++; }
+                            }
+                        }
+                    }
+                    ['fx', 'expressao', 'expressaoLista'].forEach((cf) => {
+                        if (typeof p[cf] !== 'string') return;
+                        let s = p[cf];
+                        if (novoId) s = s.replace(new RegExp(`(table\\.|this\\.)${escM}(?![A-Za-z0-9_$-])`, 'g'), `$1${novoId}`);
+                        if (colAnt && colNov) {
+                            s = s.replace(new RegExp(`(${escM}\\[[^\\]]*\\]\\.)` + escCA + `(?![A-Za-z0-9_$-])`, 'g'), `$1${colNov}`);
+                            s = s.replace(new RegExp(`(table\\.${escM}\\.lookup\\(\\s*["'])` + escCA + `(["'])`, 'g'), `$1${colNov}$2`);
+                        }
+                        if (s !== p[cf]) { p[cf] = s; alt = true; totalSubstituicoes++; }
+                    });
+                    if (Array.isArray(p.passos) && varrerSub(p.passos)) alt = true;
+                    if (Array.isArray(p.entao) && varrerSub(p.entao)) alt = true;
+                    if (Array.isArray(p.senao) && varrerSub(p.senao)) alt = true;
+                    if (Array.isArray(p.tentar) && varrerSub(p.tentar)) alt = true;
+                    if (Array.isArray(p.capturar) && varrerSub(p.capturar)) alt = true;
+                    if (Array.isArray(p.ramos)) p.ramos.forEach((rm) => { if (varrerSub(rm)) alt = true; });
+                    if (Array.isArray(p.casos)) p.casos.forEach((cs) => { if (cs && varrerSub(cs.passos)) alt = true; });
+                });
+                return alt;
+            };
+
+            this.obterComandosContexto(ctx).forEach((cmdOrig) => {
+                const cp = clonar(cmdOrig);
+                if (varrerSub(cp.passos || [])) {
+                    comandosAlterados++;
+                    const idxU = (this.comandosUsuario || []).findIndex((c) => c && c.id === cp.id);
+                    if (idxU >= 0) this.comandosUsuario[idxU] = cp;
+                    else { this.comandosOverrides = this.comandosOverrides || {}; this.comandosOverrides[cp.id] = cp; }
+                    if (this.cacheRascunhosCmd && this.cacheRascunhosCmd[cp.id]) this.cacheRascunhosCmd[cp.id] = clonar(cp);
+                }
+            });
+            return { comandosAlterados, totalSubstituicoes };
+        }
         _renderSecaoMatrizes(area, ctx, pac, q) {
             const secM = dom('div', { marginBottom: '12px' });
             const idsM = Object.keys(pac.matrizes);
@@ -8955,34 +9054,151 @@
             const esqM = dom('div', { display: 'flex', gap: '5px', alignItems: 'center', flexWrap: 'wrap' });
             esqM.appendChild(dom('strong', { color: '#2dd4bf', fontSize: '12px' }, '📊 Matrizes 2D (' + idsM.length + ')'));
             esqM.appendChild(this._btnIde('+ Matriz 2D', '#4f46e5', '#ffffff', () => { this.rascunhoNovaMatriz = { id: 'matriz_' + Date.now().toString(36).slice(-3), colunas: 'Chave, Valor, Ativo' }; this.renderizar(); }));
-            idsM.forEach((idM) => esqM.appendChild(this._btnIde(idM + ' (' + pac.matrizes[idM].length + ')', this.matrizSelecionadaId === idM ? '#0d9488' : '#0f172a', '#f8fafc', () => { this.matrizSelecionadaId = idM; this.renderizar(); })));
+            idsM.forEach((idM) => esqM.appendChild(this._btnIde(idM + ' (' + pac.matrizes[idM].length + ')', this.matrizSelecionadaId === idM ? '#0d9488' : '#0f172a', '#f8fafc', () => { this.matrizSelecionadaId = idM; this._editandoColunaMatriz = null; this._rascunhoNovaColunaMatriz = false; this.renderizar(); })));
             cabM.appendChild(esqM);
             if (this.matrizSelecionadaId && pac.matrizes[this.matrizSelecionadaId]) {
-                const matAt = pac.matrizes[this.matrizSelecionadaId], colsAt = matAt.length > 0 ? Object.keys(matAt[0]) : ['Chave', 'Valor'];
+                const idSel = this.matrizSelecionadaId;
+                const matAt = pac.matrizes[idSel], colsAt = matAt.length > 0 ? Object.keys(matAt[0]) : ['Chave', 'Valor'];
                 const dirM = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap' });
-                dirM.appendChild(this._btnIde('+ Nova Linha', '#0369a1', '#fff', async () => { const nova = {}; colsAt.forEach((c) => { nova[c] = ''; }); const cp = clonar(matAt); cp.push(nova); this._garantirSlotVariaveisUsuario(ctx.id).matrizes[this.matrizSelecionadaId] = cp; await this.persistirTudo('Linha adicionada.'); }));
-                dirM.appendChild(this._btnIde('🗑️ Excluir Matriz', '#7f1d1d', '#fecaca', async () => { this._garantirSlotVariaveisUsuario(ctx.id).matrizes[this.matrizSelecionadaId] = null; const rem = this.matrizSelecionadaId; this.matrizSelecionadaId = ''; await this.persistirTudo('Matriz "' + rem + '" removida.'); }));
+                dirM.appendChild(this._btnIde('+ Nova Linha', '#0369a1', '#fff', async () => { const nova = {}; colsAt.forEach((c) => { nova[c] = ''; }); const cp = clonar(matAt); cp.push(nova); this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp; await this.persistirTudo('Linha adicionada.'); }));
+                dirM.appendChild(this._btnIde('+ Nova Coluna', '#0f766e', '#fff', () => { this._rascunhoNovaColunaMatriz = !this._rascunhoNovaColunaMatriz; this._editandoColunaMatriz = null; this.renderizar(); }));
+                dirM.appendChild(this._btnIde('✎ Renomear Matriz', '#1e293b', '#7dd3fc', async () => {
+                    const nv = window.prompt('Novo nome da Matriz 2D (todas as referências no código serão atualizadas):', idSel);
+                    const limpo = String(nv || '').trim().replace(/^this\./, '').replace(/\s+/g, '_');
+                    if (!limpo || limpo === idSel) return;
+                    if (pac.matrizes[limpo]) { window.alert('Já existe uma matriz com o nome "' + limpo + '".'); return; }
+                    const refRes = this._substituirReferenciaMatrizOuColunaContexto(ctx, idSel, { novoIdMatriz: limpo });
+                    const slotM = this._garantirSlotVariaveisUsuario(ctx.id);
+                    slotM.matrizes[limpo] = clonar(matAt);
+                    slotM.matrizes[idSel] = null;
+                    this.matrizSelecionadaId = limpo;
+                    await this.persistirTudo(`Matriz "${idSel}" renomeada para "${limpo}" (${refRes.totalSubstituicoes} ref. atualizadas).`);
+                }));
+                dirM.appendChild(this._btnIde('🗑️ Excluir Matriz', '#7f1d1d', '#fecaca', async () => {
+                    const usosM = this._mapearUsosMatrizContexto(ctx, idSel);
+                    if (usosM.length > 0 && !window.confirm(`A matriz "${idSel}" é usada em ${usosM.length} comando(s). Deseja realmente excluir?`)) return;
+                    this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = null; this.matrizSelecionadaId = '';
+                    await this.persistirTudo('Matriz "' + idSel + '" removida.');
+                }));
                 cabM.appendChild(dirM); secM.appendChild(cabM);
-                secM.appendChild(dom('div', { fontSize: '10.5px', color: '#94a3b8', fontFamily: 'Consolas, monospace', marginBottom: '5px' }, 'Uso jg: table.' + this.matrizSelecionadaId + '.lookup("' + colsAt[0] + '", "${this.value}", operator="contains")  |  Direto: this.' + this.matrizSelecionadaId + '[0].' + colsAt[0]));
+
+                // Uso Marca + Onde e usada (chips clicaveis)
+                const usosMat = this._mapearUsosMatrizContexto(ctx, idSel);
+                const barUsoM = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '5px', alignItems: 'center', fontSize: '10.5px', color: '#94a3b8', fontFamily: 'Consolas, monospace', marginBottom: '5px' });
+                barUsoM.appendChild(dom('span', {}, 'Uso Marca: table.' + idSel + '.lookup("' + colsAt[0] + '", "${this.value}", operator="contains") | this.' + idSel + '[0].' + colsAt[0]));
+                if (usosMat.length > 0) {
+                    barUsoM.appendChild(dom('strong', { color: '#cbd5e1', marginLeft: '6px' }, 'Usada em:'));
+                    usosMat.forEach((u) => {
+                        const bt = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 5px', fontSize: '10px', cursor: 'pointer' }, `⚡ ${u.rotulo} (${u.qtd})`);
+                        bt.type = 'button';
+                        bt.addEventListener('click', () => { if (u.caminhoPrimeiro) this.caminhoLinhaSelecionada = u.caminhoPrimeiro; this.navegarPara({ tipo: 'comando', id: u.id }); });
+                        barUsoM.appendChild(bt);
+                    });
+                }
+                secM.appendChild(barUsoM);
+
+                // Form + Nova Coluna
+                if (this._rascunhoNovaColunaMatriz) {
+                    const fc = dom('div', { display: 'grid', gridTemplateColumns: '1.2fr 0.7fr 1fr auto', gap: '6px', alignItems: 'end', padding: '7px', marginBottom: '6px', background: '#0f172a', border: '1px solid #0f766e', borderRadius: '5px' });
+                    const iCn = this._inputIde('Nome da Nova Coluna', 'NovaColuna');
+                    const sCt = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'Texto (string)' }, { valor: 'number', rotulo: 'Número (number)' }, { valor: 'boolean', rotulo: 'Booleano (true/false)' }], 'string');
+                    const iCv = this._inputIde('Valor Padrão', '');
+                    const bc = dom('div', { display: 'flex', gap: '4px' });
+                    bc.appendChild(this._btnIde('Adicionar', '#059669', '#fff', async () => {
+                        const nmC = iCn.input.value.trim().replace(/\s+/g, '_');
+                        if (!nmC || colsAt.includes(nmC)) { window.alert('Nome de coluna inválido ou já existente.'); return; }
+                        const tpC = sCt.select.value; let vPad = iCv.input.value;
+                        if (tpC === 'number') vPad = Number(vPad) || 0; else if (tpC === 'boolean') vPad = (vPad === 'true' || vPad === '1');
+                        const cp = clonar(matAt); cp.forEach((r) => { r[nmC] = vPad; });
+                        this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp;
+                        this._rascunhoNovaColunaMatriz = false;
+                        await this.persistirTudo(`Coluna "${nmC}" adicionada em "${idSel}".`);
+                    }));
+                    bc.appendChild(this._btnIde('×', '#334155', '#e2e8f0', () => { this._rascunhoNovaColunaMatriz = false; this.renderizar(); }));
+                    fc.appendChild(iCn.wrap); fc.appendChild(sCt.wrap); fc.appendChild(iCv.wrap); fc.appendChild(bc);
+                    secM.appendChild(fc);
+                }
+
+                // Form Editar / Renomear / Excluir Coluna (refatora em todo o codigo!)
+                if (this._editandoColunaMatriz && this._editandoColunaMatriz.matrizId === idSel && colsAt.includes(this._editandoColunaMatriz.coluna)) {
+                    const colAlvo = this._editandoColunaMatriz.coluna;
+                    const amostraVal = matAt.length > 0 ? matAt[0][colAlvo] : '';
+                    const tpAtualC = typeof amostraVal === 'boolean' ? 'boolean' : (typeof amostraVal === 'number' ? 'number' : 'string');
+                    const feC = dom('div', { display: 'grid', gridTemplateColumns: '1.3fr 0.7fr auto', gap: '6px', alignItems: 'end', padding: '7px', marginBottom: '6px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '5px' });
+                    const iEdC = this._inputIde(`Renomear Coluna "${colAlvo}" (refatora em todo o código)`, colAlvo);
+                    const sEdCt = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'Texto (string)' }, { valor: 'number', rotulo: 'Número (number)' }, { valor: 'boolean', rotulo: 'Booleano (true/false)' }], tpAtualC);
+                    const bEdC = dom('div', { display: 'flex', gap: '4px' });
+                    bEdC.appendChild(this._btnIde('Salvar / Refatorar', '#059669', '#fff', async () => {
+                        const nvC = iEdC.input.value.trim().replace(/\s+/g, '_');
+                        if (!nvC) return;
+                        if (nvC !== colAlvo && colsAt.includes(nvC)) { window.alert('Já existe uma coluna com o nome "' + nvC + '".'); return; }
+                        const nvTp = sEdCt.select.value;
+                        const cp = matAt.map((r) => {
+                            const nr = {};
+                            Object.keys(r).forEach((kR) => {
+                                const chDest = (kR === colAlvo) ? nvC : kR;
+                                let vlR = r[kR];
+                                if (kR === colAlvo) {
+                                    if (nvTp === 'boolean') vlR = (vlR === true || vlR === 'true' || vlR === '1');
+                                    else if (nvTp === 'number') vlR = Number(vlR) || 0;
+                                    else vlR = String(vlR ?? '');
+                                }
+                                nr[chDest] = vlR;
+                            });
+                            return nr;
+                        });
+                        let refMsg = '';
+                        if (nvC !== colAlvo) {
+                            const rSub = this._substituirReferenciaMatrizOuColunaContexto(ctx, idSel, { colAntiga: colAlvo, colNova: nvC });
+                            refMsg = ` (${rSub.totalSubstituicoes} ref. atualizadas em ${rSub.comandosAlterados} comando(s))`;
+                        }
+                        this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp;
+                        this._editandoColunaMatriz = null;
+                        await this.persistirTudo(`Coluna "${colAlvo}" -> "${nvC}" salva${refMsg}.`);
+                    }));
+                    bEdC.appendChild(this._btnIde('🗑️ Excluir Coluna', '#7f1d1d', '#fecaca', async () => {
+                        if (colsAt.length <= 1) { window.alert('A matriz precisa manter pelo menos 1 coluna.'); return; }
+                        const usosCol = this._mapearUsosMatrizContexto(ctx, idSel, colAlvo);
+                        if (!window.confirm(`Excluir a coluna "${colAlvo}" de "${idSel}"?${usosCol.length > 0 ? `\n\n⚠ Atenção: esta coluna é referenciada em ${usosCol.length} comando(s)!` : ''}`)) return;
+                        const cp = clonar(matAt); cp.forEach((r) => { delete r[colAlvo]; });
+                        this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp;
+                        this._editandoColunaMatriz = null;
+                        await this.persistirTudo(`Coluna "${colAlvo}" removida.`);
+                    }));
+                    bEdC.appendChild(this._btnIde('Cancelar', '#334155', '#e2e8f0', () => { this._editandoColunaMatriz = null; this.renderizar(); }));
+                    feC.appendChild(iEdC.wrap); feC.appendChild(sEdCt.wrap); feC.appendChild(bEdC);
+                    secM.appendChild(feC);
+                }
+
                 const tb = dom('table', { width: '100%', borderCollapse: 'collapse', fontFamily: 'Consolas, monospace', fontSize: '11px' });
                 const trH = dom('tr', { background: '#1e293b', color: '#38bdf8' }); trH.appendChild(dom('th', { padding: '4px 6px', textAlign: 'left', width: '34px' }, '#'));
-                colsAt.forEach((c) => trH.appendChild(dom('th', { padding: '4px 6px', textAlign: 'left' }, c))); trH.appendChild(dom('th', { padding: '4px 6px', width: '34px' }, '')); tb.appendChild(trH);
+                colsAt.forEach((c) => {
+                    const ativaCol = this._editandoColunaMatriz && this._editandoColunaMatriz.matrizId === idSel && this._editandoColunaMatriz.coluna === c;
+                    const th = dom('th', { padding: '4px 6px', textAlign: 'left', cursor: 'pointer', background: ativaCol ? '#0369a1' : 'transparent', color: ativaCol ? '#ffffff' : '#38bdf8', whiteSpace: 'nowrap' }, `${c} ✎`);
+                    th.title = `Clique para renomear, alterar tipo ou excluir a coluna "${c}" (refatora em todo o código)`;
+                    th.addEventListener('click', () => {
+                        this._rascunhoNovaColunaMatriz = false;
+                        this._editandoColunaMatriz = ativaCol ? null : { matrizId: idSel, coluna: c };
+                        this.renderizar();
+                    });
+                    trH.appendChild(th);
+                });
+                trH.appendChild(dom('th', { padding: '4px 6px', width: '34px' }, '')); tb.appendChild(trH);
                 matAt.forEach((rowObj, idxR) => {
                     if (q && !colsAt.some((c) => String(rowObj[c] ?? '').toLowerCase().includes(q))) return;
                     const tr = dom('tr', { borderBottom: '1px solid #1e293b' }); tr.appendChild(dom('td', { padding: '3px 6px', color: '#64748b' }, String(idxR)));
                     colsAt.forEach((c) => {
                         const td = dom('td', { padding: '2px 4px' }), valC = rowObj[c];
-                        if (typeof valC === 'boolean') { const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = valC; chk.addEventListener('change', async () => { const cp = clonar(matAt); cp[idxR][c] = chk.checked; this._garantirSlotVariaveisUsuario(ctx.id).matrizes[this.matrizSelecionadaId] = cp; await this.persistirTudo(''); }); td.appendChild(chk); }
-                        else { const ic = document.createElement('input'); ic.type = 'text'; ic.value = String(valC ?? ''); Object.assign(ic.style, { width: '100%', padding: '2px 5px', background: '#020617', color: '#f8fafc', border: '1px solid #1e293b', borderRadius: '3px', fontSize: '11px', fontFamily: 'Consolas, monospace', boxSizing: 'border-box' }); ic.addEventListener('change', async () => { const cp = clonar(matAt); cp[idxR][c] = ic.value; this._garantirSlotVariaveisUsuario(ctx.id).matrizes[this.matrizSelecionadaId] = cp; await this.persistirTudo(''); }); td.appendChild(ic); }
+                        if (typeof valC === 'boolean') { const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = valC; chk.addEventListener('change', async () => { const cp = clonar(matAt); cp[idxR][c] = chk.checked; this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp; await this.persistirTudo(''); }); td.appendChild(chk); }
+                        else { const ic = document.createElement('input'); ic.type = 'text'; ic.value = String(valC ?? ''); Object.assign(ic.style, { width: '100%', padding: '2px 5px', background: '#020617', color: '#f8fafc', border: '1px solid #1e293b', borderRadius: '3px', fontSize: '11px', fontFamily: 'Consolas, monospace', boxSizing: 'border-box' }); ic.addEventListener('change', async () => { const cp = clonar(matAt); cp[idxR][c] = typeof valC === 'number' ? (Number(ic.value) || 0) : ic.value; this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp; await this.persistirTudo(''); }); td.appendChild(ic); }
                         tr.appendChild(td);
                     });
-                    const tdX = dom('td', { padding: '2px 4px', textAlign: 'center' }); tdX.appendChild(this._microBtn('×', 'Remover linha', false, async () => { const cp = clonar(matAt); cp.splice(idxR, 1); this._garantirSlotVariaveisUsuario(ctx.id).matrizes[this.matrizSelecionadaId] = cp; await this.persistirTudo('Linha removida.'); }, '#fca5a5')); tr.appendChild(tdX); tb.appendChild(tr);
+                    const tdX = dom('td', { padding: '2px 4px', textAlign: 'center' }); tdX.appendChild(this._microBtn('×', 'Remover linha', false, async () => { const cp = clonar(matAt); cp.splice(idxR, 1); this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp; await this.persistirTudo('Linha removida.'); }, '#fca5a5')); tr.appendChild(tdX); tb.appendChild(tr);
                 });
                 secM.appendChild(tb);
             } else { secM.appendChild(cabM); secM.appendChild(dom('div', { fontSize: '11px', color: '#64748b', fontStyle: 'italic' }, 'Nenhuma matriz 2D cadastrada neste contexto.')); }
             area.appendChild(secM);
         }
-
         _executarBuscaGlobal(ctx, consultaBruta) {
             const q = String(consultaBruta || '').trim();
             if (!q) return [];
