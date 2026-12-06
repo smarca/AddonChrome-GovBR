@@ -104,13 +104,57 @@
             return () => { try { mq.removeEventListener('change', aoMudar); } catch (_) { } };
         }
 
+        static traduzirEstiloInlineStudio(estilos) {
+            if (!estilos || typeof estilos !== 'object') return estilos;
+            const mapa = {
+                '#020617': 'var(--st-bg-deep)',
+                '#060b16': 'var(--st-bg-deep)',
+                '#070d19': 'var(--st-bg-deep)',
+                '#0b1120': 'var(--st-bg-deep)',
+                '#0f172a': 'var(--st-bg-card)',
+                '#1e293b': 'var(--st-bg-sub)',
+                '#334155': 'var(--st-border)',
+                '#475569': 'var(--st-border-strong)',
+                '#f8fafc': 'var(--st-fg)',
+                '#e2e8f0': 'var(--st-fg-soft)',
+                '#cbd5e1': 'var(--st-fg-soft)',
+                '#94a3b8': 'var(--st-fg-muted)',
+                '#64748b': 'var(--st-fg-dim)',
+                '#38bdf8': 'var(--st-cyan)',
+                '#60a5fa': 'var(--st-blue)',
+                '#34d399': 'var(--st-green)',
+                '#6ee7b7': 'var(--st-green-soft)',
+                '#fbbf24': 'var(--st-amber)',
+                '#fde68a': 'var(--st-amber)',
+                '#fca5a5': 'var(--st-red-soft)',
+                '#c084fc': 'var(--st-purple)'
+            };
+            const propsCor = {
+                background: 1, backgroundColor: 1, color: 1,
+                border: 1, borderColor: 1, borderTop: 1, borderBottom: 1,
+                borderLeft: 1, borderRight: 1, outline: 1
+            };
+            const out = Object.assign({}, estilos);
+            const chaves = Object.keys(out);
+            for (let i = 0; i < chaves.length; i++) {
+                const k = chaves[i];
+                if (!propsCor[k]) continue;
+                const v = out[k];
+                if (typeof v === 'string' && v.includes('#')) {
+                    out[k] = v.replace(/#[0-9a-f]{6}\b/gi, (m) => mapa[m.toLowerCase()] || m);
+                }
+            }
+            return out;
+        }
+
         static get NULL_OBJECT() {
             return Object.freeze({
                 resolverTemaEfetivo: () => 'claro',
                 aplicarTema: () => 'claro',
                 obterTokensCss: () => ({}),
                 obterCssTokensShadow: () => '',
-                observarTema: () => (() => { })
+                observarTema: () => (() => { }),
+                traduzirEstiloInlineStudio: (e) => e
             });
         }
     }

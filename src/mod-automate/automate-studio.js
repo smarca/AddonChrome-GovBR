@@ -170,7 +170,12 @@
 
     function dom(tag, estilos, texto) {
         const e = document.createElement(tag);
-        if (estilos) Object.assign(e.style, estilos);
+        if (estilos) {
+            const estNorm = (typeof window !== 'undefined' && window.JusGovLibUiTema && typeof window.JusGovLibUiTema.traduzirEstiloInlineStudio === 'function')
+                ? window.JusGovLibUiTema.traduzirEstiloInlineStudio(estilos)
+                : estilos;
+            Object.assign(e.style, estNorm);
+        }
         if (texto !== undefined && texto !== null) e.textContent = String(texto);
         return e;
     }
@@ -8517,12 +8522,16 @@
         // PRIMITIVAS DE UI COMPACTAS
         // =====================================================================
         _btnIde(txt, bg, cor, fn, desabilitado) {
+            const bgLow = String(bg || '').toLowerCase();
+            const ehSecundario = (bgLow === '#334155' || bgLow === '#1e293b');
+            const bgFinal = desabilitado ? 'var(--st-bg-sub)' : (ehSecundario ? 'var(--st-bg-sub)' : bg);
+            const corFinal = desabilitado ? 'var(--st-fg-dim)' : ((ehSecundario && String(cor || '').toLowerCase() === '#ffffff') ? 'var(--st-fg)' : cor);
             const b = dom('button', {
                 padding: '3.5px 8px',
                 borderRadius: '4px',
-                border: '1px solid #334155',
-                background: desabilitado ? '#1e293b' : bg,
-                color: desabilitado ? '#64748b' : cor,
+                border: '1px solid var(--st-border)',
+                background: bgFinal,
+                color: corFinal,
                 fontSize: '11px',
                 fontWeight: '600',
                 cursor: desabilitado ? 'not-allowed' : 'pointer',

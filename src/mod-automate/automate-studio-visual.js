@@ -22,7 +22,10 @@
     function dom(tag, estilos, texto) {
         const el = document.createElement(tag);
         if (estilos && typeof estilos === 'object') {
-            Object.assign(el.style, estilos);
+            const estNorm = (typeof window !== 'undefined' && window.JusGovLibUiTema && typeof window.JusGovLibUiTema.traduzirEstiloInlineStudio === 'function')
+                ? window.JusGovLibUiTema.traduzirEstiloInlineStudio(estilos)
+                : estilos;
+            Object.assign(el.style, estNorm);
         }
         if (texto !== undefined && texto !== null) {
             el.textContent = String(texto);
@@ -144,8 +147,8 @@
                     marginBottom: '10px',
                     padding: '6px 10px',
                     borderRadius: '6px',
-                    background: estadoTeste.guias.length > 0 ? '#042f2e' : '#1e293b',
-                    border: '1px solid ' + (estadoTeste.guias.length > 0 ? '#0d9488' : '#475569'),
+                    background: estadoTeste.guias.length > 0 ? 'var(--verde-fundo)' : 'var(--st-bg-sub)',
+                    border: '1px solid ' + (estadoTeste.guias.length > 0 ? 'var(--verde-ativo)' : 'var(--st-border)'),
                     display: 'flex',
                     flexWrap: 'wrap',
                     gap: '8px',
@@ -157,7 +160,7 @@
                 } else {
                     estadoTeste.guias.forEach((g) => {
                         const subsTxt = g.subtelasAtivas && g.subtelasAtivas.length > 0 ? (' · Subtela: ' + g.subtelasAtivas.join(', ')) : '';
-                        const spG = dom('span', { color: '#99f6e4', fontFamily: 'Consolas, monospace' }, '🟢 "' + g.titulo + '"' + subsTxt);
+                        const spG = dom('span', { color: 'var(--verde-texto)', fontFamily: 'Consolas, monospace' }, '🟢 "' + g.titulo + '"' + subsTxt);
                         spG.title = g.url + '\nÚltima verificação: ' + ide._formatarDataHoraCurta(estadoTeste.ts);
                         faixaAmb.appendChild(spG);
                     });

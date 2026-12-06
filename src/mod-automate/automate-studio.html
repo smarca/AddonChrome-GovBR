@@ -104,50 +104,11 @@
         body.modo-embed .studio-palco-raiz {
             padding: 0;
         }
-        /* Reuso do tema nativo do navegador (claro/escuro) no Studio compacto (ROOT-17) */
+        /* Reuso 100% nativo do tema do navegador (claro/escuro) no Studio compacto (ROOT-17) */
         #containerAutomateComandosObjetos {
             color-scheme: inherit;
             background: var(--fundo-pagina);
             color: var(--texto-principal);
-        }
-        @media (prefers-color-scheme: dark) {
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos select,
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos input[type="text"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos input[type="number"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos input[type="url"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos textarea {
-                background-color: #202124 !important;
-                color: #e8eaed !important;
-                border-color: #3c4043 !important;
-            }
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: rgb(2, 6, 23)"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #020617"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #060b16"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #070d19"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #0b1120"] {
-                background-color: #202124 !important;
-            }
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: rgb(15, 23, 42)"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #0f172a"] {
-                background-color: #292a2d !important;
-            }
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: rgb(30, 41, 59)"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #1e293b"] {
-                background-color: #303134 !important;
-            }
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="border-color: rgb(30, 41, 59)"],
-            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="border-color: rgb(51, 65, 85)"] {
-                border-color: #3c4043 !important;
-            }
-        }
-        @media (prefers-color-scheme: light) {
-            :root:not([data-tema="escuro"]) #containerAutomateComandosObjetos {
-                filter: invert(0.91) hue-rotate(180deg);
-            }
-            :root:not([data-tema="escuro"]) #containerAutomateComandosObjetos img,
-            :root:not([data-tema="escuro"]) #containerAutomateComandosObjetos svg {
-                filter: invert(1) hue-rotate(180deg);
-            }
         }
     </style>
 </head>
@@ -168,6 +129,7 @@
         <div id="containerAutomateComandosObjetos"></div>
     </main>
     <script src="../lib/lib-base-modulo.js"></script>
+    <script src="../lib/lib-ui-tema.js"></script>
     <script src="../mod/mod-estilos-temas.js"></script>
     <script src="../lib-seletor/lib-seletor-extratores.js"></script>
     <script src="../lib-seletor/lib-seletor-dialogo.js"></script>
