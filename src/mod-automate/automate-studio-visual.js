@@ -1353,7 +1353,7 @@
                 ide.renderizar();
             });
             const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' });
-            topo.appendChild(dom('strong', { color: '#6ee7b7', fontSize: '11.5px', fontFamily: 'Consolas, monospace' }, '🛡️ BLOCO PROTEGIDO (TRY / CATCH · Anti-Abort)'));
+            topo.appendChild(dom('strong', { color: '#6ee7b7', fontSize: '11.5px', fontFamily: 'Consolas, monospace' }, '🛡️ BLOCO PROTEGIDO (TRY / CATCH)'));
             topo.appendChild(this._barraBotoesNoVisual(passo, idx, listaPai, caminhoAtual, cmdRaiz, objsCtx, ctx));
             cab.appendChild(topo);
             box.appendChild(cab);

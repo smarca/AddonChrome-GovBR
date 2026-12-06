@@ -158,13 +158,23 @@
                 return texto !== undefined && texto !== null ? String(texto) : '';
             }
             return texto.replace(/\$\{([^}]+)\}/g, (_, chaveBruta) => {
-                const chave = String(chaveBruta || '').trim().replace(/^this\./, '');
-                if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, chave)) {
-                    const vLocal = variaveisLocais[chave];
-                    return vLocal !== undefined && vLocal !== null ? String(vLocal) : '';
+                const bruto = String(chaveBruta || '').trim();
+                const chave = bruto.replace(/^this\./, '');
+                if (/^[A-Za-z0-9_.\-ºª]+$/.test(chave)) {
+                    if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, chave)) {
+                        const vLocal = variaveisLocais[chave];
+                        return vLocal !== undefined && vLocal !== null ? String(vLocal) : '';
+                    }
+                    const vMotor = this.obterVariavel(chave, '', variaveisLocais && variaveisLocais.__contextoExecId);
+                    return vMotor !== undefined && vMotor !== null ? String(vMotor) : '';
                 }
-                const vMotor = this.obterVariavel(chave, '', variaveisLocais && variaveisLocais.__contextoExecId);
-                return vMotor !== undefined && vMotor !== null ? String(vMotor) : '';
+                try {
+                    const vExpr = this.avaliarExpressaoFx(bruto, variaveisLocais);
+                    if (vExpr === undefined || vExpr === null || (typeof vExpr === 'number' && Number.isNaN(vExpr))) return '';
+                    return String(vExpr);
+                } catch (_) {
+                    return '';
+                }
             });
         }
         /**
@@ -689,8 +699,8 @@
             const erros = [];
             const avisos = [];
             if (!ctx || typeof ctx !== 'object') return { ok: false, erros: ['Contexto invalido.'], avisos };
-            const objs = ctx.objetos || {};
-            const varsDecl = new Set(Object.keys(ctx.variaveis || {}));
+            const objs = ctx.repositorioObjetos || ctx.objetos || {};
+            const varsDecl = new Set(Object.keys((ctx.estadoInicial && ctx.estadoInicial.variaveis) || ctx.variaveis || {}));
             (ctx.variaveisVinculadasDom || []).forEach((v) => {
                 if (v && v.variavel) varsDecl.add(String(v.variavel).replace(/^this\./, ''));
                 if (v && v.objeto && v.objeto !== '__page__' && !objs[v.objeto]) {
@@ -734,11 +744,27 @@
                             }
                             return '';
                         }
-                        if (fnUpper === 'TONUMBER') return Number(fnArgs[0]) || 0;
+                        if (fnUpper === 'TONUMBER') {
+                            const sRaw = String(fnArgs[0] ?? '').trim();
+                            if (!sRaw) return 0;
+                            let sN = sRaw.replace(/\s+/g, '');
+                            if (sN.includes(',') && sN.includes('.')) sN = sN.replace(/\./g, '').replace(',', '.');
+                            else if (sN.includes(',')) sN = sN.replace(',', '.');
+                            const nRes = Number(sN);
+                            return Number.isFinite(nRes) ? nRes : 0;
+                        }
+                        if (fnUpper === 'REGEXESCAPE') return String(fnArgs[0] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                         if (fnUpper === 'PAGE.TITLE') return this.seletores ? this.seletores.obterTituloPagina() : (typeof document !== 'undefined' ? String(document.title || '') : '');
                         if (fnUpper === 'PAGE.CONTAINSTEXT' || fnUpper === 'WEB.CONTAINS') {
-                            const docP = (this.seletores && this.seletores.documentoRaiz) || (typeof document !== 'undefined' ? document : null);
-                            const txtP = (docP && docP.body) ? String(docP.body.innerText || docP.body.textContent || '') : '';
+                            let txtP = '';
+                            if (fnArgs[1] && this.seletores) {
+                                const idAlvoObj = String(fnArgs[1]).trim().replace(/^obj\./i, '');
+                                const elsP = this.seletores.localizarTodosElementos(idAlvoObj, variaveisLocais);
+                                txtP = elsP.map((e) => String(e.innerText || e.textContent || '')).join('\n');
+                            } else {
+                                const docP = (this.seletores && this.seletores.documentoRaiz) || (typeof document !== 'undefined' ? document : null);
+                                txtP = (docP && docP.body) ? String(docP.body.innerText || docP.body.textContent || '') : '';
+                            }
                             const alvoP = String(fnArgs[0] || '').trim();
                             if (!alvoP) return false;
                             const mR = alvoP.match(/^\/(.+)\/([a-z]*)$/i);
@@ -768,24 +794,32 @@
                             if (opS === 'ENDSWITH') return s0.toLowerCase().endsWith(String(fnArgs[1] ?? '').toLowerCase());
                             if (opS === 'LOWER') return s0.toLowerCase();
                             if (opS === 'UPPER') return s0.toUpperCase();
+                            if (opS === 'REGEXESCAPE') return s0.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                         }
                         if (fnUpper.startsWith('MATH.')) {
                             const opM = fnUpper.slice(5);
                             if (opM === 'INT') return Math.trunc(Number(fnArgs[0]) || 0);
-                            if (opM === 'MAX') return Math.max(Number(fnArgs[0]) || 0, Number(fnArgs[1]) || 0);
-                            if (opM === 'MIN') return Math.min(Number(fnArgs[0]) || 0, Number(fnArgs[1]) || 0);
+                            if (opM === 'MAX') return fnArgs.length > 0 ? Math.max(...fnArgs.map((x) => Number(x) || 0)) : 0;
+                            if (opM === 'MIN') return fnArgs.length > 0 ? Math.min(...fnArgs.map((x) => Number(x) || 0)) : 0;
                             if (opM === 'MOD') { const dM = Number(fnArgs[1]) || 1; return (Number(fnArgs[0]) || 0) % dM; }
                             if (opM === 'ABS') return Math.abs(Number(fnArgs[0]) || 0);
                             if (opM === 'ROUND') return Math.round(Number(fnArgs[0]) || 0);
                         }
                         if (fnUpper.startsWith('DATE.')) {
                             const opD = fnUpper.slice(5);
-                            if (opD === 'TODAY') return Date.now();
+                            if (opD === 'TODAY') { const hj = new Date(); return new Date(hj.getFullYear(), hj.getMonth(), hj.getDate()).getTime(); }
                             if (opD === 'PARSE') {
                                 const mD = String(fnArgs[0] || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
                                 return mD ? new Date(Number(mD[3]), Number(mD[2]) - 1, Number(mD[1])).getTime() : NaN;
                             }
-                            if (opD === 'DIFF') return Math.floor(((Number(fnArgs[1]) || 0) - (Number(fnArgs[0]) || 0)) / 86400000);
+                            if (opD === 'DIFF') {
+                                const aD = Number(fnArgs[0]);
+                                const bD = Number(fnArgs[1]);
+                                if (!Number.isFinite(aD) || !Number.isFinite(bD)) return NaN;
+                                const uD = String(fnArgs[2] || 'days').toLowerCase();
+                                const divD = (uD === 'ms') ? 1 : (uD === 's' || uD === 'sec' || uD === 'seconds') ? 1000 : (uD === 'm' || uD === 'min' || uD === 'minutes') ? 60000 : (uD === 'h' || uD === 'hour' || uD === 'hours') ? 3600000 : 86400000;
+                                return Math.floor((bD - aD) / divD);
+                            }
                             if (opD === 'COMPARE') return (Number(fnArgs[0]) || 0) - (Number(fnArgs[1]) || 0);
                         }
                         if (fnUpper.startsWith('BROWSER.')) {
@@ -1242,7 +1276,7 @@
                 case 'UI_ENSURE_OPEN':
                 case 'UI_ENSURE_CLOSED': {
                     if (!this.espera) return false;
-                    const deveAbrir = (passo.tipo === 'UI_ENSURE_OPEN');
+                    const deveAbrir = (tipo === 'UI_ENSURE_OPEN');
                     const okUi = await this.espera.garantirEstadoUi(passo.objeto, passo.indicador || passo.indicadorAberto, deveAbrir, {
                         timeoutMs: Number(passo.timeoutMs) || 5000,
                         variaveisLocais
@@ -1291,15 +1325,43 @@
                 }
                 case 'WEB_CLICK_MATCHING': {
                     if (!this.seletores) return 0;
-                    const padRx = this.interpolarTexto(String(passo.padrao || passo.regex || ''), variaveisLocais);
-                    const qtdClk = this.seletores.clicarPorPadrao(passo.objeto, padRx, {
-                        atributo: passo.atributo || 'text',
-                        ignoreCase: Boolean(passo.ignoreCase),
-                        limite: typeof passo.limite === 'number' ? passo.limite : 1
-                    }, variaveisLocais);
-                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, qtdClk);
+                    const padRx = this.interpolarTexto(String(passo.regex || passo.padrao || ''), variaveisLocais).trim();
+                    if (!padRx) return 0;
+                    const excRxStr = this.interpolarTexto(String(passo.excluirRegex || ''), variaveisLocais).trim();
+                    const flagsRx = passo.ignoreCase === false ? '' : 'i';
+                    let rxMatch = null;
+                    let rxExc = null;
+                    try { rxMatch = new RegExp(padRx, flagsRx); } catch (_) { return 0; }
+                    if (excRxStr) { try { rxExc = new RegExp(excRxStr, flagsRx); } catch (_) { rxExc = null; } }
+                    const elsM = this.seletores.localizarTodosElementos(passo.objeto, variaveisLocais);
+                    const attrM = String(passo.atributo || 'title').toLowerCase();
+                    const limM = (typeof passo.limite === 'number' && passo.limite > 0) ? passo.limite : 0;
+                    const delayM = passo.delayMs !== undefined ? Math.max(0, Number(passo.delayMs) || 0) : 120;
+                    let clicados = 0;
+                    for (let i = 0; i < elsM.length; i++) {
+                        if (this.espera && this.espera.abortarAtivo) break;
+                        const el = elsM[i];
+                        if (!el || typeof el.click !== 'function') continue;
+                        let txtVal = '';
+                        if (attrM === 'title') txtVal = String(el.getAttribute ? (el.getAttribute('title') || '') : '');
+                        else if (attrM === 'value') txtVal = String(el.value !== undefined ? el.value : '');
+                        else if (attrM === 'text' || attrM === 'own text') txtVal = String(el.textContent || '');
+                        else txtVal = String((el.getAttribute && el.getAttribute(attrM)) || el.textContent || '');
+                        if (rxExc && rxExc.test(txtVal)) continue;
+                        if (rxMatch.test(txtVal)) {
+                            el.click();
+                            clicados++;
+                            if (limM > 0 && clicados >= limM) break;
+                            if (delayM > 0) {
+                                if (this.espera && typeof this.espera.aguardarMs === 'function') await this.espera.aguardarMs(delayM);
+                                else await new Promise((r) => setTimeout(r, delayM));
+                            }
+                        }
+                    }
+                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, clicados);
+                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, clicados);
                     this.atualizarObjetoESincronizarVariaveis(passo.objeto, variaveisLocais);
-                    return qtdClk;
+                    return clicados;
                 }
 
                 case 'WAIT_MS': {
@@ -2020,7 +2082,8 @@
                             await this._executarSequenciaPassosComLabels(passo.capturar, Object.assign({}, variaveisLocais, { [varE]: msgE }));
                         }
                         if (passo.gotoLabel) throw { __jusgovGotoSignal: true, label: passo.gotoLabel };
-                        if (String(passo.modoErro || 'continue').toLowerCase() === 'stop') {
+                        const mErr = String(passo.modoErro || 'continue').toLowerCase();
+                        if (mErr === 'stop' || mErr === 'abort') {
                             throw { __jusgovStopFlowSignal: true, mensagem: msgE };
                         }
                         return { recuperado: true, erro: msgE };
@@ -2032,10 +2095,6 @@
                     if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, ultErr);
                     if (passo.limpar) this.definirVariavel('_UltimoErro', '');
                     return ultErr;
-                }
-
-                case 'THROW_ERROR': {
-                    throw new Error(this.interpolarTexto(String(passo.mensagem || 'Erro personalizado'), variaveisLocais));
                 }
 
                 case 'SWITCH': {
@@ -2196,19 +2255,35 @@
                 case 'TABLE_LOOKUP': {
                     const ctxs = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
                     const ctx = ctxs.find((c) => c && c.id === this.contextoAtivoId);
-                    const nomeTab = String(passo.tabela || 'tabelaMenuMovimentos');
+                    const nomeTab = String(passo.tabela || '');
                     const tab = (ctx && ctx.matrizes && Array.isArray(ctx.matrizes[nomeTab])) ? ctx.matrizes[nomeTab] : ((ctx && Array.isArray(ctx[nomeTab])) ? ctx[nomeTab] : (Array.isArray(this.obterVariavel(nomeTab)) ? this.obterVariavel(nomeTab) : []));
-                    const col = String(passo.colunaBusca || 'Tarefa_Cadastrada');
-                    const valBusca = this.interpolarTexto(String(passo.valorBusca || ''), variaveisLocais).trim().toLowerCase();
+                    const col = String(passo.colunaBusca || '');
+                    const valRaw = this.interpolarTexto(String(passo.valorBusca || ''), variaveisLocais).trim();
+                    const valBusca = valRaw.toLowerCase();
                     const opB = String(passo.operador || 'igual').toLowerCase();
                     const achou = tab.find((linha) => {
-                        const cel = String((linha && linha[col]) || '').trim().toLowerCase();
-                        return opB === 'contem' ? cel.includes(valBusca) : (cel === valBusca);
+                        const celRaw = String((linha && linha[col]) || '').trim();
+                        const cel = celRaw.toLowerCase();
+                        if (!celRaw || celRaw === '-') return valRaw === '' && (opB === 'igual' || opB === 'equal');
+                        if (valRaw === '') return false;
+                        const mLitRx = celRaw.match(/^\/(.+)\/([a-z]*)$/i);
+                        if (mLitRx || /^\^|\$$|\.\*|\(\?|\|/.test(celRaw) || opB === 'regex') {
+                            try {
+                                const rxCel = mLitRx ? new RegExp(mLitRx[1], mLitRx[2] || 'i') : new RegExp(celRaw, 'i');
+                                if (rxCel.test(valRaw)) return true;
+                            } catch (_) { }
+                        }
+                        if (opB === 'contem' || opB === 'contains') return cel.includes(valBusca) || valBusca.includes(cel);
+                        if (opB === 'comecacom' || opB === 'startswith') return valBusca.startsWith(cel) || cel.startsWith(valBusca);
+                        return cel === valBusca;
                     }) || null;
                     if (passo.destinoEncontrada) this.definirVariavel(passo.destinoEncontrada, Boolean(achou));
                     if (achou && passo.mapearColunas) {
                         String(passo.mapearColunas).split(',').forEach((par) => {
-                            const [colOrig, varDest] = par.split(':').map((s) => s.trim());
+                            const mPar = par.trim().match(/^(.+?)(?:->|:)(.+)$/);
+                            if (!mPar) return;
+                            const colOrig = mPar[1].trim();
+                            const varDest = mPar[2].trim();
                             if (colOrig && varDest && achou[colOrig] !== undefined) this.definirVariavel(varDest, achou[colOrig]);
                         });
                     }
@@ -2267,27 +2342,6 @@
                     return listaOut;
                 }
 
-                case 'WEB_CLICK_MATCHING': {
-                    if (!this.seletores) return 0;
-                    const padRx = this.interpolarTexto(String(passo.regex || ''), variaveisLocais).trim();
-                    if (!padRx) return 0;
-                    let rxMatch = null;
-                    try { rxMatch = new RegExp(padRx, 'i'); } catch (_) { return 0; }
-                    const elsM = this.seletores.localizarTodosElementos(passo.objeto, variaveisLocais);
-                    const attrM = String(passo.atributo || 'title').toLowerCase();
-                    let clicados = 0;
-                    for (let i = 0; i < elsM.length; i++) {
-                        const el = elsM[i];
-                        const txtVal = attrM === 'title' ? String(el.getAttribute('title') || '') : String(el.textContent || '');
-                        if (rxMatch.test(txtVal) && typeof el.click === 'function') {
-                            el.click();
-                            clicados++;
-                            await new Promise((r) => setTimeout(r, Number(passo.delayMs) || 120));
-                        }
-                    }
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, clicados);
-                    return clicados;
-                }
 
                 case 'CLIPBOARD_GET': {
                     let txtClip = '';
@@ -2323,8 +2377,11 @@
                     const baseLista = passo.itensVar && Array.isArray(this.obterVariavel(passo.itensVar))
                         ? this.obterVariavel(passo.itensVar).slice()
                         : (Array.isArray(passo.opcoes) ? passo.opcoes.slice() : []);
-                    const fixas = passo.opcoesFixas ? this.interpolarTexto(String(passo.opcoesFixas), variaveisLocais).split('|').map((s) => s.trim()).filter(Boolean) : [];
-                    const hist = String(this.obterVariavel('v_Movimento_Historico', '') || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean).slice(0, Number(this.obterVariavel('c_Mov_NHistExtra', 5)) || 5);
+                    const fxRaw = passo.opcoesFixas ? this.interpolarTexto(String(passo.opcoesFixas), variaveisLocais) : '';
+                    const fixas = fxRaw ? fxRaw.split(fxRaw.includes('|') ? '|' : ',').map((s) => s.trim()).filter(Boolean) : [];
+                    const hRaw = String(this.obterVariavel(passo.historicoVar || 'v_Movimento_Historico', '') || '');
+                    const sepH = /\r?\n/.test(hRaw) ? /\r?\n/ : (hRaw.includes('|') ? '|' : ',');
+                    const hist = hRaw ? hRaw.split(sepH).map((s) => s.trim()).filter(Boolean).slice(0, Number(this.obterVariavel('c_Mov_NHistExtra', 5)) || 5) : [];
                     const opcoesMontadas = Array.from(new Set(fixas.slice(0, 1).concat(hist, baseLista, fixas.slice(1))));
                     const rSel = await this.dialogos.exibirDialogoSelecaoMovimento({
                         titulo: this.interpolarTexto(String(passo.titulo || 'Selecionar'), variaveisLocais),
@@ -2386,11 +2443,24 @@
                 case 'CLICK_LINK':
                 case 'CLICK_DOWNLOAD': {
                     if (passo.objeto && this.seletores) return Boolean(this.seletores.clicarElemento(passo.objeto, variaveisLocais));
-                    const txtAlvo = this.interpolarTexto(String(passo.texto || ''), variaveisLocais).trim().toLowerCase();
+                    const txtRaw = this.interpolarTexto(String(passo.texto || ''), variaveisLocais).trim();
+                    if (passo.objetoMenu && this.seletores && typeof this.seletores.clicarTextoCascata === 'function') {
+                        const rCasc = this.seletores.clicarTextoCascata(passo.objetoMenu, txtRaw, passo.modo || 'cascata', variaveisLocais);
+                        return Boolean(rCasc && rCasc.clicado);
+                    }
+                    const txtAlvo = txtRaw.toLowerCase();
                     const candidatos = passo.objetoMenu && this.seletores
                         ? this.seletores.localizarTodosElementos(passo.objetoMenu, variaveisLocais)
                         : (typeof document !== 'undefined' ? Array.from(document.querySelectorAll('a, button, [role="menuitem"]')) : []);
-                    const achado = candidatos.find((el) => String(el.textContent || '').trim().toLowerCase().includes(txtAlvo));
+                    let rxAlvo = null;
+                    const mLit = txtRaw.match(/^\/(.+)\/([a-z]*)$/i);
+                    if (mLit || /^\^|\$$|\.\*|\|/.test(txtRaw)) {
+                        try { rxAlvo = mLit ? new RegExp(mLit[1], mLit[2] || 'i') : new RegExp(txtRaw, 'i'); } catch (_) { rxAlvo = null; }
+                    }
+                    const achado = candidatos.find((el) => {
+                        const tEl = String(el.textContent || '').trim();
+                        return rxAlvo ? rxAlvo.test(tEl) : tEl.toLowerCase().includes(txtAlvo);
+                    });
                     if (achado) { achado.click(); return true; }
                     return false;
                 }
@@ -2404,29 +2474,47 @@
                     return true;
                 }
 
-                case 'IF_WEB_CONTAINS': {
-                    const resW = this.avaliarCondicaoDeclarativa({
-                        operador: passo.objeto ? 'existeElemento' : 'paginaContemTexto',
-                        objeto: passo.objeto,
-                        texto: passo.texto,
-                        regex: passo.regex
-                    }, variaveisLocais);
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, resW);
-                    return resW;
-                }
-
+                case 'IF_WEB_CONTAINS':
                 case 'WAIT_WEB_CONTENT': {
-                    const inicioW = Date.now();
-                    const maxW = Number(passo.timeoutMs) || 10000;
-                    while (Date.now() - inicioW < maxW) {
-                        if (this.espera && this.espera.abortarAtivo) return false;
-                        const okW = this.avaliarCondicaoDeclarativa({
+                    const testarConteudoWeb = () => {
+                        const temFiltroTxt = Boolean((passo.texto !== undefined && String(passo.texto).trim() !== '') || (passo.regex !== undefined && String(passo.regex).trim() !== ''));
+                        if (passo.objeto && temFiltroTxt) {
+                            const elsW = this.seletores ? this.seletores.localizarTodosElementos(passo.objeto, variaveisLocais) : [];
+                            if (!elsW || elsW.length === 0) return false;
+                            const txtObj = elsW.map((e) => String(e.innerText || e.textContent || '')).join('\n');
+                            if (passo.regex) {
+                                const rxStr = this.interpolarTexto(String(passo.regex), variaveisLocais).trim();
+                                try { return new RegExp(rxStr, 'i').test(txtObj); } catch (_) { return false; }
+                            }
+                            const alvoTxt = this.interpolarTexto(String(passo.texto || ''), variaveisLocais).trim();
+                            if (!alvoTxt) return true;
+                            const mLit = alvoTxt.match(/^\/(.+)\/([a-z]*)$/i);
+                            if (mLit || /^\^|\$$|\.\*/.test(alvoTxt)) {
+                                try { return (mLit ? new RegExp(mLit[1], mLit[2] || 'i') : new RegExp(alvoTxt, 'i')).test(txtObj); } catch (_) { return false; }
+                            }
+                            return txtObj.toLowerCase().includes(alvoTxt.toLowerCase());
+                        }
+                        return this.avaliarCondicaoDeclarativa({
                             operador: passo.objeto ? 'existeElemento' : 'paginaContemTexto',
                             objeto: passo.objeto,
                             texto: passo.texto,
                             regex: passo.regex
                         }, variaveisLocais);
-                        if (okW) return true;
+                    };
+                    if (tipo === 'IF_WEB_CONTAINS') {
+                        const resW = testarConteudoWeb();
+                        if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, resW);
+                        return resW;
+                    }
+                    const maxW = Number(passo.timeoutMs) || 10000;
+                    if (this.espera && typeof this.espera.aguardarMutacaoDomReativa === 'function') {
+                        const rWait = await this.espera.aguardarMutacaoDomReativa(() => testarConteudoWeb(), { timeoutMs: maxW });
+                        return Boolean(rWait && rWait.sucesso);
+                    }
+                    const inicioW = Date.now();
+                    while (Date.now() - inicioW < maxW) {
+                        if (this.espera && this.espera.abortarAtivo) return false;
+                        if (testarConteudoWeb()) return true;
                         await new Promise((r) => setTimeout(r, 250));
                     }
                     return false;

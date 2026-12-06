@@ -236,19 +236,28 @@
         ativarModoCapturaObjeto(opcoes = {}, deps = {}) {
             if (typeof document === 'undefined' || !document.body) return false;
             const idEstiloCursor = 'jusgov-cursor-captura-style';
-            const limparCaptura = () => {
+            let aoMoverCaptura = null;
+            const limparCaptura = (propagarOutrosFrames = false) => {
                 try {
                     const b = document.getElementById('jusgov-banner-modo-captura');
                     if (b) b.remove();
                     const stCur = document.getElementById(idEstiloCursor);
                     if (stCur) stCur.remove();
-                    document.removeEventListener('mousemove', aoMoverCaptura, true);
+                    if (aoMoverCaptura) document.removeEventListener('mousemove', aoMoverCaptura, true);
                     document.removeEventListener('mousedown', aoClicarCaptura, true);
                     document.removeEventListener('keydown', aoTeclaCaptura, true);
                     this.#regrasEInspetor.ocultarInspetorTempoReal();
                     this.#regrasEInspetor.notificarOutrosFramesOcultarInspetor();
                     if (document.documentElement) document.documentElement.style.cursor = '';
                     if (document.body) document.body.style.cursor = '';
+                    if (propagarOutrosFrames && typeof window !== 'undefined') {
+                        try { window.top.postMessage({ __jusgov: true, tipo: 'JUSGOV_ENCERRAR_CAPTURA_OBJETO' }, '*'); } catch (_) { }
+                        try {
+                            Array.from(document.querySelectorAll('iframe, frame')).forEach((fr) => {
+                                try { if (fr.contentWindow) fr.contentWindow.postMessage({ __jusgov: true, tipo: 'JUSGOV_ENCERRAR_CAPTURA_OBJETO' }, '*'); } catch (_) { }
+                            });
+                        } catch (_) { }
+                    }
                 } catch (_) { }
             };
             const voltarParaAbaOrigem = () => {
@@ -262,7 +271,7 @@
                 if (ev && ev.key === 'Escape') {
                     ev.preventDefault();
                     ev.stopPropagation();
-                    limparCaptura();
+                    limparCaptura(true);
                     voltarParaAbaOrigem();
                 }
             };
@@ -273,7 +282,7 @@
                 ev.preventDefault();
                 ev.stopPropagation();
                 if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
-                limparCaptura();
+                limparCaptura(true);
                 const modoDestino = String((opcoes && opcoes.modoDestino) || 'mapeamento');
                 const depsCaptura = Object.assign({}, deps, {
                     modoDestino,
@@ -304,7 +313,22 @@
                 });
                 if (alvo) this.#dialogo.executarInspecaoECapturaSeletorUnico(alvo, depsCaptura);
             };
-            limparCaptura();
+            if (typeof this._fnLimparCapturaAtiva === 'function') {
+                try { this._fnLimparCapturaAtiva(false); } catch (_) { }
+            }
+            this._fnLimparCapturaAtiva = limparCaptura;
+            if (typeof window !== 'undefined' && !window.__JUSGOV_CAPTURA_MSG_LISTENER__) {
+                window.__JUSGOV_CAPTURA_MSG_LISTENER__ = true;
+                window.addEventListener('message', (evMsg) => {
+                    if (!evMsg || !evMsg.data || evMsg.data.__jusgov !== true || evMsg.data.tipo !== 'JUSGOV_ENCERRAR_CAPTURA_OBJETO') return;
+                    if (typeof this._fnLimparCapturaAtiva === 'function') this._fnLimparCapturaAtiva(false);
+                    try {
+                        Array.from(document.querySelectorAll('iframe, frame')).forEach((fr) => {
+                            try { if (fr.contentWindow) fr.contentWindow.postMessage({ __jusgov: true, tipo: 'JUSGOV_ENCERRAR_CAPTURA_OBJETO' }, '*'); } catch (_) { }
+                        });
+                    } catch (_) { }
+                });
+            }
             if (!document.getElementById(idEstiloCursor)) {
                 const stCur = document.createElement('style');
                 stCur.id = idEstiloCursor;
@@ -313,7 +337,7 @@
             }
             if (document.documentElement) document.documentElement.style.cursor = 'crosshair';
             if (document.body) document.body.style.cursor = 'crosshair';
-            const aoMoverCaptura = (ev) => {
+            aoMoverCaptura = (ev) => {
                 if (!ev) return;
                 const x = Number(ev.clientX) || 0;
                 const y = Number(ev.clientY) || 0;

@@ -752,16 +752,21 @@
                     linhasDados.forEach((ln) => {
                         const c = dividirLinhaTabelaMd(ln);
                         if (!c[0]) return;
+                        const catNorm = String(c[2] || 'janela').trim().toLowerCase();
+                        const alvoTipo = catNorm === 'objeto' ? 'objeto' : (catNorm || 'janela');
+                        const alvoBruto = (c[3] && c[3] !== '-') ? c[3].trim() : '';
+                        const evPai = (c[8] && c[8] !== '-') ? c[8].trim() : '';
                         const evObj = {
                             id: c[0],
                             ativo: String(c[1] || 'true').toLowerCase() !== 'false',
-                            categoriaAlvo: (c[2] || 'janela').toLowerCase(),
-                            alvoId: c[3] || '',
+                            alvoTipo,
+                            objetoId: alvoTipo === 'objeto' ? alvoBruto : '',
+                            subtelaId: alvoTipo !== 'objeto' ? alvoBruto : '',
                             tipoEvento: c[4] || 'abertura',
                             modoExecucao: (c[5] || 'sequencial').toLowerCase(),
                             comandos: (c[6] && c[6] !== '-') ? c[6].split(',').map((s) => s.trim()).filter(Boolean) : [],
                             executarUmaVezPor: (c[7] && c[7] !== '-') ? desescaparCelulaMd(c[7]) : '',
-                            eventoPai: (c[8] && c[8] !== '-') ? c[8] : ''
+                            eventoPaiId: evPai
                         };
                         const ixEv = ctxAtual.eventos.findIndex((e) => e && e.id === evObj.id);
                         if (ixEv >= 0) ctxAtual.eventos[ixEv] = evObj;
@@ -1329,11 +1334,14 @@
                 if (fnLow === 'web.exists') return { acao: 'GET_ELEMENT_DETAIL', objeto: pos[0] || kw.target || kw.objeto, atributo: 'exists', variavelDestino: varDest || kw.dest || kw.destino };
                 if (fnLow === 'web.title') return { acao: 'GET_ELEMENT_DETAIL', objeto: '__page__', atributo: 'pagetitle', variavelDestino: varDest || kw.dest || kw.destino };
                 if (fnLow === 'web.readall') return { acao: 'WEB_READ_ALL', objeto: pos[0] || kw.target || kw.objeto, atributo: pos[1] || kw.attr || kw.atributo || 'Own Text', variavelDestino: varDest || kw.dest || kw.destino };
-                if (fnLow === 'web.clickmatching') return { acao: 'WEB_CLICK_MATCHING', objeto: pos[0] || kw.target || kw.objeto, atributo: kw.attr || kw.atributo || 'title', regex: pos[1] || kw.regex || '', excluirRegex: kw.excludeRegex || kw.excluirRegex || '', delayMs: Number(kw.delayMs) || 120, variavelDestino: varDest || kw.dest || kw.destino };
+                if (fnLow === 'web.clickmatching') return { acao: 'WEB_CLICK_MATCHING', objeto: pos[0] || kw.target || kw.objeto, atributo: kw.attr || kw.atributo || 'title', regex: pos[1] || kw.regex || '', excluirRegex: kw.excludeRegex || kw.excluirRegex || '', delayMs: Number(kw.delayMs) || 120, limite: (kw.limit !== undefined || kw.limite !== undefined) ? Number(kw.limit ?? kw.limite) : undefined, ignoreCase: kw.ignoreCase !== undefined ? (String(kw.ignoreCase).toLowerCase() !== 'false') : true, variavelDestino: varDest || kw.dest || kw.destino };
                 if (fnLow === 'web.hover') return { acao: 'HOVER_ELEMENT', objeto: pos[0] || kw.target || kw.objeto };
-                if (fnLow === 'web.clicktext') return { acao: 'CLICK_LINK', objetoMenu: pos[0] || kw.menu, texto: pos[1] || kw.text || kw.texto || '' };
+                if (fnLow === 'web.clicktext') return { acao: 'CLICK_LINK', objetoMenu: pos[0] || kw.menu, texto: pos[1] || kw.text || kw.texto || '', modo: kw.mode || kw.modo || 'cascata' };
                 if (fnLow === 'web.wait') return { acao: 'WAIT_ELEMENT', objeto: pos[0] || kw.target || kw.objeto, timeoutMs: Number(pos[1] || kw.timeoutMs) || 10000 };
                 if (fnLow === 'web.waitgone') return { acao: 'WAIT_NOT_ELEMENT', objeto: pos[0] || kw.target || kw.objeto, timeoutMs: Number(pos[1] || kw.timeoutMs) || 12000 };
+                if (fnLow === 'web.waitchange') return { acao: 'DOM_WAIT_CHANGE', objeto: pos[0] || kw.target || kw.objeto, timeoutMs: Number(pos[1] || kw.timeoutMs) || 10000, atributo: pos[2] || kw.attr || kw.atributo || 'Own Text', variavelResultado: varDest || kw.dest || kw.destino };
+                if (fnLow === 'web.ensureopen') return { acao: 'UI_ENSURE_OPEN', objeto: pos[0] || kw.target || kw.objeto, indicador: pos[1] || kw.indicator || kw.indicador || '', timeoutMs: Number(pos[2] || kw.timeoutMs) || 5000, variavelResultado: varDest || kw.dest || kw.destino };
+                if (fnLow === 'web.ensureclosed') return { acao: 'UI_ENSURE_CLOSED', objeto: pos[0] || kw.target || kw.objeto, indicador: pos[1] || kw.indicator || kw.indicador || '', timeoutMs: Number(pos[2] || kw.timeoutMs) || 5000, variavelResultado: varDest || kw.dest || kw.destino };
                 if (fnLow === 'web.waitcontent') return { acao: 'WAIT_WEB_CONTENT', objeto: kw.target || kw.objeto, texto: pos[0] || kw.text || kw.texto, timeoutMs: Number(kw.timeoutMs) || 10000 };
                 if (fnLow === 'web.contains') return { acao: 'IF_WEB_CONTAINS', texto: pos[0] || kw.text || kw.texto, objeto: kw.target || kw.objeto, regex: kw.regex, variavelDestino: varDest || kw.dest || kw.destino };
                 if (fnLow === 'web.sendkeys') return { acao: 'SEND_KEYS', tecla: pos[0] || kw.key || kw.tecla || 'Enter', objeto: kw.target || kw.objeto };
@@ -1595,7 +1603,7 @@
                         const o = objs[id] || {};
                         const sels = Array.isArray(o.seletores) && o.seletores.length > 0 ? o.seletores : [];
                         sels.forEach((s) => {
-                            const tp = String(s.tipo || 'CSS').toUpperCase().includes('XPATH') ? 'XPATH' : 'CSS';
+                            const tpU = String(s.tipo || 'CSS').toUpperCase(); const tp = tpU.includes('XPATH') ? 'XPATH' : (tpU.includes('TEXT') ? 'TEXT' : 'CSS');
                             out.push(`| ${id} | ${o.subtelaId || 'painel_tarefas'} | ${tp} | ${escaparCelulaMd(s.expressao || '')} | ${escaparCelulaMd(o.descricao || id)} |`);
                         });
                     });
@@ -1627,7 +1635,10 @@
                     out.push('| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |');
                     evsCtx.forEach((ev) => {
                         if (!ev || !ev.id) return;
-                        out.push(`| ${escaparCelulaMd(ev.id)} | ${ev.ativo !== false} | ${escaparCelulaMd(ev.categoriaAlvo || 'janela')} | ${escaparCelulaMd(ev.alvoId || '')} | ${escaparCelulaMd(ev.tipoEvento || 'abertura')} | ${escaparCelulaMd(ev.modoExecucao || 'sequencial')} | ${escaparCelulaMd((ev.comandos || []).join(', ') || '-')} | ${escaparCelulaMd(ev.executarUmaVezPor || '-')} | ${escaparCelulaMd(ev.eventoPai || '-')} |`);
+                        const catOut = ev.alvoTipo || ev.categoriaAlvo || 'janela';
+                        const alvoOut = catOut === 'objeto' ? (ev.objetoId || ev.alvoId || '-') : (ev.subtelaId || ev.alvoId || '-');
+                        const paiOut = ev.eventoPaiId || ev.eventoPai || '-';
+                        out.push(`| ${escaparCelulaMd(ev.id)} | ${ev.ativo !== false} | ${escaparCelulaMd(catOut)} | ${escaparCelulaMd(alvoOut)} | ${escaparCelulaMd(ev.tipoEvento || 'abertura')} | ${escaparCelulaMd(ev.modoExecucao || 'sequencial')} | ${escaparCelulaMd((ev.comandos || []).join(', ') || '-')} | ${escaparCelulaMd(ev.executarUmaVezPor || '-')} | ${escaparCelulaMd(paiOut)} |`);
                     });
                     out.push('');
                 }
@@ -1733,7 +1744,7 @@
                     return;
                 }
                 if (ac === 'LOOP_FOREACH') {
-                    linhas.push(`${pad}${pref}for (${p.variavelItem || 'item'} of ${p.variavelLista || p.lista || 'lista'}) {`);
+                    linhas.push(`${pad}${pref}for (${p.variavelItem || 'item'} of ${p.expressaoLista || p.variavelLista || p.lista || 'lista'}) {`);
                     linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
                     linhas.push(`${pad}}`);
                     return;
@@ -1800,20 +1811,23 @@
                 if (ac === 'VAR_INC') { linhas.push(`${pad}${pref}this.${p.variavel} += ${p.valor ?? 1}`); return; }
                 if (ac === 'VAR_DEC') { linhas.push(`${pad}${pref}this.${p.variavel} -= ${p.valor ?? 1}`); return; }
                 if (ac === 'CALL_SUBFLOW') { linhas.push(`${pad}${pref}${p.variavelDestino ? `this.${p.variavelDestino} = ` : ''}this.${p.subfluxo}()`); return; }
-                if (ac === 'CALL_EVENT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `this.${p.variavelDestino} = ` : ''}dispararEvento(${formatarStrJg(p.evento || '')})`); return; }
+                if (ac === 'CALL_EVENT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `this.${p.variavelDestino} = ` : ''}event.trigger(${formatarStrJg(p.evento || '')})`); return; }
                 if (ac === 'SET_STATUS') { linhas.push(`${pad}${pref}status(${formatarStrJg(p.substatus || p.status || '')})`); return; }
                 if (ac === 'WAIT_MS') { linhas.push(`${pad}${pref}wait(${p.ms || 250})`); return; }
                 const fmtAlvoObj = (ob) => { const s = String(ob || ''); return (/^[A-Za-z_][A-Za-z0-9_\[\].ºª-]*$/.test(s) && !s.startsWith('obj.')) ? `obj.${s}` : formatarStrJg(s); };
-                if (ac === 'BIND_VAR_DOM') { linhas.push(`${pad}${pref}bind(this.${p.variavel}, ${p.objeto === '__page__' ? '"__page__"' : fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.propriedade || 'Text')}, event=${formatarStrJg(p.eventos || 'auto')}${p.aoMudarSubfluxo ? `, routine=${formatarStrJg(p.aoMudarSubfluxo)}` : ''})`); return; }
+                if (ac === 'BIND_VAR_DOM') { linhas.push(`${pad}${pref}bind(this.${p.variavel}, ${p.objeto === '__page__' ? '"__page__"' : fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.propriedade || 'Text')}, event=${formatarStrJg(p.eventos || 'auto')}${p.aoMudarSubfluxo ? `, routine=${formatarStrJg(p.aoMudarSubfluxo)}` : ''}${p.regex ? `, regex=${formatarStrJg(p.regex)}` : ''})`); return; }
                 if (ac === 'CLICK') { linhas.push(`${pad}${pref}${p.variavelResultado ? `this.${p.variavelResultado} = ` : ''}web.click(${fmtAlvoObj(p.objeto)})`); return; }
                 if (ac === 'CLICK_IF_UNCHECKED') { linhas.push(`${pad}${pref}${p.variavelResultado ? `this.${p.variavelResultado} = ` : ''}web.check(obj.${p.objeto})`); return; }
                 if (ac === 'POPULATE_TEXT') { linhas.push(`${pad}${pref}web.fill(obj.${p.objeto}, ${formatarStrJg(p.texto ?? '')})`); return; }
                 if (ac === 'GET_ELEMENT_DETAIL') { linhas.push(`${pad}${pref}${destPref}web.read(obj.${p.objeto}, ${formatarStrJg(p.atributo || 'Own Text')})`); return; }
                 if (ac === 'WEB_READ_ALL') { linhas.push(`${pad}${pref}${destPref}web.readAll(obj.${p.objeto}, ${formatarStrJg(p.atributo || 'Own Text')})`); return; }
-                if (ac === 'WEB_CLICK_MATCHING') { linhas.push(`${pad}${pref}${destPref}web.clickMatching(obj.${p.objeto}, ${formatarStrJg(p.regex || '')}, attr=${formatarStrJg(p.atributo || 'title')})`); return; }
+                if (ac === 'WEB_CLICK_MATCHING') { linhas.push(`${pad}${pref}${destPref}web.clickMatching(obj.${p.objeto}, ${formatarStrJg(p.regex || '')}, attr=${formatarStrJg(p.atributo || 'title')}${p.excluirRegex ? `, excludeRegex=${formatarStrJg(p.excluirRegex)}` : ''}${p.delayMs !== undefined && Number(p.delayMs) !== 120 ? `, delayMs=${Number(p.delayMs)}` : ''}${typeof p.limite === 'number' ? `, limit=${p.limite}` : ''}${p.ignoreCase === false ? ', ignoreCase=false' : ''})`); return; }
                 if (ac === 'WAIT_ELEMENT') { linhas.push(`${pad}${pref}web.wait(obj.${p.objeto}, ${p.timeoutMs || 10000})`); return; }
                 if (ac === 'WAIT_NOT_ELEMENT') { linhas.push(`${pad}${pref}web.waitGone(obj.${p.objeto}, ${p.timeoutMs || 12000})`); return; }
-                if (ac === 'CLICK_LINK') { linhas.push(`${pad}${pref}web.clickText(obj.${p.objetoMenu}, ${formatarStrJg(p.texto || '')})`); return; }
+                if (ac === 'DOM_WAIT_CHANGE') { linhas.push(`${pad}${pref}${destPref}web.waitChange(obj.${p.objeto}, ${p.timeoutMs || 10000}${p.atributo && p.atributo !== 'Own Text' ? `, attr=${formatarStrJg(p.atributo)}` : ''})`); return; }
+                if (ac === 'UI_ENSURE_OPEN') { linhas.push(`${pad}${pref}${destPref}web.ensureOpen(obj.${p.objeto}, obj.${p.indicador || ''}, ${p.timeoutMs || 5000})`); return; }
+                if (ac === 'UI_ENSURE_CLOSED') { linhas.push(`${pad}${pref}${destPref}web.ensureClosed(obj.${p.objeto}, obj.${p.indicador || ''}, ${p.timeoutMs || 5000})`); return; }
+                if (ac === 'CLICK_LINK') { linhas.push(`${pad}${pref}web.clickText(obj.${p.objetoMenu}, ${formatarStrJg(p.texto || '')}${p.modo && p.modo !== 'cascata' ? `, mode=${formatarStrJg(p.modo)}` : ''})`); return; }
                 if (ac === 'READ_SUBTELA_STATES') { linhas.push(`${pad}${pref}subscreen.read(${formatarStrJg(p.subtelaId || '')})`); return; }
                 if (ac === 'TABLE_LOOKUP') { linhas.push(`${pad}${pref}${p.destinoEncontrada ? `this.${p.destinoEncontrada} = ` : ''}table.${p.tabela || 'tabelaMenuMovimentos'}.lookup(${formatarStrJg(p.colunaBusca || '')}, ${formatarStrJg(p.valorBusca || '')}, operator=${formatarStrJg(enOpTab(p.operador))}, map=${formatarStrJg(p.mapearColunas || '')})`); return; }
                 if (ac === 'REGEX_PARSE') { linhas.push(`${pad}${pref}${destPref}regex.parse(this.${p.variavelFonte}, ${formatarStrJg(p.padrao || '')}, ${p.grupo ?? 1})`); return; }

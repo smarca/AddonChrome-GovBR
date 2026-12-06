@@ -13,7 +13,7 @@
 1. **Codificacao Obrigatoria:** UTF-8 nativo **sem BOM** (`\uFEFF` e tolerado na importacao manual, mas deve ser evitado).
 2. **Quebras de Linha:** `\n` (LF) ou `\r\n` (CRLF) sao normalizadas internamente para `\n`.
 3. **Carregamento Automatico da Pasta `src/mod-automate/pacotes/`:**
-   - O Studio carrega **exclusivamente** arquivos terminados em `.md` ou `.json` puros presentes em `src/mod-automate/pacotes/` (via `OBTER_PACOTES_MODULO`).
+   - O Studio carrega **exclusivamente** arquivos terminados em `.md` ou `.json` puros presentes em `src/mod-automate/pacotes/` em carga sequencial **`1.md, 2.md, 3.md...`** e **`1.json, 2.json, 3.json...`** (parando imediatamente no primeiro numero inexistente, sem `index.json`, via `OBTER_PACOTES_MODULO`).
    - Arquivos com extensoes auxiliares (`.md.old`, `.md.mod`, `.json.old`, `.json.mod`) sao estritamente ignorados.
    - Se a pasta estiver vazia, nenhum contexto legado e carregado.
    - Se dois ou mais pacotes definirem contextos com o mesmo `nome`, o carregador sufixa automaticamente ` (1)`, ` (2)`, etc. e deduplica `id` (`_1`, `_2`) caso haja colisao.

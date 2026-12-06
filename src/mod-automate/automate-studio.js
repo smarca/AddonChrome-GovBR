@@ -55,12 +55,12 @@
         { acao: 'REGEX_REPLACE', icone: '🧬', cor: '#f472b6', tag: 'REPL', rotuloCurto: 'Substituir Regex', rotulo: 'Substituir Texto via Regex' },
         { acao: 'CALL_SUBFLOW', icone: '🧩', cor: '#818cf8', tag: 'CALL', rotuloCurto: 'Chamar Sub (Int/Ext)', rotulo: 'Chamar Sub-rotina Interna ou Externa (c/ Args e Retorno)' },
         { acao: 'CALL_EVENT', icone: '🔔', cor: '#34d399', tag: 'EVENT', rotuloCurto: 'Disparar Evento', rotulo: 'Disparar Evento (Executar seus Comandos)' },
-        { acao: 'RETRY_BLOCK', icone: '🔁', cor: '#f59e0b', tag: 'RETRY', rotuloCurto: 'Bloco Retry', rotulo: 'Repetir Bloco em Caso de Erro (Backoff)' },
+        { acao: 'RETRY_BLOCK', icone: '🔁', cor: '#f59e0b', tag: 'RETRY', rotuloCurto: 'Bloco Retry', rotulo: 'Repetir Bloco em Caso de Erro (Espera Progressiva)' },
         { acao: 'TAB_SCOPE', icone: '🗂️', cor: '#2dd4bf', tag: 'TAB.ON', rotuloCurto: 'Escopo de Guia', rotulo: 'Executar Bloco no Escopo de uma Guia (tab.on)' },
         { acao: 'ONCE_PER_KEY', icone: '🔑', cor: '#38bdf8', tag: 'ONCE', rotuloCurto: 'Executar 1x por Chave', rotulo: 'Executar Bloco Apenas 1x por Chave Única' },
         { acao: 'THROW_ERROR', icone: '💥', cor: '#ef4444', tag: 'THROW', rotuloCurto: 'Lançar Erro', rotulo: 'Lançar Exceção (capturável por Try/Catch)' },
         { acao: 'RETURN', icone: '↩️', cor: '#a78bfa', tag: 'RETURN', rotuloCurto: 'Retornar Valor', rotulo: 'Encerrar Sub-rotina e Retornar Valor' },
-        { acao: 'TRY_CATCH', icone: '🛡️', cor: '#10b981', tag: 'TRY', rotuloCurto: 'Try / Catch (Anti-Abort)', rotulo: 'Bloco Protegido Tentar / Capturar Exceção' },
+        { acao: 'TRY_CATCH', icone: '🛡️', cor: '#10b981', tag: 'TRY', rotuloCurto: 'Try / Catch (Continuar se Falhar)', rotulo: 'Bloco Protegido Tentar / Capturar Exceção' },
         { acao: 'PARALLEL', icone: '⚡', cor: '#f59e0b', tag: 'PARAL', rotuloCurto: 'Paralelo (Multi-Ramo)', rotulo: 'Executar Múltiplos Ramos Simultaneamente' },
         { acao: 'READ_SUBTELA_STATES', icone: '🧭', cor: '#38bdf8', tag: 'ESTADOS', rotuloCurto: 'Ler Estados Subtela', rotulo: 'Ler Estados Declarativos da Subtela' },
         { acao: 'EVAL_EXPRESSION', icone: 'ƒx', cor: '#a3e635', tag: 'FX', rotuloCurto: 'Expressão Power Fx', rotulo: 'Avaliar Expressão Segura (Power Fx)' },
@@ -541,9 +541,9 @@
                 const novoCtx = qs.get('novoContexto') === '1';
 
                 const badge = document.getElementById('badgeOrigemPaginaStudio');
-                if (badge && hostParam) {
-                    badge.textContent = '🌐 Página: ' + hostParam;
-                    badge.style.display = 'inline-block';
+                if (badge) {
+                    badge.textContent = '';
+                    badge.style.display = 'none';
                 }
 
                 if (ctxParam && this.obterContexto(ctxParam)) {
@@ -650,20 +650,9 @@
                             const cs = Array.isArray(p.contextos) ? p.contextos : (p.id ? [p] : []);
                             cs.forEach((c) => {
                                 if (!c || !c.id) return;
-                                let idFinal = String(c.id);
-                                if (idsV.has(idFinal)) {
-                                    let idxId = 1;
-                                    while (idsV.has(idFinal + '_' + idxId)) idxId++;
-                                    idFinal = idFinal + '_' + idxId;
-                                    c.id = idFinal;
-                                }
+                                const idFinal = String(c.id);
+                                if (idsV.has(idFinal)) return;
                                 idsV.add(idFinal);
-                                const nomeBase = String(c.nome || c.id).trim();
-                                const qtdNome = nomesContagem.get(nomeBase) || 0;
-                                nomesContagem.set(nomeBase, qtdNome + 1);
-                                if (qtdNome > 0) {
-                                    c.nome = nomeBase + ' (' + qtdNome + ')';
-                                }
                                 mesc.contextos.push(c);
                             });
                             const gs = Array.isArray(p.variaveisGlobaisPreDefinidas) ? p.variaveisGlobaisPreDefinidas : (Array.isArray(p.globais) ? p.globais : []);
@@ -677,12 +666,7 @@
                         }
                         carregado = mesc;
                     }
-                    if (!carregado) {
-                        const rIpc = await new Promise((res) => {
-                            chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'automate-dados.json' }, (x) => res(chrome.runtime.lastError ? null : x));
-                        });
-                        if (rIpc && rIpc.dados) carregado = rIpc.dados;
-                    }
+                    // Carga sequencial 1.md, 2.md... / 1.json, 2.json... via OBTER_PACOTES_MODULO
                 } catch (_) { }
             }
 
@@ -1560,7 +1544,11 @@
                 color: '#e2e8f0',
                 border: '1px solid #334155',
                 borderRadius: '8px',
-                overflow: 'visible',
+                display: 'flex',
+                flexDirection: 'column',
+                flex: '1',
+                minHeight: '0',
+                overflow: 'hidden',
                 fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
                 fontSize: '12px',
                 lineHeight: '1.35',
@@ -1590,15 +1578,14 @@
                         shell.appendChild(this._renderizarPainelPropriedadesContexto(ctx));
                     }
                     shell.appendChild(this._renderizarBarraAbasAbertas(ctx));
-                    const usarAlturaManual = Number.isFinite(this.alturaManualPx) && this.alturaManualPx >= 360;
                     const usarLarguraManual = Number.isFinite(this.larguraArvoreManualPx) && this.larguraArvoreManualPx >= 170;
                     const colEsqTpl = usarLarguraManual ? (Math.round(this.larguraArvoreManualPx) + 'px') : 'minmax(185px, max-content)';
-                    const minAltPadrao = this._ehModoEmbed() ? '520px' : 'calc(100vh - 185px)';
                     const corpo = dom('div', {
                         display: 'grid',
                         gridTemplateColumns: colEsqTpl + ' 6px minmax(0, 1fr)',
-                        minHeight: usarAlturaManual ? (this.alturaManualPx + 'px') : minAltPadrao,
-                        height: usarAlturaManual ? (this.alturaManualPx + 'px') : 'auto'
+                        flex: '1',
+                        minHeight: '0',
+                        overflow: 'hidden'
                     });
                     const arvoreEl = this._renderizarArvoreLateral(ctx);
                     if (!usarLarguraManual) {
@@ -1651,7 +1638,6 @@
                     corpo.appendChild(this._renderizarWorkspaceDireito(ctx));
                     shell.appendChild(corpo);
                     shell.appendChild(this._renderizarStatusBarRodape(ctx));
-                    shell.appendChild(this._renderizarAlcaResizeVertical(corpo));
                 }
             }
 
@@ -5920,7 +5906,7 @@
                 box.appendChild(iVe.wrap);
             } else if (ac === 'PARALLEL') {
                 const sMd = this._selectIde('Sincronização Paralela', [
-                    { valor: 'allSettled', rotulo: 'Aguardar Todos (allSettled - Anti-Abort)' },
+                    { valor: 'allSettled', rotulo: 'Aguardar Todos (sem interromper)' },
                     { valor: 'race', rotulo: '1º que Concluir Vence (race)' }
                 ], passo.modo || 'allSettled');
                 sMd.select.addEventListener('change', () => mutar(() => { passo.modo = sMd.select.value; }));
@@ -5932,8 +5918,8 @@
             }
 
             // Controles transversais Anti-Abort / Retry / Watchdog por passo
-            const sPol = this._selectIde('Política de Erro (Anti-Abort)', [
-                { valor: 'continuar', rotulo: '🛡️ Continuar Fluxo (Anti-Abort)' },
+            const sPol = this._selectIde('Política de Erro', [
+                { valor: 'continuar', rotulo: '🛡️ Continuar Fluxo se Falhar' },
                 { valor: 'propagar', rotulo: '↗ Enviar ao Bloco TRY_CATCH' },
                 { valor: 'abortar_fluxo', rotulo: '⛔ Abortar Comando' }
             ], passo.politicaErro || 'continuar');
@@ -6259,7 +6245,7 @@
                 chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: ob.id, abaOrigemId: abaOrigCap ? abaOrigCap.id : 0, janelaOrigemId: abaOrigCap ? abaOrigCap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             }));
 
-            btnsSel.appendChild(this._btnIde('+ Adicionar Fallback', '#0284c7', '#ffffff', () => {
+            btnsSel.appendChild(this._btnIde('+ Adicionar seletor alternativo', '#0284c7', '#ffffff', () => {
                 ob.seletores.push({ tipo: 'XPATH', expressao: '', cardinalidade: 'unico', indicePadrao: '', descricao: '' });
                 marcarSujoObj();
                 this.renderizar();
@@ -8512,22 +8498,7 @@
             }
 
             const dir = dom('div', { display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' });
-            const lblAlt = dom('span', { color: '#38bdf8', cursor: 'pointer', textDecoration: 'underline' },
-                Number.isFinite(this.alturaManualPx) ? ('↕ Altura: ' + Math.round(this.alturaManualPx) + 'px (Auto)') : '↕ Altura: Auto');
-            lblAlt.title = 'Clique para voltar ao auto-ajuste vertical ou arraste a barra inferior';
-            lblAlt.addEventListener('click', () => {
-                this.alturaManualPx = null;
-            this.larguraArvoreManualPx = null;
-            try {
-                const lw = Number(localStorage.getItem('jusgovAutomateStudioLarguraArvorePx'));
-                if (Number.isFinite(lw) && lw >= 170 && lw <= 620) this.larguraArvoreManualPx = lw;
-            } catch (_) { }
-                try { localStorage.removeItem('jusgovAutomateStudioAlturaPx'); } catch (_) { }
-                this.renderizar();
-            });
-            dir.appendChild(lblAlt);
-            dir.appendChild(dom('span', { color: '#34d399' }, '🛡️ Anti-Abort + Watchdog Ativos'));
-            dir.appendChild(dom('span', { color: '#64748b' }, 'Ctrl+S Salvar · Ctrl+Z Undo'));
+            dir.appendChild(dom('span', { color: '#64748b' }, 'Ctrl+S Salvar · Ctrl+Z Desfazer'));
 
             bar.appendChild(esq);
             bar.appendChild(dir);

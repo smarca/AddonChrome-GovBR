@@ -111,7 +111,7 @@
                     if (n && Array.isArray(n.filhos)) percorrer(n.filhos);
                 }
             };
-            percorrer(this.dadosAutomate && this.dadosAutomate.contextosAutomacao);
+            percorrer(this.dadosAutomate && (this.dadosAutomate.contextos || this.dadosAutomate.contextosAutomacao));
         }
 
         /**
@@ -138,7 +138,7 @@
                     if (Array.isArray(n.filhos)) percorrer(n.filhos, nivel + 1);
                 }
             };
-            percorrer(this.dadosAutomate && this.dadosAutomate.contextosAutomacao);
+            percorrer(this.dadosAutomate && (this.dadosAutomate.contextos || this.dadosAutomate.contextosAutomacao));
             return lista;
         }
 
@@ -231,12 +231,19 @@
                     return { ok: false, valor: '' };
                 }
             }
+            if (p.endsWith('?') && p.indexOf('*') === -1) {
+                const baseP = p.slice(0, -1).replace(/[.+^${}()|[\]\\]/g, '\\$&');
+                const ok = new RegExp('(?:^|/)' + baseP.replace(/^\/+/, '') + '(?:\\?.*)?$', 'i').test(t) || new RegExp('^' + baseP + '(?:\\?.*)?$', 'i').test(t);
+                return { ok, valor: ok ? t : '' };
+            }
             if (p.indexOf('*') === -1 && p.indexOf('?') === -1) {
                 const ok = t.toLowerCase().startsWith(p.toLowerCase()) || t.toLowerCase().includes(p.toLowerCase());
                 return { ok, valor: ok ? t : '' };
             }
             try {
-                const rxW = '^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$';
+                const ehQueryUrl = /[a-z0-9/._-]\?/i.test(p) || p.includes('=');
+                const esc = p.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+                const rxW = '^' + esc.replace(/\*/g, '.*').replace(/\?/g, ehQueryUrl ? '\\?' : '.') + '$';
                 const ok = new RegExp(rxW, 'i').test(t);
                 return { ok, valor: ok ? t : '' };
             } catch (_) {
@@ -281,6 +288,8 @@
 
         _subtelaCorrespondePagina(st, urlCompleta, caminhoRel, tituloAtual, pertenceBase, basesCtx = []) {
             if (!st) return false;
+            const excluirRotas = (Array.isArray(st.excluirRotas) ? st.excluirRotas : []).map((r) => String(r || '').trim()).filter(Boolean);
+            if (excluirRotas.length > 0 && excluirRotas.some((r) => this._casarRotaSimplesContexto(urlCompleta, caminhoRel, r, pertenceBase, basesCtx))) return false;
             const rotas = (Array.isArray(st.rotas) ? st.rotas : []).map((r) => String(r || '').trim()).filter(Boolean);
             const titulos = (Array.isArray(st.titulos) ? st.titulos : (st.tituloPadrao ? [st.tituloPadrao] : [])).map((t) => String(t || '').trim()).filter(Boolean);
             if (rotas.length === 0 && titulos.length === 0) return false;
@@ -385,6 +394,8 @@
                     escopoExecucao: ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser',
                     modoPartida: ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia',
                     urlsBase: bases,
+                    subtelas,
+                    eventos: Array.isArray(ctx.eventos) ? ctx.eventos : [],
                     subtelasAtivas: subtelasAtivas.map((s) => s.id),
                     rotasFilhas,
                     temEventosNestaPagina,

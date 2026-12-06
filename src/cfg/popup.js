@@ -177,11 +177,46 @@
         try {
             if (!cacheSchemaAutomatePopup) {
                 try {
-                    const uJson = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function')
-                        ? chrome.runtime.getURL('src/mod-automate/automate-dados.json')
-                        : '../mod-automate/automate-dados.json';
-                    const r = await fetch(uJson);
-                    cacheSchemaAutomatePopup = (r && r.ok) ? await r.json() : { contextos: [] };
+                    const extrairContextosLeveMd = (textoMd) => {
+                        const saida = [];
+                        const linhas = String(textoMd || '').replace(/\r\n?/g, '\n').split('\n');
+                        let atual = null;
+                        for (let i = 0; i < linhas.length; i++) {
+                            const ln = linhas[i].trim();
+                            const mCtx = ln.match(/^#\s+Contexto:\s*([^\s\-]+)\s*(?:-\s*(.+))?$/i);
+                            if (mCtx) {
+                                atual = { id: mCtx[1].trim(), nome: (mCtx[2] || mCtx[1]).trim(), habilitado: true, urlsBase: [], dominiosAutoAtivacao: [], escopoExecucao: 'global_browser', modoPartida: 'manual_guia', permitirExecucoesParalelas: false };
+                                saida.push(atual);
+                                continue;
+                            }
+                            if (!atual) continue;
+                            if (/^##\s+/.test(ln)) { atual = null; continue; }
+                            const mProp = ln.match(/^-\s*([A-Za-z0-9_]+)\s*:\s*(.+)$/);
+                            if (!mProp) continue;
+                            const k = mProp[1].trim();
+                            const v = mProp[2].trim();
+                            if (k === 'habilitado') atual.habilitado = v.toLowerCase() !== 'false';
+                            else if (k === 'urlsBase') atual.urlsBase = v.split('|').map((s) => s.trim()).filter(Boolean);
+                            else if (k === 'dominiosAutoAtivacao') atual.dominiosAutoAtivacao = v.split('|').map((s) => s.trim()).filter(Boolean);
+                            else if (k === 'escopoExecucao') atual.escopoExecucao = v;
+                            else if (k === 'modoPartida') atual.modoPartida = v;
+                            else if (k === 'permitirExecucoesParalelas') atual.permitirExecucoesParalelas = v.toLowerCase() === 'true';
+                        }
+                        return saida;
+                    };
+                    const rPacs = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function')
+                        ? await new Promise((res) => chrome.runtime.sendMessage({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (x) => res(chrome.runtime.lastError ? null : x)))
+                        : null;
+                    const ctxsPac = [];
+                    const vistos = new Set();
+                    const addCtx = (c) => { if (c && c.id && !vistos.has(c.id)) { vistos.add(c.id); ctxsPac.push(c); } };
+                    if (rPacs && rPacs.ok && Array.isArray(rPacs.itens)) {
+                        rPacs.itens.forEach((it) => {
+                            if (it && it.tipo === 'md' && it.texto) extrairContextosLeveMd(it.texto).forEach(addCtx);
+                            else if (it && it.tipo === 'json' && it.dados && Array.isArray(it.dados.contextos)) it.dados.contextos.forEach(addCtx);
+                        });
+                    }
+                    cacheSchemaAutomatePopup = { contextos: ctxsPac };
                 } catch (_) {
                     cacheSchemaAutomatePopup = { contextos: [] };
                 }

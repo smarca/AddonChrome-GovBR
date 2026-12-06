@@ -481,6 +481,9 @@
         _dividirXPathPorIframes(expressao) {
             const expr = String(expressao || '').trim();
             if (!expr) return [];
+            if (expr.includes('>>')) {
+                return expr.split(/\s*>>\s*/).map((s) => s.trim()).filter(Boolean);
+            }
             const partes = [];
             const rx = /(\/iframe(?:\[[^\]]*\])?)(?=\/html(?:\[\d+\])?(?:\/|\[|$))/gi;
             let ultimoIndice = 0;
@@ -523,7 +526,7 @@
                 const d = fila.shift();
                 docs.push(d);
                 try {
-                    const iframes = d.querySelectorAll ? d.querySelectorAll('iframe') : [];
+                    const iframes = d.querySelectorAll ? d.querySelectorAll('iframe, frame') : [];
                     for (let i = 0; i < iframes.length; i++) {
                         const ifr = iframes[i];
                         try {

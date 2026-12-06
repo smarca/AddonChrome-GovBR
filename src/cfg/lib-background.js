@@ -51,8 +51,8 @@
     });
 
     const ARQUIVOS_PACOTES_MD_AUTOMATE = Object.freeze({
-        // Apenas arquivos .md ou .json puros (ignora .md.old, .json.old, .md.mod, .json.mod)
-        'pje-trf1-1g.md': 'src/mod-automate/pacotes/pje-trf1-1g.md'
+        // Apenas arquivos sequenciais 1.md, 2.md... (sem index.json)
+        '1.md': 'src/mod-automate/pacotes/1.md'
     });
 
     const ARQUIVOS_CSS_ANTI_AMPULHETA_PERMITIDOS = Object.freeze({
@@ -269,25 +269,25 @@
                     return false;
                 }
                 (async () => {
-                    const urlIdx = chromeApi.runtime.getURL('src/' + mod + '/pacotes/index.json');
-                    const rIdx = await fetch(urlIdx).catch(() => null);
-                    if (!rIdx || !rIdx.ok) return { ok: false, itens: [] };
-                    const meta = await rIdx.json().catch(() => null);
-                    const arqs = (meta && Array.isArray(meta.arquivos)) ? meta.arquivos : [];
                     const itens = [];
-                    for (let i = 0; i < arqs.length; i++) {
-                        const nomeArq = String(arqs[i] || '').trim();
-                        if (!nomeArq || nomeArq === 'index.json' || nomeArq.includes('..') || nomeArq.includes('/')) continue;
+                    const LIMITE_SEQ = 200;
+                    // Carga sequencial 1.md, 2.md, 3.md... parando imediatamente no primeiro arquivo inexistente
+                    for (let i = 1; i <= LIMITE_SEQ; i++) {
+                        const nomeArq = i + '.md';
                         const urlArq = chromeApi.runtime.getURL('src/' + mod + '/pacotes/' + nomeArq);
                         const rArq = await fetch(urlArq).catch(() => null);
-                        if (!rArq || !rArq.ok) continue;
-                        if (/\.json$/i.test(nomeArq)) {
-                            const dados = await rArq.json().catch(() => null);
-                            if (dados) itens.push({ arquivo: nomeArq, tipo: 'json', dados });
-                        } else if (/\.md$/i.test(nomeArq)) {
-                            const texto = await rArq.text().catch(() => '');
-                            if (texto) itens.push({ arquivo: nomeArq, tipo: 'md', texto });
-                        }
+                        if (!rArq || !rArq.ok) break;
+                        const texto = await rArq.text().catch(() => '');
+                        if (texto && texto.trim()) itens.push({ arquivo: nomeArq, tipo: 'md', texto });
+                    }
+                    // Carga sequencial 1.json, 2.json, 3.json... parando imediatamente no primeiro arquivo inexistente
+                    for (let j = 1; j <= LIMITE_SEQ; j++) {
+                        const nomeArq = j + '.json';
+                        const urlArq = chromeApi.runtime.getURL('src/' + mod + '/pacotes/' + nomeArq);
+                        const rArq = await fetch(urlArq).catch(() => null);
+                        if (!rArq || !rArq.ok) break;
+                        const dados = await rArq.json().catch(() => null);
+                        if (dados) itens.push({ arquivo: nomeArq, tipo: 'json', dados });
                     }
                     return { ok: true, itens };
                 })().then((r) => sendResponse(r)).catch(() => sendResponse({ ok: false, itens: [] }));
@@ -295,7 +295,7 @@
             }
 
             if (acao === 'OBTER_PACOTE_MD_AUTOMATE') {
-                const arqMd = String(msg.arquivo || 'pje-trf1-1g.md');
+                const arqMd = String(msg.arquivo || '1.md');
                 const relMd = ARQUIVOS_PACOTES_MD_AUTOMATE[arqMd];
                 if (!relMd || !chromeApi || !chromeApi.runtime || typeof fetch !== 'function') {
                     sendResponse({ ok: false, texto: '' });

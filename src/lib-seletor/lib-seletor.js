@@ -459,7 +459,7 @@
                 }
                 return { definicao: defRepo, indiceZero };
             }
-            if (/^[<\/.\[#]|\s|>|:|\*/.test(bruto)) {
+            if (/^[<\/.\[#*]|[.#\[:>~+]|\s/.test(bruto)) {
                 const norm = this.normalizarExpressaoNaturalOuHtml(bruto);
                 return { definicao: { frames: [], seletores: [{ tipo: norm.tipo, expressao: norm.expressao }] }, indiceZero };
             }
@@ -596,7 +596,8 @@
                 };
                 let docRes = tentarResolverCadeia(contextoDOM, 0);
                 // Se o script/fallback ja estiver executando DENTRO de um iframe intermediario, pula os prefixos de iframe ja atravessados
-                if (!docRes && segmentos.length > 1) {
+                const ehDentroIframe = Boolean(contextoDOM && ((contextoDOM.defaultView && contextoDOM.defaultView !== contextoDOM.defaultView.top) || (this.documentoRaiz && contextoDOM !== this.documentoRaiz)));
+                if (!docRes && ehDentroIframe && segmentos.length > 1) {
                     for (let skip = 1; skip < segmentos.length; skip++) {
                         const candDoc = (skip === segmentos.length - 1) ? contextoDOM : tentarResolverCadeia(contextoDOM, skip);
                         if (candDoc) {
@@ -649,7 +650,7 @@
                 return achados;
             };
 
-            if (tipo === 'texto' || tipo === 'visual' || tipo === 'tip' || (tipo !== 'xpath' && /^(?:text|texto|visual|tip)\s*:/i.test(expressaoInterpolada))) {
+            if (tipo === 'text' || tipo === 'texto' || tipo === 'visual' || tipo === 'tip' || (tipo !== 'xpath' && /^(?:text|texto|visual|tip)\s*:/i.test(expressaoInterpolada))) {
                 elementosBase = this.executarSeletorTextoVisual(expressaoInterpolada, contextoDOM);
             } else if (tipo === 'xpath') {
                 elementosBase = this.executarSeletorXpath(expressaoInterpolada, contextoDOM);
@@ -749,7 +750,19 @@
 
         localizarElemento(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
             const todos = this.localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
-            return todos.length > 0 ? todos[0] : null;
+            if (todos.length <= 1) return todos.length === 1 ? todos[0] : null;
+            for (let i = 0; i < todos.length; i++) {
+                const el = todos[i];
+                if (!el || el.nodeType !== 1) continue;
+                try {
+                    const w = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                    const st = w && typeof w.getComputedStyle === 'function' ? w.getComputedStyle(el) : null;
+                    if (!st || (st.display !== 'none' && st.visibility !== 'hidden')) return el;
+                } catch (_) {
+                    return el;
+                }
+            }
+            return todos[0];
         }
 
         contemElemento(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
@@ -810,7 +823,8 @@
             }
             if (attrNorm === 'checked' || attrNorm === 'disabled' || attrNorm === 'selected' || attrNorm === 'readonly' || attrNorm === 'hidden') {
                 const propReal = attrNorm === 'readonly' ? 'readOnly' : attrNorm;
-                return String(Boolean(elemento[propReal] || elemento.hasAttribute(attrNorm)));
+                if (propReal in elemento) return String(Boolean(elemento[propReal]));
+                return String(Boolean(elemento.hasAttribute(attrNorm)));
             }
             const valorAttr = elemento.getAttribute(nomeAtributo);
             if (valorAttr !== null && valorAttr !== undefined) return String(valorAttr);
@@ -882,8 +896,11 @@
                     elemento.focus({ preventScroll: true });
                 }
                 const win = (elemento.ownerDocument && elemento.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
-                const prototipoInput = win && win.HTMLInputElement ? win.HTMLInputElement.prototype : null;
-                const descritorValue = prototipoInput ? Object.getOwnPropertyDescriptor(prototipoInput, 'value') : null;
+                const tagUp = String(elemento.tagName || '').toUpperCase();
+                const prototipoAlvo = win
+                    ? (tagUp === 'TEXTAREA' && win.HTMLTextAreaElement ? win.HTMLTextAreaElement.prototype : (tagUp === 'SELECT' && win.HTMLSelectElement ? win.HTMLSelectElement.prototype : (win.HTMLInputElement ? win.HTMLInputElement.prototype : null)))
+                    : null;
+                const descritorValue = prototipoAlvo ? Object.getOwnPropertyDescriptor(prototipoAlvo, 'value') : null;
                 if (descritorValue && typeof descritorValue.set === 'function') {
                     descritorValue.set.call(elemento, valorFinal);
                 } else {

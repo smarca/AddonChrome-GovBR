@@ -207,6 +207,51 @@
          * Barreira Reativa via MutationObserver + Promise:
          * Dorme sem polling e acorda no milissegundo em que o DOM muda e satisfaz o predicado.
          */
+        _observarArvoreCrossFrame(noOuDocRaiz, aoMutar) {
+            const docsObs = new WeakSet();
+            const framesObs = new WeakSet();
+            const limpadores = [];
+            const anexar = (alvo) => {
+                if (!alvo || typeof MutationObserver !== 'function') return;
+                const docRef = alvo.nodeType === 9 ? alvo : (alvo.ownerDocument || null);
+                const noAlvo = alvo.nodeType === 1 ? alvo : (docRef && (docRef.body || docRef.documentElement));
+                if (!noAlvo || (docRef && docsObs.has(docRef))) return;
+                if (docRef) docsObs.add(docRef);
+                const obs = new MutationObserver(() => {
+                    varrerFrames(docRef || noAlvo);
+                    aoMutar();
+                });
+                try {
+                    obs.observe(noAlvo, { childList: true, subtree: true, attributes: true, characterData: true });
+                    limpadores.push(() => { try { obs.disconnect(); } catch (_) { } });
+                } catch (_) { }
+                varrerFrames(docRef || noAlvo);
+            };
+            const varrerFrames = (raiz) => {
+                if (!raiz || typeof raiz.querySelectorAll !== 'function') return;
+                let frs = [];
+                try { frs = Array.from(raiz.querySelectorAll('iframe, frame')); } catch (_) { }
+                frs.forEach((fr) => {
+                    if (!fr || framesObs.has(fr)) return;
+                    framesObs.add(fr);
+                    const onLoad = () => {
+                        try { if (fr.contentDocument) anexar(fr.contentDocument); } catch (_) { }
+                        aoMutar();
+                    };
+                    try {
+                        fr.addEventListener('load', onLoad);
+                        limpadores.push(() => { try { fr.removeEventListener('load', onLoad); } catch (_) { } });
+                        if (fr.contentDocument) anexar(fr.contentDocument);
+                    } catch (_) { }
+                });
+            };
+            anexar(noOuDocRaiz);
+            return () => {
+                limpadores.forEach((fn) => { try { fn(); } catch (_) { } });
+                limpadores.length = 0;
+            };
+        }
+
         aguardarMutacaoDomReativa(predicado, opcoes = {}) {
             const timeoutMs = (opcoes && typeof opcoes.timeoutMs === 'number')
                 ? opcoes.timeoutMs
@@ -215,7 +260,7 @@
 
             return new Promise((resolve) => {
                 const avaliar = () => {
-                    if (this.abortado) return { pronto: true, sucesso: false, resultado: null };
+                    if (this.abortarAtivo) return { pronto: true, sucesso: false, abortado: true, resultado: null };
                     try {
                         const r = predicado();
                         if (r) return { pronto: true, sucesso: true, resultado: r };
@@ -229,9 +274,7 @@
                 const docAlvo = (raizCustomizada && (raizCustomizada.nodeType === 9 ? raizCustomizada : raizCustomizada.ownerDocument))
                     || (this.seletores && this.seletores.documentoRaiz)
                     || (typeof document !== 'undefined' ? document : null);
-                const noObservar = (raizCustomizada && raizCustomizada.nodeType === 1)
-                    ? raizCustomizada
-                    : (docAlvo && (docAlvo.body || docAlvo.documentElement));
+                const noObservar = (raizCustomizada && raizCustomizada.nodeType === 1) ? raizCustomizada : docAlvo;
 
                 if (!noObservar || typeof MutationObserver !== 'function') {
                     this.aguardarCondicaoPolling(predicado, opcoes).then(resolve);
@@ -240,25 +283,24 @@
 
                 let finalizado = false;
                 let timerOut = null;
-                let obs = null;
+                let desconectarObs = null;
+                let cancelarAbort = null;
                 const encerrar = (res) => {
                     if (finalizado) return;
                     finalizado = true;
                     if (timerOut) { clearTimeout(timerOut); timerOut = null; }
-                    if (obs) { try { obs.disconnect(); } catch (_) { } obs = null; }
+                    if (desconectarObs) { try { desconectarObs(); } catch (_) { } desconectarObs = null; }
+                    if (cancelarAbort && this._canceladoresEspera) { this._canceladoresEspera.delete(cancelarAbort); }
                     resolve(res);
                 };
 
-                obs = new MutationObserver(() => {
+                cancelarAbort = () => encerrar({ pronto: true, sucesso: false, abortado: true, resultado: null });
+                if (this._canceladoresEspera) this._canceladoresEspera.add(cancelarAbort);
+
+                desconectarObs = this._observarArvoreCrossFrame(noObservar, () => {
                     const st = avaliar();
                     if (st.pronto) encerrar(st);
                 });
-                try {
-                    obs.observe(noObservar, { childList: true, subtree: true, attributes: true, characterData: true });
-                } catch (_) {
-                    encerrar({ sucesso: false, resultado: null });
-                    return;
-                }
 
                 if (timeoutMs > 0) {
                     timerOut = setTimeout(() => {

@@ -293,34 +293,7 @@
                                 dadosCarregados = mesclado;
                             }
                         }
-                        if (!dadosCarregados && ClsMd) {
-                            const respMd = await new Promise((resolve) => {
-                                chrome.runtime.sendMessage({ acao: 'OBTER_PACOTE_MD_AUTOMATE', arquivo: 'pje-trf1-1g.md' }, (r) => resolve(chrome.runtime.lastError ? null : r));
-                            });
-                            if (respMd && respMd.ok && respMd.texto) {
-                                const parser = new ClsMd();
-                                dadosCarregados = parser.compilarMarkdownParaDados(respMd.texto);
-                                if (dadosCarregados && Array.isArray(dadosCarregados.contextos) && dadosCarregados.contextos[0]) {
-                                    dadosCarregados.repositorioObjetos = dadosCarregados.contextos[0].repositorioObjetos;
-                                    dadosCarregados.comandosInternos = dadosCarregados.contextos[0].comandosInternos;
-                                }
-                            }
-                        }
-                        const resp = !dadosCarregados ? await new Promise((resolve) => {
-                            chrome.runtime.sendMessage(
-                                { acao: 'OBTER_JSON_ESTATICO', arquivo: 'automate-dados.json' },
-                                (r) => {
-                                    if (chrome.runtime.lastError) {
-                                        resolve(null);
-                                    } else {
-                                        resolve(r);
-                                    }
-                                }
-                            );
-                        }) : null;
-                        if (resp && (resp.ok || resp.sucesso) && resp.dados) {
-                            dadosCarregados = resp.dados;
-                        }
+                        // Carga sequencial (1.md, 2.md... / 1.json, 2.json...) ja concluida via OBTER_PACOTES_MODULO
                     } catch (eIpc) {
                         dadosCarregados = null;
                     }
@@ -1147,7 +1120,15 @@
                 ctxsComp.forEach((c) => {
                     if (!c || !Array.isArray(c.eventos)) return;
                     c.eventos.forEach((ev) => {
-                        if (ev && ev.ativo !== false) saida.push({ evento: ev, ctx: c });
+                        if (!ev || ev.ativo === false) return;
+                        const alvoTipo = ev.alvoTipo || ev.categoriaAlvo || 'janela';
+                        const evNorm = Object.assign({}, ev, {
+                            alvoTipo,
+                            objetoId: ev.objetoId || (alvoTipo === 'objeto' ? (ev.alvoId || '') : ''),
+                            subtelaId: ev.subtelaId || (alvoTipo !== 'objeto' ? (ev.alvoId || '') : ''),
+                            eventoPaiId: ev.eventoPaiId || ev.eventoPai || ''
+                        });
+                        saida.push({ evento: evNorm, ctx: c });
                     });
                 });
                 return saida;
@@ -1205,8 +1186,9 @@
                 const desabilitado = Boolean(el.disabled || (el.getAttribute && el.getAttribute('aria-disabled') === 'true'));
                 let visivel = true;
                 try {
-                    if (typeof getComputedStyle === 'function') {
-                        const st = getComputedStyle(el);
+                    const winEl = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                    if (winEl && typeof winEl.getComputedStyle === 'function') {
+                        const st = winEl.getComputedStyle(el);
                         if (st.display === 'none' || st.visibility === 'hidden') visivel = false;
                     }
                 } catch (_) { }
@@ -1262,9 +1244,7 @@
                         this._mapaPresencaObjetosEv.set(idObj, existeAgora);
                         this._mapaEstadoObjetosEv.set(idObj, snapAt);
                         if (existeAgora && (existiaAntes === false || existiaAntes === undefined)) {
-                            if (existiaAntes === false) {
-                                this.motorFluxo.executarComandosPorGatilho('ao_existir_objeto', urlAt, { _Objeto_Detectado: idObj }).catch(() => { });
-                            }
+                            this.motorFluxo.executarComandosPorGatilho('ao_existir_objeto', urlAt, { _Objeto_Detectado: idObj }).catch(() => { });
                             dispararEventosDeclarativos((ev) => ev.alvoTipo === 'objeto' && ev.objetoId === idObj && ev.tipoEvento === 'criacao', urlAt, { _Objeto_Detectado: idObj });
                         } else if (!existeAgora && existiaAntes === true) {
                             this.motorFluxo.executarComandosPorGatilho('ao_ocultar_objeto', urlAt, { _Objeto_Ocultado: idObj }).catch(() => { });
@@ -1302,8 +1282,14 @@
                 }
             };
 
+            let ultimoMouseOverTs = 0;
             const tratarInteracaoDoc = (ev) => {
                 if (!this.monitorAtivo || this._monitorLocalPausado || !this.motorFluxo || !ev || !ev.target) return;
+                if (ev.type === 'mouseover') {
+                    const agoraMo = Date.now();
+                    if (agoraMo - ultimoMouseOverTs < 150) return;
+                    ultimoMouseOverTs = agoraMo;
+                }
                 const el = ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
                 if (!el || (el.closest && el.closest('[data-jusgov-ignore="true"], #jusgov-automate-pje-barra'))) return;
                 processarMudancasVinculos(this.motorFluxo.sincronizarVariaveisVinculadasDom(ev.type, el));
@@ -1327,7 +1313,7 @@
                 if (docRef.body && typeof MutationObserver === 'function') {
                     let deb = null;
                     const obs = new MutationObserver(() => { if (deb) clearTimeout(deb); deb = setTimeout(() => { varrerIframes(docRef); avaliarTransicoesDom(true); }, 160); });
-                    obs.observe(docRef.body, { childList: true, subtree: true, characterData: true });
+                    obs.observe(docRef.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'disabled', 'hidden', 'aria-hidden', 'aria-disabled', 'aria-expanded', 'checked', 'title'] });
                     this._limpadoresEventosGen.push(() => { if (deb) clearTimeout(deb); try { obs.disconnect(); } catch (_) { } });
                 }
                 varrerIframes(docRef);
@@ -1378,7 +1364,9 @@
                 if (typeof document !== 'undefined') regWinEv('visibilitychange', 'visibilidade', document);
             }
 
-            observarDocESubframes(this.documentoRaiz || document);
+            let paiMesmaOrigem = false;
+            try { paiMesmaOrigem = Boolean(typeof window !== 'undefined' && window !== window.top && window.parent && window.parent.document); } catch (_) { paiMesmaOrigem = false; }
+            if (!paiMesmaOrigem) { observarDocESubframes(this.documentoRaiz || document); }
             processarMudancasVinculos(this.motorFluxo.sincronizarVariaveisVinculadasDom('init'));
             this.motorFluxo.executarComandosPorGatilho('ao_abrir_pagina', urlBase, { _Titulo_Pagina: this._ultimoTituloEvento }).catch(() => { });
             const ctxsIni = typeof this.listarContextosCompativeisComUrl === 'function' ? this.listarContextosCompativeisComUrl() : [];
@@ -1434,6 +1422,7 @@
                 docsLimpar.forEach((d) => { if (d) { try { d.removeEventListener('click', this._listenerCliqueMonitor, true); } catch (_) { } } });
                 this._docsMonitoradosLista = [];
                 this._listenerCliqueMonitor = null;
+            }
             this._topicoSinteseAtivadoNesteFrame = false;
             this._ultimoCnjTopicoSintese = '';
             this._executandoTopicoSintese = false;
@@ -1447,7 +1436,6 @@
             this._reajustarPosicaoBarraAtiva = null;
             this.execucoesPorContexto = {};
             this._ehAbaFilhaCriadaNaAutomacao = false;
-            }
         }
 
         _gerarSeletorGravacaoDom(el) {
