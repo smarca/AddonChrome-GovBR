@@ -1060,18 +1060,73 @@
             const pilha = [{ tipo: 'RAIZ', lista: raizLista }];
             const listaAtual = () => pilha[pilha.length - 1].lista;
 
+            const extrairComentarioInline = (txtLinha) => {
+                let emAspas = null;
+                let esc = false;
+                for (let k = 0; k < txtLinha.length - 1; k++) {
+                    const ch = txtLinha[k];
+                    if (esc) { esc = false; continue; }
+                    if (ch === '\\') { esc = true; continue; }
+                    if (emAspas) {
+                        if (ch === emAspas) emAspas = null;
+                        continue;
+                    }
+                    if (ch === '"' || ch === "'") { emAspas = ch; continue; }
+                    if (ch === '/' && txtLinha[k + 1] === '/') {
+                        if (k > 0 && txtLinha[k - 1] === ':') continue;
+                        return { codigo: txtLinha.slice(0, k).trim(), comentario: txtLinha.slice(k + 2).trim() };
+                    }
+                }
+                return { codigo: txtLinha, comentario: '' };
+            };
+
             for (let i = 0; i < linhas.length; i++) {
                 let raw = String(linhas[i] || '').trim();
                 if (!raw) continue;
 
-                if (raw.startsWith('//') || raw.startsWith('#')) {
-                    listaAtual().push({ acao: 'COMMENT', texto: raw.replace(/^(\/\/|#)\s*/, '') });
+                if (raw.startsWith('/*')) {
+                    const linhasBloco = [];
+                    let linhaAtual = raw.slice(2);
+                    const idxFimMesma = linhaAtual.indexOf('*/');
+                    if (idxFimMesma >= 0) {
+                        linhasBloco.push(linhaAtual.slice(0, idxFimMesma).trim());
+                    } else {
+                        if (linhaAtual.trim()) linhasBloco.push(linhaAtual.trim());
+                        while (i + 1 < linhas.length) {
+                            i++;
+                            const prox = String(linhas[i] || '');
+                            const idxF = prox.indexOf('*/');
+                            if (idxF >= 0) {
+                                const antesF = prox.slice(0, idxF).trim();
+                                if (antesF) linhasBloco.push(antesF);
+                                break;
+                            }
+                            linhasBloco.push(prox.replace(/^\s*\*\s?/, '').trimEnd());
+                        }
+                    }
+                    listaAtual().push({ acao: 'COMMENT', modo: 'bloco', texto: linhasBloco.join('\n').trim() });
                     continue;
                 }
+
+                if (raw.startsWith('//') || raw.startsWith('#')) {
+                    listaAtual().push({ acao: 'COMMENT', modo: 'linha', texto: raw.replace(/^(\/\/|#)\s*/, '') });
+                    continue;
+                }
+                const { codigo: rawSemComent, comentario: comentarioInline } = extrairComentarioInline(raw);
+                raw = rawSemComent;
+                if (!raw) continue;
+                const _listaAntesPasso = listaAtual();
+                const _lenAntesPasso = _listaAntesPasso.length;
+                const _anexarComent = () => {
+                    if (comentarioInline && _listaAntesPasso.length > _lenAntesPasso) {
+                        const ult = _listaAntesPasso[_listaAntesPasso.length - 1];
+                        if (ult && typeof ult === 'object' && ult.acao !== 'COMMENT' && !ult.comentario) ult.comentario = comentarioInline;
+                    }
+                };
                 if (/^begin;?$/i.test(raw)) continue;
 
                 // Fechamento Pascal OO / Estruturado: END, END IF, END WHILE, END CASE, END;
-                if (/^end(?:\s+(?:if|while|case|switch|for|try|region))?;?$/i.test(raw)) {
+                if (/^end(?:\s+(?:if|while|case|switch|for|try|region|block|group))?;?$/i.test(raw)) {
                     const fechadoEnd = pilha.length > 1 ? pilha.pop() : null;
                     if (fechadoEnd && fechadoEnd.tipo === 'CASE' && pilha.length > 1 && pilha[pilha.length - 1].tipo === 'SWITCH') {
                         pilha.pop();
@@ -1156,8 +1211,19 @@
                 if (mRegion) {
                     const no = { acao: 'REGION', nome: mRegion[1], passos: [] };
                     if (desabilitado) no.desabilitado = true;
+                    if (comentarioInline) no.comentario = comentarioInline;
                     listaAtual().push(no);
                     pilha.push({ tipo: 'REGION', lista: no.passos });
+                    continue;
+                }
+
+                const mGroup = raw.match(/^(?:block|group)(?:\s+["']([^"']*)["'])?\s*\{?$/i);
+                if (mGroup) {
+                    const no = { acao: 'GROUP', nome: String(mGroup[1] || 'Bloco').trim(), passos: [] };
+                    if (desabilitado) no.desabilitado = true;
+                    if (comentarioInline) no.comentario = comentarioInline;
+                    listaAtual().push(no);
+                    pilha.push({ tipo: 'GROUP', lista: no.passos });
                     continue;
                 }
 
@@ -1772,10 +1838,35 @@
             const linhas = [];
             (passos || []).forEach((p) => {
                 if (!p || typeof p !== 'object') return;
+                const _idxIni = linhas.length;
+                const _emitir = () => {
                 const pref = (p.desabilitado || p.desativado) ? 'off ' : '';
                 const ac = String(p.acao || '').toUpperCase();
 
-                if (ac === 'COMMENT') { linhas.push(`${pad}// ${p.texto || ''}`); return; }
+                if (ac === 'COMMENT') {
+                    const txtC = String(p.texto || '');
+                    if (p.modo === 'bloco' || txtC.includes('\n')) {
+                        const partesC = txtC.split(/\r?\n/);
+                        if (partesC.length <= 1) {
+                            linhas.push(`${pad}/* ${txtC.trim()} */`);
+                        } else {
+                            linhas.push(`${pad}/* ${partesC[0]}`);
+                            for (let ci = 1; ci < partesC.length; ci++) {
+                                linhas.push(`${pad}   ${partesC[ci]}${ci === partesC.length - 1 ? ' */' : ''}`);
+                            }
+                        }
+                    } else {
+                        linhas.push(`${pad}// ${txtC}`);
+                    }
+                    return;
+                }
+                if (ac === 'GROUP') {
+                    const nomeG = String(p.nome || '').trim();
+                    linhas.push(`${pad}${pref}block${nomeG ? ' ' + formatarStrJg(nomeG) : ''} {`);
+                    linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
+                    linhas.push(`${pad}}`);
+                    return;
+                }
                 if (ac === 'REGION') {
                     linhas.push(`${pad}${pref}region ${formatarStrJg(p.nome || 'Regiao')} {`);
                     linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
@@ -1933,6 +2024,12 @@
                 if (ac === 'IF_STOP_REQUESTED') { linhas.push(`${pad}${pref}checkStop()`); return; }
                 if (ac === 'STOP_FLOW') { linhas.push(`${pad}${pref}stop(${formatarStrJg(p.mensagem || '')})`); return; }
                 linhas.push(`${pad}${pref}${ac} ${JSON.stringify(p)}`);
+                };
+                _emitir();
+                if (p.comentario && String(p.acao || '').toUpperCase() !== 'COMMENT' && linhas.length > _idxIni) {
+                    const txtCInline = String(p.comentario).replace(/\r?\n/g, ' ').trim();
+                    if (txtCInline) linhas[_idxIni] = `${linhas[_idxIni]} // ${txtCInline}`;
+                }
             });
             return linhas;
         }

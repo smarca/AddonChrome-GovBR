@@ -2471,6 +2471,7 @@
                     return false;
                 }
 
+                case 'GROUP':
                 case 'REGION': {
                     return this._executarSequenciaPassosComLabels(passo.passos || [], variaveisLocais);
                 }

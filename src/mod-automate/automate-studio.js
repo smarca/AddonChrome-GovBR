@@ -79,6 +79,7 @@
         { acao: 'LOOP_RANGE', icone: '🔢', cor: '#fb923c', tag: 'RANGE', rotuloCurto: 'Loop Numérico', rotulo: 'Loop de Índice De/Até/Passo' },
         { acao: 'BREAK', icone: '⏹️', cor: '#fb923c', tag: 'BREAK', rotuloCurto: 'Sair do Loop', rotulo: 'Interromper Loop Atual (Break)' },
         { acao: 'CONTINUE', icone: '⏭️', cor: '#fb923c', tag: 'NEXT', rotuloCurto: 'Próximo Loop', rotulo: 'Avançar para Próxima Iteração (Continue)' },
+        { acao: 'GROUP', icone: '📦', cor: '#94a3b8', tag: 'BLOCK', rotuloCurto: 'Bloco', rotulo: 'Bloco Organizacional de Instruções' },
         { acao: 'COMMENT', icone: '💬', cor: '#64748b', tag: 'REM', rotuloCurto: 'Comentário', rotulo: 'Comentário Documental no Fluxo' },
         { acao: 'REGION', icone: '📁', cor: '#64748b', tag: 'REGION', rotuloCurto: 'Região Dobrável', rotulo: 'Agrupar Passos em Região Nomeada' },
         { acao: 'ERROR_BLOCK', icone: '🛡️', cor: '#10b981', tag: 'ERR.BLK', rotuloCurto: 'Erro no Bloco', rotulo: 'Bloco Protegido com Política de Erro' },
@@ -5127,11 +5128,81 @@
                 esqTb.appendChild(dom('span', { color: '#64748b', fontSize: '10px' }, '(Clique na linha p/ editar · Botão direito ou ⋮ p/ menu completo)'));
             }
             cab.appendChild(esqTb);
-            cab.appendChild(this._microBtn('+ Linha no Fim', 'Adicionar instrução ao final', false, () => {
+            const dirTb = dom('div', { display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' });
+            dirTb.appendChild(this._microBtn('+ //', 'Inserir comentário de linha (//)', false, () => {
+                this.empilharUndoComando(); cmd.passos.push({ acao: 'COMMENT', modo: 'linha', texto: 'Comentário' });
+                const nv = JSON.stringify([cmd.passos.length - 1]); this.caminhoLinhaSelecionada = nv; this.caminhoLinhaEditando = nv; this.marcarComandoSujo(); this.renderizar();
+            }, '#94a3b8'));
+            dirTb.appendChild(this._microBtn('+ /* */', 'Inserir comentário de bloco (/* ... */)', false, () => {
+                this.empilharUndoComando(); cmd.passos.push({ acao: 'COMMENT', modo: 'bloco', texto: 'Comentário de bloco' });
+                const nv = JSON.stringify([cmd.passos.length - 1]); this.caminhoLinhaSelecionada = nv; this.caminhoLinhaEditando = nv; this.marcarComandoSujo(); this.renderizar();
+            }, '#94a3b8'));
+            dirTb.appendChild(this._microBtn('+ Linha no Fim', 'Adicionar instrução ao final', false, () => {
                 this.empilharUndoComando(); cmd.passos.push({ acao: 'CLICK', objeto: Object.keys(objsCtx)[0] || '' });
                 const nv = JSON.stringify([cmd.passos.length - 1]); this.caminhoLinhaSelecionada = nv; this.caminhoLinhaEditando = nv; this.marcarComandoSujo(); this.renderizar();
             }, '#38bdf8'));
+            cab.appendChild(dirTb);
             box.appendChild(cab);
+
+            // Barra contextual de selecao multipla (Ctrl+Click / Shift+Click)
+            const selsMulti = Array.isArray(this.linhasSelecionadas) ? this.linhasSelecionadas : [];
+            if (selsMulti.length > 0) {
+                const alvosMulti = selsMulti
+                    .map((ch) => ({ ch, info: this._resolverAlvoCaminho(cmd.passos, ch) }))
+                    .filter((x) => x.info);
+                if (alvosMulti.length > 0) {
+                    const mesmoPai = alvosMulti.every((x) => x.info.listaPai === alvosMulti[0].info.listaPai);
+                    const barraMulti = dom('div', {
+                        padding: '4px 8px', background: '#172554', borderBottom: '1px solid #1d4ed8',
+                        display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap'
+                    });
+                    barraMulti.appendChild(this._pill(`✓ ${alvosMulti.length} selecionada(s)`, '#1e3a8a', '#93c5fd'));
+                    const envolverEm = (tipoEnv) => {
+                        if (!mesmoPai) return;
+                        this.empilharUndoComando();
+                        const listaPai = alvosMulti[0].info.listaPai;
+                        const indices = alvosMulti.map((x) => x.info.idx).sort((a, b) => a - b);
+                        const primeiroIdx = indices[0];
+                        const extraidos = indices.map((i) => listaPai[i]);
+                        for (let k = indices.length - 1; k >= 0; k--) listaPai.splice(indices[k], 1);
+                        let novoNo = null;
+                        if (tipoEnv === 'GROUP') novoNo = { acao: 'GROUP', nome: 'Bloco', passos: extraidos };
+                        else if (tipoEnv === 'IF_CONDITION') novoNo = { acao: 'IF_CONDITION', condicao: { operador: 'existeElemento', objeto: '' }, entao: extraidos, senao: [] };
+                        else if (tipoEnv === 'LOOP_WHILE') novoNo = { acao: 'LOOP_WHILE', fx: 'true', maxIteracoes: 10, passos: extraidos };
+                        else if (tipoEnv === 'TRY_CATCH') novoNo = { acao: 'TRY_CATCH', nome: 'Bloco Protegido', variavelErro: 'v_Erro', tentar: extraidos, capturar: [] };
+                        else if (tipoEnv === 'PARALLEL') novoNo = { acao: 'PARALLEL', modo: 'allSettled', ramos: [extraidos] };
+                        if (novoNo) listaPai.splice(primeiroIdx, 0, novoNo);
+                        this.linhasSelecionadas = [];
+                        this.caminhoLinhaSelecionada = JSON.stringify(alvosMulti[0].info.caminhoBase.concat([primeiroIdx]));
+                        this.caminhoLinhaEditando = this.caminhoLinhaSelecionada;
+                        this.marcarComandoSujo(); this.renderizar();
+                    };
+                    if (mesmoPai) {
+                        barraMulti.appendChild(this._microBtn('📦 Bloco', 'Envolver selecionadas em Bloco organizacional', false, () => envolverEm('GROUP'), '#cbd5e1'));
+                        barraMulti.appendChild(this._microBtn('🔀 IF', 'Envolver selecionadas em condicional IF', false, () => envolverEm('IF_CONDITION'), '#4ade80'));
+                        barraMulti.appendChild(this._microBtn('🔁 WHILE', 'Envolver selecionadas em laço WHILE', false, () => envolverEm('LOOP_WHILE'), '#fb923c'));
+                        barraMulti.appendChild(this._microBtn('🛡️ TRY', 'Envolver selecionadas em TRY/CATCH', false, () => envolverEm('TRY_CATCH'), '#34d399'));
+                        barraMulti.appendChild(this._microBtn('⚡ PARALELO', 'Envolver selecionadas em ramo PARALELO', false, () => envolverEm('PARALLEL'), '#fcd34d'));
+                    }
+                    barraMulti.appendChild(this._microBtn('🚫 Off/On', 'Alternar desabilitado nas selecionadas', false, () => {
+                        this.empilharUndoComando();
+                        alvosMulti.forEach((x) => { const off = Boolean(x.info.passo.desabilitado || x.info.passo.desativado); x.info.passo.desabilitado = !off; delete x.info.passo.desativado; });
+                        this.marcarComandoSujo(); this.renderizar();
+                    }, '#fbbf24'));
+                    if (mesmoPai) {
+                        barraMulti.appendChild(this._microBtn('🗑️ Excluir', 'Excluir todas as linhas selecionadas', false, () => {
+                            this.empilharUndoComando();
+                            const listaPai = alvosMulti[0].info.listaPai;
+                            const indices = alvosMulti.map((x) => x.info.idx).sort((a, b) => b - a);
+                            indices.forEach((i) => listaPai.splice(i, 1));
+                            this.linhasSelecionadas = []; this.caminhoLinhaSelecionada = null; this.caminhoLinhaEditando = null;
+                            this.marcarComandoSujo(); this.renderizar();
+                        }, '#fca5a5'));
+                    }
+                    barraMulti.appendChild(this._microBtn('✕ Limpar', 'Limpar seleção múltipla', false, () => { this.linhasSelecionadas = []; this.renderizar(); }, '#94a3b8'));
+                    box.appendChild(barraMulti);
+                }
+            }
 
             const contadorRef = { num: 0 };
             this._renderizarBlocoLinhas(box, cmd.passos, [], 0, contadorRef, cmd, objsCtx, ctx);
@@ -5173,7 +5244,8 @@
                 const caminhoAtual = caminhoBase.concat([idx]);
                 const chaveCaminho = JSON.stringify(caminhoAtual);
                 const editandoEsta = this.caminhoLinhaEditando === chaveCaminho;
-                const selecionadaEsta = editandoEsta || this.caminhoLinhaSelecionada === chaveCaminho;
+                const multiSelEsta = Array.isArray(this.linhasSelecionadas) && this.linhasSelecionadas.includes(chaveCaminho);
+                const selecionadaEsta = editandoEsta || multiSelEsta || this.caminhoLinhaSelecionada === chaveCaminho;
                 const tipo = String(passo.acao || passo.tipo || 'PASSO').toUpperCase();
                 const infoAcao = this.obterMetaAcao(tipo);
                 const estaDesabPropria = Boolean(passo.desabilitado || passo.desativado);
@@ -5218,7 +5290,38 @@
                         : 'Objeto desabilitado: esta linha fica suspensa e continua na próxima ação.';
                     esq.appendChild(badgeSusp);
                 }
-                esq.addEventListener('click', () => { this.caminhoLinhaSelecionada = chaveCaminho; this.caminhoLinhaEditando = editandoEsta ? null : chaveCaminho; this.renderizar(); });
+                if (passo.comentario && tipo !== 'COMMENT') {
+                    const spanCom = dom('span', {
+                        marginLeft: 'auto', paddingLeft: '10px', color: '#64748b', fontStyle: 'italic',
+                        fontSize: '10.5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '38%'
+                    }, '// ' + String(passo.comentario));
+                    spanCom.title = '// ' + String(passo.comentario);
+                    esq.appendChild(spanCom);
+                }
+                esq.addEventListener('click', (ev) => {
+                    if (ev && (ev.ctrlKey || ev.metaKey)) {
+                        if (!Array.isArray(this.linhasSelecionadas)) this.linhasSelecionadas = [];
+                        const pos = this.linhasSelecionadas.indexOf(chaveCaminho);
+                        if (pos >= 0) this.linhasSelecionadas.splice(pos, 1);
+                        else this.linhasSelecionadas.push(chaveCaminho);
+                        this._ultimaLinhaClicada = { lista: listaPassos, caminhoBase, idx };
+                        this.renderizar();
+                        return;
+                    }
+                    if (ev && ev.shiftKey && this._ultimaLinhaClicada && this._ultimaLinhaClicada.lista === listaPassos) {
+                        const a = Math.min(this._ultimaLinhaClicada.idx, idx);
+                        const b = Math.max(this._ultimaLinhaClicada.idx, idx);
+                        this.linhasSelecionadas = [];
+                        for (let k = a; k <= b; k++) this.linhasSelecionadas.push(JSON.stringify(caminhoBase.concat([k])));
+                        this.renderizar();
+                        return;
+                    }
+                    this.linhasSelecionadas = [];
+                    this._ultimaLinhaClicada = { lista: listaPassos, caminhoBase, idx };
+                    this.caminhoLinhaSelecionada = chaveCaminho;
+                    this.caminhoLinhaEditando = editandoEsta ? null : chaveCaminho;
+                    this.renderizar();
+                });
 
                 const ctrl = dom('div', { display: 'flex', gap: '3px', flexShrink: '0', alignItems: 'center' });
                 ctrl.appendChild(this._microBtn(estaDesabPropria ? '🚫' : '✓', estaDesabPropria ? 'Reabilitar instrução (remover off)' : 'Desabilitar instrução sem apagar (off)', false, (ev) => {
@@ -5241,7 +5344,7 @@
                         container.appendChild(dom('div', { padding: '1px 8px 1px ' + (34 + nivel * 14) + 'px', color: '#f87171', fontSize: '10.5px' }, '↳ SENÃO:'));
                         this._renderizarBlocoLinhas(container, passo.senao, caminhoAtual.concat(['senao']), nivel + 1, contadorRef, cmdRaiz, objsCtx, ctx);
                     }
-                } else if ((tipo === 'LOOP_WHILE' || tipo === 'LOOP_FOREACH' || tipo === 'LOOP_RANGE' || tipo === 'REGION') && Array.isArray(passo.passos) && passo.passos.length > 0) {
+                } else if ((tipo === 'LOOP_WHILE' || tipo === 'LOOP_FOREACH' || tipo === 'LOOP_RANGE' || tipo === 'REGION' || tipo === 'GROUP') && Array.isArray(passo.passos) && passo.passos.length > 0) {
                     this._renderizarBlocoLinhas(container, passo.passos, caminhoAtual.concat(['passos']), nivel + 1, contadorRef, cmdRaiz, objsCtx, ctx);
                 } else if (tipo === 'TRY_CATCH' || tipo === 'ERROR_BLOCK') {
                     if (Array.isArray(passo.tentar) && passo.tentar.length > 0) {
@@ -5934,6 +6037,37 @@
                 const iVr = this._inputIde('Salvar Resultados em', passo.variavelResultados || '');
                 iVr.input.addEventListener('change', () => mutar(() => { passo.variavelResultados = iVr.input.value.trim(); }));
                 box.appendChild(sMd.wrap); box.appendChild(iTo.wrap); box.appendChild(iVr.wrap);
+            }
+
+            if (ac === 'GROUP' || ac === 'REGION') {
+                const iNomeG = this._inputIde('Nome do Bloco Organizacional', passo.nome || 'Bloco');
+                iNomeG.input.addEventListener('change', () => mutar(() => { passo.nome = iNomeG.input.value.trim() || 'Bloco'; }));
+                box.appendChild(iNomeG.wrap);
+            } else if (ac === 'COMMENT') {
+                const sModoC = this._selectIde('Tipo de Comentário', [
+                    { valor: 'linha', rotulo: '// Linha única' },
+                    { valor: 'bloco', rotulo: '/* Bloco multilinhas */' }
+                ], passo.modo || (String(passo.texto || '').includes('\n') ? 'bloco' : 'linha'));
+                sModoC.select.addEventListener('change', () => mutar(() => { passo.modo = sModoC.select.value; }));
+                const wrapTxtC = dom('div', { display: 'flex', flexDirection: 'column', gap: '2px', gridColumn: '1 / -1' });
+                wrapTxtC.appendChild(dom('label', { fontSize: '10.5px', color: '#94a3b8' }, 'Texto do Comentário'));
+                const taC = dom('textarea', {
+                    width: '100%', minHeight: '44px', background: '#0f172a', color: '#e2e8f0',
+                    border: '1px solid #334155', borderRadius: '4px', padding: '4px 6px', fontSize: '11px', fontFamily: 'Consolas, monospace'
+                });
+                taC.value = String(passo.texto || '');
+                taC.addEventListener('change', () => mutar(() => { passo.texto = taC.value; }));
+                wrapTxtC.appendChild(taC);
+                box.appendChild(sModoC.wrap);
+                box.appendChild(wrapTxtC);
+            } else {
+                const iComent = this._inputIde('Comentário ao lado (//)', passo.comentario || '');
+                iComent.input.placeholder = 'Nota opcional exibida à direita (// ...)';
+                iComent.input.addEventListener('change', () => mutar(() => {
+                    const v = iComent.input.value.trim();
+                    if (v) passo.comentario = v; else delete passo.comentario;
+                }));
+                box.appendChild(iComent.wrap);
             }
 
             // Controles transversais Anti-Abort / Retry / Watchdog por passo

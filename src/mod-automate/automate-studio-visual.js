@@ -1059,19 +1059,19 @@
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                margin: '1px 0'
+                margin: '0'
             });
-            wrap.appendChild(dom('div', { width: '2px', height: '8px', background: '#475569' }));
+            wrap.appendChild(dom('div', { width: '1.5px', height: '4px', background: '#475569' }));
 
             const btnAdd = dom('button', {
-                width: '18px',
-                height: '18px',
+                width: '14px',
+                height: '14px',
                 borderRadius: '50%',
                 border: '1px solid #475569',
                 background: '#0f172a',
                 color: '#94a3b8',
-                fontSize: '11px',
-                lineHeight: '14px',
+                fontSize: '9.5px',
+                lineHeight: '12px',
                 padding: '0',
                 cursor: 'pointer',
                 display: 'flex',
@@ -1091,8 +1091,8 @@
             });
             wrap.appendChild(btnAdd);
 
-            wrap.appendChild(dom('div', { width: '2px', height: '8px', background: '#475569' }));
-            wrap.appendChild(dom('div', { color: '#475569', fontSize: '9px', lineHeight: '7px', marginBottom: '2px' }, '▼'));
+            wrap.appendChild(dom('div', { width: '1.5px', height: '4px', background: '#475569' }));
+            wrap.appendChild(dom('div', { color: '#475569', fontSize: '7px', lineHeight: '6px', marginBottom: '1px' }, '▼'));
             return wrap;
         }
 
@@ -1130,11 +1130,14 @@
                 } else if (tipo === 'TRY_CATCH' || tipo === 'ERROR_BLOCK') {
                     trilha.appendChild(this._renderizarNoTryCatchVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
                 } else if (tipo === 'PARALLEL') {
-                    trilha.appendChild(this._renderizarNoParaleloVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));                } else {
+                    trilha.appendChild(this._renderizarNoParaleloVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
+                } else if (tipo === 'GROUP' || tipo === 'REGION') {
+                    trilha.appendChild(this._renderizarNoGrupoVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
+                } else {
                     trilha.appendChild(this._renderizarNoSimplesVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
                 }
 
-                const ehBlocoContainer = (tipo === 'IF_CONDITION' || tipo === 'LOOP_WHILE' || tipo === 'LOOP_FOREACH' || tipo === 'TRY_CATCH' || tipo === 'ERROR_BLOCK' || tipo === 'PARALLEL');
+                const ehBlocoContainer = (tipo === 'IF_CONDITION' || tipo === 'LOOP_WHILE' || tipo === 'LOOP_FOREACH' || tipo === 'TRY_CATCH' || tipo === 'ERROR_BLOCK' || tipo === 'PARALLEL' || tipo === 'GROUP' || tipo === 'REGION');
                 // Para blocos simples, mostra o inspetor logo abaixo do card; blocos container exibem o inspetor internamente apos o cabecalho
                 if (selecionado && !ehBlocoContainer) {
                     const wrapInsp = dom('div', { width: '100%', maxWidth: '580px', marginTop: '4px' });
@@ -1154,15 +1157,38 @@
             const meta = ide.obterMetaAcao(tipo);
 
             const desabObj = typeof ide._obterObjetosDesabilitadosDaLinha === 'function' ? ide._obterObjetosDesabilitadosDaLinha(passo, objsCtx).length > 0 : false;
+            if (tipo === 'COMMENT') {
+                const txtC = String(passo.texto || '');
+                const ehBlocoC = passo.modo === 'bloco' || txtC.includes('\n');
+                const stripC = dom('div', {
+                    width: '100%', maxWidth: '540px', padding: '2px 8px', borderRadius: '4px',
+                    background: selecionado ? '#1e293b' : 'rgba(15, 23, 42, 0.7)',
+                    border: selecionado ? '1px solid #38bdf8' : '1px dashed #334155',
+                    color: '#64748b', fontFamily: 'Consolas, monospace', fontSize: '10px', fontStyle: 'italic',
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', cursor: 'pointer'
+                });
+                stripC.title = txtC;
+                stripC.addEventListener('click', (ev) => {
+                    if (ev.target && ev.target.closest('button')) return;
+                    const ch = JSON.stringify(caminhoAtual);
+                    ide.caminhoLinhaEditando = (ide.caminhoLinhaEditando === ch) ? null : ch;
+                    ide.renderizar();
+                });
+                const prevC = ehBlocoC ? `/* ${txtC.split('\n')[0].slice(0, 72)}${txtC.includes('\n') ? ' ... */' : ' */'}` : `// ${txtC.slice(0, 84)}`;
+                stripC.appendChild(dom('span', { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, prevC));
+                stripC.appendChild(this._barraBotoesNoVisual(passo, idx, listaPai, caminhoAtual, cmdRaiz, objsCtx, ctx));
+                return stripC;
+            }
+
             const card = dom('div', {
                 width: '100%',
-                maxWidth: '430px',
+                maxWidth: '540px',
                 background: selecionado ? '#1e293b' : '#0f172a',
-                border: (selecionado ? '2px solid #38bdf8' : '1px solid #334155'),
-                borderLeft: '4px solid ' + meta.cor,
-                borderRadius: '7px',
-                padding: '6px 10px',
-                boxShadow: selecionado ? '0 0 0 2px rgba(56, 189, 248, 0.25)' : '0 2px 5px rgba(0,0,0,0.3)',
+                border: (selecionado ? '1.5px solid #38bdf8' : '1px solid #334155'),
+                borderLeft: '3px solid ' + meta.cor,
+                borderRadius: '5px',
+                padding: '2px 7px',
+                boxShadow: selecionado ? '0 0 0 1px rgba(56, 189, 248, 0.3)' : 'none',
                 opacity: (passo.desativado || passo.desabilitado || desabObj) ? '0.45' : '1',
                 cursor: 'pointer'
             });
@@ -1173,18 +1199,25 @@
                 ide.renderizar();
             });
 
-            const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' });
-            const tit = dom('div', { display: 'flex', alignItems: 'center', gap: '6px' });
+            const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '5px', minHeight: '20px' });
+            const tit = dom('div', { display: 'flex', alignItems: 'center', gap: '5px', minWidth: '0', flex: '1', overflow: 'hidden' });
             tit.appendChild(dom('span', {
-                padding: '1px 6px',
-                borderRadius: '4px',
+                padding: '0 4px',
+                borderRadius: '3px',
                 background: '#020617',
                 color: meta.cor,
                 fontFamily: 'Consolas, monospace',
                 fontWeight: '700',
-                fontSize: '10.5px'
+                fontSize: '9.5px',
+                flexShrink: '0'
             }, meta.icone + ' ' + meta.tag));
-            tit.appendChild(dom('span', { fontSize: '11px', color: '#94a3b8' }, meta.rotuloCurto || meta.rotulo));
+            if (passo.comentario) {
+                const badgeComent = dom('span', {
+                    fontSize: '9.5px', color: '#64748b', fontStyle: 'italic', flexShrink: '0', cursor: 'help'
+                }, '💬');
+                badgeComent.title = '// ' + String(passo.comentario);
+                tit.appendChild(badgeComent);
+            }
             topo.appendChild(tit);
             topo.appendChild(this._barraBotoesNoVisual(passo, idx, listaPai, caminhoAtual, cmdRaiz, objsCtx, ctx));
             card.appendChild(topo);
@@ -1338,6 +1371,60 @@
             containerLoop.appendChild(dom('div', { fontSize: '10.5px', color: '#fb923c', fontWeight: '700', marginTop: '2px' }, '↺ Repete enquanto condição for verdadeira'));
 
             return containerLoop;
+        }
+
+        _renderizarNoGrupoVisual(passo, tipo, idx, listaPai, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx) {
+            const ide = this.ide;
+            if (!Array.isArray(passo.passos)) passo.passos = [];
+            if (!ide._blocosColapsados) ide._blocosColapsados = {};
+            const chBloco = JSON.stringify(caminhoAtual);
+            const colapsado = Boolean(ide._blocosColapsados[chBloco]);
+            const box = dom('div', {
+                display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', maxWidth: '620px',
+                padding: '4px 6px', borderRadius: '6px', border: '1px dashed #64748b', background: 'rgba(30, 41, 59, 0.35)',
+                opacity: (passo.desativado || passo.desabilitado) ? '0.45' : '1'
+            });
+            const cab = dom('div', {
+                width: '100%', padding: '3px 8px', borderRadius: '5px',
+                background: selecionado ? '#1e293b' : '#0f172a',
+                border: selecionado ? '1.5px solid #38bdf8' : '1px solid #475569',
+                cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px'
+            });
+            cab.addEventListener('click', (ev) => {
+                if (ev.target && ev.target.closest('button')) return;
+                ide.caminhoLinhaEditando = (ide.caminhoLinhaEditando === chBloco) ? null : chBloco;
+                ide.renderizar();
+            });
+            const esq = dom('div', { display: 'flex', alignItems: 'center', gap: '5px', minWidth: '0' });
+            const btnCol = dom('button', { background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: '10px', padding: '0 2px' }, colapsado ? '▸' : '▾');
+            btnCol.type = 'button';
+            btnCol.title = colapsado ? 'Expandir bloco' : 'Recolher bloco';
+            btnCol.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                ide._blocosColapsados[chBloco] = !colapsado;
+                ide.renderizar();
+            });
+            esq.appendChild(btnCol);
+            esq.appendChild(dom('strong', { color: '#cbd5e1', fontSize: '10.5px', fontFamily: 'Consolas, monospace' },
+                `📦 ${passo.nome || 'Bloco'} (${passo.passos.length})`));
+            if (passo.comentario) {
+                const cBadge = dom('span', { fontSize: '9.5px', color: '#64748b', fontStyle: 'italic' }, '💬');
+                cBadge.title = '// ' + String(passo.comentario);
+                esq.appendChild(cBadge);
+            }
+            cab.appendChild(esq);
+            cab.appendChild(this._barraBotoesNoVisual(passo, idx, listaPai, caminhoAtual, cmdRaiz, objsCtx, ctx));
+            box.appendChild(cab);
+            if (selecionado) {
+                const wi = dom('div', { width: '100%', maxWidth: '580px', margin: '4px 0' });
+                wi.appendChild(ide._renderizarInspetorLinha(passo, objsCtx, ctx));
+                box.appendChild(wi);
+            }
+            if (!colapsado) {
+                box.appendChild(this._renderizarSetaComInserir(passo.passos, 0, caminhoAtual.concat(['passos'])));
+                box.appendChild(this._renderizarSequenciaNosVisuais(passo.passos, caminhoAtual.concat(['passos']), cmdRaiz, objsCtx, ctx));
+            }
+            return box;
         }
 
         _renderizarNoTryCatchVisual(passo, idx, listaPai, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx) {
