@@ -588,19 +588,42 @@
             }
         }
 
+        _elementoRealmenteVisivel(el) {
+            if (!el || el.nodeType !== 1) return false;
+            if (typeof window !== 'undefined' && window.__TESTE_HEADLESS__) return true;
+            try {
+                const win = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                const st = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : null;
+                if (st && (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0)) return false;
+                if (el.offsetParent === null && (!st || st.position !== 'fixed')) return false;
+                const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+                if (rect && rect.width === 0 && rect.height === 0) return false;
+                return true;
+            } catch (_) {
+                return true;
+            }
+        }
+
         async garantirEstadoUi(btnObj, indicadorAbertoObj, deveAbrir = true, opcoes = {}) {
             if (!this.seletores) return false;
             const variaveisLocais = (opcoes && opcoes.variaveisLocais) || {};
             const timeoutMs = Number((opcoes && opcoes.timeoutMs) || 5000);
-            const abertoAgora = this.seletores.contemElemento(indicadorAbertoObj, variaveisLocais);
+            const estaVisivelAgora = () => {
+                const els = typeof this.seletores.localizarTodosElementos === 'function'
+                    ? this.seletores.localizarTodosElementos(indicadorAbertoObj, variaveisLocais)
+                    : [this.seletores.localizarElemento(indicadorAbertoObj, variaveisLocais)].filter(Boolean);
+                return els.some((e) => this._elementoRealmenteVisivel(e));
+            };
+            const abertoAgora = estaVisivelAgora();
             if (abertoAgora === Boolean(deveAbrir)) return true;
             const elBtn = this.seletores.localizarElemento(btnObj, variaveisLocais);
             if (!elBtn) return false;
             try { elBtn.click(); } catch (_) { return false; }
-            if (deveAbrir) {
-                return Boolean(await this.aguardarElementoConter(indicadorAbertoObj, { variaveisLocais, timeoutMs }));
-            }
-            return await this.aguardarElementoSumir(indicadorAbertoObj, { variaveisLocais, timeoutMs });
+            const res = await this.aguardarMutacaoDomReativa(
+                () => (estaVisivelAgora() === Boolean(deveAbrir)),
+                { timeoutMs }
+            );
+            return Boolean(res && res.sucesso);
         }
 
         emitirEvento(nome, payload = {}) {

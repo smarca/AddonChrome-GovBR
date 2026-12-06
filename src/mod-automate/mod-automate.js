@@ -622,20 +622,41 @@
             }
             if (typeof this.enviarComandoBackground === 'function') {
                 const agora = Date.now();
+                const ativasArr = Array.isArray(snap.ativas) ? snap.ativas : [];
                 const temLog = Boolean(snap.novoLog);
-                if (!temLog && this._ultimoEnvioTelSubTs && (agora - this._ultimoEnvioTelSubTs < 120)) return;
-                this._ultimoEnvioTelSubTs = agora;
-                this.enviarComandoBackground('AUTOMATE_BROADCAST_ABA', {
-                    subAcao: 'AUTOMATE_TELEMETRIA_SUBFRAME',
-                    payload: {
-                        frameId: this._idFrameLocal,
-                        contextoId: snap.contextoId || '',
-                        ativas: Array.isArray(snap.ativas) ? snap.ativas : [],
-                        novoLog: snap.novoLog || null,
-                        tarefa: snap.tarefa || '',
-                        processo: snap.processo || ''
+                const mudouQtd = (this._ultimaQtdAtivasSub !== ativasArr.length);
+                const enviarAgora = (snapEnv) => {
+                    this._ultimoEnvioTelSubTs = Date.now();
+                    const atvEnv = Array.isArray(snapEnv.ativas) ? snapEnv.ativas : [];
+                    this._ultimaQtdAtivasSub = atvEnv.length;
+                    this.enviarComandoBackground('AUTOMATE_BROADCAST_ABA', {
+                        subAcao: 'AUTOMATE_TELEMETRIA_SUBFRAME',
+                        payload: {
+                            frameId: this._idFrameLocal,
+                            contextoId: snapEnv.contextoId || '',
+                            ativas: atvEnv,
+                            novoLog: snapEnv.novoLog || null,
+                            tarefa: snapEnv.tarefa || '',
+                            processo: snapEnv.processo || ''
+                        }
+                    }).catch(() => { });
+                };
+                if (temLog || ativasArr.length === 0 || mudouQtd || !this._ultimoEnvioTelSubTs || (agora - this._ultimoEnvioTelSubTs >= 120)) {
+                    if (this._timerTelSubPendente) { clearTimeout(this._timerTelSubPendente); this._timerTelSubPendente = null; }
+                    enviarAgora(snap);
+                } else {
+                    this._snapTelSubPendente = snap;
+                    if (!this._timerTelSubPendente) {
+                        this._timerTelSubPendente = setTimeout(() => {
+                            this._timerTelSubPendente = null;
+                            if (this._snapTelSubPendente) {
+                                const sPend = this._snapTelSubPendente;
+                                this._snapTelSubPendente = null;
+                                enviarAgora(sPend);
+                            }
+                        }, 125);
                     }
-                }).catch(() => { });
+                }
             }
         }
 
@@ -801,6 +822,7 @@
                 if (typeof this.espera.definirAbortar === 'function') this.espera.definirAbortar(true);
             }
             this._pararMonitorLocalPje();
+            if (this.motorFluxo) { if (this.motorFluxo._comandosEmCurso) this.motorFluxo._comandosEmCurso.clear(); if (this.motorFluxo._ultimaChaveExecCmd) this.motorFluxo._ultimaChaveExecCmd.clear(); }
             this.consoleExpandido = false;
             this.fechadaNaAba = true;
             this._ehAbaFilhaCriadaNaAutomacao = false;
@@ -964,6 +986,7 @@
          */
         async _iniciarMonitorLocalPje(opcoes = {}) {
             this._pararMonitorLocalPje();
+            if (this.motorFluxo) { if (this.motorFluxo._comandosEmCurso) this.motorFluxo._comandosEmCurso.clear(); if (this.motorFluxo._ultimaChaveExecCmd) this.motorFluxo._ultimaChaveExecCmd.clear(); }
             this._monitorLocalPausado = Boolean(opcoes && opcoes.pausado);
             if (opcoes && opcoes.contextoId) this._contextoForcadoAbaId = String(opcoes.contextoId);
             if (opcoes && opcoes.urlTopoAba) this._urlTopoAba = String(opcoes.urlTopoAba);
@@ -1034,7 +1057,7 @@
             if (docPainel && docPainel.documentElement) docPainel.documentElement.__jusgovUltimoCnjAberto = this._ultimoCnjAberto;
 
             const verificarNovoProcesso = async () => {
-                if (!this.monitorAtivo || this._processandoNovoProc || this._monitorLocalPausado || this.estaContextoPausado()) return;
+                if (!this.monitorAtivo || this._processandoNovoProc || this._loopOrquestradorEmCurso || this._monitorLocalPausado || this.estaContextoPausado()) return;
                 const docAtual = this._obterDocumentoPainelPje();
                 if (!docAtual || this._painelPjeEmCarregamento(docAtual)) return;
 

@@ -61,6 +61,8 @@
             this.emExecucao = false;
             this._pilhaFluxosExecucao = [];
             this._rotinasAtivasMap = new Map();
+            this._comandosEmCurso = new Map();
+            this._ultimaChaveExecCmd = new Map();
             this._seqFiberExec = 0;
             this._semaforosAtivosDono = new Set();
             this._tokensPosseSemaforo = new Map();
@@ -1922,7 +1924,7 @@
                         ? (Array.isArray(objVer.seletores) ? objVer.seletores : (objVer.seletor ? [{ tipo: objVer.tipo || 'css', expressao: objVer.seletor }] : []))
                         : [];
                     const esperado = this.interpolarTexto(String(passo.textoEsperado || ''), variaveisLocais);
-                    const esperaAbaMs = passo.aguardarCargaMs !== undefined ? Number(passo.aguardarCargaMs) : 0;
+                    const esperaAbaMs = Number(passo.aguardarCargaMs !== undefined ? passo.aguardarCargaMs : (passo.waitMs !== undefined ? passo.waitMs : 0)) || 0;
                     const resp = await this._comTimeoutSeguranca(this.ponteAbas('AUTOMATE_EXECUTAR_EM_ABAS', {
                         padraoUrl: this.interpolarTexto(String(passo.padraoUrl || ''), variaveisLocais),
                         seletoresVerificar: selsVer,
@@ -2254,7 +2256,7 @@
                         const noRamo = this._registrarTarefaParalela(`PARALLEL_RAMO_${idxRamo + 1}`, grupoNo.id);
                         ramosNos.push(noRamo);
                         const fiberRamoId = `par_${grupoNo.id}_${idxRamo + 1}`;
-                        const escopoRamo = Object.assign({}, variaveisLocais, { _IndiceRamoParalelo: idxRamo, _TarefaParalelaId: noRamo.id, __fiberExecId: fiberRamoId });
+                        const escopoRamo = Object.assign({}, variaveisLocais, { _IndiceRamoParalelo: idxRamo, _TarefaParalelaId: noRamo.id, __fiberExecId: fiberRamoId, __emRamoParalelo: true, __ramoRotulo: `Ramo ${idxRamo + 1}/${ramos.length}` });
                         const execRamo = (async () => {
                             this._pilhaTarefasParalelas.push(noRamo.id);
                             const topoPai = this._pilhaFluxosExecucao[this._pilhaFluxosExecucao.length - 1] || {};
@@ -3415,8 +3417,25 @@
                 gatilho: String(cmd.gatilho || gatilho || ''),
                 caminhoPasso: ''
             };
-            this._pilhaFluxosExecucao.push(frameExec);
-            const fiberCmdId = (variaveisIniciais && variaveisIniciais.__fiberExecId) || ('cmd_' + (++this._seqFiberExec));
+            const idCmdUnico = String(cmd.id || cmd.nome || '').trim();
+            const emRamoPar = Boolean(variaveisIniciais && variaveisIniciais.__emRamoParalelo);
+            let chaveDedupExec = '';
+            if (cmd.executarUmaVezPor && idCmdUnico) {
+                chaveDedupExec = this.interpolarTexto(String(cmd.executarUmaVezPor), variaveisIniciais).trim();
+                if (chaveDedupExec && this._ultimaChaveExecCmd && this._ultimaChaveExecCmd.get(idCmdUnico) === chaveDedupExec) {
+                    this.contextoAtivoId = ctxAnterior;
+                    return false;
+                }
+            }
+            if (idCmdUnico && cmd.concorrencia !== 'paralela' && this._comandosEmCurso && this._comandosEmCurso.has(idCmdUnico)) {
+                this.contextoAtivoId = ctxAnterior;
+                return false;
+            }
+            if (idCmdUnico && this._comandosEmCurso) this._comandosEmCurso.set(idCmdUnico, Date.now());
+            if (idCmdUnico && chaveDedupExec && this._ultimaChaveExecCmd) this._ultimaChaveExecCmd.set(idCmdUnico, chaveDedupExec);
+
+            if (!emRamoPar) this._pilhaFluxosExecucao.push(frameExec);
+            const fiberCmdId = 'cmd_' + (++this._seqFiberExec);
             variaveisIniciais = Object.assign({}, variaveisIniciais, { __fiberExecId: fiberCmdId });
             this._rotinasAtivasMap.set(fiberCmdId, {
                 execId: fiberCmdId,
@@ -3425,8 +3444,8 @@
                 subtela: frameExec.subtela,
                 caminhoPasso: `1/${passos.length}`,
                 instrucaoAtual: passos[0] ? this._resumirInstrucaoPasso(passos[0]) : '',
-                ehParalelo: Boolean(cmd.execucaoParalela),
-                ramoRotulo: gatilho && gatilho !== 'manual' ? `[${gatilho}]` : '',
+                ehParalelo: emRamoPar || Boolean(cmd.execucaoParalela),
+                ramoRotulo: (variaveisIniciais && variaveisIniciais.__ramoRotulo) || (gatilho && gatilho !== 'manual' ? `[${gatilho}]` : ''),
                 ts: Date.now()
             });
             const noRaizCmd = this._registrarTarefaParalela('CMD:' + (cmd.id || cmd.nome || 'fluxo'), this._pilhaTarefasParalelas.length > 0 ? this._pilhaTarefasParalelas[this._pilhaTarefasParalelas.length - 1] : null);
@@ -3441,21 +3460,27 @@
                     const regF = this._rotinasAtivasMap.get(fiberCmdId);
                     if (regF) regF.caminhoPasso = `${j + 1}/${tot}`;
                 });
+                this._rotinasAtivasMap.delete(fiberCmdId);
                 this.registrarLog(frameExec.rotulo || cmd.id, '✓ Concluído');
                 return true;
             } catch (sinalOuErro) {
+                this._rotinasAtivasMap.delete(fiberCmdId);
                 if (!(sinalOuErro && (sinalOuErro.__jusgovReturnSignal || sinalOuErro.__jusgovStopFlowSignal))) {
                     this.registrarLog('AntiAbortCmd', `Comando ${cmd.id} encerrado por erro: ${String(sinalOuErro && sinalOuErro.message ? sinalOuErro.message : sinalOuErro)}`);
                 }
                 return false;
             } finally {
+                if (idCmdUnico && this._comandosEmCurso) this._comandosEmCurso.delete(idCmdUnico);
                 this._rotinasAtivasMap.delete(fiberCmdId);
                 this._emitirTelemetriaMotor(null);
                 this.cancelarArvoreTarefasParalelas(noRaizCmd.id);
                 this._concluirTarefaParalela(noRaizCmd.id);
                 const posRaiz = this._pilhaTarefasParalelas.lastIndexOf(noRaizCmd.id);
                 if (posRaiz >= 0) this._pilhaTarefasParalelas.splice(posRaiz, 1);
-                this._pilhaFluxosExecucao.pop();
+                if (!emRamoPar) {
+                    const posFlx = this._pilhaFluxosExecucao.lastIndexOf(frameExec);
+                    if (posFlx >= 0) this._pilhaFluxosExecucao.splice(posFlx, 1);
+                }
                 this.contextoAtivoId = ctxAnterior;
                 await this._liberarSemaforosPendentesFluxo();
             }

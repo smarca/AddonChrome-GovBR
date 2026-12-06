@@ -1738,8 +1738,18 @@
                 const aguardarCargaMs = request.aguardarCargaMs !== undefined ? Number(request.aguardarCargaMs) : 0;
                 const textoPreencher = String(request.textoPreencher || '');
 
+                if (!this._guiasAbertasAutomacao) this._guiasAbertasAutomacao = new Map();
+                if (!this._snapshotAbasPorPadrao) this._snapshotAbasPorPadrao = new Map();
+                if (!this._listenerLimparGuiasAbertas && chrome.tabs && chrome.tabs.onRemoved) {
+                    this._listenerLimparGuiasAbertas = true;
+                    chrome.tabs.onRemoved.addListener((tidRm) => {
+                        if (this._guiasAbertasAutomacao) this._guiasAbertasAutomacao.delete(tidRm);
+                    });
+                }
+
                 (async () => {
                     try {
+                        const snapAnt = this._snapshotAbasPorPadrao.get(padraoUrl) || null;
                         const inspecionarCandidatasUmaVez = async () => {
                             const todasAbas = await chrome.tabs.query({});
                             const cands = (todasAbas || []).filter((aba) => {
@@ -1749,9 +1759,23 @@
                                 return url.includes(padraoUrl);
                             });
 
+                            if (cands.length === 0) {
+                                return { encontradas: [], cands: [], temNovaCarregando: false };
+                            }
+
+                            const temNovaCarregando = cands.some((a) => {
+                                const ehNova = snapAnt && snapAnt.ids && !snapAnt.ids.has(a.id);
+                                return a.status === 'loading' && (ehNova || !this._guiasAbertasAutomacao.has(a.id));
+                            });
+
                             const encontradas = [];
                             for (let i = 0; i < cands.length; i++) {
                                 const aba = cands[i];
+                                const regMarcada = this._guiasAbertasAutomacao.get(aba.id);
+                                if (modoMatch === 'diferente') {
+                                    if (aba.status !== 'complete') continue;
+                                    if (regMarcada && textoEsperado && regMarcada.esperado === textoEsperado) continue;
+                                }
                                 let textoExtraido = '';
                                 let corresponde = false;
 
@@ -1820,19 +1844,47 @@
                                     encontradas.push({ aba, info: { id: aba.id, url: aba.url, title: aba.title, textoExtraido } });
                                 }
                             }
-                            return encontradas;
+                            return { encontradas, cands, temNovaCarregando };
                         };
 
-                        let paresCorrespondentes = await inspecionarCandidatasUmaVez();
+                        let resInsp = await inspecionarCandidatasUmaVez();
+                        if (resInsp.cands.length === 0 && (acaoNaAba !== 'verificar' || aguardarCargaMs <= 0)) {
+                            if (acaoNaAba === 'verificar') {
+                                this._snapshotAbasPorPadrao.set(padraoUrl, { ts: Date.now(), ids: new Set() });
+                            }
+                            sendResponse({ sucesso: true, semAbasAbertas: true, correspondencias: 0, acoesExecutadas: 0, fechadas: 0, abas: [] });
+                            return;
+                        }
 
-                        // Se solicitado aguardarCargaMs > 0 (ex.: logo apos clicar em Abrir Autos, enquanto o AJAX do PJe
-                        // gera a chave de acesso e abre/renderiza a nova janela), faz polling sem clicar novamente!
-                        if (acaoNaAba === 'verificar' && aguardarCargaMs > 0 && paresCorrespondentes.length === 0) {
-                            const limite = Date.now() + aguardarCargaMs;
+                        let paresCorrespondentes = resInsp.encontradas;
+                        const tempoEsperaEfetivo = (acaoNaAba === 'verificar' && paresCorrespondentes.length === 0)
+                            ? (aguardarCargaMs > 0 ? aguardarCargaMs : (resInsp.temNovaCarregando ? 6000 : 0))
+                            : 0;
+
+                        if (tempoEsperaEfetivo > 0) {
+                            const limite = Date.now() + tempoEsperaEfetivo;
                             while (Date.now() < limite && paresCorrespondentes.length === 0) {
                                 await new Promise((r) => setTimeout(r, 350));
-                                paresCorrespondentes = await inspecionarCandidatasUmaVez();
+                                resInsp = await inspecionarCandidatasUmaVez();
+                                paresCorrespondentes = resInsp.encontradas;
                             }
+                        }
+
+                        if (acaoNaAba === 'verificar') {
+                            if (paresCorrespondentes.length > 0 && textoEsperado) {
+                                paresCorrespondentes.forEach(({ aba, info }) => {
+                                    this._guiasAbertasAutomacao.set(aba.id, {
+                                        padraoUrl,
+                                        textoExtraido: info.textoExtraido || '',
+                                        esperado: textoEsperado,
+                                        confirmadaEmTs: Date.now()
+                                    });
+                                });
+                            }
+                            this._snapshotAbasPorPadrao.set(padraoUrl, {
+                                ts: Date.now(),
+                                ids: new Set((resInsp.cands || []).map((a) => a.id))
+                            });
                         }
 
                         let acoesExecutadas = 0;
@@ -1876,8 +1928,9 @@
                                         }
                                     } catch (_) { }
                                 }
-                                if (clicou && delayAposAcaoMs > 0) {
-                                    await new Promise((r) => setTimeout(r, delayAposAcaoMs));
+                                if (clicou) {
+                                    const esperaPosClique = delayAposAcaoMs > 0 ? delayAposAcaoMs : 250;
+                                    await new Promise((r) => setTimeout(r, esperaPosClique));
                                 }
                             }
 
