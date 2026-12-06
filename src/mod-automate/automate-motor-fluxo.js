@@ -51,13 +51,17 @@
             this.dialogos = (opcoes && opcoes.dialogos) ? opcoes.dialogos : null;
             this.ponteAbas = (opcoes && typeof opcoes.ponteAbas === 'function') ? opcoes.ponteAbas : null;
             this.onStatus = (opcoes && typeof opcoes.onStatus === 'function') ? opcoes.onStatus : null;
+            this.onTelemetria = (opcoes && typeof opcoes.onTelemetria === 'function') ? opcoes.onTelemetria : null;
 
             this.variaveis = {};
             this._escoposContexto = new Map();
             this.contextoAtivoId = 'pje_trf1_1g';
+            this._urlTopoAba = '';
             this.historicoLogs = [];
             this.emExecucao = false;
             this._pilhaFluxosExecucao = [];
+            this._rotinasAtivasMap = new Map();
+            this._seqFiberExec = 0;
             this._semaforosAtivosDono = new Set();
             this._tokensPosseSemaforo = new Map();
             this._ultimoYieldTs = Date.now();
@@ -94,7 +98,81 @@
             if (this.historicoLogs.length > 300) {
                 this.historicoLogs.shift();
             }
+            this._emitirTelemetriaMotor(entrada);
             return entrada;
+        }
+
+        _resumirInstrucaoPasso(passo) {
+            if (!passo || typeof passo !== 'object') return '';
+            const ac = String(passo.acao || passo.tipo || 'PASSO').toUpperCase();
+            const cur = (v, n = 34) => { const s = String(v ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? (s.slice(0, n) + '...') : s; };
+            if (ac === 'CALL_SUBFLOW') return `call ${passo.subfluxo || passo.nome || 'rotina'}()`;
+            if (ac === 'CLICK') return `web.click(${passo.objeto || ''})`;
+            if (ac === 'CLICK_IF_UNCHECKED') return `web.check(${passo.objeto || ''})`;
+            if (ac === 'POPULATE_TEXT') return `web.fill(${passo.objeto || ''}, "${cur(passo.texto, 20)}")`;
+            if (ac === 'GET_ELEMENT_DETAIL') return `${passo.variavelDestino ? passo.variavelDestino + ' = ' : ''}web.read(${passo.objeto || ''}, "${passo.atributo || 'Text'}")`;
+            if (ac === 'WAIT_ELEMENT') return `web.wait(${passo.objeto || ''})`;
+            if (ac === 'WAIT_NOT_ELEMENT') return `web.waitGone(${passo.objeto || ''})`;
+            if (ac === 'WAIT_MS') return `wait(${passo.ms || 0}ms)`;
+            if (ac === 'UI_ENSURE_OPEN') return `web.ensureOpen(${passo.objeto || ''})`;
+            if (ac === 'UI_ENSURE_CLOSED') return `web.ensureClosed(${passo.objeto || ''})`;
+            if (ac === 'WEB_CLICK_MATCHING') return `web.clickMatching(${passo.objeto || ''})`;
+            if (ac === 'WEB_CLICK_TEXT' || ac === 'CLICK_LINK') return `web.clickText(${passo.objeto || passo.objetoMenu || ''}, "${cur(passo.texto, 20)}")`;
+            if (ac === 'TAB_CHECK_MATCH') return `tab.check("${cur(passo.padraoUrl, 22)}")`;
+            if (ac === 'TAB_ACTION_MATCH') return `tab.action("${cur(passo.padraoUrl, 22)}", ${passo.acaoNaAba || ''})`;
+            if (ac === 'SET_VAR') return `${passo.variavel || 'var'} = ${cur(passo.fx || passo.valor, 26)}`;
+            if (ac === 'EVAL_EXPRESSION') return `${passo.variavel || 'var'} = ${cur(passo.expressao, 28)}`;
+            if (ac === 'IF_CONDITION') return `if (${cur(passo.fx || (passo.condicao && passo.condicao.fx) || 'condicao', 28)})`;
+            if (ac === 'LOOP_WHILE') return `while (${cur(passo.fx || 'condicao', 26)})`;
+            if (ac === 'LOOP_FOREACH') return `for (${passo.variavelItem || 'item'} of ${cur(passo.lista || passo.variavelLista, 20)})`;
+            if (ac === 'PARALLEL') return `parallel (${Array.isArray(passo.ramos) ? passo.ramos.length : 0} ramos)`;
+            if (ac === 'DIALOG_FORM') return `dialog.form("${passo.telaId || 'cfg'}")`;
+            if (ac === 'DIALOG_SELECT_LIST') return `dialog.select("${cur(passo.titulo, 22)}")`;
+            if (ac === 'DIALOG_INPUT') return `dialog.input("${cur(passo.titulo, 22)}")`;
+            if (ac === 'DIALOG_MESSAGE') return `dialog.message("${cur(passo.titulo, 22)}")`;
+            if (ac === 'SET_STATUS') return `status("${cur(passo.substatus || passo.status, 28)}")`;
+            if (ac === 'GLOBAL_SET') return `global.set("${passo.variavel || ''}")`;
+            if (ac === 'TABLE_LOOKUP') return `table.${passo.tabela || 'tab'}.lookup("${cur(passo.valorBusca, 20)}")`;
+            if (ac === 'REGEX_PARSE') return `${passo.variavelDestino || 'var'} = regex.parse(${passo.variavelFonte || ''})`;
+            if (ac === 'SEMAPHORE_ACQUIRE') return `lock(${passo.variavel || ''})`;
+            if (ac === 'SEMAPHORE_RELEASE') return `unlock(${passo.variavel || ''})`;
+            return ac.toLowerCase() + (passo.objeto ? `(${passo.objeto})` : '');
+        }
+
+        obterRotinasEInstrucoesAtivas() {
+            const lista = [];
+            this._rotinasAtivasMap.forEach((v) => {
+                if (v) lista.push(Object.assign({}, v));
+            });
+            if (lista.length === 0 && this._pilhaFluxosExecucao.length > 0) {
+                const topo = this._pilhaFluxosExecucao[this._pilhaFluxosExecucao.length - 1];
+                lista.push({
+                    execId: 'main_stack',
+                    rotinaId: topo.id || '',
+                    rotinaNome: topo.rotulo || topo.id || 'Rotina',
+                    pilhaNomes: this._pilhaFluxosExecucao.map((f) => f.rotulo || f.id).filter(Boolean).join(' > '),
+                    subtela: topo.subtela || '',
+                    caminhoPasso: topo.caminhoPasso || '',
+                    instrucaoAtual: topo.instrucaoAtual || '',
+                    ehParalelo: false,
+                    ramoRotulo: '',
+                    ts: Date.now()
+                });
+            }
+            return lista;
+        }
+
+        _emitirTelemetriaMotor(novoLog = null) {
+            if (typeof this.onTelemetria !== 'function') return;
+            try {
+                this.onTelemetria({
+                    contextoId: this.contextoAtivoId || '',
+                    ativas: this.obterRotinasEInstrucoesAtivas(),
+                    novoLog: novoLog || null,
+                    tarefa: String(this.obterVariavel('_Tarefa_Agora_Listagem') || this.obterVariavel('Var_Listagem-Tarefa') || ''),
+                    processo: String(this.obterVariavel('_Processo_Agora_Tarefa') || this.obterVariavel('Var_Selecionado-Processo') || this.obterVariavel('_Processo_Agora_Tarefa_N') || '')
+                });
+            } catch (_) { }
         }
 
         /**
@@ -327,12 +405,96 @@
             return true;
         }
 
-        _aplicarAcoesStringVinculo(valorInicial, acoesStr = '', regexOpc = '') {
-            let txt = valorInicial !== null && valorInicial !== undefined ? String(valorInicial) : '';
+        _resolverArgOperacaoVinculo(bruto, variaveisLocais = {}, modoValidacao = false) {
+            const s = String(bruto ?? '').trim();
+            if (!s) return '';
+            if ((s.startsWith('"') && s.endsWith('"')) || (s.startsWith("'") && s.endsWith("'"))) {
+                const interno = s.slice(1, -1);
+                return modoValidacao ? interno : this.interpolarTexto(interno, variaveisLocais);
+            }
+            const mVar = s.match(/^(?:\$\{([A-Za-z0-9_.\-ºª]+)\}|\$([A-Za-z_][A-Za-z0-9_-]*)|this\.([A-Za-z_][A-Za-z0-9_-]*))$/);
+            if (mVar) {
+                if (modoValidacao) return '0';
+                const ch = (mVar[1] || mVar[2] || mVar[3] || '').replace(/^this\./, '');
+                if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, ch)) return variaveisLocais[ch];
+                const vM = this.obterVariavel(ch, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+                return vM !== undefined && vM !== null ? vM : '';
+            }
+            if (!modoValidacao && /^(?:Var_|v_|c_|g_|al_|_)[A-Za-z0-9_-]*$/.test(s)) {
+                if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, s)) return variaveisLocais[s];
+                const vB = this.obterVariavel(s, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+                if (vB !== undefined) return vB;
+            }
+            return s;
+        }
+
+        _converterNumeroFlexOperacao(val) {
+            if (typeof val === 'number') return Number.isFinite(val) ? val : NaN;
+            if (typeof val === 'boolean') return val ? 1 : 0;
+            const s0 = String(val ?? '').trim();
+            if (!s0) return NaN;
+            const s = s0.replace(/[R$\s\u00A0]/g, '');
+            let norm = s;
+            if (norm.includes(',') && norm.includes('.')) {
+                norm = norm.lastIndexOf(',') > norm.lastIndexOf('.') ? norm.replace(/\./g, '').replace(',', '.') : norm.replace(/,/g, '');
+            } else if (norm.includes(',')) {
+                norm = norm.replace(',', '.');
+            }
+            if (!/^[+-]?\d+(?:\.\d+)?$/.test(norm)) return NaN;
+            return Number(norm);
+        }
+
+        _parsearDataHoraOperacao(val) {
+            if (val instanceof Date && !Number.isNaN(val.getTime())) return { data: val, temData: true, temHora: true, temSeg: true };
+            const s = String(val ?? '').trim();
+            if (!s) return null;
+            const low = s.toLowerCase();
+            if (low === 'hoje' || low === 'today') {
+                const h = new Date();
+                return { data: new Date(h.getFullYear(), h.getMonth(), h.getDate()), temData: true, temHora: false, temSeg: false };
+            }
+            if (low === 'agora' || low === 'now') {
+                return { data: new Date(), temData: true, temHora: true, temSeg: true };
+            }
+            let m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            if (m) {
+                let ano = Number(m[3]); if (ano < 100) ano += 2000;
+                const d = new Date(ano, Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+                if (!Number.isNaN(d.getTime())) return { data: d, temData: true, temHora: m[4] !== undefined, temSeg: m[6] !== undefined };
+            }
+            m = s.match(/(\d{4})-(\d{2})-(\d{2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+            if (m) {
+                const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+                if (!Number.isNaN(d.getTime())) return { data: d, temData: true, temHora: m[4] !== undefined, temSeg: m[6] !== undefined };
+            }
+            m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+            if (m) {
+                const h = new Date();
+                const d = new Date(h.getFullYear(), h.getMonth(), h.getDate(), Number(m[1]), Number(m[2]), Number(m[3] || 0));
+                if (!Number.isNaN(d.getTime())) return { data: d, temData: false, temHora: true, temSeg: m[3] !== undefined };
+            }
+            return null;
+        }
+
+        _formatarDataHoraOperacao(info) {
+            if (!info || !info.data || Number.isNaN(info.data.getTime())) return '';
+            const d = info.data;
+            const p2 = (n) => String(n).padStart(2, '0');
+            const dtStr = `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}`;
+            const hrStr = info.temSeg ? `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}` : `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+            if (info.temData && info.temHora) return `${dtStr} ${hrStr}`;
+            if (info.temHora && !info.temData) return hrStr;
+            return dtStr;
+        }
+
+        _aplicarAcoesStringVinculo(valorInicial, acoesStr = '', regexOpc = '', variaveisLocais = {}, modoValidacao = false) {
+            let valAtual = valorInicial !== null && valorInicial !== undefined ? valorInicial : '';
+            let txt = String(valAtual);
             const cadeia = String(acoesStr || '').trim();
             if (cadeia) {
                 const passos = cadeia.split('|').map((s) => s.trim()).filter(Boolean);
-                const desaspar = (v) => String(v || '').trim().replace(/^["']|["']$/g, '');
+                const desaspar = (v) => String(this._resolverArgOperacaoVinculo(v, variaveisLocais, modoValidacao) ?? '');
+                const atualizarVal = (novo) => { valAtual = novo; txt = novo !== null && novo !== undefined ? String(novo) : ''; };
                 for (let i = 0; i < passos.length; i++) {
                     const p = passos[i];
                     const pLow = p.toLowerCase();
@@ -351,7 +513,7 @@
                         continue;
                     }
                     if (pLow === 'inverter' || pLow === 'reverse') { txt = Array.from(txt).reverse().join(''); continue; }
-                    if (pLow === 'tamanho' || pLow === 'length' || pLow === 'len') { txt = String(txt.length); continue; }
+                    if (pLow === 'tamanho' || pLow === 'length' || pLow === 'len') { atualizarVal(txt.length); continue; }
                     if (pLow === 'cnj' || pLow === 'processo') {
                         const mCnj = txt.match(/\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}/);
                         txt = mCnj ? mCnj[0] : '';
@@ -369,17 +531,17 @@
                         txt = txt.replace(/[^A-Za-z0-9À-ÿ]/g, '');
                         continue;
                     }
-                    let m = p.match(/^(?:palavra|word)\(\s*(-?\d+|last|ultima|última)\s*\)$/i);
+                    let m = p.match(/^(?:palavra|word)\(\s*(-?\d+|last|ultima|última|(?:\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_-]*|this\.[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*))\s*\)$/i);
                     if (m) {
                         const pals = txt.trim().split(/\s+/).filter(Boolean);
-                        const tok = m[1].toLowerCase();
+                        const resArg = String(desaspar(m[1])).trim().toLowerCase();
                         let idx;
-                        if (tok === 'last' || tok === 'ultima' || tok === 'última') idx = pals.length - 1;
+                        if (resArg === 'last' || resArg === 'ultima' || resArg === 'última') idx = pals.length - 1;
                         else {
-                            const n = parseInt(tok, 10);
+                            const n = parseInt(resArg, 10) || 1;
                             idx = n < 0 ? (pals.length + n) : (n - 1);
                         }
-                        txt = (idx >= 0 && idx < pals.length) ? pals[idx] : '';
+                        atualizarVal((idx >= 0 && idx < pals.length) ? pals[idx] : '');
                         continue;
                     }
                     m = p.match(/^(?:inicio|início|left|esquerda)\(\s*(\d+)\s*\)$/i);
@@ -509,14 +671,223 @@
                         try {
                             rx = new RegExp(desaspar(m[1]), 'i');
                         } catch (eRx) {
-                            throw new Error('Regex inválida em ação de string "' + p + '": ' + String(eRx && eRx.message ? eRx.message : eRx));
+                            throw new Error('Regex inválida em operação "' + p + '": ' + String(eRx && eRx.message ? eRx.message : eRx));
                         }
                         const mr = txt.match(rx);
-                        txt = mr ? (mr[1] !== undefined ? mr[1] : mr[0]) : '';
+                        atualizarVal(mr ? (mr[1] !== undefined ? mr[1] : mr[0]) : '');
                         continue;
                     }
-                    throw new Error('Ação de string desconhecida: "' + p + '"');
+
+                    // --- 2. OPERACOES BOOLEANAS (retornam true / false) ---
+                    if (pLow === 'vazio' || pLow === 'isblank' || pLow === 'empty') { atualizarVal(txt.trim() === ''); continue; }
+                    if (pLow === 'nao_vazio' || pLow === 'notblank' || pLow === 'not_empty') { atualizarVal(txt.trim() !== ''); continue; }
+                    if (pLow === 'eh_numero' || pLow === 'isnumber') { atualizarVal(Number.isFinite(this._converterNumeroFlexOperacao(txt))); continue; }
+                    if (pLow === 'eh_data' || pLow === 'isdate') { atualizarVal(Boolean(this._parsearDataHoraOperacao(txt))); continue; }
+                    if (pLow === 'not' || p === '!') {
+                        const bAt = (typeof valAtual === 'boolean') ? valAtual : (txt !== '' && txt.toLowerCase() !== 'false' && txt !== '0');
+                        atualizarVal(!bAt);
+                        continue;
+                    }
+                    m = p.match(/^(and|or)\(\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const bEsq = (typeof valAtual === 'boolean') ? valAtual : (txt !== '' && txt.toLowerCase() !== 'false' && txt !== '0');
+                        const vDir = this._resolverArgOperacaoVinculo(m[2], variaveisLocais, modoValidacao);
+                        const bDir = (typeof vDir === 'boolean') ? vDir : (String(vDir ?? '').trim() !== '' && String(vDir).toLowerCase() !== 'false' && String(vDir) !== '0');
+                        atualizarVal(m[1].toLowerCase() === 'and' ? (bEsq && bDir) : (bEsq || bDir));
+                        continue;
+                    }
+                    m = p.match(/^(contem|contains|nao_contem|not_contains|comeca_com|startswith|termina_com|endswith)\(\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const opB = m[1].toLowerCase();
+                        const alvoB = String(desaspar(m[2])).toLowerCase();
+                        const baseB = txt.toLowerCase();
+                        if (opB === 'contem' || opB === 'contains') atualizarVal(baseB.includes(alvoB));
+                        else if (opB === 'nao_contem' || opB === 'not_contains') atualizarVal(!baseB.includes(alvoB));
+                        else if (opB === 'comeca_com' || opB === 'startswith') atualizarVal(baseB.startsWith(alvoB));
+                        else atualizarVal(baseB.endsWith(alvoB));
+                        continue;
+                    }
+                    m = p.match(/^(?:entre_num|between)\(\s*(.+?)\s*[;,]\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const vA = this._resolverArgOperacaoVinculo(m[1], variaveisLocais, modoValidacao);
+                        const vB = this._resolverArgOperacaoVinculo(m[2], variaveisLocais, modoValidacao);
+                        const nX = this._converterNumeroFlexOperacao(txt);
+                        const nA = this._converterNumeroFlexOperacao(vA);
+                        const nB = this._converterNumeroFlexOperacao(vB);
+                        if (Number.isFinite(nX) && Number.isFinite(nA) && Number.isFinite(nB)) atualizarVal(nX >= nA && nX <= nB);
+                        else {
+                            const dX = this._parsearDataHoraOperacao(txt), dA = this._parsearDataHoraOperacao(vA), dB = this._parsearDataHoraOperacao(vB);
+                            atualizarVal(Boolean(dX && dA && dB && dX.data.getTime() >= dA.data.getTime() && dX.data.getTime() <= dB.data.getTime()));
+                        }
+                        continue;
+                    }
+                    const mCmpSimb = p.match(/^(===|!==|==|!=|<>|>=|<=|=|>|<)\s*(.+)$/);
+                    const mCmpFn = !mCmpSimb ? p.match(/^(eq|ne|gt|lt|ge|le)\(\s*(.+)\s*\)$/i) : null;
+                    const mCmpKw = (!mCmpSimb && !mCmpFn) ? p.match(/^(eq|ne|gt|lt|ge|le)\s+(.+)$/i) : null;
+                    if (mCmpSimb || mCmpFn || mCmpKw) {
+                        const rawOp = (mCmpSimb ? mCmpSimb[1] : (mCmpFn ? mCmpFn[1] : mCmpKw[1])).toLowerCase();
+                        const rawAlvo = (mCmpSimb ? mCmpSimb[2] : (mCmpFn ? mCmpFn[2] : mCmpKw[2])).trim();
+                        const vAlvo = this._resolverArgOperacaoVinculo(rawAlvo, variaveisLocais, modoValidacao);
+                        const nEsq = this._converterNumeroFlexOperacao(txt);
+                        const nDir = this._converterNumeroFlexOperacao(vAlvo);
+                        const ambosNum = Number.isFinite(nEsq) && Number.isFinite(nDir);
+                        const dEsq = !ambosNum ? this._parsearDataHoraOperacao(txt) : null;
+                        const dDir = !ambosNum ? this._parsearDataHoraOperacao(vAlvo) : null;
+                        const ambosData = Boolean(dEsq && dDir);
+                        let resB = false;
+                        if (rawOp === '=' || rawOp === '==' || rawOp === '===' || rawOp === 'eq') {
+                            resB = ambosNum ? (nEsq === nDir) : (ambosData ? (dEsq.data.getTime() === dDir.data.getTime()) : (txt.trim().toLowerCase() === String(vAlvo ?? '').trim().toLowerCase()));
+                        } else if (rawOp === '!=' || rawOp === '!==' || rawOp === '<>' || rawOp === 'ne') {
+                            resB = ambosNum ? (nEsq !== nDir) : (ambosData ? (dEsq.data.getTime() !== dDir.data.getTime()) : (txt.trim().toLowerCase() !== String(vAlvo ?? '').trim().toLowerCase()));
+                        } else if (rawOp === '>' || rawOp === 'gt') {
+                            resB = ambosNum ? (nEsq > nDir) : (ambosData ? (dEsq.data.getTime() > dDir.data.getTime()) : false);
+                        } else if (rawOp === '<' || rawOp === 'lt') {
+                            resB = ambosNum ? (nEsq < nDir) : (ambosData ? (dEsq.data.getTime() < dDir.data.getTime()) : false);
+                        } else if (rawOp === '>=' || rawOp === 'ge') {
+                            resB = ambosNum ? (nEsq >= nDir) : (ambosData ? (dEsq.data.getTime() >= dDir.data.getTime()) : false);
+                        } else if (rawOp === '<=' || rawOp === 'le') {
+                            resB = ambosNum ? (nEsq <= nDir) : (ambosData ? (dEsq.data.getTime() <= dDir.data.getTime()) : false);
+                        }
+                        atualizarVal(resB);
+                        continue;
+                    }
+
+                    // --- 3. OPERACOES MATEMATICAS (calcula se possivel e retorna numero) ---
+                    if (pLow === 'numero' || pLow === 'tonumber') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        if (Number.isFinite(n)) atualizarVal(n);
+                        continue;
+                    }
+                    if (pLow === 'modulo' || pLow === 'abs') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        if (Number.isFinite(n)) atualizarVal(Math.abs(n));
+                        continue;
+                    }
+                    if (pLow === 'inverter_sinal' || pLow === 'neg') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        if (Number.isFinite(n)) atualizarVal(-n);
+                        continue;
+                    }
+                    if (pLow === 'inc' || p === '++') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        if (Number.isFinite(n)) atualizarVal(n + 1);
+                        continue;
+                    }
+                    if (pLow === 'dec' || p === '--') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        if (Number.isFinite(n)) atualizarVal(n - 1);
+                        continue;
+                    }
+                    if (pLow === 'inteiro' || pLow === 'trunc' || pLow === 'int') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        if (Number.isFinite(n)) atualizarVal(Math.trunc(n));
+                        continue;
+                    }
+                    if (pLow === 'floor' || pLow === 'piso') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        if (Number.isFinite(n)) atualizarVal(Math.floor(n));
+                        continue;
+                    }
+                    if (pLow === 'ceil' || pLow === 'teto') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        if (Number.isFinite(n)) atualizarVal(Math.ceil(n));
+                        continue;
+                    }
+                    m = p.match(/^(?:arredondar|round)\(\s*(\d+)?\s*\)$/i);
+                    if (m || pLow === 'arredondar' || pLow === 'round') {
+                        const n = this._converterNumeroFlexOperacao(txt);
+                        const casas = (m && m[1] !== undefined) ? Math.max(0, Math.min(10, parseInt(m[1], 10))) : 0;
+                        if (Number.isFinite(n)) {
+                            const fator = Math.pow(10, casas);
+                            atualizarVal(Math.round(n * fator) / fator);
+                        }
+                        continue;
+                    }
+                    const mMatSimb = !/^[+-](?:dias|meses|anos|horas|minutos|segundos)\b/i.test(p) ? p.match(/^([+\-*/%])\s*(.+)$/) : null;
+                    const mMatFn = !mMatSimb ? p.match(/^(somar|add|inc|subtrair|sub_num|dec|multiplicar|mul|dividir|div|resto|mod|min|max)\(\s*(.+)\s*\)$/i) : null;
+                    if (mMatSimb || mMatFn) {
+                        const opM = (mMatSimb ? mMatSimb[1] : mMatFn[1]).toLowerCase();
+                        const argRaw = (mMatSimb ? mMatSimb[2] : mMatFn[2]).trim();
+                        const nBase = this._converterNumeroFlexOperacao(txt);
+                        const nArg = this._converterNumeroFlexOperacao(this._resolverArgOperacaoVinculo(argRaw, variaveisLocais, modoValidacao));
+                        if (Number.isFinite(nBase) && Number.isFinite(nArg)) {
+                            if (opM === '+' || opM === 'somar' || opM === 'add' || opM === 'inc') atualizarVal(Number((nBase + nArg).toFixed(10)));
+                            else if (opM === '-' || opM === 'subtrair' || opM === 'sub_num' || opM === 'dec') atualizarVal(Number((nBase - nArg).toFixed(10)));
+                            else if (opM === '*' || opM === 'multiplicar' || opM === 'mul') atualizarVal(Number((nBase * nArg).toFixed(10)));
+                            else if (opM === '/' || opM === 'dividir' || opM === 'div') atualizarVal(nArg !== 0 ? Number((nBase / nArg).toFixed(10)) : 0);
+                            else if (opM === '%' || opM === 'resto' || opM === 'mod') atualizarVal(nArg !== 0 ? (nBase % nArg) : 0);
+                            else if (opM === 'min') atualizarVal(Math.min(nBase, nArg));
+                            else if (opM === 'max') atualizarVal(Math.max(nBase, nArg));
+                        }
+                        continue;
+                    }
+
+                    // --- 4. OPERACOES COM DATAS, HORAS E DATA/HORA (calcula se possivel e retorna) ---
+                    if (pLow === 'hoje' || pLow === 'today') { atualizarVal(this._formatarDataHoraOperacao(this._parsearDataHoraOperacao('hoje'))); continue; }
+                    if (pLow === 'agora' || pLow === 'now') { atualizarVal(this._formatarDataHoraOperacao(this._parsearDataHoraOperacao('agora'))); continue; }
+                    if (pLow === 'data_br') {
+                        const inf = this._parsearDataHoraOperacao(txt);
+                        if (inf) atualizarVal(this._formatarDataHoraOperacao({ data: inf.data, temData: true, temHora: false, temSeg: false }));
+                        continue;
+                    }
+                    if (pLow === 'hora_br' || pLow === 'hora_seg') {
+                        const inf = this._parsearDataHoraOperacao(txt);
+                        if (inf) atualizarVal(this._formatarDataHoraOperacao({ data: inf.data, temData: false, temHora: true, temSeg: pLow === 'hora_seg' || inf.temSeg }));
+                        continue;
+                    }
+                    if (pLow === 'data_hora_br') {
+                        const inf = this._parsearDataHoraOperacao(txt);
+                        if (inf) atualizarVal(this._formatarDataHoraOperacao({ data: inf.data, temData: true, temHora: true, temSeg: inf.temSeg }));
+                        continue;
+                    }
+                    if (pLow === 'dia' || pLow === 'mes' || pLow === 'ano' || pLow === 'dia_semana' || pLow === 'timestamp') {
+                        const inf = this._parsearDataHoraOperacao(txt);
+                        if (inf) {
+                            if (pLow === 'dia') atualizarVal(inf.data.getDate());
+                            else if (pLow === 'mes') atualizarVal(inf.data.getMonth() + 1);
+                            else if (pLow === 'ano') atualizarVal(inf.data.getFullYear());
+                            else if (pLow === 'dia_semana') atualizarVal(inf.data.getDay() === 0 ? 7 : inf.data.getDay());
+                            else atualizarVal(inf.data.getTime());
+                        }
+                        continue;
+                    }
+                    m = p.match(/^([+-]?)(?:somar_)?(dias|days|meses|months|anos|years|horas|hours|minutos|minutes|segundos|seconds)\(\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const sinal = m[1] === '-' ? -1 : 1;
+                        const unid = m[2].toLowerCase();
+                        const qtd = sinal * (this._converterNumeroFlexOperacao(this._resolverArgOperacaoVinculo(m[3], variaveisLocais, modoValidacao)) || 0);
+                        const inf = this._parsearDataHoraOperacao(txt);
+                        if (inf && Number.isFinite(qtd)) {
+                            const nd = new Date(inf.data.getTime());
+                            let temHoraOut = inf.temHora;
+                            if (unid.startsWith('dia') || unid.startsWith('day')) nd.setDate(nd.getDate() + qtd);
+                            else if (unid.startsWith('mes') || unid.startsWith('mon')) nd.setMonth(nd.getMonth() + qtd);
+                            else if (unid.startsWith('ano') || unid.startsWith('year')) nd.setFullYear(nd.getFullYear() + qtd);
+                            else if (unid.startsWith('hor') || unid.startsWith('hour')) { nd.setTime(nd.getTime() + qtd * 3600000); temHoraOut = true; }
+                            else if (unid.startsWith('min')) { nd.setTime(nd.getTime() + qtd * 60000); temHoraOut = true; }
+                            else if (unid.startsWith('seg') || unid.startsWith('sec')) { nd.setTime(nd.getTime() + qtd * 1000); temHoraOut = true; }
+                            atualizarVal(this._formatarDataHoraOperacao({ data: nd, temData: inf.temData, temHora: temHoraOut, temSeg: inf.temSeg }));
+                        }
+                        continue;
+                    }
+                    m = p.match(/^(?:dias_ate|diff_dias|horas_ate|diff_horas|minutos_ate|diff_minutos)\(\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const fnD = p.slice(0, p.indexOf('(')).toLowerCase();
+                        const alvoD = this._resolverArgOperacaoVinculo(m[1], variaveisLocais, modoValidacao);
+                        const d1 = this._parsearDataHoraOperacao(txt);
+                        const d2 = this._parsearDataHoraOperacao(alvoD);
+                        if (d1 && d2) {
+                            const diffMs = d2.data.getTime() - d1.data.getTime();
+                            if (fnD.includes('min')) atualizarVal(Math.round(diffMs / 60000));
+                            else if (fnD.includes('hor')) atualizarVal(Number((diffMs / 3600000).toFixed(2)));
+                            else atualizarVal(Math.round(diffMs / 86400000));
+                        }
+                        continue;
+                    }
+
+                    throw new Error('Operação desconhecida: "' + p + '"');
                 }
+                if (String(valAtual) !== txt) valAtual = txt;
             }
             if (regexOpc) {
                 let rxOpc;
@@ -529,25 +900,26 @@
                     const m = txt.match(rxOpc);
                     txt = m ? (m[1] !== undefined ? m[1] : m[0]) : '';
                 }
+                return txt;
             }
-            return txt;
+            return (typeof valAtual === 'boolean' || typeof valAtual === 'number') ? valAtual : txt;
         }
 
         _extrairValorTipadoDom(refObj, propBruta, regexOpc = '', variaveisLocais = {}, transformacoesOpc = '') {
             if (!this.seletores) return undefined;
             const pLow = String(propBruta || 'Text').trim().toLowerCase();
             const raw = this.seletores.obterDetalheElemento(refObj, propBruta || 'Text', variaveisLocais);
-            if (pLow === 'exists' || pLow === 'existe' || pLow === 'hasnumber' || pLow === 'temnumero' || pLow === 'checked') {
+            if ((pLow === 'exists' || pLow === 'existe' || pLow === 'hasnumber' || pLow === 'temnumero' || pLow === 'checked') && !transformacoesOpc) {
                 return raw === 'true';
             }
-            if (pLow === 'count' || pLow === 'quantidade') {
+            if ((pLow === 'count' || pLow === 'quantidade') && !transformacoesOpc) {
                 return Number(raw) || 0;
             }
-            if (pLow === 'number' || pLow === 'numero') {
+            if ((pLow === 'number' || pLow === 'numero') && !transformacoesOpc) {
                 return raw !== null && raw !== '' ? Number(raw) : null;
             }
             const strVal = raw !== null && raw !== undefined ? String(raw) : '';
-            return this._aplicarAcoesStringVinculo(strVal, transformacoesOpc, regexOpc);
+            return this._aplicarAcoesStringVinculo(strVal, transformacoesOpc, regexOpc, variaveisLocais, false);
         }
 
         sincronizarVariaveisVinculadasDom(eventoOrigem = 'auto', alvoInteracao = null, variaveisLocais = {}) {
@@ -584,7 +956,7 @@
                 let novoVal;
                 if (b.transformacoes || b.regex) {
                     try {
-                        this._aplicarAcoesStringVinculo('', b.transformacoes, b.regex);
+                        this._aplicarAcoesStringVinculo('', b.transformacoes, b.regex, variaveisLocais, true);
                     } catch (eSint) {
                         msgErroSintaxe = String(eSint && eSint.message ? eSint.message : eSint);
                     }
@@ -1068,6 +1440,22 @@
             const maxTentativas = Math.max(1, (Number(passo.tentativasErro) || 0) + 1);
             const delayErroMs = Math.max(50, Number(passo.delayErroMs) || 250);
             const politicaErro = String(passo.politicaErro || (variaveisLocais && variaveisLocais.__emBlocoTry ? 'propagar' : 'continuar')).toLowerCase();
+
+            const resumoInst = this._resumirInstrucaoPasso(passo);
+            const topoPilha = this._pilhaFluxosExecucao[this._pilhaFluxosExecucao.length - 1] || null;
+            if (topoPilha) topoPilha.instrucaoAtual = resumoInst;
+            const fiberId = (variaveisLocais && variaveisLocais.__fiberExecId) || 'principal';
+            const regFibra = this._rotinasAtivasMap.get(fiberId);
+            if (regFibra) {
+                regFibra.instrucaoAtual = resumoInst;
+                if (topoPilha) {
+                    regFibra.rotinaId = topoPilha.id || regFibra.rotinaId;
+                    regFibra.rotinaNome = topoPilha.rotulo || topoPilha.id || regFibra.rotinaNome;
+                    regFibra.caminhoPasso = topoPilha.caminhoPasso || regFibra.caminhoPasso;
+                }
+                regFibra.ts = Date.now();
+            }
+            this._emitirTelemetriaMotor(null);
 
             for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
                 try {
@@ -1865,17 +2253,35 @@
                         const listaRamo = Array.isArray(ramoPassos) ? ramoPassos : (ramoPassos && Array.isArray(ramoPassos.passos) ? ramoPassos.passos : []);
                         const noRamo = this._registrarTarefaParalela(`PARALLEL_RAMO_${idxRamo + 1}`, grupoNo.id);
                         ramosNos.push(noRamo);
-                        const escopoRamo = Object.assign({}, variaveisLocais, { _IndiceRamoParalelo: idxRamo, _TarefaParalelaId: noRamo.id });
+                        const fiberRamoId = `par_${grupoNo.id}_${idxRamo + 1}`;
+                        const escopoRamo = Object.assign({}, variaveisLocais, { _IndiceRamoParalelo: idxRamo, _TarefaParalelaId: noRamo.id, __fiberExecId: fiberRamoId });
                         const execRamo = (async () => {
                             this._pilhaTarefasParalelas.push(noRamo.id);
+                            const topoPai = this._pilhaFluxosExecucao[this._pilhaFluxosExecucao.length - 1] || {};
+                            this._rotinasAtivasMap.set(fiberRamoId, {
+                                execId: fiberRamoId,
+                                rotinaId: topoPai.id || 'parallel',
+                                rotinaNome: topoPai.rotulo || topoPai.id || 'Paralelo',
+                                subtela: topoPai.subtela || '',
+                                caminhoPasso: `ramo ${idxRamo + 1}/${ramos.length}`,
+                                instrucaoAtual: listaRamo[0] ? this._resumirInstrucaoPasso(listaRamo[0]) : 'iniciando...',
+                                ehParalelo: true,
+                                ramoRotulo: `Ramo ${idxRamo + 1}/${ramos.length}`,
+                                ts: Date.now()
+                            });
+                            this._emitirTelemetriaMotor(null);
                             let ult = null;
                             try {
                                 for (let k = 0; k < listaRamo.length; k++) {
                                     if (noRamo.abortada || (this.espera && this.espera.abortarAtivo)) break;
+                                    const fAt = this._rotinasAtivasMap.get(fiberRamoId);
+                                    if (fAt) fAt.caminhoPasso = `ramo ${idxRamo + 1} [${k + 1}/${listaRamo.length}]`;
                                     ult = await this.executarPassoDeclarativo(listaRamo[k], escopoRamo);
                                 }
                                 return ult;
                             } finally {
+                                this._rotinasAtivasMap.delete(fiberRamoId);
+                                this._emitirTelemetriaMotor(null);
                                 this._concluirTarefaParalela(noRamo.id);
                                 const pos = this._pilhaTarefasParalelas.lastIndexOf(noRamo.id);
                                 if (pos >= 0) this._pilhaTarefasParalelas.splice(pos, 1);
@@ -2872,7 +3278,12 @@
                 }
                 if (!pertenceBaseCtx) return false;
                 return this._casarPadraoWildcard(camAlvoComp, padrao) || this._casarPadraoWildcard(caminhoRelativo, padrao);
-            });
+            }) || Boolean(
+                this._urlTopoAba &&
+                this._urlTopoAba !== url &&
+                !/\/pje\/Processo\//i.test(url) &&
+                this.urlCorrespondePadroes(this._urlTopoAba, urlsAlvo, contextoId)
+            );
         }
 
         /**
@@ -3004,16 +3415,32 @@
                 caminhoPasso: ''
             };
             this._pilhaFluxosExecucao.push(frameExec);
+            const fiberCmdId = (variaveisIniciais && variaveisIniciais.__fiberExecId) || ('cmd_' + (++this._seqFiberExec));
+            variaveisIniciais = Object.assign({}, variaveisIniciais, { __fiberExecId: fiberCmdId });
+            this._rotinasAtivasMap.set(fiberCmdId, {
+                execId: fiberCmdId,
+                rotinaId: frameExec.id,
+                rotinaNome: frameExec.rotulo || frameExec.id,
+                subtela: frameExec.subtela,
+                caminhoPasso: `1/${passos.length}`,
+                instrucaoAtual: passos[0] ? this._resumirInstrucaoPasso(passos[0]) : '',
+                ehParalelo: Boolean(cmd.execucaoParalela),
+                ramoRotulo: gatilho && gatilho !== 'manual' ? `[${gatilho}]` : '',
+                ts: Date.now()
+            });
             const noRaizCmd = this._registrarTarefaParalela('CMD:' + (cmd.id || cmd.nome || 'fluxo'), this._pilhaTarefasParalelas.length > 0 ? this._pilhaTarefasParalelas[this._pilhaTarefasParalelas.length - 1] : null);
             this._pilhaTarefasParalelas.push(noRaizCmd.id);
             try {
                 if (variaveisIniciais && typeof variaveisIniciais === 'object') {
-                    Object.keys(variaveisIniciais).forEach((k) => this.definirVariavel(k, variaveisIniciais[k]));
+                    Object.keys(variaveisIniciais).forEach((k) => { if (!k.startsWith('__')) this.definirVariavel(k, variaveisIniciais[k]); });
                 }
-                this.registrarLog('ComandoBD', 'Executando comando [' + this.contextoAtivoId + ']: ' + (cmd.nome || cmd.id), { gatilho, urlAtual });
+                this.registrarLog(frameExec.rotulo || cmd.id, '▶ Iniciando (' + (gatilho || 'manual') + ')');
                 await this._executarSequenciaPassosComLabels(passos, variaveisIniciais, (j, tot) => {
                     frameExec.caminhoPasso = `${j + 1}/${tot}`;
+                    const regF = this._rotinasAtivasMap.get(fiberCmdId);
+                    if (regF) regF.caminhoPasso = `${j + 1}/${tot}`;
                 });
+                this.registrarLog(frameExec.rotulo || cmd.id, '✓ Concluído');
                 return true;
             } catch (sinalOuErro) {
                 if (!(sinalOuErro && (sinalOuErro.__jusgovReturnSignal || sinalOuErro.__jusgovStopFlowSignal))) {
@@ -3021,6 +3448,8 @@
                 }
                 return false;
             } finally {
+                this._rotinasAtivasMap.delete(fiberCmdId);
+                this._emitirTelemetriaMotor(null);
                 this.cancelarArvoreTarefasParalelas(noRaizCmd.id);
                 this._concluirTarefaParalela(noRaizCmd.id);
                 const posRaiz = this._pilhaTarefasParalelas.lastIndexOf(noRaizCmd.id);
@@ -3335,10 +3764,34 @@
                     caminhoPasso: ''
                 };
                 this._pilhaFluxosExecucao.push(frameSub);
+                const tinhaFibraPai = Boolean(paramsInternos.__fiberExecId && this._rotinasAtivasMap.has(paramsInternos.__fiberExecId));
+                const fiberSubId = paramsInternos.__fiberExecId || ('sub_' + (++this._seqFiberExec));
+                paramsInternos.__fiberExecId = fiberSubId;
+                const snapFibraAnt = tinhaFibraPai ? Object.assign({}, this._rotinasAtivasMap.get(fiberSubId)) : null;
+                if (!tinhaFibraPai) {
+                    this._rotinasAtivasMap.set(fiberSubId, {
+                        execId: fiberSubId,
+                        rotinaId: frameSub.id,
+                        rotinaNome: frameSub.rotulo || frameSub.id,
+                        subtela: frameSub.subtela,
+                        caminhoPasso: `1/${customBd.passos.length}`,
+                        instrucaoAtual: customBd.passos[0] ? this._resumirInstrucaoPasso(customBd.passos[0]) : '',
+                        ehParalelo: false,
+                        ramoRotulo: '',
+                        ts: Date.now()
+                    });
+                }
+                this.registrarLog(frameSub.rotulo || chave, `↳ Rotina (${customBd.passos.length} passos)`);
                 let ult = null;
                 try {
                     ult = await this._executarSequenciaPassosComLabels(customBd.passos, paramsInternos, (i, tot) => {
                         frameSub.caminhoPasso = `${i + 1}/${tot}`;
+                        const regS = this._rotinasAtivasMap.get(fiberSubId);
+                        if (regS) {
+                            regS.rotinaId = frameSub.id;
+                            regS.rotinaNome = frameSub.rotulo || frameSub.id;
+                            regS.caminhoPasso = `${i + 1}/${tot}`;
+                        }
                     });
                 } catch (sinalRet) {
                     if (sinalRet && sinalRet.__jusgovReturnSignal) {
@@ -3346,7 +3799,10 @@
                     }
                     throw sinalRet;
                 } finally {
+                    if (snapFibraAnt) this._rotinasAtivasMap.set(fiberSubId, snapFibraAnt);
+                    else this._rotinasAtivasMap.delete(fiberSubId);
                     this._pilhaFluxosExecucao.pop();
+                    this._emitirTelemetriaMotor(null);
                 }
                 return ult;
             }

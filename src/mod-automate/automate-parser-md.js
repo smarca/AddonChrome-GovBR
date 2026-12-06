@@ -248,18 +248,38 @@
                 return esq;
             };
 
+            const convNumFlex = (v) => {
+                if (typeof v === 'number') return v;
+                const s = String(v ?? '').trim();
+                if (!s) return NaN;
+                const sLimpo = (s.includes(',') && s.includes('.')) ? s.replace(/\./g, '').replace(',', '.') : s.replace(',', '.');
+                return /^-?\d+(?:\.\d+)?$/.test(sLimpo) ? Number(sLimpo) : NaN;
+            };
+            const compOrd = (a, b, fnCmp) => {
+                const nA = convNumFlex(a), nB = convNumFlex(b);
+                if (Number.isFinite(nA) && Number.isFinite(nB)) return fnCmp(nA, nB);
+                const dA = this._parsearDataJg(a), dB = this._parsearDataJg(b);
+                if (dA && dB) return fnCmp(dA.getTime(), dB.getTime());
+                return fnCmp(Number(a), Number(b));
+            };
             const parseComp = () => {
                 let esq = parseSoma();
-                while (espiar() && (['=', '==', '===', '<>', '!=', '!==', '>', '<', '>=', '<=', '~=', '^=', '$=', '~/'].includes(espiar().v) || ['CONTAINS', 'STARTSWITH', 'ENDSWITH', 'MATCHES', 'IN'].includes(espiar().vUpper))) {
+                while (espiar() && (['=', '==', '===', '<>', '!=', '!==', '>', '<', '>=', '<=', '~=', '^=', '$=', '~/'].includes(espiar().v) || ['EQ', 'NE', 'GT', 'LT', 'GE', 'LE', 'CONTAINS', 'STARTSWITH', 'ENDSWITH', 'MATCHES', 'IN'].includes(espiar().vUpper))) {
                     const tkOp = consumir();
                     const op = tkOp.vUpper || tkOp.v;
                     const dir = parseSoma();
-                    if (op === '=' || op === '==' || op === '===') esq = String(esq ?? '') === String(dir ?? '') || esq === dir;
-                    else if (op === '<>' || op === '!=' || op === '!==') esq = String(esq ?? '') !== String(dir ?? '') && esq !== dir;
-                    else if (op === '>') esq = Number(esq) > Number(dir);
-                    else if (op === '<') esq = Number(esq) < Number(dir);
-                    else if (op === '>=') esq = Number(esq) >= Number(dir);
-                    else if (op === '<=') esq = Number(esq) <= Number(dir);
+                    if (op === '=' || op === '==' || op === '===' || op === 'EQ') {
+                        const nA = convNumFlex(esq), nB = convNumFlex(dir);
+                        esq = (Number.isFinite(nA) && Number.isFinite(nB)) ? (nA === nB) : (String(esq ?? '') === String(dir ?? '') || esq === dir);
+                    }
+                    else if (op === '<>' || op === '!=' || op === '!==' || op === 'NE') {
+                        const nA = convNumFlex(esq), nB = convNumFlex(dir);
+                        esq = (Number.isFinite(nA) && Number.isFinite(nB)) ? (nA !== nB) : (String(esq ?? '') !== String(dir ?? '') && esq !== dir);
+                    }
+                    else if (op === '>' || op === 'GT') esq = compOrd(esq, dir, (x, y) => x > y);
+                    else if (op === '<' || op === 'LT') esq = compOrd(esq, dir, (x, y) => x < y);
+                    else if (op === '>=' || op === 'GE') esq = compOrd(esq, dir, (x, y) => x >= y);
+                    else if (op === '<=' || op === 'LE') esq = compOrd(esq, dir, (x, y) => x <= y);
                     else if (op === '~=' || op === 'CONTAINS') esq = String(esq ?? '').toLowerCase().includes(String(dir ?? '').toLowerCase());
                     else if (op === '^=' || op === 'STARTSWITH') esq = String(esq ?? '').toLowerCase().startsWith(String(dir ?? '').toLowerCase());
                     else if (op === '$=' || op === 'ENDSWITH') esq = String(esq ?? '').toLowerCase().endsWith(String(dir ?? '').toLowerCase());
@@ -300,7 +320,8 @@
             const parseUnario = () => {
                 const tk = espiar();
                 if (tk && (tk.v === '!' || tk.vUpper === 'NOT')) { consumir(); return !parseUnario(); }
-                if (tk && tk.v === '-') { consumir(); return -(Number(parseUnario()) || 0); }
+                if (tk && tk.v === '-') { consumir(); const vU = parseUnario(); const nU = convNumFlex(vU); return -(Number.isFinite(nU) ? nU : (Number(vU) || 0)); }
+                if (tk && tk.v === '+') { consumir(); const vP = parseUnario(); const nP = convNumFlex(vP); return +(Number.isFinite(nP) ? nP : (Number(vP) || 0)); }
                 return parsePrimario();
             };
 
@@ -356,13 +377,25 @@
             if (val instanceof Date && !Number.isNaN(val.getTime())) return val;
             const s = String(val ?? '').trim();
             if (!s) return null;
-            const mBr = s.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/);
+            const sLow = s.toLowerCase();
+            if (sLow === 'hoje' || sLow === 'today') { const hj = new Date(); return new Date(hj.getFullYear(), hj.getMonth(), hj.getDate()); }
+            if (sLow === 'agora' || sLow === 'now') return new Date();
+            const mBr = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
             if (mBr) {
-                const d = new Date(Number(mBr[3]), Number(mBr[2]) - 1, Number(mBr[1]), Number(mBr[4] || 0), Number(mBr[5] || 0), Number(mBr[6] || 0));
+                let ano = Number(mBr[3]); if (ano < 100) ano += 2000;
+                const d = new Date(ano, Number(mBr[2]) - 1, Number(mBr[1]), Number(mBr[4] || 0), Number(mBr[5] || 0), Number(mBr[6] || 0));
                 return Number.isNaN(d.getTime()) ? null : d;
             }
-            const dIso = new Date(s);
-            return Number.isNaN(dIso.getTime()) ? null : dIso;
+            const mHora = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+            if (mHora) {
+                const hj = new Date();
+                return new Date(hj.getFullYear(), hj.getMonth(), hj.getDate(), Number(mHora[1]), Number(mHora[2]), Number(mHora[3] || 0));
+            }
+            if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+                const dIso = new Date(s.length === 10 ? (s + 'T00:00:00') : s);
+                return Number.isNaN(dIso.getTime()) ? null : dIso;
+            }
+            return null;
         }
 
         _executarFuncaoFx(nomeUpper, args) {
@@ -455,7 +488,31 @@
                 case 'REGEXMATCH': { try { return new RegExp(String(a1 ?? ''), String(args[2] || 'i')).test(String(a0 ?? '')); } catch (_) { return false; } }
                 case 'REGEXEXTRACT': { try { const m = String(a0 ?? '').match(new RegExp(String(a1 ?? ''), 'i')); return m ? (m[Number(args[2]) || 1] || m[0] || '') : ''; } catch (_) { return ''; } }
                 case 'FORMAT': return String(a0 ?? '').replace(/\{(\d+)\}/g, (_, n) => String(args[Number(n) + 1] ?? ''));
-                case 'ABS': return Math.abs(Number(a0) || 0);
+                case 'ABS':
+                case 'MODULO': return Math.abs(Number(String(a0 ?? '0').replace(',', '.')) || 0);
+                case 'NEG':
+                case 'INVERTER_SINAL': return -(Number(String(a0 ?? '0').replace(',', '.')) || 0);
+                case 'INC': return (Number(String(a0 ?? '0').replace(',', '.')) || 0) + (a1 !== undefined ? (Number(String(a1).replace(',', '.')) || 0) : 1);
+                case 'DEC': return (Number(String(a0 ?? '0').replace(',', '.')) || 0) - (a1 !== undefined ? (Number(String(a1).replace(',', '.')) || 0) : 1);
+                case 'DATE.ADDDAYS': case 'ADDDAYS': case 'SOMAR_DIAS': {
+                    const d = this._parsearDataJg(a0); if (!d) return '';
+                    const nd = new Date(d.getTime()); nd.setDate(nd.getDate() + (Number(a1) || 0));
+                    const p2 = (x) => String(x).padStart(2, '0');
+                    const base = `${p2(nd.getDate())}/${p2(nd.getMonth() + 1)}/${nd.getFullYear()}`;
+                    return /:\d{2}/.test(String(a0 || '')) ? `${base} ${p2(nd.getHours())}:${p2(nd.getMinutes())}:${p2(nd.getSeconds())}` : base;
+                }
+                case 'DATE.ADDHOURS': case 'ADDHOURS': case 'SOMAR_HORAS': {
+                    const d = this._parsearDataJg(a0); if (!d) return '';
+                    const nd = new Date(d.getTime() + (Number(a1) || 0) * 3600000);
+                    const p2 = (x) => String(x).padStart(2, '0');
+                    return /^\d{1,2}:\d{2}/.test(String(a0 || '').trim()) ? `${p2(nd.getHours())}:${p2(nd.getMinutes())}` : `${p2(nd.getDate())}/${p2(nd.getMonth() + 1)}/${nd.getFullYear()} ${p2(nd.getHours())}:${p2(nd.getMinutes())}:${p2(nd.getSeconds())}`;
+                }
+                case 'DATE.ADDMINUTES': case 'ADDMINUTES': case 'SOMAR_MINUTOS': {
+                    const d = this._parsearDataJg(a0); if (!d) return '';
+                    const nd = new Date(d.getTime() + (Number(a1) || 0) * 60000);
+                    const p2 = (x) => String(x).padStart(2, '0');
+                    return /^\d{1,2}:\d{2}/.test(String(a0 || '').trim()) ? `${p2(nd.getHours())}:${p2(nd.getMinutes())}` : `${p2(nd.getDate())}/${p2(nd.getMonth() + 1)}/${nd.getFullYear()} ${p2(nd.getHours())}:${p2(nd.getMinutes())}:${p2(nd.getSeconds())}`;
+                }
                 case 'FLOOR': return Math.floor(Number(a0) || 0);
                 case 'CEIL': return Math.ceil(Number(a0) || 0);
                 case 'AVG': return args.length ? (args.reduce((acc, v) => acc + (Number(v) || 0), 0) / args.length) : 0;
@@ -530,6 +587,7 @@
         _tokenizarExpressao(expr) {
             const out = [];
             let i = 0;
+            let nivelParen = 0;
             while (i < expr.length) {
                 const c = expr[i];
                 if (/\s/.test(c)) { i++; continue; }
@@ -546,9 +604,15 @@
                 if (/[0-9]/.test(c)) {
                     let n = '';
                     while (i < expr.length && /[0-9.]/.test(expr[i])) { n += expr[i]; i++; }
+                    if (nivelParen === 0 && expr[i] === ',' && i + 1 < expr.length && /[0-9]/.test(expr[i + 1]) && !n.includes('.')) {
+                        n += '.'; i++;
+                        while (i < expr.length && /[0-9]/.test(expr[i])) { n += expr[i]; i++; }
+                    }
                     out.push({ tipo: 'num', val: Number(n), v: n, vUpper: n });
                     continue;
                 }
+                if (c === '(') nivelParen++;
+                else if (c === ')' && nivelParen > 0) nivelParen--;
                 const par3 = expr.slice(i, i + 3);
                 if (par3 === '===' || par3 === '!==') {
                     out.push({ tipo: 'op', v: par3, vUpper: par3 });
@@ -863,7 +927,7 @@
                     const idCtx = (pHifen >= 0 ? resto.slice(0, pHifen) : resto).trim();
                     const nomeCtx = (pHifen >= 0 ? resto.slice(pHifen + 3) : idCtx).trim();
                     ctxAtual = {
-                        id: idCtx, nome: nomeCtx, canal: 'beta', habilitado: true, isolamento: 'fechado_poo',
+                        id: idCtx, nome: nomeCtx, canal: 'beta', habilitado: true, sempreAtivo: false, isolamento: 'fechado_poo',
                         urlsBase: [], dominiosAutoAtivacao: [],
                         estadoInicial: { configuracao: {}, sessao: {}, variaveis: {} },
                         variaveisInternasSemaforo: [], variaveisGlobaisAssociadas: [],
@@ -970,6 +1034,7 @@
                         else if (chv === 'dominiosAutoAtivacao') ctxAtual.dominiosAutoAtivacao = vlr.split('|').map((x) => x.trim()).filter(Boolean);
                         else if (chv === 'escopoExecucao') ctxAtual.escopoExecucao = vlr.trim() === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
                         else if (chv === 'permitirExecucoesParalelas') ctxAtual.permitirExecucoesParalelas = (vlr.trim() === 'true');
+                        else if (chv === 'sempreAtivo') ctxAtual.sempreAtivo = (vlr.trim() === 'true');
                         else if (chv === 'modoPartida') ctxAtual.modoPartida = vlr.trim() === 'auto_url' ? 'auto_url' : 'manual_guia';
                     }
                 }
@@ -1297,9 +1362,27 @@
                 return { acao: 'CLICK', objeto: limparLiteralOuRef(mNatClick[1].trim()) };
             }
 
-            // Captura opcional de destino: let x = chamada(...) ou this.x = chamada(...)
+            // Suporte a ++, --, inc(var), dec(var) e operadores compostos (+=, -=, *=, /=)
             let varDest = '';
             let exprDir = raw.replace(/;$/, '').trim();
+            const mIncDecPos = exprDir.match(/^(?:this\.)?([A-Za-z_][A-Za-z0-9_-]*)\s*(\+\+|--)$/);
+            if (mIncDecPos) {
+                const nmV = mIncDecPos[1];
+                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `this.${nmV} ${mIncDecPos[2] === '++' ? '+' : '-'} 1` };
+            }
+            const mIncDecFn = exprDir.match(/^(inc|dec)\(\s*(?:this\.)?([A-Za-z_][A-Za-z0-9_-]*)(?:\s*,\s*(.+))?\s*\)$/i);
+            if (mIncDecFn) {
+                const nmV = mIncDecFn[2];
+                const opS = mIncDecFn[1].toLowerCase() === 'inc' ? '+' : '-';
+                const passoD = mIncDecFn[3] ? mIncDecFn[3].trim() : '1';
+                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `this.${nmV} ${opS} (${passoD})` };
+            }
+            const mCompAtrib = exprDir.match(/^(?:this\.)?([A-Za-z_][A-Za-z0-9_-]*)\s*([+\-*/])=\s*(.+)$/);
+            if (mCompAtrib) {
+                const nmV = mCompAtrib[1];
+                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `this.${nmV} ${mCompAtrib[2]} (${mCompAtrib[3].trim()})` };
+            }
+            // Captura opcional de destino: let x = chamada(...) ou this.x = chamada(...)
             const mAtrib = exprDir.match(/^(?:(?:let|set|var)\s+)?(?:this\.)?([A-Za-z0-9_-]+)\s*:?=\s*(.+)$/);
             if (mAtrib) {
                 varDest = mAtrib[1];
@@ -1495,6 +1578,7 @@
                 out.push(`- urlsBase: ${(ctx.urlsBase || []).join(' | ')}`);
                 out.push(`- escopoExecucao: ${ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser'}`);
                 out.push(`- permitirExecucoesParalelas: ${ctx.permitirExecucoesParalelas === true}`);
+                if (ctx.sempreAtivo !== undefined) out.push(`- sempreAtivo: ${ctx.sempreAtivo === true}`);
                 out.push(`- modoPartida: ${ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia'}`);
                 out.push(`- dominiosAutoAtivacao: ${(ctx.dominiosAutoAtivacao || []).join(' | ')}`);
                 out.push('');

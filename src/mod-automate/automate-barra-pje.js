@@ -79,6 +79,7 @@
             const idDesejado = String(contextoId || (ctxsPagina[0] && ctxsPagina[0].id) || (listaDeclarados[0] && listaDeclarados[0].id) || 'pje_trf1_1g');
             const ctxAlvo = listaDeclarados.find((c) => c && c.id === idDesejado) || listaDeclarados[0] || ctxsPagina[0] || null;
             const idCtx = (ctxAlvo && ctxAlvo.id) ? ctxAlvo.id : idDesejado;
+            if (this.motorFluxo && idCtx) this.motorFluxo.contextoAtivoId = idCtx;
 
             await this._carregarParametrosStorage(idCtx);
             let res = null;
@@ -91,7 +92,7 @@
             );
 
             if (ehCfgCompletaPje) {
-                const varsAtuais = (typeof this.motorFluxo.exportarEstadoVariaveis === 'function') ? this.motorFluxo.exportarEstadoVariaveis() : {};
+                const varsAtuais = (typeof this.motorFluxo.exportarEstadoVariaveis === 'function') ? this.motorFluxo.exportarEstadoVariaveis(idCtx) : {};
                 const opcoesSchema = (this.dadosAutomate && this.dadosAutomate.opcoesDialogoConfig) || {};
                 const rCfg = await this.motorFluxo.dialogos.exibirDialogoConfiguracao(varsAtuais, opcoesSchema);
                 const btnCfg = String((rCfg && (rCfg.ButtonPressed || rCfg.botao)) || 'Cancel');
@@ -116,6 +117,7 @@
                         if (vals[k] !== undefined) this.motorFluxo.definirVariavel(mapaCampos[k], vals[k]);
                     });
                     if (btnCfg === 'Silente') this.motorFluxo.definirVariavel('v_CFGSelecionar', 'Silente');
+                    this.motorFluxo.definirVariavel('v_inConfig', false);
                     res = { confirmado: true, modoBotao: btnCfg === 'Silente' ? 'Silente' : 'Automatizar', contextoId: idCtx };
                 } else {
                     res = { confirmado: false, contextoId: idCtx };
@@ -137,13 +139,15 @@
             }
 
             if (res && res.confirmado) {
+                this._contextosConfigurados = this._contextosConfigurados || {};
+                this._contextosConfigurados[idCtx] = true;
                 this._persistirParametrosStorage(idCtx, ctxAlvo);
                 if (Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosAutomacao)) {
                     this._persistirOverridesContextosStorage();
                 }
                 const modoEscolhido = res.modoBotao === 'Silente'
                     ? 'Silente'
-                    : String(this.motorFluxo.obterVariavel('v_CFGSelecionar', 'Silente'));
+                    : String(this.motorFluxo.obterVariavel('v_CFGSelecionar', 'Silente', idCtx));
                 if (typeof this.iniciarAutomacaoContexto === 'function') {
                     this.iniciarAutomacaoContexto(idCtx, modoEscolhido);
                 } else if (typeof this.iniciarMonitorAutomacao === 'function') {
@@ -447,14 +451,36 @@
 
             while (corpo.firstChild) corpo.removeChild(corpo.firstChild);
 
+            // Coleta fibras/instrucoes ativas locais + subframes (cross-origin ngFrame / frame-tarefa)
+            const ativasTodas = [];
+            if (this.motorFluxo && typeof this.motorFluxo.obterRotinasEInstrucoesAtivas === 'function') {
+                this.motorFluxo.obterRotinasEInstrucoesAtivas().forEach((it) => ativasTodas.push(it));
+            }
+            if (this._telemetriaSubframes && typeof this._telemetriaSubframes === 'object') {
+                const agoraTel = Date.now();
+                Object.keys(this._telemetriaSubframes).forEach((fk) => {
+                    const entry = this._telemetriaSubframes[fk];
+                    if (entry && Array.isArray(entry.ativas) && (agoraTel - (entry.ts || 0) < 30000)) {
+                        entry.ativas.forEach((it) => ativasTodas.push(it));
+                    }
+                });
+            }
+
             // 1) Resumo compacto da Tab Mae
             const ctx0 = (contextosPagina && contextosPagina[0]) || { id: 'padrao', nome: 'Contexto' };
-            const ex0 = (this.execucoesPorContexto && this.execucoesPorContexto[ctx0.id]) || null;
+            const chavesEx = Object.keys(this.execucoesPorContexto || {});
+            const ex0 = (this.execucoesPorContexto && this.execucoesPorContexto[ctx0.id])
+                || (chavesEx.length > 0 ? this.execucoesPorContexto[chavesEx[0]] : null);
+            const estaAtivoPainel = Boolean((ex0 && ex0.ativo) || emExecucaoAgora);
+            const estaPausadoPainel = Boolean(ex0 && ex0.pausado);
             const seg = (ex0 && ex0.inicioTs) ? Math.max(0, Math.floor((Date.now() - ex0.inicioTs) / 1000)) : 0;
             const dur = String(Math.floor(seg / 60)).padStart(2, '0') + ':' + String(seg % 60).padStart(2, '0');
-            const tarAtual = this.motorFluxo ? String(this.motorFluxo.obterVariavel('_Tarefa_Agora_Listagem') || this.motorFluxo.obterVariavel('_Tarefa_Agora_TXT') || '-') : '-';
-            const procAtual = this.motorFluxo ? String(this.motorFluxo.obterVariavel('_Processo_Agora_Tarefa_N') || this._ultimoCnjAberto || '-') : '-';
-            const paralelasQtd = (this.motorFluxo && this.motorFluxo._arvoreTarefasParalelas) ? this.motorFluxo._arvoreTarefasParalelas.size : 0;
+            const tarAtual = (this.motorFluxo && (this.motorFluxo.obterVariavel('_Tarefa_Agora_Listagem', '', ctx0.id) || this.motorFluxo.obterVariavel('Var_Listagem-Tarefa', '', ctx0.id) || this.motorFluxo.obterVariavel('_Tarefa_Agora_TXT', '', ctx0.id))) || this._tarefaSubframe || '-';
+            const procAtual = (this.motorFluxo && (this.motorFluxo.obterVariavel('_Processo_Agora_Tarefa', '', ctx0.id) || this.motorFluxo.obterVariavel('Var_Selecionado-Processo', '', ctx0.id) || this.motorFluxo.obterVariavel('_Processo_Agora_Tarefa_N', '', ctx0.id))) || this._processoSubframe || this._ultimoCnjAberto || '-';
+            const paralelasQtd = Math.max(
+                ativasTodas.filter((x) => x && x.ehParalelo).length,
+                (this.motorFluxo && this.motorFluxo._arvoreTarefasParalelas) ? this.motorFluxo._arvoreTarefasParalelas.size : 0
+            );
             const semQtd = (this.motorFluxo && this.motorFluxo._semaforosAtivosDono) ? this.motorFluxo._semaforosAtivosDono.size : 0;
 
             const blocoHier = doc.createElement('div');
@@ -466,10 +492,40 @@
                 blocoHier.appendChild(d);
                 return d;
             };
-            addL(`🏛️ ${ctx0.nome} [${ex0 && ex0.ativo ? (ex0.pausado ? 'PAUSADO' : 'RODANDO') : 'PARADO'}] · ⏱ ${dur} · 📊 ${ex0 ? (ex0.ciclos || 0) : 0} exec. · ⚡ ${paralelasQtd} par. · 🚦 ${semQtd} lock`, '#f8fafc');
-            addL(`🎯 Tarefa: ${tarAtual}  |  📄 Processo: ${procAtual}`, '#fde68a');
+            const tagEstado = estaAtivoPainel ? (estaPausadoPainel ? 'PAUSADO' : (ctx0.sempreAtivo ? 'SEMPRE ATIVO' : 'RODANDO')) : 'PARADO';
+            addL(`🏛️ ${ctx0.nome} [${tagEstado}] · ⏱ ${dur} · 📊 ${ex0 ? (ex0.ciclos || 0) : 0} exec. · ⚡ ${paralelasQtd} par. · 🚦 ${semQtd} lock`, '#f8fafc');
+            addL(`🎯 Tarefa: ${String(tarAtual).replace(/^-$/, '') || '-'}  |  📄 Processo: ${String(procAtual).replace(/^-$/, '') || '-'}`, '#fde68a');
             const linhaFilhas = addL(this._ultimoResumoGuiasFilhas || '↳ 🗂️ Guias Filhas: verificando...', this._ultimoResumoGuiasFilhasCor || '#94a3b8');
             corpo.appendChild(blocoHier);
+
+            // 1.5) Rotina(s) e Instrucao(oes) em Execucao Agora (incluindo ramos paralelos simultaneos!)
+            const bxExecAgora = doc.createElement('div');
+            bxExecAgora.style.cssText = 'background:#0f172a;border:1px solid #0d9488;border-radius:4px;padding:4px 6px;display:flex;flex-direction:column;gap:2px;';
+            const titExec = doc.createElement('div');
+            titExec.style.cssText = 'color:#2dd4bf;font-size:9.5px;font-weight:700;display:flex;justify-content:space-between;';
+            titExec.textContent = `⚡ ROTINA & INSTRUÇÃO ATUAL (${ativasTodas.length > 0 ? ativasTodas.length + ' ativa(s)' : (estaAtivoPainel ? 'escutando eventos' : 'inativo')})`;
+            bxExecAgora.appendChild(titExec);
+            if (ativasTodas.length > 0) {
+                ativasTodas.forEach((atv) => {
+                    const lnAtv = doc.createElement('div');
+                    lnAtv.style.cssText = `color:${atv.ehParalelo ? '#c4b5fd' : '#ecfeff'};font-family:Consolas,monospace;font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;`;
+                    const pRamo = atv.ramoRotulo ? `${atv.ramoRotulo} · ` : '';
+                    const pEtapa = atv.caminhoPasso ? ` [${atv.caminhoPasso}]` : '';
+                    const pInst = atv.instrucaoAtual ? ` -> ${atv.instrucaoAtual}` : '';
+                    const txtCompleto = `${atv.ehParalelo ? '⇉ ' : '▶ '}${pRamo}${atv.rotinaNome || atv.rotinaId}${pEtapa}${pInst}`;
+                    lnAtv.title = txtCompleto;
+                    lnAtv.textContent = txtCompleto;
+                    bxExecAgora.appendChild(lnAtv);
+                });
+            } else {
+                const lnEsc = doc.createElement('div');
+                lnEsc.style.cssText = `color:${estaAtivoPainel ? '#6ee7b7' : '#64748b'};font-size:9.5px;`;
+                lnEsc.textContent = estaAtivoPainel
+                    ? `🟢 Modo ${this.modoMonitor || 'Silente'}${ctx0.sempreAtivo ? ' (Sempre Ativo)' : ''} - aguardando seleção de processo ou evento DOM...`
+                    : '⏹ Automação parada.';
+                bxExecAgora.appendChild(lnEsc);
+            }
+            corpo.appendChild(bxExecAgora);
 
             if (typeof this.enviarComandoBackground === 'function' && (!this._ultimoTsGuiasFilhas || (Date.now() - this._ultimoTsGuiasFilhas > 2000))) {
                 this._ultimoTsGuiasFilhas = Date.now();
@@ -636,8 +692,13 @@
 
             corpo.appendChild(bxSub);
 
-            // 3) Log ao vivo do Motor
-            const logs = (this.motorFluxo && Array.isArray(this.motorFluxo.historicoLogs)) ? this.motorFluxo.historicoLogs.slice(-15).reverse() : [];
+            // 3) Log ao vivo do Motor (mesclando janela principal + iframes filhos ordenados por horario)
+            const logsLocais = (this.motorFluxo && Array.isArray(this.motorFluxo.historicoLogs)) ? this.motorFluxo.historicoLogs : [];
+            const logsRemotos = Array.isArray(this._logsSubframes) ? this._logsSubframes : [];
+            const logs = logsLocais.concat(logsRemotos)
+                .sort((a, b) => (Number(a && a.timestamp) || 0) - (Number(b && b.timestamp) || 0))
+                .slice(-25)
+                .reverse();
             const bxLog = doc.createElement('div');
             bxLog.style.cssText = 'background:#020617;border:1px solid #1e293b;border-radius:4px;padding:4px 6px;display:flex;flex-direction:column;gap:1px;flex:1 1 auto;';
             const titLog = doc.createElement('div');
@@ -1200,9 +1261,10 @@
                                 `Iniciar automação: ${ctxItem.nome}`,
                                 async () => {
                                     await this.carregarDadosDeclarativos();
-                                    await this._carregarParametrosStorage();
+                                    if (this.motorFluxo) this.motorFluxo.contextoAtivoId = ctxItem.id;
+                                    await this._carregarParametrosStorage(ctxItem.id);
                                     const modoSalvo = this.motorFluxo
-                                        ? String(this.motorFluxo.obterVariavel('v_CFGSelecionar', 'Silente'))
+                                        ? String(this.motorFluxo.obterVariavel('v_CFGSelecionar', 'Silente', ctxItem.id))
                                         : 'Silente';
                                     if (typeof this.iniciarAutomacaoContexto === 'function') {
                                         this.iniciarAutomacaoContexto(ctxItem.id, modoSalvo);

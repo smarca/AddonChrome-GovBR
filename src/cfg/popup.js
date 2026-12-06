@@ -205,6 +205,7 @@
                             else if (k === 'escopoExecucao') atual.escopoExecucao = v;
                             else if (k === 'modoPartida') atual.modoPartida = v;
                             else if (k === 'permitirExecucoesParalelas') atual.permitirExecucoesParalelas = v.toLowerCase() === 'true';
+                            else if (k === 'sempreAtivo') atual.sempreAtivo = v.toLowerCase() === 'true';
                         }
                         return saida;
                     };

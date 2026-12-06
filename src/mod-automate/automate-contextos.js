@@ -333,14 +333,24 @@
                 const doms = Array.isArray(ctx.dominiosAutoAtivacao) ? ctx.dominiosAutoAtivacao : [];
                 const subtelas = Array.isArray(ctx.subtelas) ? ctx.subtelas : [];
 
-                const urlSemProtoLow = url.replace(/^https?:/i, '').toLowerCase();
-                const pertenceBase = bases.some((b) => {
-                    const bl = String(b || '').trim().replace(/\/+$/, '').toLowerCase();
-                    if (!bl) return false;
-                    if (bl.startsWith('//')) return urlSemProtoLow.startsWith(bl);
-                    return url.toLowerCase().startsWith(bl);
-                });
-                const pertenceDom = doms.length > 0 && this.correspondeDominio(url, doms);
+                const emSubframe = (typeof window !== 'undefined' && window !== window.top);
+                const urlTopo = (!urlOpcional && emSubframe && this._urlTopoAba) ? String(this._urlTopoAba).trim() : '';
+                let camRelTopo = '';
+                if (urlTopo) {
+                    try { const uTop = new URL(urlTopo); camRelTopo = (uTop.pathname || '/') + (uTop.search || '') + (uTop.hash || ''); } catch (_) { camRelTopo = urlTopo; }
+                }
+                const testarPertenceBase = (uTest) => {
+                    if (!uTest) return false;
+                    const uSemProto = uTest.replace(/^https?:/i, '').toLowerCase();
+                    return bases.some((b) => {
+                        const bl = String(b || '').trim().replace(/\/+$/, '').toLowerCase();
+                        if (!bl) return false;
+                        if (bl.startsWith('//')) return uSemProto.startsWith(bl);
+                        return uTest.toLowerCase().startsWith(bl);
+                    });
+                };
+                const pertenceBase = testarPertenceBase(url) || (emSubframe && testarPertenceBase(urlTopo)) || (!urlOpcional && emSubframe && this._contextoForcadoAbaId === ctx.id);
+                const pertenceDom = doms.length > 0 && (this.correspondeDominio(url, doms) || (emSubframe && urlTopo && this.correspondeDominio(urlTopo, doms)));
 
                 const mapaSubCtx = new Map(subtelas.filter((s) => s && s.id).map((s) => [s.id, s]));
                 const obterProfundidade = (st) => {
@@ -348,9 +358,14 @@
                     while (cur && cur.paiSubtelaId && mapaSubCtx.has(cur.paiSubtelaId) && !vis.has(cur.id)) { vis.add(cur.id); prof++; cur = mapaSubCtx.get(cur.paiSubtelaId); }
                     return prof;
                 };
-                const subtelasAtivas = subtelas
+                let subtelasAtivas = subtelas
                     .filter((st) => this._subtelaCorrespondePagina(st, url, caminhoRel, tituloAtual, pertenceBase || pertenceDom, bases))
                     .sort((a, b) => obterProfundidade(b) - obterProfundidade(a));
+                if (subtelasAtivas.length === 0 && emSubframe && urlTopo) {
+                    subtelasAtivas = subtelas
+                        .filter((st) => this._subtelaCorrespondePagina(st, urlTopo, camRelTopo, this._tituloTopoAba || tituloAtual, true, bases))
+                        .sort((a, b) => obterProfundidade(b) - obterProfundidade(a));
+                }
 
                 if (!pertenceBase && !pertenceDom && subtelasAtivas.length === 0) continue;
 
@@ -391,6 +406,7 @@
                     nome: ctx.nome || ctx.id,
                     nomeCurto,
                     permitirExecucoesParalelas: ctx.permitirExecucoesParalelas === true,
+                    sempreAtivo: ctx.sempreAtivo === true,
                     escopoExecucao: ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser',
                     modoPartida: ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia',
                     urlsBase: bases,

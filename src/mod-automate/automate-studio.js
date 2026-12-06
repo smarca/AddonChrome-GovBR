@@ -2131,6 +2131,7 @@
                 this.contextosUsuario.push({
                     id, nome, canal: 'beta', origem: 'usuario', isolamento: 'fechado_poo', habilitado: true,
                     permitirExecucoesParalelas: r.permitirExecucoesParalelas === true,
+                    sempreAtivo: r.sempreAtivo === true,
                     escopoExecucao: r.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser',
                     modoPartida: r.modoPartida || 'manual_guia',
                     urlsBase: urls,
@@ -2808,6 +2809,7 @@
         _wsConfiguracoesContexto(area, ctx) {
             const ctxHabAtual = ctx.habilitado !== false;
             const permParalelo = ctx.permitirExecucoesParalelas === true;
+            const sempreAtivoAtual = ctx.sempreAtivo === true;
             const salvarCampoCtx = async (patch, msg) => {
                 Object.assign(ctx, patch);
                 const idxCu = this.contextosUsuario.findIndex((x) => x && x.id === ctx.id);
@@ -2831,6 +2833,9 @@
             }));
             grpToggles.appendChild(this._btnIde(permParalelo ? '⚡ Múltiplas Execuções Paralelas: SIM' : '🔒 Execução Única (Sem Paralelismo)', permParalelo ? '#0369a1' : '#334155', '#ffffff', () => {
                 salvarCampoCtx({ permitirExecucoesParalelas: !permParalelo }, 'Execuções paralelas ' + (!permParalelo ? 'permitidas' : 'desativadas') + ' para "' + (ctx.nome || ctx.id) + '".');
+            }));
+            grpToggles.appendChild(this._btnIde(sempreAtivoAtual ? '♾️ Sempre Ativo: SIM (Contínuo)' : '1️⃣ Sempre Ativo: NÃO', sempreAtivoAtual ? '#0d9488' : '#334155', '#ffffff', () => {
+                salvarCampoCtx({ sempreAtivo: !sempreAtivoAtual }, 'Modo Sempre Ativo ' + (!sempreAtivoAtual ? 'ativado' : 'desativado') + ' para "' + (ctx.nome || ctx.id) + '".');
             }));
             const escAtual = ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
             grpToggles.appendChild(this._btnIde(escAtual === 'global_browser' ? '🌐 Alcance: Todas as guias' : '📑 Alcance: Guia atual e filhas', escAtual === 'global_browser' ? '#4f46e5' : '#0f766e', '#ffffff', () => {
@@ -7868,6 +7873,104 @@
             return this.executarPseudoTesteContexto(ctx, false);
         }
 
+        _obterCatalogoOperacoesVinculo() {
+            return [
+                {
+                    grupo: '1. Texto (String)', cor: '#38bdf8',
+                    itens: [
+                        { v: 'trim', r: 'trim', d: 'Remove espaços em branco no início e no fim.', ex: '"  CIV  " | trim -> "CIV"' },
+                        { v: 'compactar', r: 'compactar', d: 'Troca múltiplos espaços e quebras de linha por 1 espaço.', ex: '"A   B\\nC" | compactar -> "A B C"' },
+                        { v: 'palavra(1)', r: 'palavra(1)', d: 'Extrai a N-ésima palavra (1 = 1ª, 2 = 2ª, -1 = última; aceita variável $idx).', ex: '"Justiça Federal" | palavra(1) -> "Justiça"' },
+                        { v: 'palavra(last)', r: 'palavra(last)', d: 'Extrai a última palavra do texto.', ex: '"1ª Vara Cível" | palavra(last) -> "Cível"' },
+                        { v: 'palavras(1, 2)', r: 'palavras(1,2)', d: 'Extrai um intervalo de palavras (início até fim ou last).', ex: '"A B C D" | palavras(1, 2) -> "A B"' },
+                        { v: 'inicio(3)', r: 'inicio(3)', d: 'Retorna os primeiros N caracteres.', ex: '"[CIV] Atos" | inicio(5) -> "[CIV]"' },
+                        { v: 'meio(2, 3)', r: 'meio(2,3)', d: 'Subtexto a partir da posição inicial (base 1) com N caracteres.', ex: '"[CIV]" | meio(2, 3) -> "CIV"' },
+                        { v: 'fim(4)', r: 'fim(4)', d: 'Retorna os últimos N caracteres.', ex: '"Proc 4002" | fim(4) -> "4002"' },
+                        { v: 'antes("]")', r: 'antes("]")', d: 'Texto antes da 1ª ocorrência do delimitador.', ex: '"CIV] Tarefa" | antes("]") -> "CIV"' },
+                        { v: 'depois("[")', r: 'depois("[")', d: 'Texto após a 1ª ocorrência do delimitador.', ex: '"[CIV]" | depois("[") -> "CIV]"' },
+                        { v: 'entre("[", "]")', r: 'entre [ ]', d: 'Texto contido entre dois delimitadores.', ex: '"[CIV] Atos" | entre("[", "]") -> "CIV"' },
+                        { v: 'split("-", 1)', r: 'split("-",1)', d: 'Divide pelo separador e retorna a parte N (ou last).', ex: '"1020-38" | split("-", 1) -> "1020"' },
+                        { v: 'sub("de", "para")', r: 'sub', d: 'Substitui todas as ocorrências (aceita variáveis $de, $para).', ex: '"R$ 10" | sub("R$ ", "") -> "10"' },
+                        { v: 'remover(".")', r: 'remover', d: 'Remove todas as ocorrências do trecho informado.', ex: '"1.234" | remover(".") -> "1234"' },
+                        { v: 'prefixo("Proc: ")', r: 'prefixo', d: 'Adiciona texto ou variável ($Var) no início.', ex: '"123" | prefixo("Nº ") -> "Nº 123"' },
+                        { v: 'apensar(" - OK")', r: 'apensar', d: 'Concatena texto ou variável ($Var) ao final.', ex: '"CIV" | apensar($v_Suf) -> "CIV..."' },
+                        { v: 'pad_inicio(5, "0")', r: 'pad_inicio', d: 'Preenche à esquerda até completar N caracteres.', ex: '"42" | pad_inicio(5, "0") -> "00042"' },
+                        { v: 'upper', r: 'upper', d: 'Converte todo o texto para MAIÚSCULAS.', ex: '"civ" | upper -> "CIV"' },
+                        { v: 'lower', r: 'lower', d: 'Converte todo o texto para minúsculas.', ex: '"CIV" | lower -> "civ"' },
+                        { v: 'capitalizar', r: 'capitalizar', d: 'Converte a 1ª letra de cada palavra para maiúscula.', ex: '"joão silva" | capitalizar -> "João Silva"' },
+                        { v: 'sem_acentos', r: 'sem_acentos', d: 'Remove acentuação gráfica mantendo as letras.', ex: '"Decisão" | sem_acentos -> "Decisao"' },
+                        { v: 'numeros', r: 'numeros', d: 'Mantém apenas dígitos numéricos (0-9).', ex: '"CPF 123-45" | numeros -> "12345"' },
+                        { v: 'letras', r: 'letras', d: 'Mantém apenas letras.', ex: '"123ABC" | letras -> "ABC"' },
+                        { v: 'cnj', r: 'cnj', d: 'Extrai número de processo no padrão CNJ.', ex: '"Autos 1020210-38.2025.4.01.4002" | cnj' },
+                        { v: 'tamanho', r: 'tamanho', d: 'Retorna o comprimento do texto (número).', ex: '"TRF1" | tamanho -> 4' },
+                        { v: 'regex("(\\\\d+)")', r: 'regex', d: 'Extrai o 1º grupo de captura (ou match) da expressão regular.', ex: '"Item 45" | regex("(\\\\d+)") -> "45"' }
+                    ]
+                },
+                {
+                    grupo: '2. Booleana (Lógica / Comparação)', cor: '#34d399',
+                    itens: [
+                        { v: '="CIV"', r: '="CIV"', d: 'Igual a texto, número, data ou variável (=$v_Setor). Retorna true/false.', ex: '"CIV" | ="CIV" -> true  |  =$v_Alvo' },
+                        { v: '!="JEF"', r: '!="JEF"', d: 'Diferente de texto, número, data ou variável (!=$v_Ant).', ex: '"CIV" | !="JEF" -> true' },
+                        { v: '>=33', r: '>=33', d: 'Maior ou igual (também aceita ge(33), decimais BR >=-88,44, datas e >=$Var).', ex: '"40" | >=33 -> true  |  ge($v_Min)' },
+                        { v: '<=100', r: '<=100', d: 'Menor ou igual (também aceita le(100), decimais BR <=-88,44, datas e <=$Var).', ex: '"50" | le(100) -> true' },
+                        { v: '>0', r: '>0', d: 'Maior que número, data/hora ou variável (gt(0) ou >$v_Lim).', ex: '"12,5" | >0 -> true' },
+                        { v: '<-88,44', r: '<-88,44', d: 'Menor que número (aceita vírgula decimal BR, sinal negativo e lt($Var)).', ex: '"-90,10" | <-88,44 -> true' },
+                        { v: 'ge(33)', r: 'ge(33)', d: 'Forma funcional de >= (maior ou igual a número, data ou variável).', ex: 'ge(33)  |  ge($v_Meta)' },
+                        { v: 'le(-88,44)', r: 'le(-88,44)', d: 'Forma funcional de <= (menor ou igual a número, data ou variável).', ex: 'le(-88,44)  |  le($v_Teto)' },
+                        { v: 'entre_num(1; 100)', r: 'entre_num', d: 'Verifica se número ou data está dentro da faixa inclusiva [min; max].', ex: '"25" | entre_num(1; 100) -> true' },
+                        { v: 'contem("sentença")', r: 'contem', d: 'Retorna true se o texto contiver o trecho ou variável ($Var).', ex: '"[CIV] Sentença" | contem("sentença") -> true' },
+                        { v: 'nao_contem("erro")', r: 'nao_contem', d: 'Retorna true se NÃO contiver o trecho informado.', ex: '"OK" | nao_contem("erro") -> true' },
+                        { v: 'comeca_com("[CIV]")', r: 'comeca_com', d: 'Retorna true se iniciar pelo prefixo informado.', ex: '"[CIV] Tarefa" | comeca_com("[CIV]") -> true' },
+                        { v: 'termina_com("4002")', r: 'termina_com', d: 'Retorna true se terminar pelo sufixo informado.', ex: '"...4002" | termina_com("4002") -> true' },
+                        { v: 'vazio', r: 'vazio', d: 'Retorna true se estiver em branco ou vazio.', ex: '"" | vazio -> true' },
+                        { v: 'nao_vazio', r: 'nao_vazio', d: 'Retorna true se possuir conteúdo não vazio.', ex: '"Ativo" | nao_vazio -> true' },
+                        { v: 'not', r: 'not', d: 'Inverte o resultado lógico anterior (true <-> false).', ex: '="CIV" | not -> false' },
+                        { v: 'and($v_Ativo)', r: 'and($Var)', d: 'E lógico combinando o valor atual com outra variável.', ex: '>=10 | and($v_Ok) -> true' },
+                        { v: 'or($v_Forcar)', r: 'or($Var)', d: 'OU lógico combinando o valor atual com outra variável.', ex: '="CIV" | or($v_Especial) -> true' }
+                    ]
+                },
+                {
+                    grupo: '3. Matemática (Cálculo Numérico)', cor: '#facc15',
+                    itens: [
+                        { v: '+2', r: '+2', d: 'Soma constante ou variável (+2, +10,5 ou +$v_Outro) e retorna número.', ex: '"10" | +2 -> 12  |  +$v_Bonus' },
+                        { v: '-5', r: '-5', d: 'Subtrai constante ou variável (-5 ou -$v_Desconto) e retorna número.', ex: '"10" | -5 -> 5  |  -$v_Taxa' },
+                        { v: '*2', r: '*2', d: 'Multiplica por constante ou variável (*1,5 ou *$v_Fator).', ex: '"8" | *2 -> 16' },
+                        { v: '/2', r: '/2', d: 'Divide por constante ou variável (protegido contra divisão por zero).', ex: '"15" | /2 -> 7.5' },
+                        { v: '%2', r: '%2', d: 'Resto da divisão por constante ou variável.', ex: '"7" | %2 -> 1' },
+                        { v: 'inc', r: 'inc', d: 'Incrementa +1 no valor numérico (no código também aceita inc(var) ou var++).', ex: '"9" | inc -> 10' },
+                        { v: 'dec', r: 'dec', d: 'Decrementa -1 no valor numérico (no código também aceita dec(var) ou var--).', ex: '"9" | dec -> 8' },
+                        { v: 'modulo', r: 'modulo', d: 'Módulo matemático (valor absoluto: retira o sinal negativo!).', ex: '"-88,44" | modulo -> 88.44' },
+                        { v: 'inverter_sinal', r: 'neg', d: 'Inverte o sinal do número (positivo <-> negativo).', ex: '"15" | inverter_sinal -> -15' },
+                        { v: 'arredondar(2)', r: 'arredondar(2)', d: 'Arredonda para N casas decimais (0 por padrão).', ex: '"12,346" | arredondar(2) -> 12.35' },
+                        { v: 'inteiro', r: 'inteiro', d: 'Retorna apenas a parte inteira sem casas decimais.', ex: '"19,90" | inteiro -> 19' },
+                        { v: 'min(100)', r: 'min(100)', d: 'Limita o valor ao máximo informado (teto; aceita variável).', ex: '"150" | min(100) -> 100' },
+                        { v: 'max(0)', r: 'max(0)', d: 'Garante valor mínimo informado (piso; aceita variável).', ex: '"-5" | max(0) -> 0' },
+                        { v: 'numero', r: 'numero', d: 'Converte texto monetário/decimal BR ou US em número puro.', ex: '"R$ -1.234,56" | numero -> -1234.56' }
+                    ]
+                },
+                {
+                    grupo: '4. Data, Hora e Data/Hora', cor: '#c084fc',
+                    itens: [
+                        { v: 'data_br', r: 'data_br', d: 'Extrai e normaliza data para DD/MM/AAAA (aceita BR ou ISO).', ex: '"2026-12-06 14:20" | data_br -> "06/12/2026"' },
+                        { v: 'hora_br', r: 'hora_br', d: 'Extrai e formata horário para HH:MM (use hora_seg p/ HH:MM:SS).', ex: '"06/12/2026 09:30:45" | hora_br -> "09:30"' },
+                        { v: 'data_hora_br', r: 'data_hora_br', d: 'Extrai e normaliza data + hora completa (DD/MM/AAAA HH:MM[:SS]).', ex: '"2026-12-06T09:30:00" | data_hora_br -> "06/12/2026 09:30:00"' },
+                        { v: 'hoje', r: 'hoje', d: 'Retorna a data atual do sistema em DD/MM/AAAA.', ex: 'hoje -> "06/12/2026"' },
+                        { v: 'agora', r: 'agora', d: 'Retorna a data e hora exatas atuais em DD/MM/AAAA HH:MM:SS.', ex: 'agora -> "06/12/2026 09:30:00"' },
+                        { v: '+dias(15)', r: '+dias(15)', d: 'Soma N dias à data ou data/hora (aceita variável +dias($v_Prazo)).', ex: '"06/12/2026" | +dias(10) -> "16/12/2026"' },
+                        { v: '-dias(5)', r: '-dias(5)', d: 'Subtrai N dias da data ou data/hora.', ex: '"16/12/2026" | -dias(5) -> "11/12/2026"' },
+                        { v: '+meses(1)', r: '+meses(1)', d: 'Soma (ou -meses(1) subtrai) meses mantendo o formato.', ex: '"06/12/2026" | +meses(2) -> "06/02/2027"' },
+                        { v: '+anos(1)', r: '+anos(1)', d: 'Soma (ou -anos(1) subtrai) anos na data.', ex: '"06/12/2026" | +anos(1) -> "06/12/2027"' },
+                        { v: '+horas(2)', r: '+horas(2)', d: 'Soma (ou -horas(2) subtrai) horas em HH:MM ou DD/MM/AAAA HH:MM.', ex: '"09:30" | +horas(2) -> "11:30"' },
+                        { v: '+minutos(30)', r: '+minutos(30)', d: 'Soma (ou -minutos(15) subtrai) minutos em horário ou data/hora.', ex: '"09:30" | +minutos(45) -> "10:15"' },
+                        { v: 'dias_ate("hoje")', r: 'dias_ate', d: 'Calcula dias entre a data do campo e outra data/hoje/$Var (retorna número).', ex: '"01/12/2026" | dias_ate("06/12/2026") -> 5' },
+                        { v: 'horas_ate("agora")', r: 'horas_ate', d: 'Calcula diferença em horas até outra data/hora ou variável.', ex: '"08:00" | horas_ate("10:30") -> 2.5' },
+                        { v: 'minutos_ate("agora")', r: 'minutos_ate', d: 'Calcula diferença em minutos entre dois horários ou datas/horas.', ex: '"08:00" | minutos_ate("09:30") -> 90' },
+                        { v: 'dia', r: 'dia', d: 'Extrai o dia do mês como número (1..31); também existem mes, ano e dia_semana.', ex: '"06/12/2026" | mes -> 12' }
+                    ]
+                }
+            ];
+        }
+
         _validarAcoesStringVinculo(acoesStr = '', regexOpc = '') {
             const cadeia = String(acoesStr || '').trim();
             const desaspar = (v) => String(v || '').trim().replace(/^["']|["']$/g, '');
@@ -7875,43 +7978,47 @@
                 'trim', 'ltrim', 'trimstart', 'rtrim', 'trimend', 'compactar', 'squish',
                 'upper', 'maiusculas', 'lower', 'minusculas', 'capitalizar', 'titulo', 'title',
                 'sem_acentos', 'normalizar', 'inverter', 'reverse', 'tamanho', 'length', 'len',
-                'cnj', 'processo', 'numeros', 'digits', 'letras', 'alpha', 'alfanum', 'alnum'
+                'cnj', 'processo', 'numeros', 'digits', 'letras', 'alpha', 'alfanum', 'alnum',
+                'vazio', 'isblank', 'empty', 'nao_vazio', 'notblank', 'not_empty', 'eh_numero', 'isnumber', 'eh_data', 'isdate', 'not', '!',
+                'numero', 'tonumber', 'modulo', 'abs', 'inverter_sinal', 'neg', 'inc', '++', 'dec', '--', 'inteiro', 'trunc', 'int', 'floor', 'piso', 'ceil', 'teto', 'arredondar', 'round',
+                'hoje', 'today', 'agora', 'now', 'data_br', 'hora_br', 'hora_seg', 'data_hora_br', 'dia', 'mes', 'ano', 'dia_semana', 'timestamp'
             ]);
             const padroes = [
-                /^(?:palavra|word)\(\s*(-?\d+|last|ultima|última)\s*\)$/i,
-                /^(?:inicio|início|left|esquerda)\(\s*(\d+)\s*\)$/i,
-                /^(?:fim|right|direita)\(\s*(\d+)\s*\)$/i,
+                /^(?:palavra|word)\(\s*(-?\d+|last|ultima|última|(?:\$\{[^}]+\}|\$[A-Za-z_][A-Za-z0-9_-]*|this\.[A-Za-z_][A-Za-z0-9_-]*|[A-Za-z_][A-Za-z0-9_-]*))\s*\)$/i,
+                /^(?:inicio|início|left|esquerda|fim|right|direita|repetir|repeat)\(\s*(\d+)\s*\)$/i,
                 /^(?:meio|mid|substr)\(\s*(\d+)\s*(?:,\s*(\d+)\s*)?\)$/i,
-                /^(?:apensar|append|concat|sufixo)\(\s*(.*?)\s*\)$/i,
-                /^(?:prefixo|prepend)\(\s*(.*?)\s*\)$/i,
-                /^(?:remover|remove)\(\s*(.+?)\s*\)$/i,
-                /^(?:depois_ultimo|depois_último|after_last)\(\s*(.+?)\s*\)$/i,
-                /^(?:antes_ultimo|antes_último|before_last)\(\s*(.+?)\s*\)$/i,
-                /^(?:pad_inicio|padstart)\(\s*(\d+)\s*(?:,\s*(.*?)\s*)?\)$/i,
-                /^(?:pad_fim|padend)\(\s*(\d+)\s*(?:,\s*(.*?)\s*)?\)$/i,
-                /^(?:repetir|repeat)\(\s*(\d+)\s*\)$/i,
+                /^(?:apensar|append|concat|sufixo|prefixo|prepend)\(\s*(.*?)\s*\)$/i,
+                /^(?:remover|remove|depois_ultimo|depois_último|after_last|antes_ultimo|antes_último|before_last|depois|after|antes|before)\(\s*(.+?)\s*\)$/i,
+                /^(?:pad_inicio|padstart|pad_fim|padend)\(\s*(\d+)\s*(?:,\s*(.*?)\s*)?\)$/i,
                 /^(?:palavras|words)\(\s*(\d+)\s*,\s*(\d+|last)\s*\)$/i,
                 /^entre\(\s*(.+?)\s*,\s*(.+?)\s*\)$/i,
-                /^(?:depois|after)\(\s*(.+?)\s*\)$/i,
-                /^(?:antes|before)\(\s*(.+?)\s*\)$/i,
                 /^(?:parte|split)\(\s*(.+?)\s*,\s*(\d+|last)\s*\)$/i,
                 /^(?:sub|replace)\(\s*(.+?)\s*,\s*(.*?)\s*\)$/i,
-                /^slice\(\s*(-?\d+)\s*(?:,\s*(-?\d+)\s*)?\)$/i
+                /^slice\(\s*(-?\d+)\s*(?:,\s*(-?\d+)\s*)?\)$/i,
+                /^(?:and|or|contem|contains|nao_contem|not_contains|comeca_com|startswith|termina_com|endswith)\(\s*(.+)\s*\)$/i,
+                /^(?:entre_num|between)\(\s*(.+?)\s*[;,]\s*(.+)\s*\)$/i,
+                /^(?:===|!==|==|!=|<>|>=|<=|=|>|<)\s*(.+)$/,
+                /^(?:eq|ne|gt|lt|ge|le)(?:\(\s*(.+)\s*\)|\s+(.+))$/i,
+                /^(?:arredondar|round)\(\s*(\d+)?\s*\)$/i,
+                /^[+\-*/%]\s*(.+)$/,
+                /^(?:somar|add|inc|subtrair|sub_num|dec|multiplicar|mul|dividir|div|resto|mod|min|max)\(\s*(.+)\s*\)$/i,
+                /^[+-]?(?:somar_)?(?:dias|days|meses|months|anos|years|horas|hours|minutos|minutes|segundos|seconds)\(\s*(.+)\s*\)$/i,
+                /^(?:dias_ate|diff_dias|horas_ate|diff_horas|minutos_ate|diff_minutos)\(\s*(.+)\s*\)$/i
             ];
             if (cadeia) {
                 const passos = cadeia.split('|').map((s) => s.trim()).filter(Boolean);
                 for (let i = 0; i < passos.length; i++) {
                     const p = passos[i];
-                    if (simples.has(p.toLowerCase())) continue;
+                    if (simples.has(p.toLowerCase()) || simples.has(p)) continue;
                     const mRx = p.match(/^regex\(\s*(.+)\s*\)$/i);
                     if (mRx) {
                         try { new RegExp(desaspar(mRx[1]), 'i'); } catch (eRx) {
-                            return 'Regex inválida em ação de string "' + p + '": ' + String(eRx && eRx.message ? eRx.message : eRx);
+                            return 'Regex inválida em "' + p + '": ' + String(eRx && eRx.message ? eRx.message : eRx);
                         }
                         continue;
                     }
                     if (padroes.some((rx) => rx.test(p))) continue;
-                    return 'Ação de string desconhecida: "' + p + '"';
+                    return 'Operação desconhecida: "' + p + '"';
                 }
             }
             const rxStr = String(regexOpc || '').trim();
@@ -7990,14 +8097,11 @@
                 const sEv = this._selectIde('Eventos', [{ valor: 'auto', rotulo: 'Auto (Carga/DOM/Clique)' }, { valor: 'click', rotulo: 'Ao Clicar (click)' }, { valor: 'change,input', rotulo: 'Ao Alterar (change)' }, { valor: 'load', rotulo: 'Ao Carregar Frame' }], rv.eventos || 'auto');
                 const iRt = this._inputIde('Rotina ao Mudar (opc.)', rv.aoMudarRotina || '');
 
-                const fv2 = dom('div', { display: 'grid', gridTemplateColumns: '1.6fr 0.9fr 1fr', gap: '6px', alignItems: 'end' });
-                const iTr = this._inputIde('Ações de String antes de associar (pipe |, ex: trim | palavra(1), cnj, entre("[", "]"), depois("] ") | trim)', rv.transformacoes || '');
-                iTr.input.setAttribute('list', 'dlTransformacoesStr');
-                const dlTr = document.createElement('datalist'); dlTr.id = 'dlTransformacoesStr';
-                ['trim', 'compactar', 'palavra(1)', 'palavra(x)', 'palavra(last)', 'palavras(1, 2)', 'inicio(3)', 'meio(1, 3)', 'fim(5)', 'antes("]")', 'depois("[")', 'entre("[", "]")', 'apensar(" texto")', 'prefixo("texto ")', 'sub("de", "para")', 'remover("x")', 'split("-", 1)', 'pad_inicio(5, "0")', 'upper', 'lower', 'capitalizar', 'sem_acentos', 'numeros', 'letras', 'cnj', 'tamanho'].forEach((exT) => {
-                    const op = document.createElement('option'); op.value = exT; dlTr.appendChild(op);
-                });
-                iTr.wrap.appendChild(dlTr);
+                const catalogoOps = this._obterCatalogoOperacoesVinculo();
+                const fv2 = dom('div', { display: 'grid', gridTemplateColumns: '1.7fr 0.85fr 0.95fr', gap: '6px', alignItems: 'end' });
+                const iTr = this._inputIde('Operações encadeadas (pipe |: 1.String -> 2.Booleana -> 3.Matemática -> 4.Data/Hora; aceita $Variavel)', rv.transformacoes || '');
+                iTr.wrap.style.position = 'relative';
+                iTr.input.autocomplete = 'off';
                 const iRx = this._inputIde('Regex / Máscara final (opc.)', rv.regex || '');
                 const sAoFalhar = this._selectIde('Se objeto inexistente / erro', [
                     { valor: 'zerar', rotulo: '🧹 Zerar valor (null / "" / 0)' },
@@ -8005,35 +8109,115 @@
                 ], rv.aoFalhar === 'manter_anterior' ? 'manter_anterior' : 'zerar');
                 fv2.appendChild(iTr.wrap); fv2.appendChild(iRx.wrap); fv2.appendChild(sAoFalhar.wrap);
 
-                const presetsBar = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center' });
-                presetsBar.appendChild(dom('span', { fontSize: '10px', color: '#94a3b8' }, '✂ Atalhos:'));
-                const addAcao = (cmdStr) => {
-                    const at = iTr.input.value.trim();
-                    iTr.input.value = at ? (at + ' | ' + cmdStr) : cmdStr;
+                const miniHelpBar = dom('div', {
+                    padding: '4px 8px',
+                    borderRadius: '4px',
+                    background: 'var(--st-bg-deep, #020617)',
+                    border: '1px solid var(--st-border, #334155)',
+                    fontSize: '10.5px',
+                    color: 'var(--st-fg-muted, #94a3b8)',
+                    fontFamily: 'Consolas, monospace',
+                    minHeight: '22px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    flexWrap: 'wrap'
+                }, '💡 Passe o mouse sobre qualquer operação (no menu ou nos grupos abaixo) para ver detalhes e exemplos com valores e variáveis ($Var).');
+
+                const exibirMiniHelp = (grpNome, grpCor, it) => {
+                    while (miniHelpBar.firstChild) miniHelpBar.removeChild(miniHelpBar.firstChild);
+                    miniHelpBar.appendChild(dom('strong', { color: grpCor }, '[' + grpNome + '] ' + it.v));
+                    miniHelpBar.appendChild(dom('span', { color: 'var(--st-fg, #e2e8f0)', fontFamily: 'system-ui, sans-serif' }, '- ' + it.d));
+                    miniHelpBar.appendChild(dom('span', { color: '#fde68a' }, 'Ex.: ' + it.ex));
+                };
+
+                const addAcao = (cmdStr, substituirUltimo = false) => {
+                    const bruto = iTr.input.value;
+                    if (substituirUltimo && bruto.includes('|')) {
+                        const base = bruto.slice(0, bruto.lastIndexOf('|')).trim();
+                        iTr.input.value = base ? (base + ' | ' + cmdStr) : cmdStr;
+                    } else if (substituirUltimo) {
+                        iTr.input.value = cmdStr;
+                    } else {
+                        const at = bruto.trim();
+                        iTr.input.value = at ? (at + ' | ' + cmdStr) : cmdStr;
+                    }
                     rv.transformacoes = iTr.input.value;
                 };
-                [
-                    { r: 'trim', v: 'trim' },
-                    { r: 'palavra(x)', v: 'palavra(1)' },
-                    { r: 'palavras(1,2)', v: 'palavras(1, 2)' },
-                    { r: 'Última', v: 'palavra(last)' },
-                    { r: 'Início(3)', v: 'inicio(3)' },
-                    { r: 'Meio(1,3)', v: 'meio(1, 3)' },
-                    { r: 'Fim(5)', v: 'fim(5)' },
-                    { r: 'Antes "]"', v: 'antes("]")' },
-                    { r: 'Depois "["', v: 'depois("[")' },
-                    { r: 'Entre [ ]', v: 'entre("[", "]")' },
-                    { r: 'Apensar', v: 'apensar(" ")' },
-                    { r: 'Prefixo', v: 'prefixo("")' },
-                    { r: 'Substituir', v: 'sub("", "")' },
-                    { r: 'MAIÚSC.', v: 'upper' },
-                    { r: 'minúsc.', v: 'lower' },
-                    { r: 'Sem acentos', v: 'sem_acentos' },
-                    { r: 'Só dígitos', v: 'numeros' },
-                    { r: 'Nº CNJ', v: 'cnj' }
-                ].forEach((ps) => {
-                    presetsBar.appendChild(this._microBtn(ps.r, 'Adicionar "' + ps.v + '"', false, () => addAcao(ps.v), '#38bdf8'));
+
+                // Menu suspenso agrupado com Mini-Help ao vivo no hover (substitui datalist sem duplicados!)
+                let popMenuOps = null;
+                const fecharPopOps = () => { if (popMenuOps && popMenuOps.parentNode) popMenuOps.remove(); popMenuOps = null; };
+                const abrirOuFiltrarPopOps = (filtrarTexto = false) => {
+                    fecharPopOps();
+                    const segs = iTr.input.value.split('|');
+                    const termo = filtrarTexto ? String(segs[segs.length - 1] || '').trim().toLowerCase() : '';
+                    const menu = dom('div', {
+                        position: 'absolute', top: '100%', left: '0', right: '0', marginTop: '2px',
+                        maxHeight: '290px', overflowY: 'auto', zIndex: '9999',
+                        background: 'var(--st-surface, #1e293b)', border: '1px solid var(--st-border, #475569)',
+                        borderRadius: '6px', boxShadow: '0 10px 26px rgba(0,0,0,0.5)', padding: '4px'
+                    });
+                    const rodapeTipMenu = dom('div', {
+                        position: 'sticky', bottom: '0', padding: '5px 7px', marginTop: '3px',
+                        background: 'var(--st-bg-deep, #020617)', borderTop: '1px solid var(--st-border, #334155)',
+                        fontSize: '10px', color: 'var(--st-fg, #e2e8f0)', lineHeight: '1.3'
+                    }, 'Passe o mouse em um item para ver detalhes e exemplos.');
+                    let totalItens = 0;
+                    catalogoOps.forEach((grp) => {
+                        const filtrados = grp.itens.filter((it) => !termo || it.v.toLowerCase().includes(termo) || it.d.toLowerCase().includes(termo));
+                        if (filtrados.length === 0) return;
+                        menu.appendChild(dom('div', {
+                            padding: '3px 6px', fontSize: '10px', fontWeight: '700', color: grp.cor,
+                            borderBottom: '1px solid var(--st-border, #334155)', marginTop: totalItens > 0 ? '4px' : '0'
+                        }, grp.grupo));
+                        filtrados.forEach((it) => {
+                            totalItens++;
+                            const rowIt = dom('div', {
+                                padding: '3px 7px', cursor: 'pointer', borderRadius: '4px',
+                                display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px',
+                                fontSize: '11px', fontFamily: 'Consolas, monospace', color: 'var(--st-fg, #f8fafc)'
+                            });
+                            rowIt.title = `${it.v} (${grp.grupo})\n${it.d}\nEx.: ${it.ex}`;
+                            rowIt.appendChild(dom('strong', { color: grp.cor, flexShrink: '0' }, it.v));
+                            rowIt.appendChild(dom('span', { fontSize: '10px', fontFamily: 'system-ui, sans-serif', color: 'var(--st-fg-muted, #94a3b8)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, it.d));
+                            rowIt.addEventListener('mouseenter', () => {
+                                rowIt.style.background = 'var(--st-hover, rgba(148,163,184,0.16))';
+                                rodapeTipMenu.textContent = `${it.v}: ${it.d}  |  Ex.: ${it.ex}`;
+                                exibirMiniHelp(grp.grupo, grp.cor, it);
+                            });
+                            rowIt.addEventListener('mouseleave', () => { rowIt.style.background = 'transparent'; });
+                            rowIt.addEventListener('mousedown', (ev) => {
+                                ev.preventDefault();
+                                addAcao(it.v, Boolean(termo));
+                                fecharPopOps();
+                            });
+                            menu.appendChild(rowIt);
+                        });
+                    });
+                    if (totalItens === 0) return;
+                    menu.appendChild(rodapeTipMenu);
+                    popMenuOps = menu;
+                    iTr.wrap.appendChild(menu);
+                };
+                iTr.input.addEventListener('focus', () => abrirOuFiltrarPopOps(false));
+                iTr.input.addEventListener('input', () => { rv.transformacoes = iTr.input.value; abrirOuFiltrarPopOps(true); });
+                iTr.input.addEventListener('blur', () => setTimeout(fecharPopOps, 160));
+                iTr.input.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharPopOps(); });
+
+                const presetsBar = dom('div', { display: 'flex', flexDirection: 'column', gap: '3px' });
+                catalogoOps.forEach((grp) => {
+                    const lnGrp = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '3px', alignItems: 'center' });
+                    lnGrp.appendChild(dom('span', { fontSize: '10px', fontWeight: '700', color: grp.cor, minWidth: '108px' }, grp.grupo.split(' (')[0] + ':'));
+                    grp.itens.forEach((it) => {
+                        const tipCompleto = `${it.v} [${grp.grupo}]\n${it.d}\nExemplo: ${it.ex}`;
+                        const btnChip = this._microBtn(it.r, tipCompleto, false, () => addAcao(it.v, false), grp.cor);
+                        btnChip.addEventListener('mouseenter', () => exibirMiniHelp(grp.grupo, grp.cor, it));
+                        lnGrp.appendChild(btnChip);
+                    });
+                    presetsBar.appendChild(lnGrp);
                 });
+                presetsBar.appendChild(miniHelpBar);
 
                 const salvarVinculo = async (continuarMesmoObj = false) => {
                     const nm = this._aplicarPrefixoUid(iVn.input.value.trim().replace(/^this\./, ''), 'Var_');
