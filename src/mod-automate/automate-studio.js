@@ -8605,7 +8605,7 @@
                     }
                     const spGuia = dom('span', { color: corGuia, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', borderBottom: bordaGuia }, txtGuia);
                     if (tipGuia) spGuia.title = tipGuia;
-                    addTd(rowB, spGuia, { maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+                    addTd(rowB, spGuia, { width: 'auto', maxWidth: '380px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
                     if (b.desabilitado) rowB.style.opacity = '0.48';
 
                     const refsB = this._mapearReferenciasVariavelContexto(ctx, b.variavel);
@@ -8614,14 +8614,14 @@
                         bxUsoB.appendChild(dom('span', { color: '#475569', fontSize: '9.5px', fontStyle: 'italic' }, 'sem uso'));
                     } else {
                         refsB.itensNavegaveis.forEach((it) => {
-                            const chB = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '165px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `⚡ ${it.rotulo}`);
+                            const chB = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '125px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `⚡ ${it.rotulo}`);
                             chB.type = 'button';
                             chB.title = `${it.rotulo} - Leituras: ${it.leituras} (clique para abrir)`;
                             chB.addEventListener('click', () => { if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', it.id, it.rotulo || it.id); } });
                             bxUsoB.appendChild(chB);
                         });
                     }
-                    addTd(rowB, bxUsoB, { width: 'auto' });
+                    addTd(rowB, bxUsoB, { width: '28%' });
 
                     const acB = dom('div', { display: 'inline-flex', gap: '3px' });
                     acB.appendChild(this._microBtn('✎', 'Editar vínculo', false, () => { this.rascunhoNovoVinculoDom = Object.assign(clonar(b), { _origemEdicao: clonar(b) }); this.renderizar(); }, '#38bdf8'));
@@ -8847,18 +8847,21 @@
                 topG.appendChild(dom('strong', { color: '#e0e7ff' }, `⚡ ${cmd.nome || cmd.id} (${varsFiltradas.length})`));
                 topG.appendChild(this._microBtn('Abrir Função', 'Ir para o editor desta função', false, () => this.abrirItemEmAba('editor_comando', cmd.id, cmd.nome || cmd.id), '#a5b4fc'));
                 grp.appendChild(topG);
+                const tblL = dom('table', { width: '100%', borderCollapse: 'collapse', fontFamily: 'Consolas, monospace', fontSize: '11px' });
+                const addTdL = (trEl, child, st = {}) => { const td = dom('td', Object.assign({ padding: '3px 6px', verticalAlign: 'middle' }, st)); td.appendChild(child); trEl.appendChild(td); return td; };
                 varsFiltradas.forEach((vl, idxL) => {
-                    const rowL = dom('div', { display: 'grid', gridTemplateColumns: '185px 70px minmax(140px, 1fr) minmax(150px, 1fr) auto', gap: '6px', alignItems: 'center', padding: '3px 8px', borderTop: '1px solid #1e293b', fontFamily: 'Consolas, monospace', fontSize: '11px', opacity: vl.desabilitado ? '0.48' : '1' });
-                    rowL.appendChild(dom('strong', { color: '#c4b5fd' }, vl.nome));
-                    rowL.appendChild(this._pill(vl.tipo || 'string', '#020617', '#a5b4fc'));
-                    rowL.appendChild(dom('span', { color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, JSON.stringify(vl.valor ?? '')));
+                    const rowL = dom('tr', { borderTop: '1px solid #1e293b', opacity: vl.desabilitado ? '0.48' : '1' });
+                    addTdL(rowL, dom('strong', { color: '#c4b5fd', whiteSpace: 'nowrap' }, vl.nome), { width: '1%', whiteSpace: 'nowrap' });
+                    addTdL(rowL, this._pill(vl.tipo || 'string', '#020617', '#a5b4fc'), { width: '1%', whiteSpace: 'nowrap' });
+                    addTdL(rowL, dom('span', { color: '#e2e8f0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }, JSON.stringify(vl.valor ?? '')), { width: '36%', minWidth: '160px', maxWidth: '420px' });
                     const refsL = this._mapearReferenciasVariavelContexto(ctx, vl.nome);
                     const usoCmd = refsL.itensNavegaveis.find((it) => it.tipo === 'comando' && it.id === cmd.id);
-                    const spUsoL = dom('button', { background: '#0f172a', color: usoCmd ? '#7dd3fc' : '#475569', border: '1px solid #334155', borderRadius: '3px', padding: '0 5px', fontSize: '9.5px', cursor: 'pointer', justifySelf: 'start' }, usoCmd ? `⚡ ${usoCmd.leituras}L / ${usoCmd.escritas}E` : 'sem uso na função');
+                    const spUsoL = dom('button', { background: '#0f172a', color: usoCmd ? '#7dd3fc' : '#475569', border: '1px solid #334155', borderRadius: '3px', padding: '0 5px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '125px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, usoCmd ? `⚡ ${usoCmd.leituras}L / ${usoCmd.escritas}E` : 'sem uso');
                     spUsoL.type = 'button';
+                    spUsoL.title = usoCmd ? `${cmd.nome || cmd.id} - Leituras: ${usoCmd.leituras} | Atribuições: ${usoCmd.escritas}` : 'Sem uso na função';
                     spUsoL.addEventListener('click', () => { if (usoCmd && usoCmd.caminhoPrimeiro) this.caminhoLinhaSelecionada = usoCmd.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', cmd.id, cmd.nome || cmd.id); });
-                    rowL.appendChild(spUsoL);
-                    const acL = dom('div', { display: 'flex', gap: '3px' });
+                    addTdL(rowL, spUsoL, { width: 'auto' });
+                    const acL = dom('div', { display: 'inline-flex', gap: '3px' });
                     const salvarCmdLocal = async (msgTxt) => {
                         const cp = clonar(cmd);
                         const idxU = (this.comandosUsuario || []).findIndex((c) => c && c.id === cp.id);
@@ -8869,9 +8872,10 @@
                     acL.appendChild(this._microBtn('✎', 'Editar na função', false, () => this.abrirItemEmAba('editor_comando', cmd.id, cmd.nome || cmd.id), '#38bdf8'));
                     acL.appendChild(this._microBtn(vl.desabilitado ? '🚫' : '✓', vl.desabilitado ? 'Reativar local' : 'Desabilitar local', false, async () => { vl.desabilitado = !Boolean(vl.desabilitado); await salvarCmdLocal(`Local "${vl.nome}" ${vl.desabilitado ? 'desabilitada' : 'reativada'}.`); }, vl.desabilitado ? '#94a3b8' : '#34d399'));
                     acL.appendChild(this._microBtn('×', 'Excluir variável local', false, async () => { cmd.variaveisLocais.splice(idxL, 1); await salvarCmdLocal(`Local "${vl.nome}" removida.`); }, '#fca5a5'));
-                    rowL.appendChild(acL);
-                    grp.appendChild(rowL);
+                    addTdL(rowL, acL, { width: '1%', whiteSpace: 'nowrap', textAlign: 'right' });
+                    tblL.appendChild(rowL);
                 });
+                grp.appendChild(tblL);
                 secL.appendChild(grp);
             });
             area.appendChild(secL);
@@ -9199,7 +9203,7 @@
                 if (usosMat.length > 0) {
                     barUsoM.appendChild(dom('strong', { color: '#cbd5e1', marginLeft: '6px' }, 'Usada em:'));
                     usosMat.forEach((u) => {
-                        const bt = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 5px', fontSize: '10px', cursor: 'pointer' }, `⚡ ${u.rotulo} (${u.qtd})`);
+                        const bt = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 5px', fontSize: '10px', cursor: 'pointer', maxWidth: '125px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, `⚡ ${u.rotulo} (${u.qtd})`); bt.title = ` ${u.rotulo} (${u.qtd} ref.)`;
                         bt.type = 'button';
                         bt.addEventListener('click', () => { if (u.caminhoPrimeiro) this.caminhoLinhaSelecionada = u.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', u.id, u.rotulo || u.id); });
                         barUsoM.appendChild(bt);
@@ -9300,7 +9304,7 @@
                     colsAt.forEach((c) => {
                         const td = dom('td', { padding: '2px 4px' }), valC = rowObj[c];
                         if (typeof valC === 'boolean') { const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = valC; chk.addEventListener('change', async () => { const cp = clonar(matAt); cp[idxR][c] = chk.checked; this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp; await this.persistirTudo(''); }); td.appendChild(chk); }
-                        else { const ic = document.createElement('input'); ic.type = 'text'; ic.value = String(valC ?? ''); Object.assign(ic.style, { width: '100%', padding: '2px 5px', background: '#020617', color: '#f8fafc', border: '1px solid #1e293b', borderRadius: '3px', fontSize: '11px', fontFamily: 'Consolas, monospace', boxSizing: 'border-box' }); ic.addEventListener('change', async () => { const cp = clonar(matAt); cp[idxR][c] = typeof valC === 'number' ? (Number(ic.value) || 0) : ic.value; this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp; await this.persistirTudo(''); }); td.appendChild(ic); }
+                        else { const sValC = String(valC ?? ''); const ic = document.createElement('input'); ic.type = 'text'; ic.value = sValC; ic.size = Math.max(4, Math.min(44, sValC.length + 2)); Object.assign(ic.style, { width: '100%', minWidth: '48px', padding: '2px 5px', background: '#020617', color: '#f8fafc', border: '1px solid #1e293b', borderRadius: '3px', fontSize: '11px', fontFamily: 'Consolas, monospace', boxSizing: 'border-box' }); ic.addEventListener('input', () => { ic.size = Math.max(4, Math.min(44, ic.value.length + 2)); }); ic.addEventListener('change', async () => { const cp = clonar(matAt); cp[idxR][c] = typeof valC === 'number' ? (Number(ic.value) || 0) : ic.value; this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp; await this.persistirTudo(''); }); td.appendChild(ic); }
                         tr.appendChild(td);
                     });
                     const tdX = dom('td', { padding: '2px 4px', textAlign: 'center' }); tdX.appendChild(this._microBtn('×', 'Remover linha', false, async () => { const cp = clonar(matAt); cp.splice(idxR, 1); this._garantirSlotVariaveisUsuario(ctx.id).matrizes[idSel] = cp; await this.persistirTudo('Linha removida.'); }, '#fca5a5')); tr.appendChild(tdX); tb.appendChild(tr);
