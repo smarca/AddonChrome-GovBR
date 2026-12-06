@@ -853,12 +853,13 @@
                             boxDetTema.textContent = 'Inspecionando na aba ativa...';
                             try {
                                 const regras = Array.isArray(tema.regras) ? tema.regras : [];
-                                const seletoresInfo = regras.map((r) => ({
-                                    nome: (r && (r.nome || r.descricao || r.seletor)) ? String(r.nome || r.descricao || r.seletor) : 'Regra',
-                                    seletor: (r && r.seletor) ? String(r.seletor) : ''
-                                })).filter((x) => x.seletor);
+                                const seletoresInfo = regras.map((r) => {
+                                    const sel = (r && (r.seletor || r.expressao || r.css)) ? String(r.seletor || r.expressao || r.css).trim() : '';
+                                    const nomeR = (r && (r.nome || r.descricao || r.rotulo || sel)) ? String(r.nome || r.descricao || r.rotulo || sel) : 'Regra';
+                                    return { nome: nomeR, seletor: sel };
+                                }).filter((x) => x.seletor);
                                 if (seletoresInfo.length === 0) {
-                                    boxDetTema.textContent = 'Nenhuma regra com seletor CSS neste tema.';
+                                    boxDetTema.textContent = `${regras.length} regra(s) configurada(s) neste tema.`;
                                     return;
                                 }
                                 const abasAt = await new Promise((res) => chrome.tabs.query({ active: true, currentWindow: true }, (ts) => res(ts || [])));
@@ -869,11 +870,28 @@
                                 }
                                 const execRes = await chrome.scripting.executeScript({
                                     target: { tabId, allFrames: true },
-                                    func: (lista) => lista.map((it) => {
-                                        let qtd = 0;
-                                        try { qtd = document.querySelectorAll(it.seletor).length; } catch (_) { qtd = 0; }
-                                        return { nome: it.nome, seletor: it.seletor, qtd };
-                                    }),
+                                    func: (lista) => {
+                                        const selsValidos = [];
+                                        const resLista = lista.map((it) => {
+                                            let qtd = 0;
+                                            try {
+                                                qtd = document.querySelectorAll(it.seletor).length;
+                                                if (qtd > 0) selsValidos.push(it.seletor);
+                                            } catch (_) { qtd = 0; }
+                                            return { nome: it.nome, seletor: it.seletor, qtd };
+                                        });
+                                        if (selsValidos.length > 0) {
+                                            const idTmp = 'jusgov-lupa-expor-temp';
+                                            const ant = document.getElementById(idTmp);
+                                            if (ant) ant.remove();
+                                            const st = document.createElement('style');
+                                            st.id = idTmp;
+                                            st.textContent = selsValidos.join(', ') + ' { display: revert !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; outline: 2px solid #f59e0b !important; outline-offset: 1px !important; }';
+                                            (document.head || document.documentElement).appendChild(st);
+                                            setTimeout(() => { try { st.remove(); } catch (_) { } }, 4000);
+                                        }
+                                        return resLista;
+                                    },
                                     args: [seletoresInfo]
                                 });
                                 const totais = new Map();
