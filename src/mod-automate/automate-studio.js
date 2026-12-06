@@ -4683,14 +4683,13 @@
             fParamsIn.input.title = 'Variáveis existentes ou locais (ex: procId, modo = "Sequencial"). Variáveis declaradas aqui existem apenas no escopo local desta rotina.';
             fParamsIn.input.addEventListener('input', () => { cmd.parametrosEntrada = fParamsIn.input.value; this.marcarComandoSujo(); });
 
-            const slotVarsSaida = this._garantirSlotVariaveisUsuario(ctx.id);
-            const varsSaidaLista = (slotVarsSaida && Array.isArray(slotVarsSaida.escalares)) ? slotVarsSaida.escalares : [];
-            const opsSaida = [{ valor: '', rotulo: '(Nenhuma)' }].concat(
-                varsSaidaLista.map((v) => ({ valor: v.nome, rotulo: v.nome }))
-            );
+            const pacVarsCmd = this._obterPacoteVariaveisContexto(ctx);
+            const domBoundSet = new Set((pacVarsCmd.vinculos || []).map((b) => b && b.variavel).filter(Boolean));
+            const varsSaidaNomes = Object.keys(pacVarsCmd.escalares || {}).filter((nm) => !domBoundSet.has(nm)).sort();
+            const opsSaida = [{ valor: '', rotulo: '(Nenhuma)' }].concat(varsSaidaNomes.map((nm) => ({ valor: nm, rotulo: nm })));
             const saidaAtual = String(cmd.retornoSaida || '').trim();
             if (saidaAtual && !opsSaida.some((o) => o.valor === saidaAtual)) {
-                opsSaida.push({ valor: saidaAtual, rotulo: saidaAtual + ' (legado)' });
+                opsSaida.push({ valor: saidaAtual, rotulo: saidaAtual + (domBoundSet.has(saidaAtual) ? ' (⚠ vínculo DOM)' : ' (legado)') });
             }
             opsSaida.push({ valor: '__nova__', rotulo: '+ Criar nova variável...' });
             const fSaida = this._selectIde(cmd.tipoRotina === 'funcao' ? 'Retorno / Saída da Função' : 'Variável de Saída (opcional)', opsSaida, saidaAtual);
@@ -4698,10 +4697,9 @@
                 if (fSaida.select.value === '__nova__') {
                     const novoNome = window.prompt('Nome da nova variável escalar de contexto (ex: Var_Resultado):', 'Var_');
                     if (novoNome && novoNome.trim()) {
-                        const limpoNome = novoNome.trim().replace(/[^a-zA-Z0-9_]/g, '_');
-                        if (!slotVarsSaida.escalares.some((v) => v.nome === limpoNome)) {
-                            slotVarsSaida.escalares.push({ nome: limpoNome, tipo: 'texto', valorPadrao: '', descricao: 'Criada como saída de ' + (cmd.id || 'comando') });
-                        }
+                        const limpoNome = novoNome.trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+                        if (domBoundSet.has(limpoNome)) { window.alert('⛔ "' + limpoNome + '" é vinculada a objeto DOM (somente leitura).'); this.renderizar(); return; }
+                        this._garantirSlotVariaveisUsuario(ctx.id).escalares[limpoNome] = '';
                         cmd.retornoSaida = limpoNome;
                         this.marcarComandoSujo();
                     }
@@ -4731,6 +4729,42 @@
 
             g2.appendChild(fParamsIn.wrap); g2.appendChild(fSaida.wrap); g2.appendChild(fExecModo.wrap); g2.appendChild(fDesc.wrap);
             metaBox.appendChild(g2);
+
+            if (!Array.isArray(cmd.variaveisLocais)) cmd.variaveisLocais = [];
+            const boxLoc = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', marginTop: '6px', paddingTop: '5px', borderTop: '1px dashed #334155', fontSize: '10.5px' });
+            boxLoc.appendChild(dom('span', { fontWeight: '700', color: '#c084fc' }, '🔒 Variáveis Locais (só nesta função):'));
+            if (cmd.variaveisLocais.length === 0) {
+                boxLoc.appendChild(dom('span', { color: '#64748b', fontStyle: 'italic' }, 'nenhuma'));
+            } else {
+                cmd.variaveisLocais.forEach((vl, idxL) => {
+                    const chipL = dom('span', { display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '1px 6px', borderRadius: '4px', background: '#1e1b4b', border: '1px solid #6366f1', color: '#e0e7ff', fontFamily: 'Consolas, monospace', fontSize: '10px' });
+                    chipL.appendChild(dom('span', {}, `${vl.nome}:${vl.tipo || 'string'}=${JSON.stringify(vl.valor ?? '')}`));
+                    chipL.appendChild(this._microBtn('×', 'Remover variável local', false, () => { cmd.variaveisLocais.splice(idxL, 1); this.marcarComandoSujo(); this.renderizar(); }, '#fca5a5'));
+                    boxLoc.appendChild(chipL);
+                });
+            }
+            boxLoc.appendChild(this._microBtn('+ Local', 'Declarar variável local exclusiva desta função', false, () => { this._rascunhoVarLocalCmdId = (this._rascunhoVarLocalCmdId === cmd.id) ? null : cmd.id; this.renderizar(); }, '#c084fc'));
+            metaBox.appendChild(boxLoc);
+            if (this._rascunhoVarLocalCmdId === cmd.id) {
+                const fl = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.7fr 1.2fr auto', gap: '5px', alignItems: 'end', marginTop: '5px', padding: '6px', background: '#0f172a', border: '1px solid #6366f1', borderRadius: '5px' });
+                const iLocNm = this._inputIde('Nome da Local', 'loc_Temp');
+                const sLocTp = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'string' }, { valor: 'number', rotulo: 'number' }, { valor: 'boolean', rotulo: 'boolean' }], 'string');
+                const iLocVl = this._inputIde('Valor Inicial', '');
+                const bLoc = dom('div', { display: 'flex', gap: '3px' });
+                bLoc.appendChild(this._btnIde('Adicionar', '#4f46e5', '#fff', () => {
+                    const nm = iLocNm.input.value.trim().replace(/^this\./, '').replace(/\s+/g, '_');
+                    if (!nm) return;
+                    if (domBoundSet.has(nm)) { window.alert('⛔ "' + nm + '" já é variável vinculada a objeto DOM (somente leitura).'); return; }
+                    const tp = sLocTp.select.value; let vl = iLocVl.input.value;
+                    if (tp === 'number') vl = Number(vl) || 0; else if (tp === 'boolean') vl = (vl === 'true' || vl === '1');
+                    const exIdx = cmd.variaveisLocais.findIndex((x) => x && x.nome === nm);
+                    if (exIdx >= 0) cmd.variaveisLocais[exIdx] = { nome: nm, tipo: tp, valor: vl }; else cmd.variaveisLocais.push({ nome: nm, tipo: tp, valor: vl });
+                    this._rascunhoVarLocalCmdId = null; this.marcarComandoSujo(); this.renderizar();
+                }));
+                bLoc.appendChild(this._btnIde('×', '#334155', '#e2e8f0', () => { this._rascunhoVarLocalCmdId = null; this.renderizar(); }));
+                fl.appendChild(iLocNm.wrap); fl.appendChild(sLocTp.wrap); fl.appendChild(iLocVl.wrap); fl.appendChild(bLoc);
+                metaBox.appendChild(fl);
+            }
 
             const barRefAlg = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', marginTop: '6px', paddingTop: '5px', borderTop: '1px dashed #334155', fontSize: '10px', color: '#94a3b8' });
             barRefAlg.appendChild(dom('span', { fontWeight: '700', color: '#cbd5e1' }, '💡 Funções/Propriedades no Algoritmo:'));
@@ -8607,6 +8641,175 @@
             });
             area.appendChild(secV);
         }
+        _mapearReferenciasVariavelContexto(ctx, nomeVar) {
+            const nm = String(nomeVar || '').trim();
+            const leituras = [];
+            const escritas = [];
+            const porItem = new Map();
+            if (!nm || !ctx) return { total: 0, leituras, escritas, itensNavegaveis: [] };
+            const escRx = nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const rxIdent = new RegExp(`(?<![A-Za-z0-9_$-])${escRx}(?![A-Za-z0-9_$-])`);
+            const rxInterp = new RegExp(`\\$\\{\\s*(?:this\\.)?${escRx}\\s*\\}`);
+            const regItem = (tipo, id, rotulo, ehEscrita, caminhoStr, detalhe) => {
+                const entry = { tipo, id, rotulo, detalhe, caminho: caminhoStr || '' };
+                if (ehEscrita) escritas.push(entry); else leituras.push(entry);
+                const ch = `${tipo}::${id}`;
+                if (!porItem.has(ch)) porItem.set(ch, { tipo, id, rotulo, leituras: 0, escritas: 0, caminhoPrimeiro: caminhoStr || '' });
+                const it = porItem.get(ch);
+                if (ehEscrita) it.escritas++; else it.leituras++;
+                if (!it.caminhoPrimeiro && caminhoStr) it.caminhoPrimeiro = caminhoStr;
+            };
+            const camposEscrita = ['variavelDestino', 'variavelResultado', 'variavelErro', 'variavelItem', 'variavelIndice', 'botaoDestino', 'itemDestino', 'variavelFechadas', 'variavelAcoes', 'variavelToken', 'variavelResultados', 'destinoEncontrada'];
+            const acoesEscritaVar = new Set(['SET_VAR', 'VAR_INC', 'VAR_DEC', 'EVAL_EXPRESSION', 'LIST_CREATE', 'LIST_ADD', 'LIST_REMOVE', 'LIST_SORT', 'LIST_UNIQUE', 'LIST_FILTER', 'GLOBAL_GET']);
+
+            this.obterComandosContexto(ctx).forEach((cmd) => {
+                if (!cmd) return;
+                const rot = cmd.nome || cmd.id || 'Rotina';
+                if (cmd.retornoSaida === nm) regItem('comando', cmd.id, rot, true, '', 'retornoSaida');
+                if (cmd.executarUmaVezPor && (rxInterp.test(String(cmd.executarUmaVezPor)) || rxIdent.test(String(cmd.executarUmaVezPor)))) {
+                    regItem('comando', cmd.id, rot, false, '', 'executarUmaVezPor');
+                }
+                const varrer = (lista, camBase) => {
+                    if (!Array.isArray(lista)) return;
+                    lista.forEach((p, idx) => {
+                        if (!p || typeof p !== 'object') return;
+                        const cam = camBase.concat([idx]);
+                        const camStr = JSON.stringify(cam);
+                        const ac = String(p.acao || p.tipo || '').toUpperCase();
+                        if (p.variavel === nm && acoesEscritaVar.has(ac)) regItem('comando', cmd.id, rot, true, camStr, `${ac} (${nm} = ...)`);
+                        camposEscrita.forEach((ce) => { if (p[ce] === nm) regItem('comando', cmd.id, rot, true, camStr, `${ac}.${ce}`); });
+                        if (ac === 'TABLE_LOOKUP' && typeof p.mapearColunas === 'string' && new RegExp(`:${escRx}(?:\\s*,|\\s*$)`).test(p.mapearColunas)) {
+                            regItem('comando', cmd.id, rot, true, camStr, 'TABLE_LOOKUP.map');
+                        }
+                        let marcouLei = false;
+                        ['variavelFonte', 'variavelLista', 'variavelExecutarAcao'].forEach((cl) => { if (p[cl] === nm) marcouLei = true; });
+                        if (p.condicao && typeof p.condicao === 'object') {
+                            if (p.condicao.variavel === nm || p.condicao.esquerdo === nm || p.condicao.esquerda === nm || p.condicao.direitaVariavel === nm) marcouLei = true;
+                            if (typeof p.condicao.fx === 'string' && rxIdent.test(p.condicao.fx)) marcouLei = true;
+                        }
+                        ['fx', 'expressao', 'expressaoLista'].forEach((cf) => { if (typeof p[cf] === 'string' && rxIdent.test(p[cf])) marcouLei = true; });
+                        Object.keys(p).forEach((kProp) => { if (typeof p[kProp] === 'string' && rxInterp.test(p[kProp])) marcouLei = true; });
+                        if (marcouLei) regItem('comando', cmd.id, rot, false, camStr, ac);
+                        if (Array.isArray(p.passos)) varrer(p.passos, cam.concat(['passos']));
+                        if (Array.isArray(p.entao)) varrer(p.entao, cam.concat(['entao']));
+                        if (Array.isArray(p.senao)) varrer(p.senao, cam.concat(['senao']));
+                        if (Array.isArray(p.tentar)) varrer(p.tentar, cam.concat(['tentar']));
+                        if (Array.isArray(p.capturar)) varrer(p.capturar, cam.concat(['capturar']));
+                        if (Array.isArray(p.ramos)) p.ramos.forEach((rm, ir) => varrer(rm, cam.concat(['ramos', ir])));
+                        if (Array.isArray(p.casos)) p.casos.forEach((cs, ic) => varrer(cs && cs.passos, cam.concat(['casos', ic, 'passos'])));
+                    });
+                };
+                varrer(cmd.passos || [], []);
+            });
+            const telas = (ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {};
+            Object.keys(telas).forEach((tid) => {
+                const t = telas[tid];
+                if (t && Array.isArray(t.campos) && t.campos.some((c) => c && c.variavel === nm)) regItem('tela', tid, t.titulo || tid, true, '', 'Diálogo');
+            });
+            return { total: leituras.length + escritas.length, leituras, escritas, itensNavegaveis: Array.from(porItem.values()) };
+        }
+
+        _substituirReferenciasVariavelContexto(ctx, nomeAntigo, nomeNovo) {
+            const escRx = nomeAntigo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const rxIdent = new RegExp(`(?<![A-Za-z0-9_$-])${escRx}(?![A-Za-z0-9_$-])`, 'g');
+            const rxInterp = new RegExp(`\\$\\{\\s*(this\\.)?${escRx}\\s*\\}`, 'g');
+            const subStr = (s) => (typeof s === 'string') ? s.replace(rxInterp, (_, th) => '${' + (th || '') + nomeNovo + '}') : s;
+            const subExpr = (s) => (typeof s === 'string') ? subStr(s).replace(rxIdent, nomeNovo) : s;
+            const camposId = ['variavel', 'variavelDestino', 'variavelResultado', 'variavelFonte', 'variavelLista', 'variavelErro', 'variavelItem', 'variavelIndice', 'botaoDestino', 'itemDestino', 'variavelExecutarAcao', 'variavelFechadas', 'variavelAcoes', 'variavelToken', 'variavelResultados', 'destinoEncontrada'];
+
+            const varrerSub = (lista) => {
+                let alt = false;
+                if (!Array.isArray(lista)) return false;
+                lista.forEach((p) => {
+                    if (!p || typeof p !== 'object') return;
+                    camposId.forEach((c) => { if (p[c] === nomeAntigo) { p[c] = nomeNovo; alt = true; } });
+                    if (typeof p.mapearColunas === 'string') {
+                        const nvM = p.mapearColunas.replace(new RegExp(`:${escRx}(?=\\s*,|\\s*$)`, 'g'), ':' + nomeNovo);
+                        if (nvM !== p.mapearColunas) { p.mapearColunas = nvM; alt = true; }
+                    }
+                    if (p.condicao && typeof p.condicao === 'object') {
+                        ['variavel', 'esquerdo', 'esquerda', 'direitaVariavel'].forEach((ck) => { if (p.condicao[ck] === nomeAntigo) { p.condicao[ck] = nomeNovo; alt = true; } });
+                        if (typeof p.condicao.fx === 'string') { const nv = subExpr(p.condicao.fx); if (nv !== p.condicao.fx) { p.condicao.fx = nv; alt = true; } }
+                    }
+                    ['fx', 'expressao', 'expressaoLista'].forEach((cf) => {
+                        if (typeof p[cf] === 'string') { const nv = subExpr(p[cf]); if (nv !== p[cf]) { p[cf] = nv; alt = true; } }
+                    });
+                    Object.keys(p).forEach((kProp) => {
+                        if (typeof p[kProp] === 'string') { const nv = subStr(p[kProp]); if (nv !== p[kProp]) { p[kProp] = nv; alt = true; } }
+                    });
+                    if (Array.isArray(p.passos) && varrerSub(p.passos)) alt = true;
+                    if (Array.isArray(p.entao) && varrerSub(p.entao)) alt = true;
+                    if (Array.isArray(p.senao) && varrerSub(p.senao)) alt = true;
+                    if (Array.isArray(p.tentar) && varrerSub(p.tentar)) alt = true;
+                    if (Array.isArray(p.capturar) && varrerSub(p.capturar)) alt = true;
+                    if (Array.isArray(p.ramos)) p.ramos.forEach((rm) => { if (varrerSub(rm)) alt = true; });
+                    if (Array.isArray(p.casos)) p.casos.forEach((cs) => { if (cs && varrerSub(cs.passos)) alt = true; });
+                });
+                return alt;
+            };
+
+            this.obterComandosContexto(ctx).forEach((cmdOrig) => {
+                const cp = clonar(cmdOrig);
+                let alt = false;
+                if (cp.retornoSaida === nomeAntigo) { cp.retornoSaida = nomeNovo; alt = true; }
+                if (typeof cp.executarUmaVezPor === 'string') { const nv = subExpr(cp.executarUmaVezPor); if (nv !== cp.executarUmaVezPor) { cp.executarUmaVezPor = nv; alt = true; } }
+                if (varrerSub(cp.passos || [])) alt = true;
+                if (alt) {
+                    const idxU = (this.comandosUsuario || []).findIndex((c) => c && c.id === cp.id);
+                    if (idxU >= 0) this.comandosUsuario[idxU] = cp;
+                    else { this.comandosOverrides = this.comandosOverrides || {}; this.comandosOverrides[cp.id] = cp; }
+                    if (this.cacheRascunhosCmd && this.cacheRascunhosCmd[cp.id]) this.cacheRascunhosCmd[cp.id] = clonar(cp);
+                }
+            });
+            const telas = (ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {};
+            Object.keys(telas).forEach((tid) => {
+                const t = telas[tid];
+                if (t && Array.isArray(t.campos)) t.campos.forEach((c) => { if (c && c.variavel === nomeAntigo) c.variavel = nomeNovo; });
+            });
+        }
+        async _renomearOuFundirVariavelContexto(ctx, pac, nomeAntigo, nomeNovoBruto, novoTipo, novoValorRaw) {
+            const nomeNovo = String(nomeNovoBruto || '').trim().replace(/^this\./, '').replace(/\s+/g, '_');
+            if (!nomeNovo) { window.alert('Informe um nome válido para a variável.'); return false; }
+            let valConv = novoValorRaw;
+            if (novoTipo === 'number') valConv = Number(novoValorRaw) || 0;
+            else if (novoTipo === 'boolean') valConv = (novoValorRaw === true || novoValorRaw === 'true' || novoValorRaw === '1' || novoValorRaw === 'sim');
+            else if (novoTipo === 'list') { try { valConv = String(novoValorRaw || '').trim().startsWith('[') ? JSON.parse(novoValorRaw) : String(novoValorRaw || '').split(',').map((x) => x.trim()).filter(Boolean); } catch (_) { valConv = []; } }
+            else if (novoTipo === 'json') { try { valConv = JSON.parse(novoValorRaw || '{}'); } catch (_) { valConv = {}; } }
+            const slot = this._garantirSlotVariaveisUsuario(ctx.id);
+            if (nomeNovo === nomeAntigo) {
+                slot.escalares[nomeAntigo] = valConv;
+                this._editandoVarEscalarNome = null;
+                await this.persistirTudo(`Variável "${nomeAntigo}" atualizada.`);
+                return true;
+            }
+            const refs = this._mapearReferenciasVariavelContexto(ctx, nomeAntigo);
+            const ehVinculoDom = Array.isArray(pac.vinculos) && pac.vinculos.some((b) => b && b.variavel === nomeNovo);
+            if (ehVinculoDom) {
+                if (refs.escritas.length > 0) {
+                    const listaE = refs.escritas.slice(0, 8).map((e) => `• ${e.rotulo} (${e.detalhe})`).join('\n');
+                    window.alert(`⛔ Operação proibida!\n\nA variável "${nomeNovo}" é vinculada a um Objeto DOM e é SOMENTE LEITURA (recebe valor apenas do objeto).\n\nForam encontradas ${refs.escritas.length} atribuição(ões) de "${nomeAntigo}" em:\n${listaE}\n\nRemova ou altere essas atribuições antes de redirecionar para "${nomeNovo}".`);
+                    return false;
+                }
+                if (!window.confirm(`Redirecionar ${refs.leituras.length} leitura(s) de "${nomeAntigo}" para a variável vinculada a objeto "${nomeNovo}" (somente leitura) e remover "${nomeAntigo}"?`)) return false;
+                this._substituirReferenciasVariavelContexto(ctx, nomeAntigo, nomeNovo);
+                delete slot.escalares[nomeAntigo];
+                if (pac.originaisEscalares[nomeAntigo] !== undefined && !slot.ocultas.includes(nomeAntigo)) slot.ocultas.push(nomeAntigo);
+                this._editandoVarEscalarNome = null;
+                await this.persistirTudo(`"${nomeAntigo}" redirecionada para vínculo DOM "${nomeNovo}" (${refs.leituras.length} ref.).`);
+                return true;
+            }
+            const jaExiste = Object.prototype.hasOwnProperty.call(pac.escalares || {}, nomeNovo);
+            if (jaExiste && !window.confirm(`A variável "${nomeNovo}" já existe!\n\nDeseja UNIR "${nomeAntigo}" em "${nomeNovo}"?\nTodas as ${refs.total} referência(s) serão substituídas por "${nomeNovo}" e "${nomeAntigo}" será removida.`)) return false;
+            this._substituirReferenciasVariavelContexto(ctx, nomeAntigo, nomeNovo);
+            slot.escalares[nomeNovo] = valConv;
+            slot.ocultas = slot.ocultas.filter((x) => x !== nomeNovo);
+            delete slot.escalares[nomeAntigo];
+            if (pac.originaisEscalares[nomeAntigo] !== undefined && !slot.ocultas.includes(nomeAntigo)) slot.ocultas.push(nomeAntigo);
+            this._editandoVarEscalarNome = null;
+            await this.persistirTudo(jaExiste ? `Variáveis "${nomeAntigo}" + "${nomeNovo}" unidas (${refs.total} ref.).` : `Variável "${nomeAntigo}" renomeada para "${nomeNovo}" (${refs.total} ref.).`);
+            return true;
+        }
+
         _renderSecaoEscalares(area, ctx, pac, vivas, q) {
             const secE = dom('div', { marginBottom: '12px' });
             const chavesE = Object.keys(pac.escalares).sort().filter((k) => !q || k.toLowerCase().includes(q) || JSON.stringify(pac.escalares[k]).toLowerCase().includes(q));
@@ -8614,6 +8817,14 @@
             cabEsc.appendChild(dom('strong', { color: '#a3e635', fontSize: '12px' }, '📌 Variáveis & Listas (' + chavesE.length + ')'));
             cabEsc.appendChild(this._btnIde('+ Variável / Lista', '#0369a1', '#ffffff', () => { this.rascunhoNovaVarEscalar = { nome: 'Var_Nova', tipo: 'string', valor: '' }; this.renderizar(); }));
             secE.appendChild(cabEsc);
+
+            const dlId = 'dl-vars-destino-' + String(ctx.id || 'ctx').replace(/[^a-zA-Z0-9_-]/g, '_');
+            const dl = document.createElement('datalist');
+            dl.id = dlId;
+            Object.keys(pac.escalares || {}).sort().forEach((nm) => { const o = document.createElement('option'); o.value = nm; o.label = 'Variável escalar (unir)'; dl.appendChild(o); });
+            (pac.vinculos || []).forEach((b) => { if (b && b.variavel) { const o = document.createElement('option'); o.value = b.variavel; o.label = '🔒 Vínculo DOM (somente leitura)'; dl.appendChild(o); } });
+            secE.appendChild(dl);
+
             if (this.rascunhoNovaVarEscalar) {
                 const re = this.rascunhoNovaVarEscalar;
                 const fe = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.7fr 1.8fr auto', gap: '6px', alignItems: 'end', padding: '8px', marginBottom: '6px', background: '#0f172a', border: '1px solid #a3e635', borderRadius: '6px' });
@@ -8634,13 +8845,22 @@
                 be.appendChild(this._btnIde('×', '#334155', '#e2e8f0', () => { this.rascunhoNovaVarEscalar = null; this.renderizar(); }));
                 fe.appendChild(iNm.wrap); fe.appendChild(sTp.wrap); fe.appendChild(iVl.wrap); fe.appendChild(be); secE.appendChild(fe);
             }
+
             const gradeE = dom('div', { display: 'flex', flexDirection: 'column', gap: '3px' });
             chavesE.forEach((k) => {
                 const v = pac.escalares[k];
-                const tpReal = Array.isArray(v) ? ('lista[' + v.length + ']') : (v !== null && typeof v === 'object' ? 'json' : typeof v);
-                const row = dom('div', { display: 'grid', gridTemplateColumns: '195px 78px minmax(180px, 1.3fr) minmax(150px, 1fr) auto', gap: '6px', alignItems: 'center', padding: '3px 8px', background: '#0b1120', border: '1px solid #1e293b', borderRadius: '4px', fontFamily: 'Consolas, monospace', fontSize: '11px' });
-                row.appendChild(dom('strong', { color: pac.editadasEscalares[k] !== undefined ? '#fbbf24' : '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, k));
+                const tpSimples = Array.isArray(v) ? 'list' : (v !== null && typeof v === 'object' ? 'json' : (typeof v === 'boolean' ? 'boolean' : (typeof v === 'number' ? 'number' : 'string')));
+                const tpReal = Array.isArray(v) ? ('lista[' + v.length + ']') : tpSimples;
+                const refs = this._mapearReferenciasVariavelContexto(ctx, k);
+                const editandoEsta = (this._editandoVarEscalarNome === k);
+
+                const row = dom('div', { display: 'grid', gridTemplateColumns: '195px 74px minmax(160px, 1.1fr) minmax(170px, 1.3fr) auto', gap: '6px', alignItems: 'center', padding: '3px 8px', background: editandoEsta ? '#1e293b' : '#0b1120', border: editandoEsta ? '1px solid #38bdf8' : '1px solid #1e293b', borderRadius: '4px', fontFamily: 'Consolas, monospace', fontSize: '11px' });
+                const nmEl = dom('strong', { color: pac.editadasEscalares[k] !== undefined ? '#fbbf24' : '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }, k);
+                nmEl.title = 'Clique para editar, renomear ou unir esta variável';
+                nmEl.addEventListener('click', () => { this._editandoVarEscalarNome = editandoEsta ? null : k; this.renderizar(); });
+                row.appendChild(nmEl);
                 row.appendChild(this._pill(tpReal, '#020617', Array.isArray(v) ? '#38bdf8' : (typeof v === 'boolean' ? '#34d399' : (typeof v === 'number' ? '#facc15' : '#94a3b8'))));
+
                 const inpVal = document.createElement('input'); inpVal.type = 'text'; inpVal.value = (typeof v === 'object' && v !== null) ? JSON.stringify(v) : String(v ?? ''); inpVal.dataset.ideFocusId = 'var-esc-' + k;
                 Object.assign(inpVal.style, { padding: '2.5px 6px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '11px', fontFamily: 'Consolas, monospace' });
                 inpVal.addEventListener('change', async () => {
@@ -8651,17 +8871,60 @@
                     this._garantirSlotVariaveisUsuario(ctx.id).escalares[k] = nv; await this.persistirTudo('Variável "' + k + '" atualizada.');
                 });
                 row.appendChild(inpVal);
-                const temVivo = vivas && Object.prototype.hasOwnProperty.call(vivas, k);
-                const txtVivo = temVivo ? (typeof vivas[k] === 'object' ? JSON.stringify(vivas[k]).slice(0, 48) : String(vivas[k])) : '-';
-                row.appendChild(dom('span', { color: temVivo ? '#6ee7b7' : '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, 'Guia: ' + txtVivo));
+
+                const bxUsos = dom('div', { display: 'flex', gap: '3px', flexWrap: 'wrap', alignItems: 'center', minWidth: '0', overflow: 'hidden' });
+                if (refs.itensNavegaveis.length === 0) {
+                    bxUsos.appendChild(dom('span', { color: '#475569', fontSize: '10px', fontStyle: 'italic' }, 'sem uso'));
+                } else {
+                    refs.itensNavegaveis.slice(0, 3).forEach((it) => {
+                        const chipU = dom('button', { background: '#0f172a', color: it.escritas > 0 ? '#fde68a' : '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `${it.tipo === 'tela' ? '⚙' : '⚡'} ${it.rotulo}${it.escritas > 0 ? ' (✎)' : ''}`);
+                        chipU.type = 'button';
+                        chipU.title = `${it.rotulo} - Leituras: ${it.leituras} | Atribuições: ${it.escritas} (clique para abrir)`;
+                        chipU.addEventListener('click', () => {
+                            if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.navegarPara({ tipo: 'comando', id: it.id }); }
+                        });
+                        bxUsos.appendChild(chipU);
+                    });
+                    if (refs.itensNavegaveis.length > 3) bxUsos.appendChild(dom('span', { color: '#94a3b8', fontSize: '9.5px' }, `+${refs.itensNavegaveis.length - 3}`));
+                }
+                row.appendChild(bxUsos);
+
                 const acs = dom('div', { display: 'flex', gap: '3px' });
+                acs.appendChild(this._microBtn('✎', 'Editar, renomear ou unir variável', false, () => { this._editandoVarEscalarNome = editandoEsta ? null : k; this.renderizar(); }, '#38bdf8'));
                 if (pac.editadasEscalares[k] !== undefined && pac.originaisEscalares[k] !== undefined) acs.appendChild(this._microBtn('↺', 'Restaurar padrão', false, async () => { delete this._garantirSlotVariaveisUsuario(ctx.id).escalares[k]; await this.persistirTudo('Padrão de "' + k + '" restaurado.'); }, '#fbbf24'));
                 acs.appendChild(this._microBtn('×', 'Remover variável', false, async () => { const s = this._garantirSlotVariaveisUsuario(ctx.id); delete s.escalares[k]; if (pac.originaisEscalares[k] !== undefined && !s.ocultas.includes(k)) s.ocultas.push(k); await this.persistirTudo('Variável "' + k + '" removida.'); }, '#fca5a5'));
-                row.appendChild(acs); gradeE.appendChild(row);
+                row.appendChild(acs);
+                gradeE.appendChild(row);
+
+                if (editandoEsta) {
+                    const pnEd = dom('div', { padding: '8px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '5px', display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '4px' });
+                    const grEd = dom('div', { display: 'grid', gridTemplateColumns: '1.2fr 0.7fr 1.4fr auto', gap: '6px', alignItems: 'end' });
+                    const iEdNm = this._inputIde('Nome (novo = renomear | existente = unir | vínculo DOM = somente leitura)', k);
+                    iEdNm.input.setAttribute('list', dlId);
+                    const sEdTp = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'string' }, { valor: 'number', rotulo: 'number' }, { valor: 'boolean', rotulo: 'boolean' }, { valor: 'list', rotulo: 'list' }, { valor: 'json', rotulo: 'json' }], tpSimples);
+                    const iEdVl = this._inputIde('Valor Inicial', (typeof v === 'object' && v !== null) ? JSON.stringify(v) : String(v ?? ''));
+                    const bEd = dom('div', { display: 'flex', gap: '4px' });
+                    bEd.appendChild(this._btnIde('Salvar / Refatorar', '#059669', '#fff', async () => { await this._renomearOuFundirVariavelContexto(ctx, pac, k, iEdNm.input.value, sEdTp.select.value, iEdVl.input.value); }));
+                    bEd.appendChild(this._btnIde('Cancelar', '#334155', '#e2e8f0', () => { this._editandoVarEscalarNome = null; this.renderizar(); }));
+                    grEd.appendChild(iEdNm.wrap); grEd.appendChild(sEdTp.wrap); grEd.appendChild(iEdVl.wrap); grEd.appendChild(bEd);
+                    pnEd.appendChild(grEd);
+
+                    if (refs.itensNavegaveis.length > 0) {
+                        const bxDet = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', fontSize: '10px', color: '#94a3b8' });
+                        bxDet.appendChild(dom('strong', { color: '#cbd5e1' }, `Referências (${refs.leituras.length} leitura(s), ${refs.escritas.length} atribuição(ões)):`));
+                        refs.itensNavegaveis.forEach((it) => {
+                            const bt = dom('button', { background: '#1e293b', color: it.escritas > 0 ? '#fbbf24' : '#38bdf8', border: '1px solid #334155', borderRadius: '4px', padding: '1px 6px', fontSize: '10px', cursor: 'pointer' }, `${it.rotulo} (👁${it.leituras} ✎${it.escritas})`);
+                            bt.type = 'button';
+                            bt.addEventListener('click', () => { if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.navegarPara({ tipo: 'comando', id: it.id }); } });
+                            bxDet.appendChild(bt);
+                        });
+                        pnEd.appendChild(bxDet);
+                    }
+                    gradeE.appendChild(pnEd);
+                }
             });
             secE.appendChild(gradeE); area.appendChild(secE);
         }
-
         _renderSecaoMatrizes(area, ctx, pac, q) {
             const secM = dom('div', { marginBottom: '12px' });
             const idsM = Object.keys(pac.matrizes);

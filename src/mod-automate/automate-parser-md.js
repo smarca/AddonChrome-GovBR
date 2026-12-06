@@ -1025,6 +1025,24 @@
                         else if (chv === 'descricao') { cmdAtual.descricao = vlr; if (!cmdAtual.nome || cmdAtual.nome === cmdAtual.id) cmdAtual.nome = vlr; }
                         else if (chv === 'parametrosEntrada' || chv === 'entrada') cmdAtual.parametrosEntrada = vlr;
                         else if (chv === 'retornoSaida' || chv === 'saida') cmdAtual.retornoSaida = vlr;
+                        else if (chv === 'variaveisLocais' || chv === 'locais') {
+                            try {
+                                if (vlr.trim().startsWith('[')) {
+                                    cmdAtual.variaveisLocais = JSON.parse(vlr);
+                                } else {
+                                    cmdAtual.variaveisLocais = vlr.split(',').map((it) => {
+                                        const m = it.trim().match(/^([A-Za-z0-9_$-]+)(?::([A-Za-z]+))?(?:\s*=\s*(.*))?$/);
+                                        if (!m) return null;
+                                        const tp = (m[2] || 'string').toLowerCase();
+                                        let vl = m[3] !== undefined ? m[3].trim() : '';
+                                        try { if (vl.startsWith('"') || vl.startsWith('[') || vl.startsWith('{') || vl === 'true' || vl === 'false') vl = JSON.parse(vl); } catch (_) { }
+                                        if (tp === 'number') vl = Number(vl) || 0;
+                                        else if (tp === 'boolean') vl = (vl === true || vl === 'true' || vl === '1');
+                                        return { nome: m[1], tipo: tp, valor: vl };
+                                    }).filter(Boolean);
+                                }
+                            } catch (_) { cmdAtual.variaveisLocais = []; }
+                        }
                         else if (chv === 'tipoRotina') cmdAtual.tipoRotina = vlr;
                     } else if (ctxAtual && !secaoH2) {
                         if (chv === 'canal') ctxAtual.canal = vlr;
@@ -1818,6 +1836,10 @@
                     if (cmd.executarUmaVezPor) out.push(`- executarUmaVezPor: ${cmd.executarUmaVezPor}`);
                     if (cmd.parametrosEntrada) out.push(`- parametrosEntrada: ${cmd.parametrosEntrada}`);
                     if (cmd.retornoSaida) out.push(`- retornoSaida: ${cmd.retornoSaida}`);
+                    if (Array.isArray(cmd.variaveisLocais) && cmd.variaveisLocais.length > 0) {
+                        const locTxt = cmd.variaveisLocais.filter((v) => v && v.nome).map((v) => `${v.nome}:${v.tipo || 'string'}=${JSON.stringify(v.valor ?? '')}`).join(', ');
+                        if (locTxt) out.push(`- variaveisLocais: ${locTxt}`);
+                    }
                     if (cmd.descricao && cmd.descricao !== cmd.nome) out.push(`- descricao: ${cmd.descricao}`);
                     out.push('');
                     out.push('```marca');

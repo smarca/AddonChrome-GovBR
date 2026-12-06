@@ -219,13 +219,34 @@
          * @param {*} valor
          * @returns {*}
          */
-        definirVariavel(nome, valor) {
+        _ehVariavelVinculadaDom(nome, ctxIdOpt = '') {
+            if (!nome || !Array.isArray(this._vinculosVariaveisDom) || this._vinculosVariaveisDom.length === 0) return false;
+            const ch = String(nome).trim().replace(/^this\./, '');
+            const idC = String(ctxIdOpt || this.contextoAtivoId || '');
+            return this._vinculosVariaveisDom.some((b) => b && b.variavel === ch && (!b.contextoId || !idC || b.contextoId === idC));
+        }
+
+        definirVariavel(nome, valor, opcoes = {}) {
             if (!nome || typeof nome !== 'string') return undefined;
             const ch = nome.trim().replace(/^this\./, '');
+            if (!(opcoes && opcoes.origemVinculoDom === true) && this._ehVariavelVinculadaDom(ch)) {
+                this.registrarLog('ProtecaoSomenteLeitura', `Atribuição bloqueada: "${ch}" é vinculada a objeto DOM (somente leitura).`);
+                return this.obterVariavel(ch);
+            }
             const estCtx = this.obterEstadoContexto(this.contextoAtivoId);
             if (estCtx) { if (!estCtx.vars) estCtx.vars = Object.assign({}, estCtx.variaveis || {}); estCtx.vars[ch] = valor; }
             this.variaveis[ch] = valor;
             return valor;
+        }
+
+        _definirVariavelNoEscopo(nome, valor, variaveisLocais = null) {
+            if (!nome || typeof nome !== 'string') return undefined;
+            const ch = nome.trim().replace(/^this\./, '');
+            if (variaveisLocais && variaveisLocais.__locaisDeclaradas instanceof Set && variaveisLocais.__locaisDeclaradas.has(ch)) {
+                variaveisLocais[ch] = valor;
+                return valor;
+            }
+            return this.definirVariavel(ch, valor);
         }
         /**
          * Interpola `${variavel}` usando o estado atual do motor e variaveis locais opcionais.
@@ -1003,7 +1024,7 @@
                     }
                 }
                 if (antVal !== novoVal) {
-                    this.definirVariavel(b.variavel, novoVal);
+                    this.definirVariavel(b.variavel, novoVal, { origemVinculoDom: true });
                     mudancas.push({ variavel: b.variavel, valorAnterior: antVal, valorNovo: novoVal, aoMudarRotina: b.aoMudarRotina, contextoId: b.contextoId });
                 }
             });
@@ -1040,7 +1061,7 @@
                     else novoVal = (b.valorNulo !== undefined) ? b.valorNulo : '';
                 }
                 if (antVal !== novoVal) {
-                    this.definirVariavel(b.variavel, novoVal);
+                    this.definirVariavel(b.variavel, novoVal, { origemVinculoDom: true });
                     mudancas.push({ variavel: b.variavel, valorAnterior: antVal, valorNovo: novoVal, aoMudarRotina: b.aoMudarRotina, contextoId: b.contextoId });
                 }
             });
@@ -1499,7 +1520,7 @@
                     } else {
                         valor = passo.valor;
                     }
-                    return this.definirVariavel(passo.variavel, valor);
+                    return this._definirVariavelNoEscopo(passo.variavel, valor, variaveisLocais);
                 }
 
                 case 'MSGBOX': {
@@ -2332,7 +2353,15 @@
                         const v = argsBrutos[k];
                         argsInterpolados[k] = typeof v === 'string' ? this.interpolarTexto(v, variaveisLocais) : v;
                     });
-                    const escopoSub = Object.assign({}, variaveisLocais, argsInterpolados);
+                                        const escopoSub = Object.assign({}, argsInterpolados);
+                    if (variaveisLocais && typeof variaveisLocais === 'object') {
+                        const locPai = variaveisLocais.__locaisDeclaradas instanceof Set ? variaveisLocais.__locaisDeclaradas : null;
+                        Object.keys(variaveisLocais).forEach((k) => {
+                            if (k === '__locaisDeclaradas') return;
+                            if (locPai && locPai.has(k)) return;
+                            if (!Object.prototype.hasOwnProperty.call(escopoSub, k)) escopoSub[k] = variaveisLocais[k];
+                        });
+                    }
                     const ehExterna = (String(passo.escopoChamada || '').toLowerCase() === 'externa') ||
                         Boolean(ctxAlvo && ctxAlvo !== this.contextoAtivoId);
                     const modoExterno = String(passo.modoExecucaoExterna || 'local_isolado').toLowerCase();
@@ -3451,8 +3480,38 @@
             const noRaizCmd = this._registrarTarefaParalela('CMD:' + (cmd.id || cmd.nome || 'fluxo'), this._pilhaTarefasParalelas.length > 0 ? this._pilhaTarefasParalelas[this._pilhaTarefasParalelas.length - 1] : null);
             this._pilhaTarefasParalelas.push(noRaizCmd.id);
             try {
+                const locaisCmdSet = new Set();
+                if (Array.isArray(cmd.variaveisLocais)) {
+                    cmd.variaveisLocais.forEach((vl) => {
+                        const nmL = String((vl && vl.nome) || '').trim().replace(/^this\./, '');
+                        if (!nmL) return;
+                        locaisCmdSet.add(nmL);
+                        if (!Object.prototype.hasOwnProperty.call(variaveisIniciais, nmL)) {
+                            let valL = vl.valor !== undefined ? vl.valor : '';
+                            if (vl.tipo === 'number') valL = Number(valL) || 0;
+                            else if (vl.tipo === 'boolean') valL = (valL === true || valL === 'true' || valL === '1');
+                            variaveisIniciais[nmL] = valL;
+                        }
+                    });
+                }
+                if (typeof cmd.parametrosEntrada === 'string' && cmd.parametrosEntrada.trim()) {
+                    cmd.parametrosEntrada.split(',').forEach((seg) => {
+                        const limpo = seg.trim();
+                        if (!limpo) return;
+                        const idxEq = limpo.indexOf('=');
+                        const nmP = (idxEq >= 0 ? limpo.slice(0, idxEq) : limpo).trim().replace(/^this\./, '');
+                        if (!nmP) return;
+                        locaisCmdSet.add(nmP);
+                        if (!Object.prototype.hasOwnProperty.call(variaveisIniciais, nmP) && idxEq >= 0) {
+                            variaveisIniciais[nmP] = limpo.slice(idxEq + 1).trim().replace(/^["']|["']$/g, '');
+                        }
+                    });
+                }
+                if (locaisCmdSet.size > 0) variaveisIniciais.__locaisDeclaradas = locaisCmdSet;
                 if (variaveisIniciais && typeof variaveisIniciais === 'object') {
-                    Object.keys(variaveisIniciais).forEach((k) => { if (!k.startsWith('__')) this.definirVariavel(k, variaveisIniciais[k]); });
+                    Object.keys(variaveisIniciais).forEach((k) => {
+                        if (!k.startsWith('__') && !locaisCmdSet.has(k)) this.definirVariavel(k, variaveisIniciais[k]);
+                    });
                 }
                 this.registrarLog(frameExec.rotulo || cmd.id, '▶ Iniciando (' + (gatilho || 'manual') + ')');
                 await this._executarSequenciaPassosComLabels(passos, variaveisIniciais, (j, tot) => {
