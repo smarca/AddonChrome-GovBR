@@ -1670,7 +1670,7 @@
                     if (cmd.retornoSaida) out.push(`- retornoSaida: ${cmd.retornoSaida}`);
                     if (cmd.descricao && cmd.descricao !== cmd.nome) out.push(`- descricao: ${cmd.descricao}`);
                     out.push('');
-                    out.push('```jg');
+                    out.push('```marca');
                     out.push(...this.serializarPassosParaJg(cmd.passos || [], 0));
                     out.push('```');
                     out.push('');

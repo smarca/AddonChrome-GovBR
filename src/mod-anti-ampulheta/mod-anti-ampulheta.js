@@ -440,7 +440,7 @@
         blindarCSS(doc) {
             try {
                 const MotorNnn = (typeof self !== 'undefined' && self.JusGovMotorCssNNN) || (typeof window !== 'undefined' && window.JusGovMotorCssNNN);
-                if (typeof MotorNnn === 'function' && this._ativo) {
+                if (typeof MotorNnn === 'function' && this.#ativo) {
                     const instNnn = new MotorNnn();
                     const urlNnn = (typeof location !== 'undefined' && location.href) ? location.href : '';
                     instNnn.carregarConfigStorage().then((cfgNnn) => instNnn.aplicarNoDocumento(doc, urlNnn, cfgNnn)).catch(() => { });

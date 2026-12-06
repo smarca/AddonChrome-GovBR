@@ -218,6 +218,11 @@ const garantirAlarmePeriodico = (nome, period) => instanciaLibBackground && inst
 const sincronizarAoSairNavegador = () => instanciaLibBackground ? instanciaLibBackground.sincronizarAoSairNavegador(chrome) : Promise.resolve();
 const executarRecargaLimpaExtensao = (motivo) => instanciaLibBackground ? instanciaLibBackground.executarRecargaLimpaExtensao(motivo, chrome) : Promise.resolve();
 const verificarBootFrioOuMudancaVersaoSw = () => instanciaLibBackground ? instanciaLibBackground.verificarBootFrioOuMudancaVersaoSw(sincronizarEstado, chrome) : Promise.resolve();
+const registrarErroSw = (origem, erro) => {
+    if (instanciaLibBackground && typeof instanciaLibBackground.registrarErroSw === 'function') {
+        instanciaLibBackground.registrarErroSw(origem, erro);
+    }
+};
 
 chrome.runtime.onInstalled.addListener(async (detalhes) => {
     try {
@@ -669,31 +674,36 @@ if (chrome.tabGroups && chrome.tabGroups.onUpdated) {
 // FEAT-133 + Orquestrador Global vs Guia Mestre (Browser Mestre ou Guia Mestre + Somente Filhas)
 const mapaGenealogiaGuias = new Map();
 const sessoesAutomateAtivas = new Map();
-let _sessoesAutomateCarregadas = false;
+let _promessaHidratacaoSessoes = null;
 
 async function garantirHidratacaoGenealogiaESessoes() {
-    if (!_sessoesAutomateCarregadas) {
-        _sessoesAutomateCarregadas = true;
-        try {
-            if (chrome.tabs && chrome.tabs.query) {
-                const todas = await chrome.tabs.query({});
-                todas.forEach((t) => {
-                    if (t && t.id && !mapaGenealogiaGuias.has(t.id)) {
-                        mapaGenealogiaGuias.set(t.id, { paiId: t.openerTabId || null, windowId: t.windowId || null, criadaEm: Date.now() });
+    if (!_promessaHidratacaoSessoes) {
+        _promessaHidratacaoSessoes = (async () => {
+            try {
+                if (chrome.storage && chrome.storage.session) {
+                    const st = await chrome.storage.session.get(['jusgovSessoesAutomateAtivas', 'jusgovMapaGenealogiaGuias']).catch(() => ({}));
+                    if (st && Array.isArray(st.jusgovMapaGenealogiaGuias)) {
+                        st.jusgovMapaGenealogiaGuias.forEach(([k, v]) => {
+                            const idNum = Number(k);
+                            if (Number.isFinite(idNum) && !mapaGenealogiaGuias.has(idNum)) mapaGenealogiaGuias.set(idNum, v);
+                        });
                     }
-                });
-            }
-            if (chrome.storage && chrome.storage.session) {
-                const st = await chrome.storage.session.get(['jusgovSessoesAutomateAtivas', 'jusgovMapaGenealogiaGuias']).catch(() => ({}));
-                if (st && Array.isArray(st.jusgovMapaGenealogiaGuias)) {
-                    st.jusgovMapaGenealogiaGuias.forEach(([k, v]) => { if (!mapaGenealogiaGuias.has(k)) mapaGenealogiaGuias.set(Number(k), v); });
+                    if (st && Array.isArray(st.jusgovSessoesAutomateAtivas)) {
+                        st.jusgovSessoesAutomateAtivas.forEach(([k, v]) => { if (v) sessoesAutomateAtivas.set(k, v); });
+                    }
                 }
-                if (st && Array.isArray(st.jusgovSessoesAutomateAtivas)) {
-                    st.jusgovSessoesAutomateAtivas.forEach(([k, v]) => { if (v) sessoesAutomateAtivas.set(k, v); });
+                if (chrome.tabs && chrome.tabs.query) {
+                    const todas = await chrome.tabs.query({});
+                    todas.forEach((t) => {
+                        if (t && t.id && !mapaGenealogiaGuias.has(t.id)) {
+                            mapaGenealogiaGuias.set(t.id, { paiId: t.openerTabId || null, windowId: t.windowId || null, criadaEm: Date.now() });
+                        }
+                    });
                 }
-            }
-        } catch (_) { }
+            } catch (_) { }
+        })();
     }
+    return _promessaHidratacaoSessoes;
 }
 
 function persistirSessoesAutomate() {

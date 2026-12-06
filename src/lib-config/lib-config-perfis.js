@@ -232,6 +232,7 @@
             };
 
             await this.salvarPerfilAtivoLocal(novoId, apiChrome);
+            try { if (apiChrome.storage.local && typeof apiChrome.storage.local.remove === 'function') await apiChrome.storage.local.remove([CHAVE_CONFIG_SYNC_PENDENTE]); } catch (_) { }
             await apiChrome.storage.sync.set(atualizacao);
             return { ok: true, perfil: novoPerfil, perfilAtivoId: novoId, listaPerfis: novaLista, config: configNovo };
         }
@@ -303,6 +304,7 @@
             if (typeof apiChrome.storage.sync.remove === 'function') {
                 await apiChrome.storage.sync.remove(chaveRemover);
             }
+            try { if (apiChrome.storage.local && typeof apiChrome.storage.local.remove === 'function') await apiChrome.storage.local.remove([CHAVE_CONFIG_SYNC_PENDENTE]); } catch (_) { }
             return { ok: true, perfilAtivoId: (perfilAtivoId === perfilId ? perfilPadraoId : perfilAtivoId), listaPerfis: novaLista };
         }
 

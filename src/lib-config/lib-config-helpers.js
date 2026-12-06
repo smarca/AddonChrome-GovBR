@@ -55,6 +55,8 @@
         'pomodoroPausasAutomaticas', 'pomodoroModoAviso', 'pomodoroEstiloMinipopup',
         'pomodoroBeepConclusaoAtivo', 'pomodoroBeepIntensidade',
         'automatePjeAtivo',
+        'alternarAbasRecentesCtrlTabAtiva', 'caixaEntradaRapidaAtiva',
+        'agruparGuiasAutomatico', 'modoRetirarSelecao',
         'listaPerfis'
     ]);
     const SET_CHAVES_SYNC = new Set(CHAVES_CONFIGURACAO_SINCRONIZAVEL);
@@ -92,7 +94,7 @@
     }
 
     function clonarValorSimples(valor) {
-        if (Array.isArray(valor)) return [...valor];
+        if (Array.isArray(valor)) return valor.map((item) => clonarValorSimples(item));
         if (valor && typeof valor === 'object') {
             const out = {};
             const ks = Object.keys(valor);
@@ -109,7 +111,7 @@
         if (Array.isArray(a) || Array.isArray(b)) {
             if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
             for (let i = 0; i < a.length; i++) {
-                if (a[i] !== b[i]) return false;
+                if (!valoresIguaisConfig(a[i], b[i])) return false;
             }
             return true;
         }
@@ -126,18 +128,18 @@
     const ENUNS_CONFIGURACAO_VALIDOS = Object.freeze({
         modoTurbo: Object.freeze(['global', 'url', 'desligado']),
         comportamentoCliqueIcone: Object.freeze(['popup', 'alternar']),
-        nivelFiltroFormatacao: Object.freeze(['texto_puro', 'basico', 'intermediario', 'avancado', 'estendido']),
+        nivelFiltroFormatacao: Object.freeze(['sem_filtro', 'texto_puro', 'basico', 'intermediario', 'avancado', 'estendido', 'extendido']),
         modoPlaceholdersMinutasHtml: Object.freeze(['desabilitado', 'placeholders', 'marcacao_amarela']),
-        reutilizarAbasAcaoConteudo: Object.freeze(['manter', 'recarregar', 'fechar', 'recarregar_silencioso']),
-        criterioOrdenacaoGuias: Object.freeze(['nenhum', 'dominio', 'hierarquia_arvore']),
+        reutilizarAbasAcaoConteudo: Object.freeze(['manter', 'recarregar', 'recarregar_se_modificada', 'recarregar_se_nao_modificada', 'fechar', 'recarregar_silencioso']),
+        criterioOrdenacaoGuias: Object.freeze(['nenhum', 'hierarquia_arvore', 'url', 'dominio', 'dominio_titulo', 'dominio_criacao', 'dominio_acesso', 'titulo', 'tempo_acesso', 'ordem_criacao', 'agrupar_dominio']),
         sentidoOrdenacaoGuias: Object.freeze(['esq_dir', 'dir_esq']),
-        modoExibicaoValidacao: Object.freeze(['sempre', 'erros']),
+        modoExibicaoValidacao: Object.freeze(['sempre', 'apenas_erros', 'erros']),
         posicaoAvisosValidacao: Object.freeze(['acima', 'abaixo']),
         presetMarcadorColado: Object.freeze(['verde_forense', 'azul_institucional', 'ambar_atencao', 'violeta_sutil', 'personalizado']),
-        estiloBadgeMarcadorColado: Object.freeze(['sobrescrito', 'subscrito', 'oculto']),
-        tipoContornoMarcadorColado: Object.freeze(['solido', 'tracejado', 'pontilhado']),
-        modoRetirarSelecao: Object.freeze(['nenhuma', 'com_flash', 'sempre']),
-        modoShiftCnj: Object.freeze(['desligado', '20digitos', 'completo']),
+        estiloBadgeMarcadorColado: Object.freeze(['sobrescrito', 'subscrito', 'inline', 'ponto', 'bolinha', 'etiqueta', 'pill', 'oculto', 'nenhum']),
+        tipoContornoMarcadorColado: Object.freeze(['solido', 'tracejado', 'pontilhado', 'ondulado', 'taxado', 'sem_borda']),
+        modoRetirarSelecao: Object.freeze(['nenhuma', 'com_flash', 'sempre', 'total', 'total_exceto_arrasto', 'interface']),
+        modoShiftCnj: Object.freeze(['desligado', '20digitos', 'semZeros', 'completo']),
         autoLimpezaIdade: Object.freeze(['12h', '1d', '3d', '7d', '15d', '30d']),
         pomodoroModoAviso: Object.freeze(['modal', 'badge', 'barra_descanso', 'barra_sempre', 'badge_e_barra_descanso', 'completo']),
         pomodoroEstiloMinipopup: Object.freeze(['micro', 'compacto', 'normal', 'expandido']),

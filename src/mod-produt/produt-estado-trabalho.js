@@ -231,16 +231,17 @@
                     if (snap && snap.dispositivos && devId) {
                         const devs = { ...snap.dispositivos };
                         devs[devId] = {
-                            corridoMin: 0,
-                            ativoMin: 0,
-                            pausasMin: 0,
-                            pausasConf: 0,
+                            corridoMinutos: 0,
+                            ativoMinutos: 0,
+                            pausasMinutos: 0,
+                            pausasConfirmadas: 0,
                             inicioTs: agora,
                             entradaTs: agora,
                             atualizadoEm: agora,
                             encerradoLimpo: false
                         };
                         snap.dispositivos = devs;
+                        snap.estado = novo;
                         snap.data = chaveHoje;
                         await chrome.storage.sync.set({ jusgovProdResumoSync: snap });
                     }

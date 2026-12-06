@@ -421,7 +421,7 @@
                 config.pomodoroModoAviso = padraoPerfil.pomodoroModoAviso || 'completo';
                 precisaSalvar = true;
             }
-            const estilosMinipopupValidos = VALORES_ENUM_CONFIGURACAO.pomodoroEstiloMinipopup;
+            const estilosMinipopupValidos = ENUNS_CONFIGURACAO_VALIDOS.pomodoroEstiloMinipopup;
             if (typeof config.pomodoroEstiloMinipopup !== 'string' || !estilosMinipopupValidos.includes(config.pomodoroEstiloMinipopup)) {
                 config.pomodoroEstiloMinipopup = padraoPerfil.pomodoroEstiloMinipopup || 'compacto';
                 precisaSalvar = true;

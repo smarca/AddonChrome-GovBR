@@ -308,7 +308,7 @@
                 if (estadoParaEnviar && opcoes && opcoes.enviarNuvem !== false) {
                     const novoSnap = this.montarSnapshotProdutividadeNuvem(
                         estadoParaEnviar,
-                        loc || {},
+                        Object.assign({}, loc || {}, updatesLocal),
                         agora,
                         devId,
                         snapAnt,

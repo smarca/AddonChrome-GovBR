@@ -98,7 +98,7 @@
             }
 
             /* Retira pontuação/símbolos comuns para checar se restam apenas dígitos numéricos */
-            const semPontuacaoESimbolos = textoTrim.replace(/[\s.,\-\/\\():;R$€£¥%°ºª§_+*#|]+/g, '');
+            const semPontuacaoESimbolos = textoTrim.replace(/R\$/gi, '').replace(/[\s.,\-\/\\():;$€£¥%°ºª§_+*#|]+/g, '');
             if (semPontuacaoESimbolos && /^\d+$/.test(semPontuacaoESimbolos) && !/[\p{L}]/u.test(semPontuacaoESimbolos)) {
                 let digitosPuros = semPontuacaoESimbolos;
                 const rxCnj = (EXPR && EXPR.ESTRUTURA_CNJ_COMPLETA_OU_PARCIAL)

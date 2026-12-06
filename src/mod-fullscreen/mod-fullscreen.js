@@ -331,7 +331,14 @@
                             boxShadow: '0 10px 28px rgba(0,0,0,0.65)', fontSize: '11.5px', minWidth: '215px'
                         });
                         m.id = 'jg-fs-tab-ctxmenu';
-                        const fecharM = () => { if (m.parentNode) m.remove(); };
+                        const aoMouseDownFora = (evMd) => {
+                            if (evMd && ((typeof evMd.composedPath === 'function' && evMd.composedPath().includes(m)) || (evMd.target && m.contains(evMd.target)))) return;
+                            fecharM();
+                        };
+                        const fecharM = () => {
+                            document.removeEventListener('mousedown', aoMouseDownFora, true);
+                            if (m.parentNode) m.remove();
+                        };
                         const addOp = (txt, fn, cor = '#e2e8f0') => {
                             const b = criarEl('button', { textAlign: 'left', background: 'transparent', color: cor, border: 'none', padding: '5px 8px', borderRadius: '4px', cursor: 'pointer', fontSize: '11px' }, txt);
                             b.type = 'button';
@@ -341,12 +348,10 @@
                             m.appendChild(b);
                         };
                         addOp('🤖 ▶ Iniciar Automação nesta Guia (+Filhas)', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'guia_mestre' }, () => { });
-                            chrome.tabs && chrome.tabs.sendMessage && chrome.tabs.sendMessage(aba.id, { acao: 'AUTOMATE_PLAY_CONTEXTO', contextoId: '', escopoExecucao: 'guia_mestre' }, () => { });
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'guia_mestre', iniciarAgora: true }, () => { });
                         }, '#5eead4');
                         addOp('🌐 Iniciar Automação Global (Browser)', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'global_browser' }, () => { });
-                            chrome.tabs && chrome.tabs.sendMessage && chrome.tabs.sendMessage(aba.id, { acao: 'AUTOMATE_PLAY_CONTEXTO', contextoId: '', escopoExecucao: 'global_browser' }, () => { });
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'global_browser', iniciarAgora: true }, () => { });
                         }, '#93c5fd');
                         addOp('⏹ Parar Automação nesta Guia', () => {
                             chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', tabId: aba.id }, () => { });
@@ -357,7 +362,7 @@
                         addOp(aba.pinned ? '📌 Desafixar Guia' : '📌 Fixar Guia', () => this._ipc('FULLSCREEN_FIXAR_ABA', { tabId: aba.id, pinned: !aba.pinned }).then(() => this._atualizarDadosAbas()));
                         addOp('✕ Fechar Guia', () => this._ipc('FULLSCREEN_FECHAR_ABA', { tabId: aba.id }).then(() => this._atualizarDadosAbas()), '#f87171');
                         this.shadow.appendChild(m);
-                        setTimeout(() => document.addEventListener('mousedown', fecharM, { once: true, capture: true }), 10);
+                        setTimeout(() => document.addEventListener('mousedown', aoMouseDownFora, true), 10);
                     });
                     tabEl.appendChild(tit); tabEl.appendChild(btnFix); tabEl.appendChild(btnFechar);
                     row.appendChild(tabEl);

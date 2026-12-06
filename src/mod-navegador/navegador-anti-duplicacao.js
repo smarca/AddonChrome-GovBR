@@ -193,6 +193,7 @@
          */
         async processarNovaAba(tab, chromeApi = (typeof chrome !== 'undefined' ? chrome : null), config = {}) {
             if (!tab || !chromeApi || !chromeApi.tabs) return { duplicada: false };
+            let duplicacaoManualPermitida = false;
             try {
                 const urlInicial = this.normalizarUrlParaComparacao(tab.url || tab.pendingUrl || '');
                 const agora = Date.now();
@@ -210,7 +211,7 @@
                 const ehNovaGuiaNavegador = ehNovaGuiaEmBranco(urlInicial);
 
                 /* Detectar duplicação manual ("Duplicar") ou abertura de Nova Guia em branco (Ctrl+T / +) */
-                let duplicacaoManualPermitida = false;
+                duplicacaoManualPermitida = false;
                 if (tab.openerTabId) {
                     try {
                         const abaOrigem = await chromeApi.tabs.get(tab.openerTabId);

@@ -49,6 +49,7 @@
             aplicarFiltro1DadosLixo: (v) => String(v || ''),
             aplicarFiltro3InformacoesELinhas: (v) => String(v || ''),
             gerarMapaFormatosClipboard: null,
+            gerarHtmlTextoPuroComFontePadrao: null,
             confirmarVisualMarcador: () => null
         };
 

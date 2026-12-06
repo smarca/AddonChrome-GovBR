@@ -355,7 +355,10 @@
                             if (!ehChavePermitida) continue;
                             if (dadosSyncAtuais && valoresIguaisConfig(dadosSyncAtuais[k], origemCombinada[k])) continue;
                             try {
-                                const bytes = JSON.stringify({ [k]: origemCombinada[k] }).length;
+                                const strItem = JSON.stringify({ [k]: origemCombinada[k] });
+                                const bytes = typeof TextEncoder === 'function'
+                                    ? new TextEncoder().encode(strItem).length
+                                    : unescape(encodeURIComponent(strItem)).length;
                                 if (bytes <= LIMITE_BYTES_ITEM_SYNC) {
                                     payloadSync[k] = origemCombinada[k];
                                 }
@@ -387,7 +390,7 @@
             try {
                 if (msg.acao === 'OBTER_PERFIS') {
                     const catalogo = await this.carregarCatalogoPerfis(apiChrome);
-                    const syncData = (await apiChrome.storage.sync.get(['listaPerfis', 'perfilAtivoId'])) || {};
+                    const syncData = (await apiChrome.storage.sync.get(null)) || {};
                     const ativoLocal = await this.obterPerfilAtivoLocal(apiChrome, syncData);
                     if (ativoLocal) syncData[CHAVE_PERFIL_ATIVO] = ativoLocal;
                     const estrutura = this.garantirEstruturaPerfis(syncData, catalogo);
@@ -436,7 +439,9 @@
                     return (await this.renomearPerfil(msg.perfilId, msg.novoNome, apiChrome)) || { ok: false };
                 }
                 if (msg.acao === 'EXCLUIR_PERFIL') {
-                    return (await this.excluirPerfil(msg.perfilId, apiChrome)) || { ok: false };
+                    const res = await this.excluirPerfil(msg.perfilId, apiChrome);
+                    if (res && res.ok) await this.sincronizarEstado(apiChrome, dependencias);
+                    return res || { ok: false };
                 }
                 if (msg.acao === 'RESETAR_PERFIS') {
                     const res = await this.resetarPerfis(msg.escopo || 'atual', apiChrome, { perfilPreferidoId: msg.perfilPreferidoId });

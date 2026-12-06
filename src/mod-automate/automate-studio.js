@@ -1748,7 +1748,7 @@
             esq.appendChild(this._pill('⚡ Contextos rodam sempre em paralelo (trava via semáforo global)', '#1e293b', '#38bdf8'));
 
             const dir = dom('div', { display: 'flex', gap: '5px', flexWrap: 'wrap' });
-            dir.appendChild(this._btnIde('📘 Formal .jg Spec (EN)', '#4c1d95', '#e9d5ff', () => this.abrirModalEspecificacaoFormalJg()));
+            dir.appendChild(this._btnIde('📘 Spec Marca (.marca)', '#4c1d95', '#e9d5ff', () => this.abrirModalEspecificacaoFormalJg()));
             dir.appendChild(this._btnIde('+ Novo Contexto de Site', '#2563eb', '#ffffff', () => {
                 this.rascunhoNovoContexto = { id: 'ctx_' + Date.now().toString(36).slice(-4), nome: '', urlsBase: '//' };
                 this.renderizar();
@@ -7091,7 +7091,7 @@
                 addSec('Básicas · Raiz do Studio');
                 addItem('✨ + Novo Contexto de Site', () => { this.rascunhoNovoContexto = { id: 'ctx_' + Date.now().toString(36).slice(-4), nome: '', urlsBase: '//' }; this.renderizar(); }, '#93c5fd');
                 addSec('Avançadas · Linguagem & Backup');
-                addItem('📘 Formal .jg Spec (EN)', () => this.abrirModalEspecificacaoFormalJg(), '#e9d5ff');
+                addItem('📘 Spec Marca (.marca)', () => this.abrirModalEspecificacaoFormalJg(), '#e9d5ff');
                 addItem('⬇ Exportar Todos os Contextos', () => this.exportarJson());
                 addItem('⬆ Importar Backup (.md / .json)', () => this.importarJson());
             } else {
@@ -7109,7 +7109,7 @@
                 addSec('Avançadas · Engenharia & IA');
                 addItem('📑 Duplicar Contexto (Desabilitado)', () => this._duplicarContexto(ctx), '#bfdbfe');
                 addItem('🤖 Modelo IA (.md)', () => this.abrirModalPromptIaExterna(ctx, null), '#e9d5ff');
-                addItem('📘 Formal .jg Spec (EN)', () => this.abrirModalEspecificacaoFormalJg(), '#c4b5fd');
+                addItem('📘 Spec Marca (.marca)', () => this.abrirModalEspecificacaoFormalJg(), '#c4b5fd');
                 addItem('⬇ Exportar Contexto (.md)', () => this.exportarJson(ctx));
                 addItem('⬆+ Anexar Diff neste Contexto', () => this.importarJson(ctx, true), '#67e8f9');
             }
@@ -7191,7 +7191,7 @@
                 '# JusGovAutomate (.jg) - Formal Language Specification (v2 / Reactive)',
                 '',
                 '## 1. Lexical & Scoping Rules',
-                '- Strictly declarative Literate RPA embedded in Markdown (` ```jg ` blocks). Zero raw JS `eval`/`fetch`.',
+                '- Strictly declarative Literate RPA embedded in Markdown (` ```marca ` blocks). Zero raw JS `eval`/`fetch`.',
                 '- `this.<prop>`: Context instance state; MUST be declared in `## Propriedades e Estado Inicial`.',
                 '- `var <name> = <expr>`: Block-scoped local variable.',
                 '- `global.get("<alias>")` / `global.set("<alias>", val, op="always"|"if_diff")`: Cross-context atomic state.',
@@ -7265,7 +7265,7 @@
             btns.appendChild(this._btnIde('⬇ Linguagem Marca', '#0f766e', '#ffffff', () => baixarSpec('17_ESPECIFICACAO_LINGUAGEM_MARCA.md', 'Linguagem Marca')));
             btns.appendChild(this._btnIde('⬇ Formato .md', '#0369a1', '#ffffff', () => baixarSpec('18_ESPECIFICACAO_FORMATO_MD_MARCA.md', 'Formato .md')));
             btns.appendChild(this._btnIde('⬇ Formato .json', '#1d4ed8', '#ffffff', () => baixarSpec('19_ESPECIFICACAO_FORMATO_JSON_MARCA.md', 'Formato .json')));
-            btns.appendChild(this._btnIde('📋 Copy Spec for AI', '#6d28d9', '#ffffff', async () => { try { await navigator.clipboard.writeText(txt.value); } catch (_) { txt.select(); document.execCommand('copy'); } this.avisoTexto = 'Formal .jg Spec copied to clipboard!'; this.avisoTipo = 'ok'; this.renderizar(); }));
+            btns.appendChild(this._btnIde('📋 Copy Spec for AI', '#6d28d9', '#ffffff', async () => { try { await navigator.clipboard.writeText(txt.value); } catch (_) { txt.select(); document.execCommand('copy'); } this.avisoTexto = 'Spec da linguagem Marca copiada!'; this.avisoTipo = 'ok'; this.renderizar(); }));
             btns.appendChild(this._btnIde('Close', '#334155', '#e2e8f0', () => ov.remove()));
             topo.appendChild(btns); card.appendChild(topo); card.appendChild(txt);
             ov.appendChild(card); ov.addEventListener('click', (ev) => { if (ev.target === ov) ov.remove(); });
@@ -7278,10 +7278,10 @@
             const pacoteCtx = { variaveisGlobaisPreDefinidas: this.obterTodasGlobaisPreDefinidas(), variaveisPadrao: (ctx.estadoInicial && ctx.estadoInicial.variaveis) || {}, contextos: [Object.assign({}, clonar(ctx), { repositorioObjetos: this.obterObjetosContexto(ctx), comandosInternos: cmdOpcional ? [clonar(cmdOpcional)] : this.obterComandosContexto(ctx) })] };
             const mdAtual = parserMd ? parserMd.serializarDadosParaMarkdown(pacoteCtx) : '';
             const cabGuia = [
-                'Você é um especialista na linguagem Literate RPA .md + pseudolinguagem jg do motor JusGovBR (Chrome MV3).',
+                'Você é um especialista na linguagem Literate RPA .md + linguagem Marca do motor JusGovBR (Chrome MV3).',
                 'Reescreva ou crie o pacote/método solicitado mantendo 100% de compatibilidade com JusGovAutomateParserMd.',
                 'REGRAS E PRIMITIVAS COMPLETAS jg:',
-                '- NUNCA escreva JS DOM/fetch/eval puro; use apenas blocos ```jg e tabelas Markdown do schema.',
+                '- NUNCA escreva JS DOM/fetch/eval puro; use apenas blocos ```marca e tabelas Markdown do schema.',
                 '- Objetos DOM atravessam iframes same-origin automaticamente, suportam ${this.var} e :eq(N).',
                 '- Expressões/Estado: this.x = "val", this.n += 1, this.n -= 1, isBlank/isEmpty/Trim/Upper/Lower/Len/Contains/StartsWith/EndsWith/Sum/Min/Max/Int/Round/Number/Text/If/Coalesce/Switch.',
                 '- Fluxo/Concorrência: if (cond) { } else if (c2) { } else { }, if (web.exists(obj.id)) { }, if (!web.exists(obj.id)) { }, switch ("${this.v}") { case "A": case ~"Contem": case ^"Pref": default: }, while (cond) max=50 { }, for (it of this.lista) { }, for (i = 0..10) { }, try "Nome" onError="continue" { } catch (v_Erro) { }, parallel(modo="allSettled", timeoutMs=25000) { branch { ... } branch { ... } }, with lock(this.s_Lock, "intent_write") { }, off <stmt>, break, continue, checkStop(), return x, stop("msg").',
@@ -7299,7 +7299,7 @@
             ov.id = 'jusgov-studio-modal-ia'; ov.setAttribute('data-jusgov-ignore', 'true');
             const card = dom('div', { width: '100%', maxWidth: '880px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', gap: '8px', background: '#0f172a', border: '1px solid #8b5cf6', borderRadius: '10px', padding: '14px', color: '#f8fafc', boxShadow: '0 16px 40px rgba(0,0,0,0.65)' });
             const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
-            topo.appendChild(dom('strong', { color: '#e9d5ff', fontSize: '13.5px' }, '🤖 Modelo Completo da Pseudolinguagem jg (.md) p/ IA Externa'));
+            topo.appendChild(dom('strong', { color: '#e9d5ff', fontSize: '13.5px' }, '🤖 Modelo Completo da Linguagem Marca (.md) p/ IA Externa'));
             const btns = dom('div', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
             const txt = dom('textarea', { width: '100%', minHeight: '380px', flex: '1', padding: '10px', background: '#020617', color: '#fde68a', border: '1px solid #334155', borderRadius: '6px', fontFamily: 'Consolas, monospace', fontSize: '11.5px', lineHeight: '1.4', boxSizing: 'border-box' });
             txt.value = cabGuia;
@@ -7309,7 +7309,7 @@
                 if (cmdOpcional && !bruto.includes('# Contexto:')) {
                     const limpoJg = bruto.replace(/^```(?:jg|js|rpa)?\s*/i, '').replace(/```\s*$/, '');
                     this.empilharUndoComando(); cmdOpcional.passos = parserMd.compilarBlocoJgParaPassos(limpoJg.split(/\r?\n/)); this.marcarComandoSujo(); ov.remove();
-                    this.avisoTexto = 'Código jg compilado na rotina "' + cmdOpcional.id + '"! Clique em Salvar (Ctrl+S).'; this.avisoTipo = 'ok'; this.renderizar(); return;
+                    this.avisoTexto = 'Código Marca compilado na rotina "' + cmdOpcional.id + '"! Clique em Salvar (Ctrl+S).'; this.avisoTipo = 'ok'; this.renderizar(); return;
                 }
                 const compilado = parserMd.compilarMarkdownParaDados(bruto);
                 if (compilado && Array.isArray(compilado.contextos) && compilado.contextos.length > 0) {
