@@ -445,10 +445,15 @@
 
             const agora = Date.now();
             const chaveBase = frameIdsOpcional ? `${tabId}_${frameIdsOpcional.join(',')}` : `${tabId}_all`;
-            const chave = `${chaveBase}_${faseOpcional || 'padrao'}`;
+            const chave = chaveBase;
             const ultimo = this.mapaDebounceInjecaoTab.get(chave) || 0;
-            if ((agora - ultimo) < 350) return;
+            if ((agora - ultimo) < 450) return;
             this.mapaDebounceInjecaoTab.set(chave, agora);
+            if (this.mapaDebounceInjecaoTab.size > 200) {
+                for (const [kExp, tsExp] of this.mapaDebounceInjecaoTab.entries()) {
+                    if ((agora - tsExp) > 60000) this.mapaDebounceInjecaoTab.delete(kExp);
+                }
+            }
 
             const target = (Array.isArray(frameIdsOpcional) && frameIdsOpcional.length > 0)
                 ? { tabId, frameIds: frameIdsOpcional }
@@ -477,8 +482,13 @@
         }
 
         limparDebounceAba(tabId) {
-            if (tabId) {
-                this.mapaDebounceInjecaoTab.delete(tabId);
+            if (!tabId) return;
+            this.mapaDebounceInjecaoTab.delete(tabId);
+            const prefixo = `${tabId}_`;
+            for (const k of Array.from(this.mapaDebounceInjecaoTab.keys())) {
+                if (typeof k === 'string' && k.startsWith(prefixo)) {
+                    this.mapaDebounceInjecaoTab.delete(k);
+                }
             }
         }
 

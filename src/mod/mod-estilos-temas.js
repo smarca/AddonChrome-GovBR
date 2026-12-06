@@ -88,6 +88,8 @@
         #documentoAssociado = null;
         #listenersRegistrados = false;
         #observadorHead = null;
+        #ultimoCssAplicado = '';
+        #possuiEstiloNaUrlAtual = false;
 
         constructor(opcoes = {}) {
             super('ModEstilosTemas');
@@ -388,6 +390,8 @@
         }
 
         #removerEstilosDoDocumento(doc) {
+            this.#ultimoCssAplicado = '';
+            this.#possuiEstiloNaUrlAtual = false;
             if (!doc) return;
             try {
                 const st = doc.getElementById ? doc.getElementById(ID_STYLE_DOM) : null;
@@ -456,9 +460,18 @@
             if (!alvo) return;
             try {
                 this.#observadorHead = new MutationObserver(() => {
-                    if (this.#ativo && !documento.getElementById(ID_STYLE_DOM)) {
-                        this.aplicarNoDocumento(documento);
+                    if (!this.#ativo || !this.#possuiEstiloNaUrlAtual || documento.getElementById(ID_STYLE_DOM)) return;
+                    if (this.#ultimoCssAplicado) {
+                        const alvoHead = documento.head || documento.documentElement;
+                        if (alvoHead) {
+                            const st = documento.createElement('style');
+                            st.id = ID_STYLE_DOM;
+                            st.textContent = this.#ultimoCssAplicado;
+                            alvoHead.appendChild(st);
+                            return;
+                        }
                     }
+                    this.aplicarNoDocumento(documento);
                 });
                 this.#observadorHead.observe(alvo, { childList: true });
             } catch (_) { }
@@ -544,11 +557,15 @@
                     alvoHead.appendChild(tagStyle);
                 }
                 const novoCss = blocosCss.join('\n');
+                this.#ultimoCssAplicado = novoCss;
+                this.#possuiEstiloNaUrlAtual = true;
                 if (tagStyle.textContent !== novoCss) {
                     tagStyle.textContent = novoCss;
                 }
-            } else if (tagStyle) {
-                tagStyle.remove();
+            } else {
+                this.#ultimoCssAplicado = '';
+                this.#possuiEstiloNaUrlAtual = false;
+                if (tagStyle) tagStyle.remove();
             }
 
             if (regrasXpath.length > 0 && !this.possuiOperacaoLoteEmAndamento(documento)) {

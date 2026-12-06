@@ -2375,7 +2375,7 @@
                                         const agoraSyncReq = Date.now();
                                         const dSync = host.__jusgovDados;
                                         const semFocoJanela = (typeof document.hasFocus === 'function') ? !document.hasFocus() : false;
-                                        const intervaloMinSync = (dSync && dSync.emDescanso) ? 820 : (semFocoJanela ? 3500 : 2000);
+                                        const intervaloMinSync = (dSync && dSync.emDescanso) ? 2000 : (semFocoJanela ? 15000 : 8000);
                                         if (host.__jusgovUltSyncIpcTs && (agoraSyncReq - host.__jusgovUltSyncIpcTs) < intervaloMinSync) {
                                             if (host.__jusgovSnapshotAgoraSrvMs) {
                                                 host.__jusgovSnapshotAgoraSrvMs += 1000;
@@ -2596,9 +2596,32 @@
                                     } catch (_) { }
                                 };
                                 vincularIframesMesmaOrigem();
-                                const timerIframesInt = setInterval(vincularIframesMesmaOrigem, 2500);
+                                let timerIframeDeb = 0;
+                                let obsIframes = null;
+                                if (typeof MutationObserver !== 'undefined' && document.documentElement) {
+                                    obsIframes = new MutationObserver((muts) => {
+                                        let temFrame = false;
+                                        for (let mi = 0; mi < muts.length && !temFrame; mi++) {
+                                            const added = muts[mi].addedNodes;
+                                            for (let ni = 0; ni < added.length; ni++) {
+                                                const nd = added[ni];
+                                                if (!nd || nd.nodeType !== 1) continue;
+                                                if (nd.tagName === 'IFRAME' || nd.tagName === 'FRAME' || (typeof nd.querySelector === 'function' && nd.querySelector('iframe, frame'))) {
+                                                    temFrame = true;
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                        if (temFrame) {
+                                            clearTimeout(timerIframeDeb);
+                                            timerIframeDeb = setTimeout(vincularIframesMesmaOrigem, 400);
+                                        }
+                                    });
+                                    try { obsIframes.observe(document.documentElement, { childList: true, subtree: true }); } catch (_) { }
+                                }
                                 host.__jusgovCleanupListeners = () => {
-                                    clearInterval(timerIframesInt);
+                                    clearTimeout(timerIframeDeb);
+                                    if (obsIframes) { try { obsIframes.disconnect(); } catch (_) { } obsIframes = null; }
                                     document.removeEventListener('keydown', onDocInteracao, { capture: true });
                                     document.removeEventListener('mousedown', onDocInteracao, { capture: true });
                                     document.removeEventListener('pointerdown', onDocInteracao, { capture: true });
