@@ -332,7 +332,7 @@
 
         if (!temCtx) {
             const boxVazio = document.createElement('div');
-            boxVazio.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border-radius:6px;background:#f8fafc;border:1px solid #e2e8f0;font-size:10.5px;color:#475569;';
+            boxVazio.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;border-radius:6px;background:var(--fundo-subcartao);border:1px solid var(--borda-padrao);font-size:10.5px;color:var(--texto-secundario);';
             const spanMsg = document.createElement('span');
             spanMsg.textContent = hostnameAbaAtual ? `Nenhum contexto p/ ${hostnameAbaAtual}` : 'Página sem domínio web';
             boxVazio.appendChild(spanMsg);
@@ -352,13 +352,13 @@
 
         contextos.forEach((ctx) => {
             const card = document.createElement('div');
-            card.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:5px 7px;border-radius:6px;background:' + (ctx.ativo ? '#f0fdfa' : '#f8fafc') + ';border:1px solid ' + (ctx.ativo ? '#14b8a6' : '#cbd5e1') + ';';
+            card.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:5px 7px;border-radius:6px;background:' + (ctx.ativo ? 'var(--verde-fundo)' : 'var(--fundo-subcartao)') + ';border:1px solid ' + (ctx.ativo ? 'var(--verde-ativo)' : 'var(--borda-padrao)') + ';color:var(--texto-principal);';
 
             const linhaTopo = document.createElement('div');
             linhaTopo.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:5px;';
 
             const lblNome = document.createElement('strong');
-            lblNome.style.cssText = 'font-size:10.5px;font-weight:400;font-family:"Arial Narrow","Roboto Condensed","Segoe UI",sans-serif;font-stretch:condensed;letter-spacing:-0.2px;color:#0f172a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
+            lblNome.style.cssText = 'font-size:10.5px;font-weight:400;font-family:"Arial Narrow","Roboto Condensed","Segoe UI",sans-serif;font-stretch:condensed;letter-spacing:-0.2px;color:var(--texto-principal);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;';
             lblNome.textContent = (ctx.ativo ? (ctx.pausado ? '⏸ ' : '● ') : '🏛️ ') + (ctx.nomeCurto || ctx.nome || ctx.id);
             lblNome.title = ctx.nome || ctx.id;
             linhaTopo.appendChild(lblNome);
@@ -414,7 +414,7 @@
                 grpBtns.appendChild(btnPlayCtx);
             } else {
                 const badgeFilha = document.createElement('span');
-                badgeFilha.style.cssText = 'font-size:9.5px;color:#0284c7;font-weight:700;';
+                badgeFilha.style.cssText = 'font-size:9.5px;color:var(--azul-claro-texto);font-weight:700;';
                 badgeFilha.textContent = 'Guia Filha';
                 grpBtns.appendChild(badgeFilha);
             }
@@ -445,18 +445,18 @@
             card.appendChild(linhaTopo);
 
             const linhaBadgesModo = document.createElement('div');
-            linhaBadgesModo.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;font-size:9px;color:#475569;';
+            linhaBadgesModo.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;font-size:9px;color:var(--texto-secundario);';
             const spEscopo = document.createElement('span');
-            spEscopo.style.cssText = 'padding:1px 5px;border-radius:4px;background:#e0f2fe;color:#0369a1;font-weight:700;';
+            spEscopo.style.cssText = 'padding:1px 5px;border-radius:4px;background:var(--azul-claro);color:var(--azul-claro-texto);font-weight:700;';
             spEscopo.textContent = ctx.escopoExecucao === 'guia_mestre' ? '📑 Guia atual e filhas' : '🌐 Todas as guias';
             const spPartida = document.createElement('span');
-            spPartida.style.cssText = 'padding:1px 5px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:600;';
+            spPartida.style.cssText = 'padding:1px 5px;border-radius:4px;background:var(--amarelo-fundo);color:var(--amarelo-texto);font-weight:600;';
             spPartida.textContent = ctx.modoPartida === 'auto_url' ? '⚡ Auto URL' : '✋ Manual (Guia+Filhas)';
             linhaBadgesModo.appendChild(spEscopo);
             linhaBadgesModo.appendChild(spPartida);
             if (ctx.papelGuia === 'filha' && ctx.tabMestreId) {
                 const spPapel = document.createElement('span');
-                spPapel.style.cssText = 'padding:1px 5px;border-radius:4px;background:#dbeafe;color:#1d4ed8;font-weight:700;cursor:pointer;';
+                spPapel.style.cssText = 'padding:1px 5px;border-radius:4px;background:var(--azul-claro);color:var(--azul-claro-texto);font-weight:700;cursor:pointer;';
                 spPapel.textContent = `↳ Filha de #${ctx.tabMestreId} (Nível ${ctx.profundidadeFilha || 1})`;
                 spPapel.title = 'Clique para focar a Guia Mestre (Pai)';
                 spPapel.addEventListener('click', () => {
@@ -465,7 +465,7 @@
                 linhaBadgesModo.appendChild(spPapel);
             } else if (ctx.ativo && ctx.papelGuia === 'mestre') {
                 const spMestre = document.createElement('span');
-                spMestre.style.cssText = 'padding:1px 5px;border-radius:4px;background:#dcfce7;color:#166534;font-weight:700;';
+                spMestre.style.cssText = 'padding:1px 5px;border-radius:4px;background:var(--verde-fundo);color:var(--verde-texto);font-weight:700;';
                 spMestre.textContent = `👑 Guia Mestre (${ctx.guiasFilhasQtd || 0} filha(s))`;
                 linhaBadgesModo.appendChild(spMestre);
             }
@@ -474,7 +474,7 @@
             if (ctx.ativo) {
                 const stats = document.createElement('div');
                 stats.title = 'Clique para abrir o painel de execução nesta página';
-                stats.style.cssText = 'font-size:9.5px;color:#0f766e;display:flex;flex-direction:column;gap:2px;border-top:1px dashed rgba(20,184,166,0.35);padding-top:3px;cursor:pointer;';
+                stats.style.cssText = 'font-size:9.5px;color:var(--verde-texto);display:flex;flex-direction:column;gap:2px;border-top:1px dashed var(--borda-padrao);padding-top:3px;cursor:pointer;';
                 stats.addEventListener('click', () => {
                     enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_ABRIR_CONSOLE' }, () => window.close());
                 });
@@ -483,7 +483,7 @@
                 stats.appendChild(l1);
                 if (ctx.ultimoAlvo || ctx.ultimoSubstatus) {
                     const l2 = document.createElement('div');
-                    l2.style.cssText = 'color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                    l2.style.cssText = 'color:var(--texto-secundario);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
                     l2.textContent = '↳ ' + [ctx.ultimoAlvo, ctx.ultimoSubstatus].filter(Boolean).join(' · ');
                     stats.appendChild(l2);
                 }
@@ -492,7 +492,7 @@
                     boxFilhas.style.cssText = 'display:flex;flex-direction:column;gap:2px;margin-top:2px;';
                     ctx.arvoreFilhas.slice(0, 6).forEach((fItem) => {
                         const rowF = document.createElement('div');
-                        rowF.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;color:#0369a1;padding-left:' + Math.min(18, (fItem.profundidade || 1) * 6) + 'px;';
+                        rowF.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:4px;color:var(--azul-claro-texto);padding-left:' + Math.min(18, (fItem.profundidade || 1) * 6) + 'px;';
                         const lkF = document.createElement('span');
                         lkF.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;flex:1;';
                         lkF.textContent = `↳ [N${fItem.profundidade || 1}] #${fItem.tabId} ${fItem.titulo || ''}`;
@@ -505,7 +505,7 @@
                         bxF.type = 'button';
                         bxF.textContent = '×';
                         bxF.title = 'Fechar esta guia filha';
-                        bxF.style.cssText = 'border:none;background:transparent;color:#dc2626;font-weight:700;cursor:pointer;padding:0 3px;font-size:11px;';
+                        bxF.style.cssText = 'border:none;background:transparent;color:var(--vermelho-texto);font-weight:700;cursor:pointer;padding:0 3px;font-size:11px;';
                         bxF.addEventListener('click', (evX) => {
                             evX.stopPropagation();
                             chrome.tabs.remove(fItem.tabId, () => setTimeout(consultarEstadoBarraAutomateAbaAtiva, 120));
@@ -517,7 +517,7 @@
                     stats.appendChild(boxFilhas);
                 } else if (Array.isArray(ctx.guiasFilhasResumos) && ctx.guiasFilhasResumos.length > 0) {
                     const l3 = document.createElement('div');
-                    l3.style.cssText = 'color:#0369a1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                    l3.style.cssText = 'color:var(--azul-claro-texto);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
                     l3.textContent = 'Em aguardo: ' + ctx.guiasFilhasResumos.join(', ');
                     stats.appendChild(l3);
                 }
@@ -531,12 +531,12 @@
         const globaisOutras = (painel && Array.isArray(painel.tarefasGlobaisOutras)) ? painel.tarefasGlobaisOutras : [];
         if (globaisOutras.length > 0) {
             const sepG = document.createElement('div');
-            sepG.style.cssText = 'margin-top:4px;font-size:9.5px;font-weight:700;color:#0369a1;';
+            sepG.style.cssText = 'margin-top:4px;font-size:9.5px;font-weight:700;color:var(--azul-claro-texto);';
             sepG.textContent = `🌐 Outras Guias Mãe em Execução (${globaisOutras.length}) - clique p/ abrir console:`;
             listaContextosAutomatePopup.appendChild(sepG);
             globaisOutras.forEach((tg) => {
                 const cg = document.createElement('div');
-                cg.style.cssText = 'padding:4px 6px;border-radius:5px;background:#eff6ff;border:1px solid #93c5fd;font-size:9.5px;color:#1e3a8a;cursor:pointer;display:flex;flex-direction:column;gap:2px;';
+                cg.style.cssText = 'padding:4px 6px;border-radius:5px;background:var(--fundo-subcartao);border:1px solid var(--azul-primario);font-size:9.5px;color:var(--texto-principal);cursor:pointer;display:flex;flex-direction:column;gap:2px;';
                 cg.title = 'Clique para ir para esta guia e abrir o painel de execução';
                 cg.addEventListener('click', () => {
                     chrome.runtime.sendMessage({ acao: 'AUTOMATE_FOCAR_TAB_E_CONSOLE', tabId: tg.tabOrigemId, windowId: tg.windowId, abrirConsole: true }, () => window.close());
@@ -561,7 +561,7 @@
                 cg.appendChild(rowTopG);
                 if (Array.isArray(tg.guiasFilhas) && tg.guiasFilhas.length > 0) {
                     const lf = document.createElement('div');
-                    lf.style.cssText = 'color:#0369a1;padding-left:8px;';
+                    lf.style.cssText = 'color:var(--azul-claro-texto);padding-left:8px;';
                     lf.textContent = '↳ Filhas (' + tg.guiasFilhas.length + '): ' + tg.guiasFilhas.map((f) => f.titulo).join(', ');
                     cg.appendChild(lf);
                 }

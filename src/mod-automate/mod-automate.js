@@ -1886,9 +1886,19 @@
                                 const ehTopFrame = (typeof window !== 'undefined' && window === window.top);
                                 const subtelasAtivasAbaSet = new Set(Array.isArray(msg.subtelasAtivasAba) ? msg.subtelasAtivasAba : []);
                                 const repoObjs = (inst.seletores && inst.seletores.repositorioObjetos) || {};
+                                const mapaDefsCtx = {};
+                                const repoCtxAtual = (ctxObj && ctxObj.repositorioObjetos && typeof ctxObj.repositorioObjetos === 'object') ? ctxObj.repositorioObjetos : {};
+                                Object.keys(repoCtxAtual).forEach((idO) => {
+                                    if (repoCtxAtual[idO]) mapaDefsCtx[idO] = repoCtxAtual[idO];
+                                });
                                 Object.keys(repoObjs).forEach((idO) => {
-                                    const defO = repoObjs[idO];
-                                    if (!defO || (defO.contextoId && defO.contextoId !== ctxIdAlvo)) return;
+                                    const defR = repoObjs[idO];
+                                    if (!defR || mapaDefsCtx[idO]) return;
+                                    if (!defR.contextoId || defR.contextoId === ctxIdAlvo) mapaDefsCtx[idO] = defR;
+                                });
+                                Object.keys(mapaDefsCtx).forEach((idO) => {
+                                    const defO = mapaDefsCtx[idO];
+                                    if (!defO) return;
                                     const subIdO = String(defO.subtelaId || '').trim();
                                     if (subIdO && mapaSubtelasCtx.has(subIdO)) {
                                         const stDef = mapaSubtelasCtx.get(subIdO);
@@ -1903,7 +1913,9 @@
                                         return;
                                     }
                                     try {
-                                        const els = inst.seletores.localizarTodosElementos(idO, {});
+                                        const els = (Array.isArray(defO.seletores) && defO.seletores.length > 0)
+                                            ? inst.seletores.localizarTodosElementos(defO, {})
+                                            : inst.seletores.localizarTodosElementos(idO, {});
                                         objetosTestados[idO] = { encontrado: els.length > 0, qtd: els.length };
                                     } catch (_) {
                                         objetosTestados[idO] = { encontrado: false, qtd: 0 };

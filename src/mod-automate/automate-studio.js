@@ -7478,14 +7478,26 @@
                 }
             });
 
+            const objsComVarVivaOk = new Set();
+            (pac.vinculosDom || []).forEach((v) => {
+                if (!v || !v.objeto || !v.variavel || v.objeto === '__page__') return;
+                const pLow = String(v.propriedade || 'Text').trim().toLowerCase();
+                if (pLow === 'exists' || pLow === 'existe' || pLow === 'count' || pLow === 'quantidade' || pLow === 'pagetitle') return;
+                const hv = histVars[v.variavel];
+                if (hv && hv.status === 'ok' && !errosVarsMesclados[v.variavel] && varsOkSet.has(v.variavel)) {
+                    objsComVarVivaOk.add(v.objeto);
+                }
+            });
             const objsCtx = this.obterObjetosContexto(ctx);
             const todasChavesObj = new Set([].concat(Object.keys(objsCtx), Object.keys(objsMesclados), Object.keys(histObjs)));
             todasChavesObj.forEach((idO) => {
                 const rO = objsMesclados[idO];
-                const achou = Boolean(rO && rO.encontrado && rO.qtd > 0);
+                const achouPorVar = objsComVarVivaOk.has(idO);
+                const achou = Boolean((rO && rO.encontrado && rO.qtd > 0) || achouPorVar);
                 const antO = histObjs[idO] || {};
                 if (achou) {
-                    histObjs[idO] = { status: 'ok', qtd: rO.qtd, ultimoQtd: rO.qtd, ultimoTs: agora };
+                    const qtdEf = Math.max(achouPorVar ? 1 : 0, Number(rO && rO.qtd) || 0);
+                    histObjs[idO] = { status: 'ok', qtd: qtdEf, ultimoQtd: qtdEf, ultimoTs: agora };
                 } else if (antO.ultimoQtd > 0) {
                     histObjs[idO] = { status: 'stale', qtd: 0, ultimoQtd: antO.ultimoQtd, ultimoTs: antO.ultimoTs || agora };
                 } else {
