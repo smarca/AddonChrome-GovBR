@@ -8489,7 +8489,16 @@
             });
             const estadoCtx = this.estadoTesteVivo && this.estadoTesteVivo[ctx.id];
             const temTesteGrp = Boolean(estadoCtx && estadoCtx.ts);
-            Array.from(gruposObj.keys()).sort((a, b) => String(a || '').localeCompare(String(b || ''), 'pt-BR', { sensitivity: 'base' })).forEach((idObjGrp) => {
+            const gruposOrdenados = Array.from(gruposObj.keys()).sort((a, b) => String(a || '').localeCompare(String(b || ''), 'pt-BR', { sensitivity: 'base' }));
+            const tblWrap = gruposOrdenados.length > 0 ? dom('div', { background: '#0b1120', border: '1px solid #164e63', borderRadius: '6px', overflow: 'hidden' }) : null;
+            const tblV = tblWrap ? dom('table', { width: '100%', tableLayout: 'auto', borderCollapse: 'collapse', fontFamily: 'Consolas, monospace', fontSize: '11px' }) : null;
+            const addTd = (tr, el, extraCss = {}) => {
+                const td = dom('td', Object.assign({ padding: '4px 8px', verticalAlign: 'middle', borderTop: '1px solid #1e293b' }, extraCss));
+                td.appendChild(el);
+                tr.appendChild(td);
+                return td;
+            };
+            gruposOrdenados.forEach((idObjGrp, idxGrp) => {
                 const listaDoObj = gruposObj.get(idObjGrp).slice().sort((a, b) => String(a.variavel || '').localeCompare(String(b.variavel || ''), 'pt-BR', { sensitivity: 'base' }));
                 const objDef = (idObjGrp && idObjGrp !== '__page__') ? objsCtx[idObjGrp] : null;
                 const selsObj = objDef ? this.normalizarSeletores(objDef) : [];
@@ -8501,9 +8510,11 @@
                 const objGrpStale = Boolean(!objGrpOk && histObjGrp && histObjGrp.status === 'stale');
                 const objGrpErro = Boolean(temTesteGrp && idObjGrp && idObjGrp !== '__page__' && !objGrpOk && !objGrpStale);
 
-                const bordaBoxGrp = objGrpErro ? '1px solid #ef4444' : (objGrpOk ? '1px solid #059669' : (objGrpStale ? '1px dashed #d97706' : '1px solid #164e63'));
-                const boxGrp = dom('div', { marginBottom: '8px', background: '#0b1120', border: bordaBoxGrp, borderRadius: '6px', overflow: 'hidden' });
-                const hdrGrp = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', padding: '5px 8px', background: objGrpErro ? 'rgba(127, 29, 29, 0.28)' : '#0f172a', borderBottom: '1px solid ' + (objGrpErro ? '#991b1b' : '#1e293b'), fontFamily: 'Consolas, monospace', fontSize: '11px' });
+                const corEsqGrp = objGrpErro ? '#ef4444' : (objGrpOk ? '#059669' : (objGrpStale ? '#d97706' : '#164e63'));
+                const trHdr = dom('tr');
+                const tdHdr = dom('td', { padding: '0', borderTop: idxGrp > 0 ? '2px solid #164e63' : 'none', borderLeft: '3px solid ' + corEsqGrp });
+                tdHdr.colSpan = 7;
+                const hdrGrp = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', padding: '5px 8px', background: objGrpErro ? 'rgba(127, 29, 29, 0.28)' : '#0f172a', fontFamily: 'Consolas, monospace', fontSize: '11px' });
                 const esqGrp = dom('div', { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', minWidth: '0' });
                 const lblObjGrp = dom('strong', { color: objGrpErro ? '#fca5a5' : (objGrpOk ? '#6ee7b7' : '#7dd3fc'), cursor: objDef ? 'pointer' : 'default' }, idObjGrp === '__page__' ? '🌐 Página / Janela Atual' : ('🧩 @' + idObjGrp));
                 if (objDef) {
@@ -8551,15 +8562,9 @@
                     this.renderizar();
                 }, '#34d399');
                 hdrGrp.appendChild(btnAddObj);
-                boxGrp.appendChild(hdrGrp);
-
-                const tblV = dom('table', { width: '100%', tableLayout: 'auto', borderCollapse: 'collapse', fontFamily: 'Consolas, monospace', fontSize: '11px' });
-                const addTd = (tr, el, extraCss = {}) => {
-                    const td = dom('td', Object.assign({ padding: '4px 8px', verticalAlign: 'middle', borderTop: '1px solid #1e293b' }, extraCss));
-                    td.appendChild(el);
-                    tr.appendChild(td);
-                    return td;
-                };
+                tdHdr.appendChild(hdrGrp);
+                trHdr.appendChild(tdHdr);
+                tblV.appendChild(trHdr);
                 listaDoObj.forEach((b) => {
                     const erroSintaxe = this._validarAcoesStringVinculo(b.transformacoes, b.regex);
                     const infoVar = estadoCtx && estadoCtx.historicoVars && estadoCtx.historicoVars[b.variavel];
@@ -8638,14 +8643,14 @@
                         bxUsoB.appendChild(dom('span', { color: '#475569', fontSize: '9.5px', fontStyle: 'italic' }, 'sem uso'));
                     } else {
                         refsB.itensNavegaveis.forEach((it) => {
-                            const chB = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '125px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `⚡ ${it.rotulo}`);
+                            const chB = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '105px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `⚡ ${it.rotulo}`);
                             chB.type = 'button';
                             chB.title = `${it.rotulo} - Leituras: ${it.leituras} (clique para abrir)`;
                             chB.addEventListener('click', () => { if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', it.id, it.rotulo || it.id); } });
                             bxUsoB.appendChild(chB);
                         });
                     }
-                    addTd(rowB, bxUsoB, { width: '28%' });
+                    addTd(rowB, bxUsoB, { width: '18%', maxWidth: '220px' });
 
                     const acB = dom('div', { display: 'inline-flex', gap: '3px' });
                     acB.appendChild(this._microBtn('✎', 'Editar vínculo', false, () => { this.rascunhoNovoVinculoDom = Object.assign(clonar(b), { _origemEdicao: clonar(b) }); this.renderizar(); }, '#38bdf8'));
@@ -8677,9 +8682,11 @@
                     addTd(rowB, acB, { whiteSpace: 'nowrap', width: '1%', textAlign: 'right' });
                     tblV.appendChild(rowB);
                 });
-                boxGrp.appendChild(tblV);
-                secV.appendChild(boxGrp);
             });
+            if (tblWrap && tblV) {
+                tblWrap.appendChild(tblV);
+                secV.appendChild(tblWrap);
+            }
             area.appendChild(secV);
         }
         _mapearReferenciasVariavelContexto(ctx, nomeVar) {
