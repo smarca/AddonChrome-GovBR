@@ -242,8 +242,11 @@
                     if (b) b.remove();
                     const stCur = document.getElementById(idEstiloCursor);
                     if (stCur) stCur.remove();
+                    document.removeEventListener('mousemove', aoMoverCaptura, true);
                     document.removeEventListener('mousedown', aoClicarCaptura, true);
                     document.removeEventListener('keydown', aoTeclaCaptura, true);
+                    this.#regrasEInspetor.ocultarInspetorTempoReal();
+                    this.#regrasEInspetor.notificarOutrosFramesOcultarInspetor();
                     if (document.documentElement) document.documentElement.style.cursor = '';
                     if (document.body) document.body.style.cursor = '';
                 } catch (_) { }
@@ -310,6 +313,16 @@
             }
             if (document.documentElement) document.documentElement.style.cursor = 'crosshair';
             if (document.body) document.body.style.cursor = 'crosshair';
+            const aoMoverCaptura = (ev) => {
+                if (!ev) return;
+                const x = Number(ev.clientX) || 0;
+                const y = Number(ev.clientY) || 0;
+                const elAlvo = this._resolverElementoRealPagina(ev.target && ev.target.ownerDocument, x, y, ev.target);
+                if (elAlvo) {
+                    this.#regrasEInspetor.atualizarInspetorTempoReal(x, y, elAlvo);
+                }
+            };
+            document.addEventListener('mousemove', aoMoverCaptura, true);
             document.addEventListener('mousedown', aoClicarCaptura, true);
             document.addEventListener('keydown', aoTeclaCaptura, true);
             return true;

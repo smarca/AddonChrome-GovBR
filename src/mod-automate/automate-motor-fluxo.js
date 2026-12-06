@@ -2759,23 +2759,31 @@
                 caminhoRelativo = url;
             }
 
+            const idxQ = url.indexOf('?');
+            const urlAteQ = idxQ >= 0 ? url.slice(0, idxQ + 1) : url;
+            const idxQRel = caminhoRelativo.indexOf('?');
+            const camAteQ = idxQRel >= 0 ? caminhoRelativo.slice(0, idxQRel + 1) : caminhoRelativo;
+
             return urlsAlvo.some((padraoBruto) => {
                 const padrao = String(padraoBruto || '').trim();
                 if (!padrao) return false;
                 if (padrao === '*' || padrao === '/*') return pertenceBaseCtx;
+                const padraoExigeQuery = /\?[^*]+/.test(padrao);
+                const urlAlvoComp = padraoExigeQuery ? url : urlAteQ;
+                const camAlvoComp = padraoExigeQuery ? caminhoRelativo : camAteQ;
                 const ehRegexLit = /^\/.+\/[a-z]*$/i.test(padrao) || /^\^|\$$|\\[dwsbDWBS]|[\(\)\[\]\{\}+|]/.test(padrao);
-                if (/^https?:\/\//i.test(padrao) || ehRegexLit) return this._casarPadraoWildcard(url, padrao);
+                if (/^https?:\/\//i.test(padrao) || ehRegexLit) return this._casarPadraoWildcard(urlAlvoComp, padrao) || this._casarPadraoWildcard(url, padrao);
                 if (basesCtx.length > 0) {
                     const combOk = basesCtx.some((b) => {
                         const bl = String(b || '').trim().replace(/\/+$/, '');
                         if (!bl) return false;
                         const comb = bl + (padrao.startsWith('/') ? padrao : ('/' + padrao));
-                        return this._casarPadraoWildcard(url, comb);
+                        return this._casarPadraoWildcard(urlAlvoComp, comb) || this._casarPadraoWildcard(url, comb);
                     });
                     if (combOk) return true;
                 }
                 if (!pertenceBaseCtx) return false;
-                return this._casarPadraoWildcard(caminhoRelativo, padrao);
+                return this._casarPadraoWildcard(camAlvoComp, padrao) || this._casarPadraoWildcard(caminhoRelativo, padrao);
             });
         }
 

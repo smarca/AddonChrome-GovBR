@@ -1003,6 +1003,10 @@
                 if (absNormal && absNormal !== absReverso && absNormal !== absLocalIndexado) {
                     add('Normal direto (padrão navegador)', absNormal, true);
                 }
+                const xpRevIframe = this.gerarXPathReverso(baseEl);
+                if (xpRevIframe && xpRevIframe !== absReverso && xpRevIframe !== absNormal && xpRevIframe !== absLocalIndexado) {
+                    add('XPath Reverso (Objeto -> Pai / Iframe)', xpRevIframe, true);
+                }
                 const refSegs = absLocalIndexado || absReverso;
                 if (refSegs) {
                     const segs = refSegs.split('/').filter(Boolean);

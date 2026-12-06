@@ -250,6 +250,7 @@
             const linhasCabecalhoSemHash = [
                 '/* ============================================================================',
                 ` * Addon: ${nomeAddon}`,
+                ` * Origem: configuracoes_globais`,
                 ` * Versão do Addon: ${versaoAddon}`,
                 ` * Data da Exportação: ${dataExportacao}`,
                 ' * ============================================================================ */'
@@ -283,7 +284,13 @@
             if (typeof entrada === 'string') {
                 const extraido = extrairCabecalhoComentarioExportacao(entrada);
                 metadados = extraido.metadados;
+                if (!extraido.temComentario || !metadados) {
+                    return { ok: false, motivo: 'hash_ausente', mensagem: 'Configurações globais exigem cabeçalho com hash de integridade válido.' };
+                }
                 if (extraido.temComentario && metadados) {
+                    if (/Origem:\s*automate/i.test(entrada) || /Escopo:\s*(contexto_unico|backup_todos)/i.test(entrada)) {
+                        return { ok: false, motivo: 'origem_incompativel', mensagem: 'Arquivo pertence ao módulo Automação e não pode ser importado em Configurações Globais.' };
+                    }
                     if (!metadados.nomeAddon || !metadados.nomeAddon.toLowerCase().includes('jusgovbr')) {
                         return { ok: false, motivo: 'addon_incompativel', mensagem: 'Arquivo não pertence ao addon JusGovBR.' };
                     }
