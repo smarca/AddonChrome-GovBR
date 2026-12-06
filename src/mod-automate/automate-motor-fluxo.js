@@ -3262,80 +3262,9 @@
                 }
                 return ult;
             }
-            switch (chave) {
-                case 'ValoresPadrão':
-                case 'valoresPadrao':
-                    return this.valoresPadrao();
-                case 'Checkagem':
-                case 'checkagem':
-                    return this.checkagem();
-                case 'GetInfo_Tarefa_Listagem':
-                case 'getInfoTarefaListagem':
-                    return this.getInfoTarefaListagem();
-                case 'SetInfo_Tarefa':
-                case 'setInfoTarefa':
-                    return this.setInfoTarefa();
-                case 'GetInfo_Processo_Listagem#º':
-                case 'getInfoProcessoListagem':
-                    return this.getInfoProcessoListagem();
-                case 'GetInfo_Processo_Tarefa':
-                case 'getInfoProcessoTarefa':
-                    return this.getInfoProcessoTarefa();
-                case 'AguardarNovaTarefa':
-                case 'aguardarNovaTarefa':
-                    return this.aguardarNovaTarefa(parametros);
-                case 'AguardarNovoProcesso':
-                case 'aguardarNovoProcesso':
-                    return this.aguardarNovoProcesso(parametros);
-                case 'DialogoCFG':
-                case 'dialogoCfg':
-                    return this.dialogoCfg();
-                case 'DialogoStartTarefa':
-                case 'dialogoStartTarefa':
-                    return this.dialogoStartTarefa();
-                case 'Selecionar_ListaAutos':
-                case 'selecionarListaAutos':
-                    return this.selecionarListaAutos();
-                case 'AutosDocs_Abrir':
-                case 'autosDocsAbrir':
-                    return this.autosDocsAbrir(parametros ? parametros.raizAutos : null);
-                case 'AutosDocs_Fechar':
-                case 'autosDocsFechar':
-                    return this.autosDocsFechar();
-                case 'AutosDocs_FecharTodos':
-                case 'autosDocsFecharTodos':
-                    return this.autosDocsFecharTodos();
-                case 'PrazosFases':
-                case 'prazosFases':
-                    return this.prazosFases(parametros ? parametros.raizAutos : null);
-                case 'Etiqueta_Tarefas':
-                case 'etiquetaTarefas':
-                    return this.etiquetaTarefas();
-                case 'TarefaModAuto':
-                case 'tarefaModAuto':
-                    return this.tarefaModAuto();
-                case 'DialogoAção_Histórico':
-                case 'dialogoAcaoHistorico':
-                    return this.dialogoAcaoHistorico();
-                case 'DialogoAção':
-                case 'dialogoAcao':
-                    return this.dialogoAcao();
-                case 'EncaminharBnt':
-                case 'encaminharBnt':
-                    return this.encaminharBnt();
-                case 'Movimentar_MenuEncaminhar':
-                case 'movimentarMenuEncaminhar':
-                    return this.movimentarMenuEncaminhar();
-                case 'Movimentar_Chk':
-                case 'movimentarChk':
-                    return this.movimentarChk();
-                case 'Listagem_Chk':
-                case 'listagemChk':
-                    return this.listagemChk();
-                case 'DialogoLoop':
-                case 'dialogoLoop':
-                    return this.dialogoLoop();
-                default: {
+            // ROOT-NIVEL-MENOS-2: Motor 100% generico - zero nomes/fluxos especificos de sistema hardcoded no JS.
+            // Verifica fluxosDeclarativos customizados ou Eventos cadastrados no contexto.
+            {
                     // Verifica se existe em fluxosDeclarativos customizados
                     if (this.dadosAutomate &&
                         this.dadosAutomate.fluxosDeclarativos &&
@@ -3347,8 +3276,7 @@
                     if (temEv && !(parametros && parametros.__ignorarOverrideBd === ('EVT:' + chave))) {
                         return this.executarEventoPorNome(chave, Object.assign({}, parametros, { __ignorarOverrideBd: 'EVT:' + chave }), true);
                     }
-                    return null;
-                }
+                return null;
             }
         }
 

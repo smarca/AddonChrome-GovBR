@@ -569,21 +569,44 @@
                 cadeiaSubida = partesSub;
                 if (!expressaoInterpolada) return [];
             }
-            if (tipo !== 'xpath' && expressaoInterpolada.includes('>>')) {
+            if (expressaoInterpolada.includes('>>')) {
                 const segmentos = expressaoInterpolada.split('>>').map((s) => s.trim()).filter(Boolean);
-                let docAtual = contextoDOM;
-                for (let sg = 0; sg < segmentos.length - 1; sg++) {
-                    if (!docAtual || typeof docAtual.querySelector !== 'function') return [];
-                    let elFrame = null;
-                    try { elFrame = docAtual.querySelector(segmentos[sg]); } catch (_) { elFrame = null; }
-                    if (!elFrame) return [];
-                    try {
-                        docAtual = elFrame.contentDocument || (elFrame.contentWindow && elFrame.contentWindow.document) || elFrame.shadowRoot || elFrame;
-                    } catch (_) {
-                        return [];
+                const tentarResolverCadeia = (raizInit, inicioIdx) => {
+                    let docAtual = raizInit;
+                    for (let sg = inicioIdx; sg < segmentos.length - 1; sg++) {
+                        if (!docAtual) return null;
+                        const segStr = segmentos[sg];
+                        let elFrame = null;
+                        if (segStr.startsWith('/') || segStr.startsWith('(')) {
+                            try {
+                                const rXp = this.executarSeletorXpath(segStr, docAtual);
+                                elFrame = (rXp && rXp.length > 0) ? rXp[0] : null;
+                            } catch (_) { elFrame = null; }
+                        } else if (typeof docAtual.querySelector === 'function') {
+                            try { elFrame = docAtual.querySelector(segStr); } catch (_) { elFrame = null; }
+                        }
+                        if (!elFrame) return null;
+                        try {
+                            docAtual = elFrame.contentDocument || (elFrame.contentWindow && elFrame.contentWindow.document) || elFrame.shadowRoot || elFrame;
+                        } catch (_) {
+                            return null;
+                        }
+                    }
+                    return docAtual;
+                };
+                let docRes = tentarResolverCadeia(contextoDOM, 0);
+                // Se o script/fallback ja estiver executando DENTRO de um iframe intermediario, pula os prefixos de iframe ja atravessados
+                if (!docRes && segmentos.length > 1) {
+                    for (let skip = 1; skip < segmentos.length; skip++) {
+                        const candDoc = (skip === segmentos.length - 1) ? contextoDOM : tentarResolverCadeia(contextoDOM, skip);
+                        if (candDoc) {
+                            docRes = candDoc;
+                            break;
+                        }
                     }
                 }
-                contextoDOM = docAtual;
+                if (!docRes) return [];
+                contextoDOM = docRes;
                 expressaoInterpolada = segmentos[segmentos.length - 1] || '';
                 if (!expressaoInterpolada) return [];
             }

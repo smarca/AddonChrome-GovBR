@@ -980,14 +980,29 @@
         obterComandosContexto(ctx) {
             if (!ctx) return [];
             const base = Array.isArray(ctx.comandosInternos) ? clonar(ctx.comandosInternos) : [];
-            const lista = base.map((c) => {
+            const lista = [];
+            const idxPorId = new Map();
+            base.forEach((c) => {
+                if (!c || !c.id) return;
                 const ov = this.comandosOverrides[c.id];
-                return Object.assign({}, c, ov ? clonar(ov) : {}, { id: c.id, _origem: 'interno', _editado: Boolean(ov) });
+                const item = Object.assign({}, c, ov ? clonar(ov) : {}, { id: c.id, _origem: 'interno', _editado: Boolean(ov) });
+                if (idxPorId.has(c.id)) {
+                    lista[idxPorId.get(c.id)] = item;
+                } else {
+                    idxPorId.set(c.id, lista.length);
+                    lista.push(item);
+                }
             });
             this.comandosUsuario.forEach((cu, idxUsr) => {
-                if (!cu) return;
-                if ((cu.contextoId || 'pje_trf1_1g') === ctx.id) {
-                    lista.push(Object.assign({}, clonar(cu), { _origem: 'usuario', _idxUsuario: idxUsr, _editado: false }));
+                if (!cu || !cu.id) return;
+                if ((cu.contextoId || '') === ctx.id) {
+                    const itemUsr = Object.assign({}, clonar(cu), { _origem: 'usuario', _idxUsuario: idxUsr, _editado: false });
+                    if (idxPorId.has(cu.id)) {
+                        lista[idxPorId.get(cu.id)] = itemUsr;
+                    } else {
+                        idxPorId.set(cu.id, lista.length);
+                        lista.push(itemUsr);
+                    }
                 }
             });
             return lista;
@@ -6586,7 +6601,7 @@
                         if (infoV.status === 'erro') { txtResV = '⚠ Erro'; corResV = '#fca5a5'; bordaResV = '1px dashed #dc2626'; tipResV = String(infoV.erro || 'Erro ao avaliar vínculo DOM.'); }
                         else if (infoV.status === 'ok') { txtResV = infoV.atual === null ? '= null' : (infoV.atual === '' ? '= "" (vazio)' : ('= ' + JSON.stringify(infoV.atual))); corResV = (infoV.atual === null || infoV.atual === '') ? '#94a3b8' : '#6ee7b7'; tipResV = 'Atualizado em ' + this._formatarDataHoraCurta(infoV.ultimoTs || (estadoCtxVo && estadoCtxVo.ts)); }
                         else if (infoV.status === 'vazio') { txtResV = infoV.atual === null ? '= null' : '= "" (vazio)'; corResV = '#94a3b8'; tipResV = 'Verificado em ' + this._formatarDataHoraCurta(infoV.ultimoTs || (estadoCtxVo && estadoCtxVo.ts)); }
-                        else if (infoV.status === 'stale') { txtResV = '⏱ ' + JSON.stringify(infoV.ultimoValido); corResV = '#fbbf24'; bordaResV = '1px dashed #d97706'; tipResV = 'Sem retorno agora · Último retorno em ' + this._formatarDataHoraCurta(infoV.ultimoTs); }
+                        else if (infoV.status === 'stale') { txtResV = '★ ' + JSON.stringify(infoV.ultimoValido); corResV = '#fbbf24'; bordaResV = '1px solid #f59e0b'; tipResV = 'Sem retorno agora · Último retorno em ' + this._formatarDataHoraCurta(infoV.ultimoTs); }
                     } else if (vivasEdObj && vivasEdObj[vO.variavel] !== undefined) {
                         txtResV = vivasEdObj[vO.variavel] === null ? '= null' : (vivasEdObj[vO.variavel] === '' ? '= "" (vazio)' : ('= ' + JSON.stringify(vivasEdObj[vO.variavel])));
                         corResV = (vivasEdObj[vO.variavel] === null || vivasEdObj[vO.variavel] === '') ? '#94a3b8' : '#6ee7b7';

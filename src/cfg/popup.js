@@ -368,7 +368,7 @@
                 grpBtns.appendChild(badgeFilha);
             }
 
-            if (!rodandoCtx && !ctx.ehSubtelaFilhaPassiva && ctx.temTelaConfiguracao) {
+            if (!ctx.ativo && !ctx.ehSubtelaFilhaPassiva && ctx.temTelaConfiguracao) {
                 const btnCfgCtx = document.createElement('button');
                 btnCfgCtx.type = 'button';
                 btnCfgCtx.className = 'btn-modo modo-url ativo';

@@ -575,13 +575,18 @@
                     continue;
                 }
                 let id = '';
-                while (i < expr.length && !/[\s()+\-*/%=><!,;&"']/.test(expr[i])) {
-                    if (expr[i] === '[') {
+                while (i < expr.length) {
+                    const chId = expr[i];
+                    if (chId === '-' && id.length > 0 && /[A-Za-z0-9_]/.test(id[id.length - 1]) && i + 1 < expr.length && /[A-Za-z_]/.test(expr[i + 1])) {
+                        id += chId; i++; continue;
+                    }
+                    if (/[\s()+\-*/%=><!,;&"']/.test(chId)) break;
+                    if (chId === '[') {
                         while (i < expr.length && expr[i] !== ']') { id += expr[i]; i++; }
                         if (i < expr.length && expr[i] === ']') { id += expr[i]; i++; }
                         continue;
                     }
-                    id += expr[i]; i++;
+                    id += chId; i++;
                 }
                 if (id) out.push({ tipo: 'id', v: id, vUpper: id.toUpperCase() });
                 else i++;
@@ -742,22 +747,59 @@
                             regex: (c[6] && c[6] !== '-') ? desescaparCelulaMd(c[6]) : ''
                         });
                     });
+                } else if (secaoH2 === 'eventos' || secaoH2.includes('eventos de janelas') || secaoH2.includes('eventos reativos')) {
+                    if (!Array.isArray(ctxAtual.eventos)) ctxAtual.eventos = [];
+                    linhasDados.forEach((ln) => {
+                        const c = dividirLinhaTabelaMd(ln);
+                        if (!c[0]) return;
+                        const evObj = {
+                            id: c[0],
+                            ativo: String(c[1] || 'true').toLowerCase() !== 'false',
+                            categoriaAlvo: (c[2] || 'janela').toLowerCase(),
+                            alvoId: c[3] || '',
+                            tipoEvento: c[4] || 'abertura',
+                            modoExecucao: (c[5] || 'sequencial').toLowerCase(),
+                            comandos: (c[6] && c[6] !== '-') ? c[6].split(',').map((s) => s.trim()).filter(Boolean) : [],
+                            executarUmaVezPor: (c[7] && c[7] !== '-') ? desescaparCelulaMd(c[7]) : '',
+                            eventoPai: (c[8] && c[8] !== '-') ? c[8] : ''
+                        };
+                        const ixEv = ctxAtual.eventos.findIndex((e) => e && e.id === evObj.id);
+                        if (ixEv >= 0) ctxAtual.eventos[ixEv] = evObj;
+                        else ctxAtual.eventos.push(evObj);
+                    });
                 } else if (secaoH2.includes('objetos dom')) {
+                    const temPrioridade = cabLower.length >= 5 && cabLower[1] === 'prioridade';
+                    const iSub = temPrioridade ? 2 : 1;
+                    const iTip = temPrioridade ? 3 : 2;
+                    const iSel = temPrioridade ? 4 : 3;
+                    const iDesc = temPrioridade ? 5 : 4;
+                    const iCard = temPrioridade ? 6 : 5;
+                    const iIdx = temPrioridade ? 7 : 6;
                     linhasDados.forEach((ln) => {
                         const c = dividirLinhaTabelaMd(ln);
                         if (!c[0]) return;
                         const idObj = c[0];
-                        const tipo = (c[2] || 'CSS').toUpperCase().includes('XPATH') ? 'XPATH' : 'CSS';
+                        const tipoBruto = String(c[iTip] || 'CSS').toUpperCase();
+                        const tipo = tipoBruto.includes('XPATH') ? 'XPATH' : (tipoBruto.includes('TEXT') ? 'TEXT' : 'CSS');
+                        const prio = temPrioridade ? (Number(c[1]) || undefined) : undefined;
                         if (!ctxAtual.repositorioObjetos[idObj]) {
                             ctxAtual.repositorioObjetos[idObj] = {
-                                contextoId: ctxAtual.id, subtelaId: c[1] || 'painel_tarefas',
-                                descricao: c[4] || idObj,
-                                cardinalidade: (c[5] && c[5] !== '-') ? c[5] : 'unico',
-                                indicePadrao: (c[6] && c[6] !== '-') ? c[6] : '',
+                                contextoId: ctxAtual.id, subtelaId: (c[iSub] && c[iSub] !== '-') ? c[iSub] : '',
+                                descricao: (c[iDesc] && c[iDesc] !== '-') ? c[iDesc] : idObj,
+                                cardinalidade: (c[iCard] && c[iCard] !== '-') ? c[iCard] : 'unico',
+                                indicePadrao: (c[iIdx] && c[iIdx] !== '-') ? c[iIdx] : '',
                                 seletores: []
                             };
                         }
-                        if (c[3]) ctxAtual.repositorioObjetos[idObj].seletores.push({ tipo, expressao: desescaparCelulaMd(c[3]) });
+                        if (c[iSel]) {
+                            const exprLimpa = desescaparCelulaMd(c[iSel]);
+                            const selsArr = ctxAtual.repositorioObjetos[idObj].seletores;
+                            if (!selsArr.some((s) => s.tipo === tipo && s.expressao === exprLimpa)) {
+                                const descSel = { tipo, expressao: exprLimpa };
+                                if (prio !== undefined) descSel.prioridade = prio;
+                                selsArr.push(descSel);
+                            }
+                        }
                     });
                 } else if (secaoH2.includes('matriz tarefas') || cabLower[0] === 'tarefa_cadastrada') {
                     linhasDados.forEach((ln) => {
@@ -803,7 +845,7 @@
                     processarTabelaPendente();
                 }
 
-                if (trim.startsWith('```jg') || trim.startsWith('```js') || trim.startsWith('```rpa') || (cmdAtual && trim === '```')) {
+                if (trim.startsWith('```marca') || trim.startsWith('```jg') || trim.startsWith('```js') || trim.startsWith('```rpa') || (cmdAtual && trim === '```')) {
                     emBlocoCodigo = true;
                     linguagemBloco = trim.startsWith('```rpa') ? 'rpa' : 'jg';
                     linhasCodigo = [];
@@ -822,7 +864,7 @@
                         variaveisInternasSemaforo: [], variaveisGlobaisAssociadas: [],
                         telasDialogo: {},
                         matrizes: {}, variaveisVinculadasDom: [],
-                        subtelas: [], repositorioObjetos: {}, tabelaMenuMovimentos: [], comandosInternos: []
+                        subtelas: [], repositorioObjetos: {}, tabelaMenuMovimentos: [], comandosInternos: [], eventos: []
                     };
                     dados.contextos.push(ctxAtual);
                     cmdAtual = null; secaoH2 = ''; secaoH3 = ''; tabelaIdAtual = ''; telaIdAtual = '';
@@ -858,7 +900,9 @@
                             urlsAlvo: [],
                             passos: []
                         };
-                        ctxAtual.comandosInternos.push(cmdAtual);
+                        const ixDupCmd = ctxAtual.comandosInternos.findIndex((x) => x && x.id === cmdAtual.id);
+                        if (ixDupCmd >= 0) ctxAtual.comandosInternos[ixDupCmd] = cmdAtual;
+                        else ctxAtual.comandosInternos.push(cmdAtual);
                     } else {
                         cmdAtual = null;
                     }
@@ -909,7 +953,10 @@
                         else if (chv === 'quandoFrame') cmdAtual.quandoFrame = vlr;
                         else if (chv === 'quandoObjetoEvento') cmdAtual.quandoObjetoEvento = vlr;
                         else if (chv === 'executarUmaVezPor') cmdAtual.executarUmaVezPor = vlr;
-                        else if (chv === 'descricao') cmdAtual.descricao = vlr;
+                        else if (chv === 'descricao') { cmdAtual.descricao = vlr; if (!cmdAtual.nome || cmdAtual.nome === cmdAtual.id) cmdAtual.nome = vlr; }
+                        else if (chv === 'parametrosEntrada' || chv === 'entrada') cmdAtual.parametrosEntrada = vlr;
+                        else if (chv === 'retornoSaida' || chv === 'saida') cmdAtual.retornoSaida = vlr;
+                        else if (chv === 'tipoRotina') cmdAtual.tipoRotina = vlr;
                     } else if (ctxAtual && !secaoH2) {
                         if (chv === 'canal') ctxAtual.canal = vlr;
                         else if (chv === 'habilitado') ctxAtual.habilitado = (vlr !== 'false');
@@ -1573,7 +1620,22 @@
                     out.push('');
                 });
 
-                const cmds = Array.isArray(ctx.comandosInternos) ? ctx.comandosInternos : [];
+                const evsCtx = Array.isArray(ctx.eventos) ? ctx.eventos : [];
+                if (evsCtx.length > 0) {
+                    out.push('## Eventos');
+                    out.push('| ID | Ativo | Categoria | Alvo | TipoEvento | Modo | Comandos | Executar1xPor | EventoPai |');
+                    out.push('| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |');
+                    evsCtx.forEach((ev) => {
+                        if (!ev || !ev.id) return;
+                        out.push(`| ${escaparCelulaMd(ev.id)} | ${ev.ativo !== false} | ${escaparCelulaMd(ev.categoriaAlvo || 'janela')} | ${escaparCelulaMd(ev.alvoId || '')} | ${escaparCelulaMd(ev.tipoEvento || 'abertura')} | ${escaparCelulaMd(ev.modoExecucao || 'sequencial')} | ${escaparCelulaMd((ev.comandos || []).join(', ') || '-')} | ${escaparCelulaMd(ev.executarUmaVezPor || '-')} | ${escaparCelulaMd(ev.eventoPai || '-')} |`);
+                    });
+                    out.push('');
+                }
+
+                const cmdsRaw = Array.isArray(ctx.comandosInternos) ? ctx.comandosInternos : [];
+                const cmdsMap = new Map();
+                cmdsRaw.forEach((cm) => { if (cm && cm.id) cmdsMap.set(cm.id, cm); });
+                const cmds = Array.from(cmdsMap.values());
                 cmds.forEach((cmd) => {
                     const ehInt = cmd.tipoRotina === 'interna';
                     out.push(`## Metodo ${ehInt ? 'Interno' : 'Primario'}: ${cmd.id} - ${cmd.nome || cmd.id}`);
@@ -1593,6 +1655,9 @@
                     if (cmd.quandoFrame) out.push(`- quandoFrame: ${cmd.quandoFrame}`);
                     if (cmd.quandoObjetoEvento) out.push(`- quandoObjetoEvento: ${cmd.quandoObjetoEvento}`);
                     if (cmd.executarUmaVezPor) out.push(`- executarUmaVezPor: ${cmd.executarUmaVezPor}`);
+                    if (cmd.parametrosEntrada) out.push(`- parametrosEntrada: ${cmd.parametrosEntrada}`);
+                    if (cmd.retornoSaida) out.push(`- retornoSaida: ${cmd.retornoSaida}`);
+                    if (cmd.descricao && cmd.descricao !== cmd.nome) out.push(`- descricao: ${cmd.descricao}`);
                     out.push('');
                     out.push('```jg');
                     out.push(...this.serializarPassosParaJg(cmd.passos || [], 0));
@@ -1623,8 +1688,25 @@
                     return;
                 }
                 if (ac === 'IF_CONDITION') {
-                    const fx = p.fx || (p.condicao && p.condicao.fx);
-                    const condStr = fx || (p.condicao && p.condicao.operador === 'existeElemento' ? `web.exists(obj.${p.condicao.objeto})` : `${(p.condicao && (p.condicao.variavel || p.condicao.esquerdo)) || 'true'} == ${formatarStrJg(p.condicao && p.condicao.direito)}`);
+                    const cIf = p.condicao || {};
+                    const fx = p.fx || cIf.fx;
+                    let condStr = fx;
+                    if (!condStr) {
+                        const opIf = String(cIf.operador || 'igual');
+                        const esqIf = cIf.variavel || cIf.esquerdo || cIf.esquerda || '';
+                        const dirIf = cIf.direitaVariavel ? cIf.direitaVariavel : formatarStrJg(cIf.direita !== undefined ? cIf.direita : (cIf.direito ?? ''));
+                        if (opIf === 'existeElemento') condStr = `web.exists(obj.${cIf.objeto})`;
+                        else if (opIf === 'naoExisteElemento') condStr = `!web.exists(obj.${cIf.objeto})`;
+                        else if (opIf === 'truthy' || opIf === 'nao_vazio') condStr = `!isBlank(${esqIf || 'false'})`;
+                        else if (opIf === 'falsy' || opIf === 'vazio') condStr = `isBlank(${esqIf || '""'})`;
+                        else if (opIf === 'diferente' || opIf === '!=') condStr = `${esqIf} != ${dirIf}`;
+                        else if (opIf === 'contem') condStr = `contains(${esqIf}, ${dirIf})`;
+                        else if (opIf === 'maior' || opIf === '>') condStr = `${esqIf} > ${dirIf}`;
+                        else if (opIf === 'menor' || opIf === '<') condStr = `${esqIf} < ${dirIf}`;
+                        else if (opIf === 'maiorigual' || opIf === '>=') condStr = `${esqIf} >= ${dirIf}`;
+                        else if (opIf === 'menorigual' || opIf === '<=') condStr = `${esqIf} <= ${dirIf}`;
+                        else condStr = `${esqIf || 'true'} == ${dirIf}`;
+                    }
                     linhas.push(`${pad}${pref}if (${condStr}) {`);
                     linhas.push(...this.serializarPassosParaJg(p.entao || [], nivel + 1));
                     if (Array.isArray(p.senao) && p.senao.length > 0) {
@@ -1670,6 +1752,31 @@
                         linhas.push(...this.serializarPassosParaJg(p.capturar, nivel + 1));
                     }
                     linhas.push(`${pad}}`);
+                    return;
+                }
+                if (ac === 'RETRY_BLOCK') {
+                    linhas.push(`${pad}${pref}retry(times=${p.vezes || 3}, waitMs=${p.esperaMs || 1000}, backoff=${formatarStrJg(p.backoff || 'linear')}, maxWaitMs=${p.maxEsperaMs || 5000}) {`);
+                    linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
+                    linhas.push(`${pad}}`);
+                    return;
+                }
+                if (ac === 'ONCE_PER_KEY') {
+                    linhas.push(`${pad}${pref}oncePerKey(${formatarStrJg(p.chave || '')}) {`);
+                    linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
+                    linhas.push(`${pad}}`);
+                    return;
+                }
+                if (ac === 'TAB_SCOPE') {
+                    linhas.push(`${pad}${pref}tab.on(${p.tabRef || 'tab'}) {`);
+                    linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
+                    linhas.push(`${pad}}`);
+                    return;
+                }
+                if (ac === 'IF_WEB_CONTAINS') {
+                    const dpWc = p.variavelDestino ? `this.${p.variavelDestino} = ` : '';
+                    const tgtWc = p.objeto ? `, target=obj.${p.objeto}` : '';
+                    const rxWc = p.regex ? `, regex=${formatarStrJg(p.regex)}` : '';
+                    linhas.push(`${pad}${pref}${dpWc}web.contains(${formatarStrJg(p.texto || '')}${tgtWc}${rxWc})`);
                     return;
                 }
                 if (ac === 'PARALLEL') {

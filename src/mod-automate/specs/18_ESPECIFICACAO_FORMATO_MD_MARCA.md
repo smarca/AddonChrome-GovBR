@@ -368,3 +368,15 @@ if (this.Var_Encontrou == true) {
 ## 6. NOTAS DE PARIDADE `.md` vs `.json`
 
 - **Eventos de Janela/Objeto (`ctx.eventos[]`), `parametrosEntrada` e `retornoSaida`:** No momento atual do parser `compilarMarkdownParaDados`, campos estendidos como a lista estruturada `ctx.eventos[]` (observers de janela/objeto criados na aba Eventos), `parametrosEntrada`, `retornoSaida` e `condicao.direitaVariavel` sao serializados integralmente no formato **`.json`** (`TB-19`). Quando o projeto usa esses recursos avancados sem perda, prefira exportar/importar em `.json` ou combinar o bloco `.md` com importacao `.json`.
+
+### 4.9 Eventos Reativos (`## Eventos`)
+Suportado nativamente na importacao e exportacao `.md` (round-trip completo):
+
+| ID | Ativo | Categoria | Alvo | TipoEvento | Modo | Comandos | Executar1xPor | EventoPai |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `Evt_Id` | `true` \| `false` | `janela` \| `objeto` | UID do alvo | `abertura`, `criacao`, `mudanca_conteudo`, etc. | `sequencial` \| `paralelo` | `Cmd_1, Cmd_2` | `${Var}` ou `-` | `Evt_Pai` ou `-` |
+
+- **Metadados adicionais de metodo suportados:** `- parametrosEntrada:`, `- retornoSaida:`, `- tipoRotina:`, `- descricao:`.
+- **Coluna opcional `Prioridade` em `## Objetos DOM`:** O compilador detecta automaticamente `| ID | Prioridade | Subtela | Tipo | Seletor | Descricao |` ou `| ID | Subtela | Tipo | Seletor | Descricao |`.
+- **Fences aceitos:** ```` ```marca ````, ```` ```jg ````, ```` ```js ````, ```` ```rpa ````.
+- **Identificadores com hifen `-`:** Nomes como `Var_Selecionado-Processo` e `Obj_Nome-Tarefa` sao tokenizados como identificador unico quando o hifen esta colado a letras/digitos/underscore (enquanto `a - b` com espacos continua sendo subtracao).
