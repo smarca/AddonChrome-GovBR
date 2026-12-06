@@ -100,11 +100,20 @@
                 ? 'Nenhuma guia compatível aberta (abra o sistema para habilitar o Play de testes)'
                 : (rodandoTeste ? 'Parar teste contínuo (5s)' : 'Iniciar teste contínuo nas guias abertas (a cada 5s)');
             dirBanner.appendChild(btnTeste);
-            dirBanner.appendChild(ide._btnIde(tudoAmp ? '⤡ Condensar Mapa' : '⤢ Ampliar Tudo', tudoAmp ? '#334155' : '#1d4ed8', '#ffffff', () => {
+            const btnCondensar = ide._btnIde(tudoAmp ? '⤡ Condensar' : '⤢ Ampliar', tudoAmp ? '#334155' : '#1d4ed8', '#ffffff', () => {
                 const nv = !tudoAmp;
                 ide.mapaVisualAmpliado = { col1: nv, col2: nv, col3: nv };
                 ide.renderizar();
-            }));
+            });
+            btnCondensar.title = tudoAmp ? 'Condensar detalhes do mapa' : 'Ampliar detalhes do mapa';
+            dirBanner.appendChild(btnCondensar);
+            const orientacaoVertical = ide.mapaVisualOrientacao === 'vertical';
+            const btnOrientacao = ide._btnIde(orientacaoVertical ? '⇄ Horizontal' : '⇅ Vertical', orientacaoVertical ? '#1d4ed8' : '#334155', '#ffffff', () => {
+                ide.mapaVisualOrientacao = orientacaoVertical ? 'horizontal' : 'vertical';
+                ide.renderizar();
+            });
+            btnOrientacao.title = orientacaoVertical ? 'Organizar colunas horizontalmente (lado a lado)' : 'Organizar colunas verticalmente (uma abaixo da outra)';
+            dirBanner.appendChild(btnOrientacao);
             const badgeConexao = ide._criarBadgeOnlineOffline
                 ? ide._criarBadgeOnlineOffline(guiaAberta, 'Guia compatível aberta - validações e sugestões ao vivo ativas', 'Offline - clique para verificar guias abertas e tentar ficar Online', ctx)
                 : dom('span', {
@@ -160,7 +169,7 @@
             // Pipeline Visual em 3 Colunas (ordem de criacao): 1. TELAS -> 2. OBJETOS -> 3. COMANDOS
             const gradePipeline = dom('div', {
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+                gridTemplateColumns: orientacaoVertical ? '1fr' : 'repeat(auto-fit, minmax(250px, 1fr))',
                 gap: '12px',
                 alignItems: 'start'
             });
@@ -169,9 +178,9 @@
             const col1Amp = ide.mapaVisualAmpliado.col1 !== undefined ? ide.mapaVisualAmpliado.col1 : (subtelas.length <= 4 && Object.keys(objs).length <= 28);
             const col2Amp = ide.mapaVisualAmpliado.col2 !== undefined ? ide.mapaVisualAmpliado.col2 : (Object.keys(objs).length <= 16);
             const col3Amp = ide.mapaVisualAmpliado.col3 !== undefined ? ide.mapaVisualAmpliado.col3 : (eventos.length <= 5 && subfluxos.length <= 15);
-            const col1Full = ide.mapaVisualAmpliado.col1 === true && !tudoAmp;
-            const col2Full = ide.mapaVisualAmpliado.col2 === true && !tudoAmp;
-            const col3Full = ide.mapaVisualAmpliado.col3 === true && !tudoAmp;
+            const col1Full = orientacaoVertical;
+            const col2Full = orientacaoVertical;
+            const col3Full = orientacaoVertical;
 
             // COLUNA 1: Telas (com pílulas clicáveis + botão '+' + Ampliar)
             const sugCacheAtual = (ide.sugestoesOnlineCache && ide.sugestoesOnlineCache[ctx.id]) || null;
@@ -804,10 +813,6 @@
                 }
                 dirCab.appendChild(p);
             });
-            if (typeof onAmpliar === 'function') {
-                const btnAmp = this.ide._microBtn(ampliado ? '⤡' : '⤢', ampliado ? 'Condensar detalhes desta coluna' : 'Ampliar e exibir nós/itens desta coluna', false, (ev) => { ev.stopPropagation(); onAmpliar(ev); }, '#94a3b8');
-                dirCab.appendChild(btnAmp);
-            }
             if (typeof onAdicionar === 'function') {
                 const btnPlus = this.ide._microBtn('+', dicaAdicionar, false, (ev) => { ev.stopPropagation(); onAdicionar(ev); }, corDestaque);
                 btnPlus.style.fontWeight = '700';
