@@ -8938,7 +8938,7 @@
 
                 const valStrInp = (typeof v === 'object' && v !== null) ? JSON.stringify(v) : String(v ?? '');
                 const inpVal = document.createElement('input'); inpVal.type = 'text'; inpVal.value = valStrInp; inpVal.dataset.ideFocusId = 'var-esc-' + k;
-                Object.assign(inpVal.style, { padding: '2px 5px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '11px', fontFamily: 'Consolas, monospace', width: '100%', minWidth: '80px', maxWidth: '210px', boxSizing: 'border-box' });
+                Object.assign(inpVal.style, { padding: '2px 5px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '11px', fontFamily: 'Consolas, monospace', width: '100%', minWidth: '220px', boxSizing: 'border-box' });
                 inpVal.addEventListener('change', async () => {
                     const raw = inpVal.value; let nv = raw;
                     if (typeof v === 'boolean') nv = (raw === 'true' || raw === '1');
@@ -8946,14 +8946,14 @@
                     else if (Array.isArray(v) || (v !== null && typeof v === 'object')) { try { nv = JSON.parse(raw); } catch (_) { nv = raw.split(',').map((s) => s.trim()).filter(Boolean); } }
                     this._garantirSlotVariaveisUsuario(ctx.id).escalares[k] = nv; await this.persistirTudo('Variável "' + k + '" atualizada.');
                 });
-                addTdE(row, inpVal, { width: '185px', whiteSpace: 'nowrap' });
+                addTdE(row, inpVal, { width: '36%', minWidth: '240px', maxWidth: '480px', whiteSpace: 'nowrap' });
 
                 const bxUsos = dom('div', { display: 'flex', gap: '3px', flexWrap: 'wrap', alignItems: 'center' });
                 if (refs.itensNavegaveis.length === 0) {
                     bxUsos.appendChild(dom('span', { color: '#475569', fontSize: '10px', fontStyle: 'italic' }, 'sem uso'));
                 } else {
                     refs.itensNavegaveis.forEach((it) => {
-                        const chipU = dom('button', { background: '#0f172a', color: it.escritas > 0 ? '#fde68a' : '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '175px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `${it.tipo === 'tela' ? '⚙' : '⚡'} ${it.rotulo}${it.escritas > 0 ? ' (✎)' : ''}`);
+                        const chipU = dom('button', { background: '#0f172a', color: it.escritas > 0 ? '#fde68a' : '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '125px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `${it.tipo === 'tela' ? '⚙' : '⚡'} ${it.rotulo}${it.escritas > 0 ? ' (✎)' : ''}`);
                         chipU.type = 'button';
                         chipU.title = `${it.rotulo} - Leituras: ${it.leituras} | Atribuições: ${it.escritas} (clique para abrir)`;
                         chipU.addEventListener('click', () => {
