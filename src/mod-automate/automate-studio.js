@@ -4746,7 +4746,8 @@
             boxLoc.appendChild(this._microBtn('+ Local', 'Declarar variável local exclusiva desta função', false, () => { this._rascunhoVarLocalCmdId = (this._rascunhoVarLocalCmdId === cmd.id) ? null : cmd.id; this.renderizar(); }, '#c084fc'));
             metaBox.appendChild(boxLoc);
             if (this._rascunhoVarLocalCmdId === cmd.id) {
-                const fl = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.7fr 1.2fr auto', gap: '5px', alignItems: 'end', marginTop: '5px', padding: '6px', background: '#0f172a', border: '1px solid #6366f1', borderRadius: '5px' });
+                const fl = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.7fr 1.2fr auto', gap: '5px', alignItems: 'end', marginTop: '5px', padding: '6px 28px 6px 6px', background: '#0f172a', border: '1px solid #6366f1', borderRadius: '5px' });
+                this._anexarBotaoFecharCanto(fl, () => { this._rascunhoVarLocalCmdId = null; this.renderizar(); }, 'Fechar');
                 const iLocNm = this._inputIde('Nome da Local', 'loc_Temp');
                 const sLocTp = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'string' }, { valor: 'number', rotulo: 'number' }, { valor: 'boolean', rotulo: 'boolean' }], 'string');
                 const iLocVl = this._inputIde('Valor Inicial', '');
@@ -5590,10 +5591,31 @@
             return span;
         }
 
+        _anexarBotaoFecharCanto(container, onFechar, titulo = 'Fechar painel') {
+            if (!container) return;
+            container.style.position = 'relative';
+            if (!container.style.paddingRight || parseInt(container.style.paddingRight, 10) < 26) {
+                container.style.paddingRight = '28px';
+            }
+            const btnX = dom('button', {
+                position: 'absolute', top: '4px', right: '5px', zIndex: '5',
+                width: '18px', height: '18px', padding: '0', borderRadius: '4px',
+                background: 'transparent', color: '#94a3b8', border: '1px solid transparent',
+                fontSize: '13px', lineHeight: '16px', fontWeight: '700', cursor: 'pointer',
+                display: 'inline-flex', alignItems: 'center', justifyContent: 'center'
+            }, '×');
+            btnX.type = 'button';
+            btnX.title = titulo;
+            btnX.addEventListener('mouseenter', () => { btnX.style.color = '#fca5a5'; btnX.style.background = 'rgba(239, 68, 68, 0.16)'; btnX.style.borderColor = '#dc2626'; });
+            btnX.addEventListener('mouseleave', () => { btnX.style.color = '#94a3b8'; btnX.style.background = 'transparent'; btnX.style.borderColor = 'transparent'; });
+            btnX.addEventListener('click', (ev) => { ev.stopPropagation(); if (typeof onFechar === 'function') onFechar(); });
+            container.appendChild(btnX);
+        }
+
         _renderizarInspetorLinha(passo, objsCtx, ctx) {
             const box = dom('div', {
                 margin: '4px 8px 6px 8px',
-                padding: '8px 10px',
+                padding: '8px 28px 8px 10px',
                 background: '#0f172a',
                 border: '1px solid #38bdf8',
                 borderRadius: '6px',
@@ -5602,6 +5624,7 @@
                 gap: '6px',
                 alignItems: 'end'
             });
+            this._anexarBotaoFecharCanto(box, () => { this.caminhoLinhaEditando = null; this.renderizar(); }, 'Fechar editor de instrução');
 
             const mutar = (fn) => {
                 this.empilharUndoComando();
@@ -8236,7 +8259,8 @@
             secV.appendChild(cabV);
             if (this.rascunhoNovoVinculoDom) {
                 const rv = this.rascunhoNovoVinculoDom;
-                const boxFv = dom('div', { padding: '8px', marginBottom: '6px', background: '#0f172a', border: '1px solid #22d3ee', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
+                const boxFv = dom('div', { padding: '8px 28px 8px 8px', marginBottom: '6px', background: '#0f172a', border: '1px solid #22d3ee', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
+                this._anexarBotaoFecharCanto(boxFv, () => { this.rascunhoNovoVinculoDom = null; this.renderizar(); }, 'Fechar');
                 const fv = dom('div', { display: 'grid', gridTemplateColumns: '0.9fr 1.4fr 0.65fr 0.9fr 0.9fr 0.9fr auto', gap: '5px', alignItems: 'end' });
                 const iVn = this._inputIde('Variável (ex: NPROC)', rv.variavel);
                 const iOb = this._inputIde('Objeto ID ou Seletor (<a class="x *">)', rv.objeto);
@@ -8898,7 +8922,8 @@
 
             if (this.rascunhoNovaVarEscalar) {
                 const re = this.rascunhoNovaVarEscalar;
-                const fe = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.7fr 1.8fr auto', gap: '6px', alignItems: 'end', padding: '8px', marginBottom: '6px', background: '#0f172a', border: '1px solid #a3e635', borderRadius: '6px' });
+                const fe = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.7fr 1.8fr auto', gap: '6px', alignItems: 'end', padding: '8px 28px 8px 8px', marginBottom: '6px', background: '#0f172a', border: '1px solid #a3e635', borderRadius: '6px' });
+                this._anexarBotaoFecharCanto(fe, () => { this.rascunhoNovaVarEscalar = null; this.renderizar(); }, 'Fechar');
                 const iNm = this._inputIde('UID', re.nome);
                 const sTp = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'Texto (string)' }, { valor: 'number', rotulo: 'Número (number)' }, { valor: 'boolean', rotulo: 'Booleano (true/false)' }, { valor: 'list', rotulo: 'Lista / Vetor 1D' }, { valor: 'json', rotulo: 'Objeto JSON' }], re.tipo || 'string');
                 const iVl = this._inputIde('Valor Inicial (Lista: itens por vírgula ou JSON)', re.valor);
@@ -8991,7 +9016,8 @@
                     const trEd = dom('tr', {});
                     const tdEd = dom('td', { padding: '0 0 4px 0' });
                     tdEd.colSpan = 5;
-                    const pnEd = dom('div', { padding: '8px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '5px', display: 'flex', flexDirection: 'column', gap: '6px' });
+                    const pnEd = dom('div', { padding: '8px 28px 8px 8px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '5px', display: 'flex', flexDirection: 'column', gap: '6px' });
+                    this._anexarBotaoFecharCanto(pnEd, () => { this._editandoVarEscalarNome = null; this.renderizar(); }, 'Fechar edição');
                     const grEd = dom('div', { display: 'grid', gridTemplateColumns: '1.2fr 0.7fr 1.4fr auto', gap: '6px', alignItems: 'end' });
                     const iEdNm = this._inputIde('Nome (novo = renomear | existente = unir | vínculo DOM = somente leitura)', k);
                     iEdNm.input.setAttribute('list', dlId);
@@ -9144,7 +9170,8 @@
             if (!this.matrizSelecionadaId || !pac.matrizes[this.matrizSelecionadaId]) this.matrizSelecionadaId = idsM[0] || '';
             if (this.rascunhoNovaMatriz) {
                 const rm = this.rascunhoNovaMatriz;
-                const fm = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.9fr 1.8fr auto', gap: '6px', alignItems: 'end', padding: '8px', marginBottom: '6px', background: '#0f172a', border: '1px solid #6366f1', borderRadius: '6px' });
+                const fm = dom('div', { display: 'grid', gridTemplateColumns: '1fr 0.9fr 1.8fr auto', gap: '6px', alignItems: 'end', padding: '8px 28px 8px 8px', marginBottom: '6px', background: '#0f172a', border: '1px solid #6366f1', borderRadius: '6px' });
+                this._anexarBotaoFecharCanto(fm, () => { this.rascunhoNovaMatriz = null; this.renderizar(); }, 'Fechar');
                 const iMid = this._inputIde('UID', rm.id);
                 const sModM = this._selectIde('Modelo', [{ valor: 'tabela', rotulo: 'Matriz 2D (Tabela)' }, { valor: 'nomeada', rotulo: 'Matriz Nomeada / N-D (Rótulos)' }], rm.modelo || 'tabela');
                 const iCols = this._inputIde('Colunas ou Rótulos das Dimensões (vírgula)', rm.colunas);
@@ -9213,7 +9240,8 @@
 
                 // Form + Nova Coluna
                 if (this._rascunhoNovaColunaMatriz) {
-                    const fc = dom('div', { display: 'grid', gridTemplateColumns: '1.2fr 0.7fr 1fr auto', gap: '6px', alignItems: 'end', padding: '7px', marginBottom: '6px', background: '#0f172a', border: '1px solid #0f766e', borderRadius: '5px' });
+                    const fc = dom('div', { display: 'grid', gridTemplateColumns: '1.2fr 0.7fr 1fr auto', gap: '6px', alignItems: 'end', padding: '7px 28px 7px 7px', marginBottom: '6px', background: '#0f172a', border: '1px solid #0f766e', borderRadius: '5px' });
+                    this._anexarBotaoFecharCanto(fc, () => { this._rascunhoNovaColunaMatriz = false; this.renderizar(); }, 'Fechar');
                     const iCn = this._inputIde('Nome da Nova Coluna', 'NovaColuna');
                     const sCt = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'Texto (string)' }, { valor: 'number', rotulo: 'Número (number)' }, { valor: 'boolean', rotulo: 'Booleano (true/false)' }], 'string');
                     const iCv = this._inputIde('Valor Padrão', '');
@@ -9238,7 +9266,8 @@
                     const colAlvo = this._editandoColunaMatriz.coluna;
                     const amostraVal = matAt.length > 0 ? matAt[0][colAlvo] : '';
                     const tpAtualC = typeof amostraVal === 'boolean' ? 'boolean' : (typeof amostraVal === 'number' ? 'number' : 'string');
-                    const feC = dom('div', { display: 'grid', gridTemplateColumns: '1.3fr 0.7fr auto', gap: '6px', alignItems: 'end', padding: '7px', marginBottom: '6px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '5px' });
+                    const feC = dom('div', { display: 'grid', gridTemplateColumns: '1.3fr 0.7fr auto', gap: '6px', alignItems: 'end', padding: '7px 28px 7px 7px', marginBottom: '6px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '5px' });
+                    this._anexarBotaoFecharCanto(feC, () => { this._editandoColunaMatriz = null; this.renderizar(); }, 'Fechar');
                     const iEdC = this._inputIde(`Renomear Coluna "${colAlvo}" (refatora em todo o código)`, colAlvo);
                     const sEdCt = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'Texto (string)' }, { valor: 'number', rotulo: 'Número (number)' }, { valor: 'boolean', rotulo: 'Booleano (true/false)' }], tpAtualC);
                     const bEdC = dom('div', { display: 'flex', gap: '4px' });
