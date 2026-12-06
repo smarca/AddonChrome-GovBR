@@ -1204,3 +1204,20 @@ if (chrome.storage && chrome.storage.onChanged) {
         }
     });
 }
+
+try {
+    if (typeof self !== 'undefined' && typeof self.JusGovNavegadorOrigensAba === 'function') {
+        const _origAbaSw = new self.JusGovNavegadorOrigensAba();
+        _origAbaSw.ativarCapturaRedeSePermitido(chrome).catch(() => { });
+        if (chrome.tabs && chrome.tabs.onRemoved) {
+            chrome.tabs.onRemoved.addListener((tabId) => { _origAbaSw.limparAba(tabId); });
+        }
+        if (chrome.permissions && chrome.permissions.onAdded) {
+            chrome.permissions.onAdded.addListener((perms) => {
+                if (perms && Array.isArray(perms.permissions) && perms.permissions.includes('webRequest')) {
+                    _origAbaSw.ativarCapturaRedeSePermitido(chrome).catch(() => { });
+                }
+            });
+        }
+    }
+} catch (_) { }

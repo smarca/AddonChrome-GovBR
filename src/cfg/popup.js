@@ -132,6 +132,7 @@
     let mascaraDominioAbaAtual = '';
     let cacheSubOrigensAba = [];
     let subOrigensConsultadasTabId = 0;
+    let capturaRedeOrigensAtiva = false;
     let cacheUrlsTurbo = [];
     let cacheUrlsTurboExcecoes = (typeof JusGovCfgDefaults !== 'undefined' && Array.isArray(JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES)) ? [...JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES] : [];
     let modoOperacionalAtual = 'global';
@@ -811,9 +812,12 @@
             const chip = document.createElement('button');
             chip.type = 'button';
             chip.className = 'chip-suborigem-popup' + (naLista ? ' na-lista' : '');
-            chip.textContent = (naLista ? '✓ ' : '+ ') + host;
-            chip.title = (ehFrame ? 'Quadro incorporado nesta página' : 'Endereço acessado por esta página')
-                + ' (' + (item.count || 1) + ')\n'
+            const prefRedir = item.redirecionado ? '↪ ' : '';
+            chip.textContent = (naLista ? '✓ ' : '+ ') + prefRedir + host;
+            chip.title = (ehFrame ? 'Quadro incorporado nesta página' : (item.redirecionado ? 'Redirecionamento detectado nesta página' : 'Endereço acessado por esta página'))
+                + ' (' + (item.count || 1) + ')'
+                + (item.ip ? ('\nIP: ' + item.ip) : '')
+                + '\n'
                 + (ehModoGlobal
                     ? (naLista ? 'Clique para remover das exceções' : 'Clique para adicionar como exceção')
                     : (naLista ? 'Clique para remover da lista de sites' : 'Clique para incluir na lista de sites'));
@@ -827,6 +831,24 @@
             });
             box.appendChild(chip);
         });
+        if (!capturaRedeOrigensAtiva && typeof chrome !== 'undefined' && chrome.permissions && typeof chrome.permissions.request === 'function') {
+            const btnIp = document.createElement('button');
+            btnIp.type = 'button';
+            btnIp.className = 'chip-suborigem-popup';
+            btnIp.textContent = '+ IP';
+            btnIp.title = 'Ativar captura opcional de IP e redirecionamentos (solicita permissão adicional do navegador)';
+            btnIp.addEventListener('click', () => {
+                chrome.permissions.request({ permissions: ['webRequest'] }, (ok) => {
+                    if (chrome.runtime && chrome.runtime.lastError) return;
+                    if (ok) {
+                        capturaRedeOrigensAtiva = true;
+                        subOrigensConsultadasTabId = 0;
+                        consultarSubOrigensAbaSobDemanda(idAbaAtual);
+                    }
+                });
+            });
+            box.appendChild(btnIp);
+        }
         box.style.display = 'flex';
     }
 
@@ -838,6 +860,7 @@
         chrome.runtime.sendMessage({ acao: 'OBTER_ORIGENS_ABA', tabId: idNum }, (resp) => {
             if (chrome.runtime && chrome.runtime.lastError) return;
             if (!resp || !resp.ok || !Array.isArray(resp.origens)) return;
+            capturaRedeOrigensAtiva = Boolean(resp.capturaRedeAtiva);
             const hostMainLow = String(hostnameAbaAtual || '').toLowerCase();
             cacheSubOrigensAba = resp.origens
                 .filter((o) => o && o.hostname && String(o.hostname).toLowerCase() !== hostMainLow)
