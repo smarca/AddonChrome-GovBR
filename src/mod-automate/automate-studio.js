@@ -140,8 +140,8 @@
     ];
 
     const CATALOGO_EVENTOS_OBJETO = [
-        { id: 'criacao', rotulo: '✨ Criação (Aparição no DOM)', observer: 'MutationObserver:appear' },
-        { id: 'remocao', rotulo: '👻 Remoção (Desaparição do DOM)', observer: 'MutationObserver:disappear' },
+        { id: 'criacao', rotulo: '✨ Ao aparecer na página', observer: 'MutationObserver:appear' },
+        { id: 'remocao', rotulo: '👻 Ao desaparecer da página', observer: 'MutationObserver:disappear' },
         { id: 'click', rotulo: '🖱️ Clique (Click)', observer: 'DOM:click' },
         { id: 'dblclick', rotulo: '🖱️ Duplo Clique (DblClick)', observer: 'DOM:dblclick' },
         { id: 'contextmenu', rotulo: '📋 Botão Direito (ContextMenu)', observer: 'DOM:contextmenu' },
@@ -1754,10 +1754,10 @@
 
             const esq = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
             esq.appendChild(dom('span', { fontWeight: '800', fontSize: '13px', color: '#f8fafc' }, '⚡ STUDIO DE AUTOMAÇÃO POR CONTEXTOS'));
-            esq.appendChild(this._pill('⚡ Contextos rodam sempre em paralelo (trava via semáforo global)', '#1e293b', '#38bdf8'));
+            esq.appendChild(this._pill('⚡ Contextos executam em paralelo com sincronização segura', '#1e293b', '#38bdf8'));
 
             const dir = dom('div', { display: 'flex', gap: '5px', flexWrap: 'wrap' });
-            dir.appendChild(this._btnIde('📘 Spec Marca (.marca)', '#4c1d95', '#e9d5ff', () => this.abrirModalEspecificacaoFormalJg()));
+            dir.appendChild(this._btnIde('📘 Guia Marca', '#4c1d95', '#e9d5ff', () => this.abrirModalEspecificacaoFormalJg()));
             dir.appendChild(this._btnIde('+ Novo Contexto de Site', '#2563eb', '#ffffff', () => {
                 this.rascunhoNovoContexto = { id: 'ctx_' + Date.now().toString(36).slice(-4), nome: '', urlsBase: '//' };
                 this.renderizar();
@@ -1847,7 +1847,7 @@
                 metricas.appendChild(this._pill('🌐 ' + subtelas.length + ' subtelas', '#0f172a', '#cbd5e1'));
                 metricas.appendChild(this._pill('⚡ ' + eventos.length + ' eventos ativos', '#0f172a', '#34d399'));
                 metricas.appendChild(this._pill('📜 ' + subfluxos.length + ' subfluxos', '#0f172a', '#c084fc'));
-                metricas.appendChild(this._pill('🧩 ' + Object.keys(objs).length + ' objetos DOM', '#0f172a', '#60a5fa'));
+                metricas.appendChild(this._pill('🧩 ' + Object.keys(objs).length + ' objetos', '#0f172a', '#60a5fa'));
                 card.appendChild(metricas);
 
                 const rod = dom('div', { display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginTop: '2px', gap: '6px' });
@@ -1901,8 +1901,8 @@
 
             const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' });
             const esq = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
-            esq.appendChild(dom('strong', { color: '#fde68a', fontSize: '12.5px' }, '🔒 Variáveis Globais Compartilhadas (Async Lock · Mutex 1:1 + Deferred Barrier)'));
-            esq.appendChild(this._pill('Web Locks API (navigator.locks) + Deferred Promise (Não-bloqueante)', '#1e293b', '#f59e0b'));
+            esq.appendChild(dom('strong', { color: '#fde68a', fontSize: '12.5px' }, '🔒 Variáveis Compartilhadas entre Contextos'));
+            esq.appendChild(this._pill('Acesso sincronizado entre guias', '#1e293b', '#f59e0b'));
             topo.appendChild(esq);
             const acoesTopo = dom('div', { display: 'flex', gap: '5px', alignItems: 'center' });
             const btnRef = this._btnIde('↻', '#1e293b', '#38bdf8', () => this.atualizarStatusGlobaisVivo(true));
@@ -1935,7 +1935,7 @@
                 if (ehEdicao) iNm.input.readOnly = true;
                 const sTp = this._selectIde('Tipo', [{ valor: 'string', rotulo: 'string' }, { valor: 'number', rotulo: 'number' }, { valor: 'boolean', rotulo: 'boolean' }, { valor: 'json', rotulo: 'json (Objeto/Fila)' }], r.tipo || 'string');
                 const sMd = this._selectIde('Sincronização', [
-                    { valor: 'barreira_mutex', rotulo: 'Async Lock (Mutex 1:1 + Barreira Condicional)' }
+                    { valor: 'barreira_mutex', rotulo: 'Acesso exclusivo com fila de espera' }
                 ], 'barreira_mutex');
                 const iKey = this._inputIde('Chave de Acesso (opc.)', r.chaveAcesso || '');
                 iKey.input.placeholder = 'Livre se vazio';
@@ -1988,7 +1988,7 @@
             const lista = dom('div', { display: 'flex', flexDirection: 'column', gap: '4px' });
             const globaisLista = this.obterTodasGlobaisPreDefinidas();
             if (globaisLista.length === 0) {
-                lista.appendChild(dom('div', { padding: '8px', color: '#94a3b8', fontSize: '11px', fontStyle: 'italic' }, '🔒 Zero Globais - Nenhuma variável global cadastrada. Clique em "+ Nova Global" para criar.'));
+                lista.appendChild(dom('div', { padding: '8px', color: '#94a3b8', fontSize: '11px', fontStyle: 'italic' }, 'Nenhuma variável compartilhada cadastrada. Clique em "+ Nova Global" para criar.'));
             }
             globaisLista.forEach((g) => {
                 const sem = g.semaforo || { ativo: true, modo: 'rwlock', maxPermissoes: 1, tempoBloqueioSeg: 15, esperaSeg: -1, timeoutMs: -1, leaseMs: 15000 };
@@ -2828,9 +2828,9 @@
                 salvarCampoCtx({ permitirExecucoesParalelas: !permParalelo }, 'Execuções paralelas ' + (!permParalelo ? 'permitidas' : 'desativadas') + ' para "' + (ctx.nome || ctx.id) + '".');
             }));
             const escAtual = ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
-            grpToggles.appendChild(this._btnIde(escAtual === 'global_browser' ? '🌐 Escopo: Global (Mestre = Browser)' : '📑 Escopo: Guia Mestre (Browser Observa)', escAtual === 'global_browser' ? '#4f46e5' : '#0f766e', '#ffffff', () => {
+            grpToggles.appendChild(this._btnIde(escAtual === 'global_browser' ? '🌐 Alcance: Todas as guias' : '📑 Alcance: Guia atual e filhas', escAtual === 'global_browser' ? '#4f46e5' : '#0f766e', '#ffffff', () => {
                 const prox = escAtual === 'global_browser' ? 'guia_mestre' : 'global_browser';
-                salvarCampoCtx({ escopoExecucao: prox }, 'Escopo alterado para ' + (prox === 'global_browser' ? 'Global (Browser Mestre).' : 'Guia Mestre (Browser Observador).'));
+                salvarCampoCtx({ escopoExecucao: prox }, 'Escopo alterado para ' + (prox === 'global_browser' ? 'Todas as guias.' : 'Guia atual e filhas.'));
             }));
             const partAtual = ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia';
             grpToggles.appendChild(this._btnIde(partAtual === 'auto_url' ? '⚡ Disparo: Automático na URL' : '✋ Disparo: Manual (Guia + Somente Filhas)', partAtual === 'auto_url' ? '#b45309' : '#1e3a8a', '#ffffff', () => {
@@ -3475,7 +3475,7 @@
             pFluxRaizWs.style.cursor = 'pointer';
             pFluxRaizWs.title = 'Clique para ver os ' + cmdsRaizWs.length + ' fluxos associados ao Contexto (Janela Principal)';
             pFluxRaizWs.addEventListener('click', (ev) => { ev.stopPropagation(); this.navegarPara({ tipo: 'comandos', filtroSubtela: '__contexto__' }); });
-            const pObjRaizWs = this._pill(objsRaizWs.length + ' objetos DOM', '#1e293b', '#fcd34d');
+            const pObjRaizWs = this._pill(objsRaizWs.length + ' objetos', '#1e293b', '#fcd34d');
             pObjRaizWs.style.cursor = 'pointer';
             pObjRaizWs.title = 'Clique para ver os ' + objsRaizWs.length + ' objetos DOM associados ao Contexto (Janela Principal)';
             pObjRaizWs.addEventListener('click', (ev) => { ev.stopPropagation(); this.navegarPara({ tipo: 'objetos', filtroSubtela: '__contexto__' }); });
@@ -7100,7 +7100,7 @@
                 addSec('Básicas · Raiz do Studio');
                 addItem('✨ + Novo Contexto de Site', () => { this.rascunhoNovoContexto = { id: 'ctx_' + Date.now().toString(36).slice(-4), nome: '', urlsBase: '//' }; this.renderizar(); }, '#93c5fd');
                 addSec('Avançadas · Linguagem & Backup');
-                addItem('📘 Spec Marca (.marca)', () => this.abrirModalEspecificacaoFormalJg(), '#e9d5ff');
+                addItem('📘 Guia Marca', () => this.abrirModalEspecificacaoFormalJg(), '#e9d5ff');
                 addItem('⬇ Exportar Todos os Contextos', () => this.exportarJson());
                 addItem('⬆ Importar Backup (.md / .json)', () => this.importarJson());
             } else {
@@ -7118,7 +7118,7 @@
                 addSec('Avançadas · Engenharia & IA');
                 addItem('📑 Duplicar Contexto (Desabilitado)', () => this._duplicarContexto(ctx), '#bfdbfe');
                 addItem('🤖 Modelo IA (.md)', () => this.abrirModalPromptIaExterna(ctx, null), '#e9d5ff');
-                addItem('📘 Spec Marca (.marca)', () => this.abrirModalEspecificacaoFormalJg(), '#c4b5fd');
+                addItem('📘 Guia Marca', () => this.abrirModalEspecificacaoFormalJg(), '#c4b5fd');
                 addItem('⬇ Exportar Contexto (.md)', () => this.exportarJson(ctx));
                 addItem('⬆+ Anexar Diff neste Contexto', () => this.importarJson(ctx, true), '#67e8f9');
             }
@@ -7197,7 +7197,7 @@
         abrirModalEspecificacaoFormalJg() {
             const ant = document.getElementById('jusgov-studio-modal-spec-jg'); if (ant) ant.remove();
             const specTexto = [
-                '# JusGovAutomate (.jg) - Formal Language Specification (v2 / Reactive)',
+                '# Linguagem Marca (.marca) - Guia de Referência',
                 '',
                 '## 1. Lexical & Scoping Rules',
                 '- Strictly declarative Literate RPA embedded in Markdown (` ```marca ` blocks). Zero raw JS `eval`/`fetch`.',
@@ -7249,7 +7249,7 @@
             ov.id = 'jusgov-studio-modal-spec-jg'; ov.setAttribute('data-jusgov-ignore', 'true');
             const card = dom('div', { width: '100%', maxWidth: '880px', maxHeight: '90vh', display: 'flex', flexDirection: 'column', gap: '8px', background: '#0f172a', border: '1px solid #8b5cf6', borderRadius: '10px', padding: '14px', color: '#f8fafc', boxShadow: '0 16px 40px rgba(0,0,0,0.65)' });
             const topo = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
-            topo.appendChild(dom('strong', { color: '#e9d5ff', fontSize: '13.5px' }, '📘 Formal Language Specification - JusGovAutomate (.jg v2)'));
+            topo.appendChild(dom('strong', { color: '#e9d5ff', fontSize: '13.5px' }, '📘 Guia da Linguagem Marca (.marca)'));
             const btns = dom('div', { display: 'flex', gap: '6px' });
             const txt = dom('textarea', { width: '100%', minHeight: '420px', flex: '1', padding: '10px', background: '#020617', color: '#93c5fd', border: '1px solid #334155', borderRadius: '6px', fontFamily: 'Consolas, monospace', fontSize: '11.5px', lineHeight: '1.45', boxSizing: 'border-box' });
             txt.value = specTexto; txt.readOnly = true;

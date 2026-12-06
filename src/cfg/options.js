@@ -498,16 +498,31 @@ const obterPromptF1GeminiPadrao = () => (typeof JusGovCfgDefaults !== 'undefined
      * inferior direito da pagina de Opcoes apos salvar, importar ou restaurar.
      * Utiliza .textContent (Diretriz anti-XSS DOM).
      */
-    function exibirToast(mensagem) {
-        /* Passo 2.1: Atualizar texto puro e exibir toast por 3 segundos */
+    function exibirToast(mensagem, tipo = '') {
+        /* Passo 2.1: Atualizar texto puro, aplicar cor semantica e exibir toast por 3 segundos */
         if (!toastNotificacao) return;
         if (timerToast) clearTimeout(timerToast);
 
-        toastNotificacao.textContent = String(mensagem ?? '');
+        const texto = String(mensagem ?? '');
+        let tipoResolvido = String(tipo || '').toLowerCase();
+        if (!tipoResolvido) {
+            if (/^❌|\b(erro|falha|inválid[oa]|invalido|não foi possível|nao foi possivel)\b/i.test(texto)) {
+                tipoResolvido = 'erro';
+            } else if (/^⚠️|\b(atenção|atencao|aviso|cancelad[oa])\b/i.test(texto)) {
+                tipoResolvido = 'alerta';
+            } else if (/^ℹ️/.test(texto)) {
+                tipoResolvido = 'info';
+            } else {
+                tipoResolvido = 'sucesso';
+            }
+        }
+        toastNotificacao.classList.remove('toast-sucesso', 'toast-erro', 'toast-alerta', 'toast-info');
+        toastNotificacao.classList.add('toast-' + tipoResolvido);
+        toastNotificacao.textContent = texto;
         toastNotificacao.classList.add('visivel');
         timerToast = setTimeout(() => {
             toastNotificacao.classList.remove('visivel');
-        }, 3000);
+        }, tipoResolvido === 'erro' ? 4200 : 3000);
     }
 
     moduloMapeamento.inicializar({ adicionarOuvinteSeguro, exibirToast });

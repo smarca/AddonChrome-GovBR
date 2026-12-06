@@ -307,8 +307,21 @@ if (chrome.contextMenus) {
             chrome.runtime.openOptionsPage();
             return;
         }
-        if (menuId === 'abrir-painel-extensao') {
-            chrome.tabs.create({ url: 'https://github.com/smarca/AddonChrome-GovBR.git', active: true });
+        if (menuId === 'abrir-repositorio-extensao' || menuId === 'abrir-painel-extensao') {
+            chrome.tabs.create({ url: 'https://github.com/smarca/AddonChrome-GovBR', active: true });
+            return;
+        }
+        if (menuId === 'jusgov-automate-abrir' || menuId === 'jusgov-automate-pai' || menuId === 'automate-ctx-studio') {
+            let alvoTabStudio = tab;
+            if ((!alvoTabStudio || !alvoTabStudio.url) && chrome.tabs && chrome.tabs.query) {
+                const ativas = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+                alvoTabStudio = ativas && ativas[0];
+            }
+            const urlAba = (alvoTabStudio && typeof alvoTabStudio.url === 'string' && /^https?:\/\//i.test(alvoTabStudio.url))
+                ? ('?url=' + encodeURIComponent(alvoTabStudio.url))
+                : '';
+            const urlStudio = chrome.runtime.getURL('src/mod-automate/automate-studio.html' + urlAba);
+            chrome.tabs.create({ url: urlStudio, active: true });
             return;
         }
         if (!menuId.startsWith('automate-ctx-')) return;
@@ -316,11 +329,6 @@ if (chrome.contextMenus) {
         if ((!alvoTab || !alvoTab.id) && chrome.tabs && chrome.tabs.query) {
             const ativas = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
             alvoTab = ativas && ativas[0];
-        }
-        if (menuId === 'automate-ctx-studio') {
-            const urlStudio = chrome.runtime.getURL('src/mod-automate/automate-studio.html');
-            chrome.tabs.create({ url: urlStudio, active: true });
-            return;
         }
         if (menuId === 'automate-ctx-parar-global') {
             await encerrarSessoesAutomate({ escopo: 'todas' });

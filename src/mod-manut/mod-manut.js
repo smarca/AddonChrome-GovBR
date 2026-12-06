@@ -378,7 +378,7 @@
                     return;
                 }
                 const mapa = await this._carregarMapaAtividade();
-                const cookies = await chrome.cookies.getAll({});
+                const cookies = await chrome.cookies.getAll({ url: String(url) });
                 let alterou = false;
 
                 for (let i = 0; i < cookies.length; i++) {

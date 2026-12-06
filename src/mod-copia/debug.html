@@ -561,7 +561,7 @@
 
                 <!-- Contadores Operacionais na Aba Testes (Pequeno, Discreto e Funcional) -->
                 <div class="barra-contadores-testes" data-jusgov-ignore="true"
-                    style="margin-top: 14px; margin-bottom: 2px; padding: 6px 12px; background: #f8fafc; border: 1px solid var(--borda-suave); border-radius: 6px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--texto-secundario);">
+                    style="margin-top: 14px; margin-bottom: 2px; padding: 6px 12px; background: var(--fundo-subcartao, #f8fafc); border: 1px solid var(--borda-suave); border-radius: 6px; display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--texto-secundario);">
                     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                         <span>Cópias: <strong id="lblTotalCopias"
                                 style="color: var(--texto-principal);">0</strong></span>
@@ -580,14 +580,14 @@
                 <div class="barra-console-e-testes" data-jusgov-ignore="true">
                     <div class="caixa-mensagens-console-inline" data-jusgov-ignore="true">
                         <div class="cabecalho-console-inline">
-                            <span>Mensagens de Console (<span id="lblContadorConsole">0</span>)</span>
+                            <span>Registro de Atividades (<span id="lblContadorConsole">0</span>)</span>
                             <div style="display: flex; align-items: center; gap: 6px;">
                                 <button type="button" class="btn btn-primario" id="btnExecutarAuditoriaDebug"
                                     style="padding: 2px 10px; font-size: 11px;"
-                                    title="Executa bateria automatizada completa de blueprint do debug.js">Auditoria</button>
+                                    title="Executa verificação completa das regras de seleção e validação">Verificar Tudo</button>
                                 <button type="button" class="btn btn-secundario" id="btnExecutarFuzzingDebug"
                                     style="padding: 2px 10px; font-size: 11px;"
-                                    title="Executa bateria estendida de fuzzing com dados randômicos (1s por tipo)">Fuzzing
+                                    title="Executa testes estendidos com exemplos aleatórios (1s por tipo)">Teste Aleatório
                                     (1s/T)</button>
                                 <button type="button" class="btn btn-secundario" id="btnLimparConsole"
                                     style="padding: 2px 8px; font-size: 11px;"
@@ -595,7 +595,7 @@
                             </div>
                         </div>
                         <pre id="visorMensagensConsole"
-                            class="visor-console-inline">(Nenhuma mensagem ou erro de console registrado até o momento)</pre>
+                            class="visor-console-inline">(Nenhuma mensagem ou aviso registrado até o momento)</pre>
                         <div id="barraProgressoConsole" class="barra-progresso-console" style="display: none;"
                             aria-hidden="true" title="Progresso da execução da bateria de testes">
                             <div id="preenchimentoProgressoConsole" class="preenchimento-progresso-console"></div>

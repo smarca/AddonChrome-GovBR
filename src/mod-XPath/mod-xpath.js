@@ -136,7 +136,9 @@
         tratarTeclaModificadoraGlobal(e) {
             if (!e) return false;
             try {
-                if (e.ctrlKey && e.altKey && e.shiftKey && this._ultMouse && this._ultMouse.alvo) {
+                const ehCtrlAltShift = Boolean(e.ctrlKey && e.altKey && e.shiftKey);
+                const ehCtrlShiftInsert = Boolean(e.ctrlKey && e.shiftKey && !e.altKey && (e.key === 'Insert' || e.code === 'Insert'));
+                if ((ehCtrlAltShift || ehCtrlShiftInsert) && this._ultMouse && this._ultMouse.alvo) {
                     const elValido = this._resolverElementoRealPagina(this._ultMouse.alvo.ownerDocument, this._ultMouse.x, this._ultMouse.y, this._ultMouse.alvo);
                     if (elValido) {
                         this._ancoraInspetorCongelado = { x: this._ultMouse.x, y: this._ultMouse.y };

@@ -126,7 +126,6 @@
                     border: '1px solid ' + (guiaAberta ? '#059669' : '#334155')
                 }, guiaAberta ? '● Online' : '○ Offline');
             dirBanner.appendChild(badgeConexao);
-            dirBanner.appendChild(dom('span', { fontSize: '11px', color: '#34d399', fontWeight: '700' }, '🔒 Zero Globais'));
             bannerSite.appendChild(esqBanner);
             bannerSite.appendChild(dirBanner);
             canvas.appendChild(bannerSite);
@@ -317,9 +316,9 @@
             pFluxRaizCol1.style.cursor = 'pointer';
             pFluxRaizCol1.title = 'Clique para ver os ' + cmdsRaizCol1.length + ' fluxos associados ao Contexto (Janela Principal)';
             pFluxRaizCol1.addEventListener('click', (ev) => { ev.stopPropagation(); ide.navegarPara({ tipo: 'comandos', filtroSubtela: '__contexto__' }); });
-            const pObjRaizCol1 = ide._pill(objsRaizCol1.length + ' objetos DOM', '#1e293b', '#fcd34d');
+            const pObjRaizCol1 = ide._pill(objsRaizCol1.length + ' objetos', '#1e293b', '#fcd34d');
             pObjRaizCol1.style.cursor = 'pointer';
-            pObjRaizCol1.title = 'Clique para ver os ' + objsRaizCol1.length + ' objetos DOM associados ao Contexto (Janela Principal)';
+            pObjRaizCol1.title = 'Clique para ver os ' + objsRaizCol1.length + ' objetos associados ao Contexto (Janela Principal)';
             pObjRaizCol1.addEventListener('click', (ev) => { ev.stopPropagation(); ide.navegarPara({ tipo: 'objetos', filtroSubtela: '__contexto__' }); });
             badgesRaizCol1.appendChild(pFluxRaizCol1);
             badgesRaizCol1.appendChild(pObjRaizCol1);
@@ -394,7 +393,7 @@
             const colDom = this._criarColunaVisual(
                 '🧩 2. Objetos',
                 '#f59e0b',
-                [{ texto: Object.keys(objs).length + ' elementos', dica: 'Clique para listar/editar todos os objetos DOM', onClick: () => ide.navegarPara({ tipo: 'objetos' }) }],
+                [{ texto: Object.keys(objs).length + ' elementos', dica: 'Clique para listar/editar todos os objetos', onClick: () => ide.navegarPara({ tipo: 'objetos' }) }],
                 () => ide._iniciarNovoObjeto(ctx),
                 'Adicionar novo Objeto DOM ao contexto',
                 () => { ide.mapaVisualAmpliado.col2 = !col2Amp; ide.renderizar(); },
@@ -900,9 +899,9 @@
             pillFlux.style.cursor = 'pointer';
             pillFlux.title = 'Clique para ver os ' + cmdsSub.length + ' fluxos desta subtela';
             pillFlux.addEventListener('click', (ev) => { ev.stopPropagation(); ide.navegarPara({ tipo: 'comandos', filtroSubtela: st.id }); });
-            const pillObj = ide._pill(idsObjSub.length + ' objetos DOM', '#1e293b', '#60a5fa');
+            const pillObj = ide._pill(idsObjSub.length + ' objetos', '#1e293b', '#60a5fa');
             pillObj.style.cursor = 'pointer';
-            pillObj.title = 'Clique para ver os ' + idsObjSub.length + ' objetos DOM desta subtela';
+            pillObj.title = 'Clique para ver os ' + idsObjSub.length + ' objetos desta subtela';
             pillObj.addEventListener('click', (ev) => { ev.stopPropagation(); ide.navegarPara({ tipo: 'objetos', filtroSubtela: st.id }); });
             meta.appendChild(pillFlux);
             meta.appendChild(pillObj);

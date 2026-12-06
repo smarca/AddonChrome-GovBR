@@ -439,7 +439,7 @@
             if (!box) return;
             const tit = box.querySelector('#jusgov-automate-mc-tit');
             if (tit) {
-                tit.textContent = '🖥 Mini-Console Automação (' + (emExecucaoAgora ? (this.modoMonitor || 'Ativo') : 'Parado') + ')';
+                tit.textContent = '🖥 Painel de Automação (' + (emExecucaoAgora ? (this.modoMonitor || 'Ativo') : 'Parado') + ')';
             }
             const corpo = box.querySelector('#jusgov-automate-mc-corpo');
             if (!corpo) return;
@@ -752,7 +752,7 @@
             const tit = doc.createElement('strong');
             tit.id = 'jusgov-automate-mc-tit';
             tit.style.cssText = 'color:#2dd4bf;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
-            tit.textContent = '🖥 Mini-Console Automação (' + (emExecucaoAgora ? (this.modoMonitor || 'Ativo') : 'Parado') + ')';
+            tit.textContent = '🖥 Painel de Automação (' + (emExecucaoAgora ? (this.modoMonitor || 'Ativo') : 'Parado') + ')';
             esqCab.appendChild(tit);
             cab.appendChild(esqCab);
 
@@ -1234,7 +1234,7 @@
                         '🖥',
                         this.consoleExpandido ? '#2dd4bf' : '#94a3b8',
                         'rgba(45,212,191,0.18)',
-                        this.consoleExpandido ? 'Recolher Mini-Console de Hierarquia' : 'Abrir Mini-Console de Hierarquia e Logs',
+                        this.consoleExpandido ? 'Recolher painel de execução' : 'Abrir painel de execução e registros',
                         () => {
                             this.consoleExpandido = !this.consoleExpandido;
                             this.renderizarOuRemoverBarraControlePje(true);

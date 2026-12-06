@@ -127,8 +127,11 @@
     const iconeRaio = document.getElementById('iconeRaio');
 
     let urlAbaAtual = '';
+    let idAbaAtual = 0;
     let hostnameAbaAtual = '';
     let mascaraDominioAbaAtual = '';
+    let cacheSubOrigensAba = [];
+    let subOrigensConsultadasTabId = 0;
     let cacheUrlsTurbo = [];
     let cacheUrlsTurboExcecoes = (typeof JusGovCfgDefaults !== 'undefined' && Array.isArray(JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES)) ? [...JusGovCfgDefaults.PADROES_DEFAULT_EXCECOES] : [];
     let modoOperacionalAtual = 'global';
@@ -403,7 +406,7 @@
                 btnPlayCtx.textContent = '▶ Iniciar';
                 btnPlayCtx.title = escopoCtx === 'guia_mestre'
                     ? `Iniciar "${ctx.nome}" nesta Guia Mestre (e filhas dela)`
-                    : `Iniciar "${ctx.nome}" em Escopo Global (Browser Mestre)`;
+                    : `Iniciar "${ctx.nome}" em todas as guias`;
                 btnPlayCtx.addEventListener('click', () => {
                     enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_PLAY_CONTEXTO', contextoId: ctx.id, escopoExecucao: escopoCtx }, () => window.close());
                 });
@@ -444,7 +447,7 @@
             linhaBadgesModo.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;font-size:9px;color:#475569;';
             const spEscopo = document.createElement('span');
             spEscopo.style.cssText = 'padding:1px 5px;border-radius:4px;background:#e0f2fe;color:#0369a1;font-weight:700;';
-            spEscopo.textContent = ctx.escopoExecucao === 'guia_mestre' ? '📑 Guia Mestre (Browser Observa)' : '🌐 Global (Browser Mestre)';
+            spEscopo.textContent = ctx.escopoExecucao === 'guia_mestre' ? '📑 Guia atual e filhas' : '🌐 Todas as guias';
             const spPartida = document.createElement('span');
             spPartida.style.cssText = 'padding:1px 5px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:600;';
             spPartida.textContent = ctx.modoPartida === 'auto_url' ? '⚡ Auto URL' : '✋ Manual (Guia+Filhas)';
@@ -469,7 +472,7 @@
 
             if (ctx.ativo) {
                 const stats = document.createElement('div');
-                stats.title = 'Clique para abrir o Mini-Console hierárquico nesta página';
+                stats.title = 'Clique para abrir o painel de execução nesta página';
                 stats.style.cssText = 'font-size:9.5px;color:#0f766e;display:flex;flex-direction:column;gap:2px;border-top:1px dashed rgba(20,184,166,0.35);padding-top:3px;cursor:pointer;';
                 stats.addEventListener('click', () => {
                     enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_ABRIR_CONSOLE' }, () => window.close());
@@ -533,7 +536,7 @@
             globaisOutras.forEach((tg) => {
                 const cg = document.createElement('div');
                 cg.style.cssText = 'padding:4px 6px;border-radius:5px;background:#eff6ff;border:1px solid #93c5fd;font-size:9.5px;color:#1e3a8a;cursor:pointer;display:flex;flex-direction:column;gap:2px;';
-                cg.title = 'Clique para focar esta guia mãe e expandir seu Mini-Console';
+                cg.title = 'Clique para ir para esta guia e abrir o painel de execução';
                 cg.addEventListener('click', () => {
                     chrome.runtime.sendMessage({ acao: 'AUTOMATE_FOCAR_TAB_E_CONSOLE', tabId: tg.tabOrigemId, windowId: tg.windowId, abrirConsole: true }, () => window.close());
                 });
@@ -780,6 +783,71 @@
                 btnAlternarDominioAba.textContent = jaEstaNaLista ? '- Remover da Lista' : '+ Incluir na Lista';
             }
         }
+        renderizarSubOrigensPopup();
+    }
+
+    function renderizarSubOrigensPopup() {
+        const box = document.getElementById('barraSubOrigensAba');
+        if (!box) return;
+        const mostrar = Boolean(hostnameAbaAtual && (modoOperacionalAtual === 'url' || modoOperacionalAtual === 'global') && Array.isArray(cacheSubOrigensAba) && cacheSubOrigensAba.length > 0);
+        if (!mostrar) {
+            box.style.display = 'none';
+            box.replaceChildren();
+            return;
+        }
+        const ehModoGlobal = (modoOperacionalAtual === 'global');
+        const listaAtiva = ehModoGlobal ? cacheUrlsTurboExcecoes : cacheUrlsTurbo;
+        box.replaceChildren();
+        const rot = document.createElement('span');
+        rot.className = 'barra-suborigens-rotulo';
+        rot.textContent = 'Outros endereços:';
+        box.appendChild(rot);
+        cacheSubOrigensAba.slice(0, 8).forEach((item) => {
+            const host = String(item && item.hostname || '').trim();
+            if (!host) return;
+            const hostLow = host.toLowerCase();
+            const naLista = listaAtiva.some((u) => u && u !== '<all_urls>' && u.toLowerCase().includes(hostLow));
+            const ehFrame = Array.isArray(item.fontes) && item.fontes.includes('sub_frame');
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'chip-suborigem-popup' + (naLista ? ' na-lista' : '');
+            chip.textContent = (naLista ? '✓ ' : '+ ') + host;
+            chip.title = (ehFrame ? 'Quadro incorporado nesta página' : 'Endereço acessado por esta página')
+                + ' (' + (item.count || 1) + ')\n'
+                + (ehModoGlobal
+                    ? (naLista ? 'Clique para remover das exceções' : 'Clique para adicionar como exceção')
+                    : (naLista ? 'Clique para remover da lista de sites' : 'Clique para incluir na lista de sites'));
+            chip.addEventListener('click', () => {
+                const alvoLista = ehModoGlobal ? cacheUrlsTurboExcecoes : cacheUrlsTurbo;
+                const idx = alvoLista.findIndex((u) => u && u !== '<all_urls>' && u.toLowerCase().includes(hostLow));
+                if (idx !== -1) alvoLista.splice(idx, 1);
+                else alvoLista.push(`*://${host}/*`);
+                const patch = ehModoGlobal ? { urlsTurboExcecoes: cacheUrlsTurboExcecoes } : { urlsTurbo: cacheUrlsTurbo };
+                salvarPreferenciaPopupDiferida(patch, () => { atualizarBotaoDominioAba(); });
+            });
+            box.appendChild(chip);
+        });
+        box.style.display = 'flex';
+    }
+
+    function consultarSubOrigensAbaSobDemanda(tabId) {
+        const idNum = Number(tabId || 0);
+        if (!idNum || idNum === subOrigensConsultadasTabId) return;
+        if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
+        subOrigensConsultadasTabId = idNum;
+        chrome.runtime.sendMessage({ acao: 'OBTER_ORIGENS_ABA', tabId: idNum }, (resp) => {
+            if (chrome.runtime && chrome.runtime.lastError) return;
+            if (!resp || !resp.ok || !Array.isArray(resp.origens)) return;
+            const hostMainLow = String(hostnameAbaAtual || '').toLowerCase();
+            cacheSubOrigensAba = resp.origens
+                .filter((o) => o && o.hostname && String(o.hostname).toLowerCase() !== hostMainLow)
+                .sort((a, b) => {
+                    const fa = (Array.isArray(a.fontes) && a.fontes.includes('sub_frame')) ? 1 : 0;
+                    const fb = (Array.isArray(b.fontes) && b.fontes.includes('sub_frame')) ? 1 : 0;
+                    return (fb - fa) || ((b.count || 0) - (a.count || 0));
+                });
+            renderizarSubOrigensPopup();
+        });
     }
 
 
@@ -1068,6 +1136,7 @@
                 try {
                     const urlObj = new URL(urlBruta);
                     if (urlObj.protocol === 'http:' || urlObj.protocol === 'https:') {
+                        idAbaAtual = Number((aba && aba.id) || 0);
                         urlAbaAtual = urlBruta;
                         hostnameAbaAtual = urlObj.hostname;
                         mascaraDominioAbaAtual = `*://${hostnameAbaAtual}/*`;
@@ -1075,6 +1144,7 @@
                 } catch (_) {}
             }
             atualizarBotaoDominioAba();
+            if (idAbaAtual > 0) consultarSubOrigensAbaSobDemanda(idAbaAtual);
         };
         if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
             chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {

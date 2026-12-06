@@ -280,16 +280,9 @@
             try {
                 apiChrome.contextMenus.removeAll(() => {
                     const ignErr = () => { if (apiChrome.runtime) void apiChrome.runtime.lastError; };
-                    apiChrome.contextMenus.create({ id: 'jusgov-automate-pai', title: '🤖 JusGov Automação', contexts: ['page', 'frame', 'action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'automate-ctx-iniciar-guia', parentId: 'jusgov-automate-pai', title: '▶ Iniciar nesta Guia (+ Filhas)', contexts: ['page', 'frame', 'action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'automate-ctx-iniciar-global', parentId: 'jusgov-automate-pai', title: '🌐 Iniciar Globalmente (Browser Mestre)', contexts: ['page', 'frame', 'action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'automate-ctx-pausar', parentId: 'jusgov-automate-pai', title: '⏸ Pausar / Retomar Automação', contexts: ['page', 'frame', 'action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'automate-ctx-parar-guia', parentId: 'jusgov-automate-pai', title: '⏹ Parar nesta Guia (+ Filhas)', contexts: ['page', 'frame', 'action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'automate-ctx-parar-global', parentId: 'jusgov-automate-pai', title: '⏹ Parar Automações Globais', contexts: ['page', 'frame', 'action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'automate-ctx-console', parentId: 'jusgov-automate-pai', title: '📊 Abrir Mini-Console nesta Guia', contexts: ['page', 'frame', 'action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'automate-ctx-studio', parentId: 'jusgov-automate-pai', title: '⚡ Abrir Studio de Automação', contexts: ['page', 'frame', 'action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'configurar-extensao', title: 'Configurar Extensão', contexts: ['action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'abrir-painel-extensao', title: 'Gerenciar extensão (Chrome)', contexts: ['action'] }, ignErr);
+                    apiChrome.contextMenus.create({ id: 'jusgov-automate-abrir', title: '🤖 Automação', contexts: ['action'] }, ignErr);
+                    apiChrome.contextMenus.create({ id: 'configurar-extensao', title: '⚙️ Configurar Extensão', contexts: ['action'] }, ignErr);
+                    apiChrome.contextMenus.create({ id: 'abrir-repositorio-extensao', title: '📦 Repositório', contexts: ['action'] }, ignErr);
                 });
             } catch (_) { }
         }

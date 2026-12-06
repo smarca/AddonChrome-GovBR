@@ -118,23 +118,16 @@
                     return;
                 }
                 if (typeof chrome !== 'undefined' && chrome.runtime) {
-                    const tentarIpc = () => {
-                        if (typeof chrome.runtime.sendMessage !== 'function') return;
-                        try {
-                            chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'interface.json' }, (resp) => {
-                                if (chrome.runtime && chrome.runtime.lastError) return;
-                                if (resp && resp.ok && Array.isArray(resp.dados)) {
-                                    aplicarRegrasInterface(resp.dados);
-                                }
-                            });
-                        } catch (_) { }
-                    };
-                    if (typeof chrome.runtime.getURL === 'function' && typeof fetch === 'function') {
+                    const tentarFetchLocal = (fallbackFn) => {
+                        if (typeof chrome.runtime.getURL !== 'function' || typeof fetch !== 'function') {
+                            if (typeof fallbackFn === 'function') fallbackFn();
+                            return;
+                        }
                         fetch(chrome.runtime.getURL('src/cfg/interface.json'))
                             .then((resp) => (resp && resp.ok ? resp.text() : null))
                             .then((txt) => {
                                 if (!txt) {
-                                    tentarIpc();
+                                    if (typeof fallbackFn === 'function') fallbackFn();
                                     return;
                                 }
                                 let dados = null;
@@ -145,13 +138,38 @@
                                 } catch (_) { }
                                 if (Array.isArray(dados)) {
                                     aplicarRegrasInterface(dados);
-                                } else {
-                                    tentarIpc();
+                                } else if (typeof fallbackFn === 'function') {
+                                    fallbackFn();
                                 }
                             })
-                            .catch(tentarIpc);
+                            .catch(() => { if (typeof fallbackFn === 'function') fallbackFn(); });
+                    };
+                    const tentarIpc = (fallbackFn) => {
+                        if (typeof chrome.runtime.sendMessage !== 'function') {
+                            if (typeof fallbackFn === 'function') fallbackFn();
+                            return;
+                        }
+                        try {
+                            chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'interface.json' }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) {
+                                    if (typeof fallbackFn === 'function') fallbackFn();
+                                    return;
+                                }
+                                if (resp && resp.ok && Array.isArray(resp.dados)) {
+                                    aplicarRegrasInterface(resp.dados);
+                                } else if (typeof fallbackFn === 'function') {
+                                    fallbackFn();
+                                }
+                            });
+                        } catch (_) {
+                            if (typeof fallbackFn === 'function') fallbackFn();
+                        }
+                    };
+                    const ehPaginaExtensao = Boolean(typeof location !== 'undefined' && location.protocol === 'chrome-extension:');
+                    if (ehPaginaExtensao) {
+                        tentarFetchLocal(() => tentarIpc(null));
                     } else {
-                        tentarIpc();
+                        tentarIpc(() => tentarFetchLocal(null));
                     }
                 }
             } catch (_) { }

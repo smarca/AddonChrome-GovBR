@@ -1285,22 +1285,29 @@ table.tabela-teste tr:hover {
     position: fixed;
     top: 20px;
     left: 50%;
-    transform: translateX(-50%);
-    background: var(--verde-sucesso);
+    transform: translate(-50%, -18px);
+    background: var(--verde-sucesso, #10b981);
     color: #ffffff;
-    padding: 12px 22px;
+    padding: 10px 20px;
     border-radius: 8px;
-    font-size: 13.5px;
+    font-size: 13px;
     font-weight: 700;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
-    transform: translateY(120px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
     opacity: 0;
-    transition: all 0.25s ease;
+    pointer-events: none;
+    transition: transform 0.22s ease, opacity 0.22s ease;
     z-index: 9999;
+    max-width: min(92vw, 560px);
+    text-align: center;
 }
 
+#toastNotificacao.toast-sucesso { background: var(--verde-sucesso, #10b981); }
+#toastNotificacao.toast-erro { background: #dc2626; }
+#toastNotificacao.toast-alerta { background: #d97706; }
+#toastNotificacao.toast-info { background: var(--azul-primario, #2563eb); }
+
 #toastNotificacao.visivel {
-    transform: translateY(0);
+    transform: translate(-50%, 0);
     opacity: 1;
 }
 
