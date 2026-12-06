@@ -1304,3 +1304,10 @@ table.tabela-teste tr:hover {
 }
 
 /* Regras compartilhadas (.seletor-visual-wrap, .subgrupos-lado-a-lado, .subgrupo-painel) movidas para src/cfg/global.css (ARQ-11) */
+
+/* UX-39: Estado dourado no teste continuo (item ja funcionou e depois falhou) */
+.jusgov-auto-badge-dourado {
+    background: rgba(245, 158, 11, 0.18) !important;
+    border-color: #f59e0b !important;
+    color: #fbbf24 !important;
+}

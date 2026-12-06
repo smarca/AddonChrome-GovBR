@@ -1012,7 +1012,7 @@
                 // Testar interação DOM e confirmação com preenchimento
                 if (caixa.isAberta) {
                     const elDialogo = document.querySelector('.jusgov-dialog-input-rapido');
-                    const elInput = elDialogo ? elDialogo.querySelector('input') : null;
+                    const elInput = elDialogo ? elDialogo.querySelector('textarea, input') : null;
                     if (elInput) {
                         elInput.value = '1015306-38.2026.4.01.4002';
                         caixa.confirmar();

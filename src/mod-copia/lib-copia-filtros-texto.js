@@ -147,6 +147,15 @@
             /* CEP (NN.NNN - NNN ou NNNNN - NNN) */
             res = res.replace(new RegExp(`(?<!\\d)(\\d{2})${sp}\\.${sp}(\\d{3})${sp}-${sp}(\\d{3})(?!\\d)`, 'g'), '$1.$2-$3');
             res = res.replace(new RegExp(`^(?:(\\d{5})${sp}-${sp}(\\d{3}))$`, 'g'), '$1-$2');
+            /* UX-40: Valores numericos/monetarios com espacos em torno de '.' e ',' (ex.: "8 . 788,79" -> "8.788,79", "R$ 8 . 788,79" -> "R$ 8.788,79") */
+            const rxMilhar = new RegExp(`(?<!\\d)(\\d{1,3})${sp}\\.${sp}(\\d{3})(?=(?:${sp}\\.${sp}\\d{3})*(?:${sp},${sp}\\d{1,4})?(?!\\d))`, 'g');
+            let prevVal = '';
+            while (prevVal !== res) {
+                prevVal = res;
+                res = res.replace(rxMilhar, '$1.$2');
+            }
+            res = res.replace(new RegExp(`(\\d)${sp},${sp}(\\d{2})(?!\\d)`, 'g'), '$1,$2');
+            res = res.replace(new RegExp(`(R\\$|US\\$|€|\\$)${sp}(\\d)`, 'g'), '$1 $2');
             return res;
         }
 

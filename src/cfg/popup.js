@@ -833,8 +833,75 @@
                         const sld = document.createElement('span');
                         sld.className = 'slider';
                         lblSw.append(chkTema, sld);
-                        linha.append(infoTema, lblSw);
-                        listaTemasPopup.appendChild(linha);
+
+                        const btnInspTema = document.createElement('button');
+                        btnInspTema.type = 'button';
+                        btnInspTema.className = 'btn-modo';
+                        btnInspTema.style.cssText = 'padding:1px 5px;font-size:10px;line-height:1.2;';
+                        btnInspTema.textContent = '🔍';
+                        btnInspTema.title = `Inspecionar sob demanda quantos objetos este tema afeta na aba atual`;
+
+                        const boxDetTema = document.createElement('div');
+                        boxDetTema.style.cssText = 'display:none;margin-top:3px;padding:4px 6px;border-radius:4px;background:#f8fafc;border:1px solid #cbd5e1;font-size:10px;color:#334155;';
+
+                        btnInspTema.addEventListener('click', async () => {
+                            if (boxDetTema.style.display === 'block') {
+                                boxDetTema.style.display = 'none';
+                                return;
+                            }
+                            boxDetTema.style.display = 'block';
+                            boxDetTema.textContent = 'Inspecionando na aba ativa...';
+                            try {
+                                const regras = Array.isArray(tema.regras) ? tema.regras : [];
+                                const seletoresInfo = regras.map((r) => ({
+                                    nome: (r && (r.nome || r.descricao || r.seletor)) ? String(r.nome || r.descricao || r.seletor) : 'Regra',
+                                    seletor: (r && r.seletor) ? String(r.seletor) : ''
+                                })).filter((x) => x.seletor);
+                                if (seletoresInfo.length === 0) {
+                                    boxDetTema.textContent = 'Nenhuma regra com seletor CSS neste tema.';
+                                    return;
+                                }
+                                const abasAt = await new Promise((res) => chrome.tabs.query({ active: true, currentWindow: true }, (ts) => res(ts || [])));
+                                const tabId = abasAt[0] && abasAt[0].id;
+                                if (!tabId || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
+                                    boxDetTema.textContent = `${seletoresInfo.length} regra(s) configurada(s) neste tema.`;
+                                    return;
+                                }
+                                const execRes = await chrome.scripting.executeScript({
+                                    target: { tabId, allFrames: true },
+                                    func: (lista) => lista.map((it) => {
+                                        let qtd = 0;
+                                        try { qtd = document.querySelectorAll(it.seletor).length; } catch (_) { qtd = 0; }
+                                        return { nome: it.nome, seletor: it.seletor, qtd };
+                                    }),
+                                    args: [seletoresInfo]
+                                });
+                                const totais = new Map();
+                                (execRes || []).forEach((fr) => {
+                                    (Array.isArray(fr && fr.result) ? fr.result : []).forEach((item) => {
+                                        const k = item.nome + '||' + item.seletor;
+                                        const ant = totais.get(k) || { nome: item.nome, qtd: 0 };
+                                        ant.qtd += Number(item.qtd || 0);
+                                        totais.set(k, ant);
+                                    });
+                                });
+                                let somaTotal = 0;
+                                const linhasResumo = [];
+                                totais.forEach((v) => {
+                                    somaTotal += v.qtd;
+                                    linhasResumo.push(`${v.nome}: ${v.qtd}`);
+                                });
+                                boxDetTema.textContent = `Total afetado: ${somaTotal} objeto(s) | ` + linhasResumo.slice(0, 6).join(' · ');
+                            } catch (_) {
+                                boxDetTema.textContent = 'Não foi possível inspecionar esta aba.';
+                            }
+                        });
+
+                        const wrapTema = document.createElement('div');
+                        wrapTema.style.cssText = 'display:flex;flex-direction:column;';
+                        linha.append(infoTema, btnInspTema, lblSw);
+                        wrapTema.append(linha, boxDetTema);
+                        listaTemasPopup.appendChild(wrapTema);
                     });
                 } else {
                     listaTemasPopup.style.display = 'none';

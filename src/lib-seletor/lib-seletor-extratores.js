@@ -783,6 +783,51 @@
             }
         }
 
+        /**
+         * UX-42: Gera XPath reverso subindo do elemento atual ate a raiz do documento,
+         * incluindo travessia de iframes/frames (ownerDocument.defaultView.frameElement).
+         */
+        gerarXPathReverso(el) {
+            if (!el || el.nodeType !== 1) return '';
+            const construirCaminhoDoc = (noInicial) => {
+                const segs = [];
+                let cur = noInicial;
+                while (cur && cur.nodeType === 1) {
+                    const tag = (cur.tagName || '').toLowerCase();
+                    if (!tag) break;
+                    if (cur.id && typeof cur.id === 'string' && cur.id.trim() && !/^\d/.test(cur.id.trim())) {
+                        segs.unshift(`//${tag}[@id=${this._escaparXPathLiteral(cur.id.trim())}]`);
+                        break;
+                    }
+                    let idx = 1;
+                    let sib = cur.previousElementSibling;
+                    while (sib) {
+                        if ((sib.tagName || '').toLowerCase() === tag) idx++;
+                        sib = sib.previousElementSibling;
+                    }
+                    segs.unshift(`${tag}[${idx}]`);
+                    cur = cur.parentElement;
+                }
+                const joined = segs.join('/');
+                return joined.startsWith('//') ? joined : ('/' + joined);
+            };
+            const partesFrame = [];
+            let atualEl = el;
+            let guarda = 0;
+            while (atualEl && guarda < 8) {
+                guarda++;
+                partesFrame.unshift(construirCaminhoDoc(atualEl));
+                try {
+                    const win = atualEl.ownerDocument && atualEl.ownerDocument.defaultView;
+                    const frameEl = (win && win !== win.top) ? win.frameElement : null;
+                    atualEl = frameEl || null;
+                } catch (_) {
+                    atualEl = null;
+                }
+            }
+            return partesFrame.join(' >> ');
+        }
+
         _escaparXPathLiteral(str) {
             const txt = String(str || '');
             if (!txt.includes('"')) return `"${txt}"`;

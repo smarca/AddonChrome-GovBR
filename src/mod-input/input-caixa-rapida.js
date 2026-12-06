@@ -197,7 +197,7 @@
                 }
             } else if (this.isAberta) {
                 if (this.#elementoDialogo) {
-                    const inpExistente = this.#elementoDialogo.querySelector('input');
+                    const inpExistente = this.#elementoDialogo.querySelector('textarea, input');
                     if (inpExistente) {
                         inpExistente.focus();
                         inpExistente.select();
@@ -294,16 +294,21 @@
             labelDica.style.cssText = 'font-size: 11px; color: #64748b; line-height: 1.3; font-weight: 500;';
             body.appendChild(labelDica);
 
-            const inputTexto = docTop.createElement('input');
-            inputTexto.type = 'text';
+            const inputTexto = docTop.createElement('textarea');
+            inputTexto.rows = 2;
             inputTexto.className = 'jusgov-input-rapido-campo';
-            inputTexto.placeholder = 'Ex.: 1015306-38.2026.4.01.4002, 19/10/2026...';
+            inputTexto.placeholder = 'Ex.: 9012345-67.2026.4.01.4002, 31/12/1069... (Ctrl+Enter ou Shift+Enter: quebra linha)';
             inputTexto.value = this.#ultimoTextoDigitado || '';
             inputTexto.style.cssText = [
                 'width: 100%',
+                'min-height: 42px',
+                'max-height: 180px',
+                'resize: vertical',
                 'box-sizing: border-box',
                 'padding: 8px 10px',
+                'font-family: inherit',
                 'font-size: 14px',
+                'line-height: 1.35',
                 'color: #0f172a',
                 'background: #f8fafc',
                 'border: 1.5px solid #cbd5e1',
@@ -431,9 +436,21 @@
             body.appendChild(footer);
             dialog.appendChild(body);
 
-            // 5. Interceptação de Teclado no Diálogo (Enter / Escape)
+            // 5. Interceptação de Teclado no Diálogo (Enter confirma; Ctrl+Enter / Shift+Enter quebra linha; Escape fecha)
             dialog.addEventListener('keydown', (ev) => {
                 if (ev.key === 'Enter') {
+                    if (ev.ctrlKey || ev.shiftKey) {
+                        ev.stopPropagation();
+                        if (ev.ctrlKey && !ev.shiftKey && document.activeElement === inputTexto) {
+                            ev.preventDefault();
+                            const ini = inputTexto.selectionStart ?? inputTexto.value.length;
+                            const fim = inputTexto.selectionEnd ?? inputTexto.value.length;
+                            inputTexto.value = inputTexto.value.slice(0, ini) + '\n' + inputTexto.value.slice(fim);
+                            inputTexto.selectionStart = inputTexto.selectionEnd = ini + 1;
+                            inputTexto.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                        return;
+                    }
                     ev.preventDefault();
                     ev.stopPropagation();
                     this.confirmar();
@@ -574,7 +591,7 @@
         confirmar() {
             if (!this.isAberta) return;
 
-            const input = this.#elementoDialogo.querySelector('input');
+            const input = this.#elementoDialogo.querySelector('textarea, input');
             const textoBruto = input ? input.value : '';
             const textoLimpo = textoBruto.trim();
 

@@ -620,6 +620,13 @@
             this._obsEmbed.observe(this.container);
         }
 
+        _truncarUrlAteInterrogacao(urlStr) {
+            const s = String(urlStr || '').trim();
+            if (!s) return '';
+            const idxQ = s.indexOf('?');
+            return idxQ >= 0 ? s.slice(0, idxQ + 1) : s;
+        }
+
         _obterParserMd() {
             if (!this._instParserMd && typeof window !== 'undefined' && typeof window.JusGovAutomateParserMd === 'function') {
                 this._instParserMd = new window.JusGovAutomateParserMd();
@@ -1195,9 +1202,9 @@
             const agora = new Date();
             const p2 = (n) => String(n).padStart(2, '0');
             const dataFmt = `${p2(agora.getDate())}/${p2(agora.getMonth() + 1)}/${agora.getFullYear()} ${p2(agora.getHours())}:${p2(agora.getMinutes())}:${p2(agora.getSeconds())}`;
-            const cabSemHash = `/* ============================================================================\n * Addon: JusGovBR\n * Escopo: ${escopo}\n * Data: ${dataFmt}\n * ============================================================================ */\n`;
+            const cabSemHash = `/* ============================================================================\n * Addon: JusGovBR\n * Origem: automate\n * Escopo: ${escopo}\n * Data: ${dataFmt}\n * ============================================================================ */\n`;
             const hash = this._calcularHashAutomate(cabSemHash + norm);
-            const cabComHash = `/* ============================================================================\n * Addon: JusGovBR\n * Escopo: ${escopo}\n * Data: ${dataFmt}\n * Hash: ${hash}\n * ============================================================================ */\n`;
+            const cabComHash = `/* ============================================================================\n * Addon: JusGovBR\n * Origem: automate\n * Escopo: ${escopo}\n * Data: ${dataFmt}\n * Hash: ${hash}\n * ============================================================================ */\n`;
             return cabComHash + norm;
         }
 
@@ -1207,6 +1214,11 @@
             if (!m) return { ok: true, temHash: false, escopo: '', payload: bruto.trim() };
             const blocoCompleto = m[0];
             const bloco = m[1];
+            const mOrig = bloco.match(/^[ \t]*\*?[ \t]*Origem:[ \t]*(.+)$/im);
+            const origemArq = mOrig ? mOrig[1].trim().toLowerCase() : '';
+            if (origemArq && origemArq !== 'automate') {
+                return { ok: false, motivo: 'Este arquivo pertence a "' + origemArq + '" e nao pode ser importado em Automacao.' };
+            }
             const mEsc = bloco.match(/^[ \t]*\*?[ \t]*Escopo:[ \t]*(.+)$/im);
             const escopo = mEsc ? mEsc[1].trim() : '';
             const matchesHash = [...bloco.matchAll(/^[ \t]*\*?[ \t]*Hash:[ \t]*([0-9a-fA-F]+)[ \t]*$/gim)];
@@ -3409,7 +3421,7 @@
                             const valSel = sSug.select.value;
                             if (!valSel) return;
                             iRt.input.value = valSel;
-                            r.rotas = valSel;
+                            r.rotas = this._truncarUrlAteInterrogacao(valSel);
                             sSug.select.value = '';
                             iRt.input.focus();
                             if (typeof iRt.input.setSelectionRange === 'function') {
@@ -7506,17 +7518,24 @@
             const estadoLoop = {
                 ativo: true,
                 contextoId: ctxId,
-                segundosRestantes: 5,
+                segundosRestantes: 1,
                 ciclos: 0,
+                emExecucao: false,
                 timerId: null
             };
             this.testeContinuo = estadoLoop;
             const rodarCiclo = async () => {
                 if (!this.testeContinuo || !this.testeContinuo.ativo || this.testeContinuo.contextoId !== ctxId) return;
-                const ctxAt = this.obterContexto(ctxId) || ctx;
-                estadoLoop.ciclos += 1;
-                estadoLoop.segundosRestantes = 5;
-                await this.executarPseudoTesteContexto(ctxAt, false, true);
+                if (estadoLoop.emExecucao) return;
+                estadoLoop.emExecucao = true;
+                try {
+                    const ctxAt = this.obterContexto(ctxId) || ctx;
+                    estadoLoop.ciclos += 1;
+                    estadoLoop.segundosRestantes = 1;
+                    await this.executarPseudoTesteContexto(ctxAt, false, true);
+                } finally {
+                    estadoLoop.emExecucao = false;
+                }
             };
             estadoLoop.timerId = setInterval(() => {
                 if (!this.testeContinuo || !this.testeContinuo.ativo || this.testeContinuo.contextoId !== ctxId) {

@@ -77,18 +77,19 @@
                 const urlAlvoNorm = normalizador(urlAlvo);
                 if (!urlAlvoNorm) return { reutilizada: false };
 
-                const windowId = sender && sender.tab ? sender.tab.windowId : undefined;
-                const abas = await api.tabs.query(windowId ? { windowId } : {});
+                const abas = await api.tabs.query({});
                 const monitorarOrig = Boolean(cfg.monitorarUrlOriginalAbertura);
                 const monitorarAtual = (cfg.monitorarUrlAtualPagina !== false);
                 const abaExistente = abas.find(t => {
+                    if (sender && sender.tab && t.id === sender.tab.id) return false;
                     const reg = mapaAbas.get(t.id);
                     const uAtual = normalizador(t.url || t.pendingUrl || '');
-                    if (monitorarAtual && urlAlvoNorm === uAtual) return true;
+                    const uRegAtual = (reg && reg.urlAtual) ? normalizador(reg.urlAtual) : '';
+                    const uEstab = (reg && reg.urlEstabilizada) ? normalizador(reg.urlEstabilizada) : '';
+                    if (monitorarAtual && (urlAlvoNorm === uAtual || (uRegAtual && urlAlvoNorm === uRegAtual) || (uEstab && urlAlvoNorm === uEstab))) return true;
                     if (monitorarOrig && reg) {
-                        const uOrig = reg.urlOriginal || '';
-                        const uRegAtual = reg.urlAtual || '';
-                        return (urlAlvoNorm === uOrig || urlAlvoNorm === uRegAtual);
+                        const uOrig = reg.urlOriginal ? normalizador(reg.urlOriginal) : '';
+                        return (uOrig && urlAlvoNorm === uOrig) || (uRegAtual && urlAlvoNorm === uRegAtual);
                     }
                     return false;
                 });

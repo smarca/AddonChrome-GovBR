@@ -88,10 +88,12 @@
                     : ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', '_cid', 'ts', 'ca'];
                 const params = new URLSearchParams(u.search);
                 paramsParaRemover.forEach(p => params.delete(p));
-                params.delete('ca');
-                if (caminho.toLowerCase().includes('/pje/') && params.has('idProcesso')) {
-                    params.delete('idTaskInstance');
-                }
+                const removerLower = new Set(['ca']);
+                const ehPjeProcesso = caminho.toLowerCase().includes('/pje/') || caminho.toLowerCase().includes('listautosdigitais.seam');
+                if (ehPjeProcesso) removerLower.add('idtaskinstance');
+                Array.from(params.keys()).forEach((k) => {
+                    if (removerLower.has(String(k).toLowerCase())) params.delete(k);
+                });
                 params.sort();
                 const buscaLimpa = params.toString() ? ('?' + params.toString()) : '';
                 return (u.origin + caminho + buscaLimpa).toLowerCase();
