@@ -243,7 +243,8 @@ chrome.runtime.onInstalled.addListener(async (detalhes) => {
         try { await instanciaModuloManutencao.inicializarRastreamentoCookies(); } catch (_) { }
     }
     if (instanciaConfig) {
-        await instanciaConfig.sincronizarMenusContexto(chrome);
+        await instanciaConfig.sincronizarMenusContexto(chrome, false);
+        atualizarMenuContextoAbaAtiva().catch(() => { });
     }
     try {
         if (detalhes && detalhes.reason === 'install' && chrome.tabs && typeof chrome.tabs.create === 'function') {
@@ -311,7 +312,7 @@ if (chrome.contextMenus) {
             chrome.tabs.create({ url: 'https://github.com/smarca/AddonChrome-GovBR', active: true });
             return;
         }
-        if (menuId === 'jusgov-automate-abrir' || menuId === 'jusgov-automate-pai' || menuId === 'automate-ctx-studio') {
+        if (menuId === 'jusgov-automate-abrir' || menuId === 'jusgov-automate-pagina-simples' || menuId === 'jusgov-automate-pai' || menuId === 'automate-ctx-studio') {
             let alvoTabStudio = tab;
             if ((!alvoTabStudio || !alvoTabStudio.url) && chrome.tabs && chrome.tabs.query) {
                 const ativas = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
@@ -1119,3 +1120,87 @@ if (typeof chrome !== 'undefined' && chrome.alarms) {
 }
 
 verificarBootFrioOuMudancaVersaoSw().catch(() => { });
+
+let _cacheUrlsBaseAutomateSw = null;
+async function obterUrlsBaseAutomateAtivasSw(forcar = false) {
+    if (!forcar && Array.isArray(_cacheUrlsBaseAutomateSw)) return _cacheUrlsBaseAutomateSw;
+    const urls = [];
+    try {
+        const loc = await chrome.storage.local.get(['automateContextosUsuario', 'automatePacoteDados']);
+        const ctxs = [];
+        if (loc && Array.isArray(loc.automateContextosUsuario)) ctxs.push(...loc.automateContextosUsuario);
+        if (loc && loc.automatePacoteDados && Array.isArray(loc.automatePacoteDados.contextos)) ctxs.push(...loc.automatePacoteDados.contextos);
+        ctxs.forEach((c) => {
+            if (!c || c.habilitado === false) return;
+            const lista = Array.isArray(c.urlsBase) ? c.urlsBase : [];
+            lista.forEach((u) => { if (typeof u === 'string' && u.trim()) urls.push(u.trim()); });
+        });
+    } catch (_) { }
+    _cacheUrlsBaseAutomateSw = urls;
+    return urls;
+}
+
+function urlTemContextoAutomateSw(urlStr, urlsBase) {
+    if (!urlStr || typeof urlStr !== 'string' || !/^https?:\/\//i.test(urlStr)) return false;
+    if (!Array.isArray(urlsBase) || urlsBase.length === 0) return false;
+    let hostUrl = '';
+    try { hostUrl = new URL(urlStr).hostname.toLowerCase(); } catch (_) { return false; }
+    const urlLow = urlStr.toLowerCase();
+    for (let i = 0; i < urlsBase.length; i++) {
+        const b = String(urlsBase[i] || '').trim().toLowerCase();
+        if (!b) continue;
+        if (b === '*' || b === '<all_urls>') return true;
+        const limpo = b.replace(/^\*:\/\//, '').replace(/^https?:\/\//, '').replace(/^\/\//, '').replace(/\*+$/g, '');
+        if (!limpo) continue;
+        const hostBase = limpo.split('/')[0];
+        if (hostBase && (hostUrl === hostBase || hostUrl.endsWith('.' + hostBase))) return true;
+        if (urlLow.includes(limpo)) return true;
+    }
+    return false;
+}
+
+async function atualizarMenuContextoPorUrl(urlStr, forcarCache = false) {
+    try {
+        if (!instanciaConfig || typeof instanciaConfig.sincronizarMenusContexto !== 'function') return;
+        const urlsBase = await obterUrlsBaseAutomateAtivasSw(forcarCache);
+        const temCtx = urlTemContextoAutomateSw(urlStr, urlsBase);
+        if (instanciaConfig._ultimoEstadoMenuAutomacao !== temCtx) {
+            await instanciaConfig.sincronizarMenusContexto(chrome, temCtx);
+        }
+    } catch (_) { }
+}
+
+async function atualizarMenuContextoAbaAtiva(forcarCache = false) {
+    try {
+        if (!chrome.tabs || typeof chrome.tabs.query !== 'function') return;
+        const abas = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+        const aba = Array.isArray(abas) ? abas[0] : null;
+        await atualizarMenuContextoPorUrl(aba ? (aba.url || '') : '', forcarCache);
+    } catch (_) { }
+}
+
+if (chrome.tabs && chrome.tabs.onActivated) {
+    chrome.tabs.onActivated.addListener((info) => {
+        if (!info || !info.tabId) return;
+        chrome.tabs.get(info.tabId, (aba) => {
+            if (chrome.runtime && chrome.runtime.lastError) return;
+            atualizarMenuContextoPorUrl(aba ? (aba.url || '') : '').catch(() => { });
+        });
+    });
+}
+if (chrome.tabs && chrome.tabs.onUpdated) {
+    chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+        if (!tab || !tab.active) return;
+        if (changeInfo && (changeInfo.url || changeInfo.status === 'complete')) {
+            atualizarMenuContextoPorUrl(changeInfo.url || tab.url || '').catch(() => { });
+        }
+    });
+}
+if (chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area === 'local' && changes && (changes.automateContextosUsuario || changes.automatePacoteDados)) {
+            _cacheUrlsBaseAutomateSw = null;
+            atualizarMenuContextoAbaAtiva(true).catch(() => { });
+        }
+    });
+}

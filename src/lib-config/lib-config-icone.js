@@ -274,15 +274,29 @@
             return CHAVES_CONFIGURACAO_SINCRONIZAVEL.some((chave) => Object.prototype.hasOwnProperty.call(changes, chave));
         }
 
-        async sincronizarMenusContexto(chromeApi = null) {
+        async sincronizarMenusContexto(chromeApi = null, temAutomacaoNaPagina = false) {
             const apiChrome = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
             if (!apiChrome || !apiChrome.contextMenus) return;
+            const comSubmenu = Boolean(temAutomacaoNaPagina);
+            this._ultimoEstadoMenuAutomacao = comSubmenu;
             try {
                 apiChrome.contextMenus.removeAll(() => {
                     const ignErr = () => { if (apiChrome.runtime) void apiChrome.runtime.lastError; };
                     apiChrome.contextMenus.create({ id: 'jusgov-automate-abrir', title: '🤖 Automação', contexts: ['action'] }, ignErr);
                     apiChrome.contextMenus.create({ id: 'configurar-extensao', title: '⚙️ Configurar Extensão', contexts: ['action'] }, ignErr);
                     apiChrome.contextMenus.create({ id: 'abrir-repositorio-extensao', title: '📦 Repositório', contexts: ['action'] }, ignErr);
+                    if (comSubmenu) {
+                        apiChrome.contextMenus.create({ id: 'jusgov-automate-pagina-pai', title: '🤖 Automação', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-iniciar-guia', parentId: 'jusgov-automate-pagina-pai', title: '▶ Iniciar nesta guia (+ filhas)', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-iniciar-global', parentId: 'jusgov-automate-pagina-pai', title: '🌐 Iniciar em todas as guias', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-pausar', parentId: 'jusgov-automate-pagina-pai', title: '⏸ Pausar / Retomar', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-parar-guia', parentId: 'jusgov-automate-pagina-pai', title: '⏹ Parar nesta guia (+ filhas)', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-parar-global', parentId: 'jusgov-automate-pagina-pai', title: '⏹ Parar em todas as guias', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-console', parentId: 'jusgov-automate-pagina-pai', title: '📊 Abrir painel de execução', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-studio', parentId: 'jusgov-automate-pagina-pai', title: '⚡ Abrir Studio de Automação', contexts: ['page', 'frame'] }, ignErr);
+                    } else {
+                        apiChrome.contextMenus.create({ id: 'jusgov-automate-pagina-simples', title: '🤖 Automação', contexts: ['page', 'frame'] }, ignErr);
+                    }
                 });
             } catch (_) { }
         }
