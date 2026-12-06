@@ -183,13 +183,13 @@ const obterPromptF1GeminiPadrao = () => (typeof JusGovCfgDefaults !== 'undefined
         const aplicarEstiloBtnModo = (btn, ativo, perigo = false) => {
             if (!btn) return;
             if (ativo) {
-                btn.style.background = perigo ? '#fee2e2' : '#dbeafe';
-                btn.style.borderColor = perigo ? '#dc2626' : '#2563eb';
-                btn.style.color = perigo ? '#b91c1c' : '#1d4ed8';
+                btn.style.background = perigo ? 'var(--vermelho-fundo)' : 'var(--azul-claro)';
+                btn.style.borderColor = perigo ? 'var(--vermelho-perigo)' : 'var(--azul-primario)';
+                btn.style.color = perigo ? 'var(--vermelho-texto)' : 'var(--azul-claro-texto)';
             } else {
-                btn.style.background = '#ffffff';
-                btn.style.borderColor = '#cbd5e1';
-                btn.style.color = '#475569';
+                btn.style.background = 'var(--fundo-subcartao)';
+                btn.style.borderColor = 'var(--borda-padrao)';
+                btn.style.color = 'var(--texto-principal)';
             }
         };
         aplicarEstiloBtnModo(btnOptModoGlobal, modoNorm === 'global', false);

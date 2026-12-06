@@ -307,7 +307,8 @@
                 painel.setAttribute('data-jusgov-inspetor', 'true');
                 painel.setAttribute('data-jusgov-origem-frame', origemEfetiva);
                 if (typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype) painel.setAttribute('popover', 'manual');
-                painel.style.cssText = 'position: fixed !important; left: -9999px; top: -9999px; inset: auto !important; right: auto !important; bottom: auto !important; margin: 0 !important; z-index: 2147483647 !important; isolation: isolate !important; pointer-events: none !important; cursor: default !important; background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid #38bdf8; border-radius: 8px; padding: 8px 10px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; line-height: 1.45; box-shadow: 0 10px 25px rgba(0,0,0,0.55); max-width: 420px; word-break: break-word;';
+                const temaInsp = (typeof self !== 'undefined' && self.JusGovLibUiTema && typeof self.JusGovLibUiTema.obterTokensCss === 'function') ? self.JusGovLibUiTema.obterTokensCss(self.JusGovLibUiTema.resolverTemaEfetivo('auto'), 'compacto') : { colorScheme: 'dark', bgElevado: '#292a2d', fg: '#e8eaed', bordaDestaque: '#8ab4f8', sombra: '0 8px 24px rgba(0,0,0,0.55)' };
+                painel.style.cssText = 'position: fixed !important; left: -9999px; top: -9999px; inset: auto !important; right: auto !important; bottom: auto !important; margin: 0 !important; z-index: 2147483647 !important; isolation: isolate !important; pointer-events: none !important; cursor: default !important; color-scheme: ' + (temaInsp.colorScheme || 'dark') + '; background: ' + temaInsp.bgElevado + '; color: ' + temaInsp.fg + '; border: 1px solid ' + temaInsp.bordaDestaque + '; border-radius: 8px; padding: 6px 9px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 11px; line-height: 1.4; box-shadow: ' + temaInsp.sombra + '; max-width: 420px; word-break: break-word;';
                 this._p_posManualInspetor = null;
                 const fecharAoPassarMouse = (ev) => {
                     if (ev && ev.target && ev.target.closest && ev.target.closest('[data-jusgov-drag-handle="true"]')) return;
@@ -323,8 +324,9 @@
             this._p_painelInspetorEl = painel;
             this._p_painelInspetorEl.replaceChildren();
 
+            const _tUi = (typeof self !== 'undefined' && self.JusGovLibUiTema && typeof self.JusGovLibUiTema.obterTokensCss === 'function') ? self.JusGovLibUiTema.obterTokensCss(self.JusGovLibUiTema.resolverTemaEfetivo('auto'), 'compacto') : { colorScheme: 'dark', bgSubcartao: '#303134', fg: '#e8eaed', fgSecundario: '#9aa0a6', borda: '#3c4043', acento: '#8ab4f8', ok: '#81c995', erro: '#f28b82', alerta: '#fdd663', acentoFundo: 'rgba(138, 180, 248, 0.16)' };
             const l1 = docUi.createElement('div');
-            l1.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid #334155; padding-bottom: 4px; pointer-events: auto !important; cursor: move !important; user-select: none;';
+            l1.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid ' + _tUi.borda + '; padding-bottom: 4px; pointer-events: auto !important; cursor: move !important; user-select: none;';
             l1.setAttribute('data-jusgov-drag-handle', 'true');
             l1.title = 'Arraste para mover';
             if (typeof self !== 'undefined' && self.JusGovLibUiComponentes && typeof self.JusGovLibUiComponentes.habilitarArraste === 'function') {
@@ -337,22 +339,22 @@
             badgeTipo.style.cssText = `font-weight: 700; color: ${dadosCartao.corTipo || '#34d399'};`;
             badgeTipo.textContent = dadosCartao.rotuloTipo || '● Textual';
             const badgeOrigem = docUi.createElement('span');
-            badgeOrigem.style.cssText = 'font-size: 10px; color: #94a3b8; background: #1e293b; padding: 1px 6px; border-radius: 4px;';
+            badgeOrigem.style.cssText = 'font-size: 10px; color: ' + _tUi.fgSecundario + '; background: ' + _tUi.bgSubcartao + '; padding: 1px 6px; border-radius: 4px; border: 1px solid ' + _tUi.borda + ';';
             badgeOrigem.textContent = dadosCartao.rotuloOrigem || '';
             l1.append(badgeTipo, badgeOrigem);
 
             const l2 = docUi.createElement('div');
-            l2.style.cssText = 'font-family: monospace; font-size: 10px; color: #cbd5e1; margin-bottom: 3px;';
+            l2.style.cssText = 'font-family: monospace; font-size: 10px; color: ' + _tUi.fg + '; margin-bottom: 3px;';
             l2.textContent = dadosCartao.elementoStr || '';
             this._p_painelInspetorEl.append(l1, l2);
 
             if (Array.isArray(dadosCartao.attrsSimples) && dadosCartao.attrsSimples.length > 0) {
                 const boxAttrs = docUi.createElement('div');
-                boxAttrs.style.cssText = 'font-family: monospace; font-size: 9.5px; color: #a7f3d0; margin-top: 3px; padding: 3px 5px; background: rgba(2, 6, 23, 0.75); border: 1px solid #1e293b; border-radius: 4px; display: flex; flex-direction: column; gap: 1px;';
+                boxAttrs.style.cssText = 'font-family: monospace; font-size: 9.5px; color: ' + _tUi.fg + '; margin-top: 3px; padding: 3px 5px; background: ' + _tUi.bgSubcartao + '; border: 1px solid ' + _tUi.borda + '; border-radius: 4px; display: flex; flex-direction: column; gap: 1px;';
                 dadosCartao.attrsSimples.forEach((a) => {
                     const lnA = docUi.createElement('div');
-                    const spK = docUi.createElement('span'); spK.style.cssText = 'color: #38bdf8; font-weight: 700;'; spK.textContent = a.k + ': ';
-                    const spV = docUi.createElement('span'); spV.style.cssText = (a.k === 'Disabled' || a.k === 'ReadOnly') ? 'color: #fca5a5;' : 'color: #a7f3d0;'; spV.textContent = a.v;
+                    const spK = docUi.createElement('span'); spK.style.cssText = 'color: ' + _tUi.acento + '; font-weight: 700;'; spK.textContent = a.k + ': ';
+                    const spV = docUi.createElement('span'); spV.style.cssText = (a.k === 'Disabled' || a.k === 'ReadOnly') ? ('color: ' + _tUi.erro + ';') : ('color: ' + _tUi.ok + ';'); spV.textContent = a.v;
                     lnA.append(spK, spV); boxAttrs.appendChild(lnA);
                 });
                 this._p_painelInspetorEl.appendChild(boxAttrs);
@@ -365,20 +367,20 @@
             }
             if (Array.isArray(dadosCartao.trilha) && dadosCartao.trilha.length > 0) {
                 const boxTrilha = docUi.createElement('div');
-                boxTrilha.style.cssText = 'font-family: monospace; font-size: 9.5px; margin-top: 5px; border-top: 1px dashed #334155; padding-top: 4px; display: flex; flex-direction: column; gap: 2px;';
+                boxTrilha.style.cssText = 'font-family: monospace; font-size: 9.5px; margin-top: 5px; border-top: 1px dashed ' + _tUi.borda + '; padding-top: 4px; display: flex; flex-direction: column; gap: 2px;';
                 dadosCartao.trilha.forEach((etapa) => {
                     const linhaT = docUi.createElement('div');
                     if (etapa.decisivo) {
-                        linhaT.style.cssText = `color: #f8fafc; background: rgba(56, 189, 248, 0.14); border-left: 2px solid ${etapa.corEtapa}; padding: 1px 5px; border-radius: 3px; font-weight: 700;`;
+                        linhaT.style.cssText = `color: ${_tUi.fg}; background: ${_tUi.acentoFundo}; border-left: 2px solid ${etapa.corEtapa}; padding: 1px 5px; border-radius: 3px; font-weight: 700;`;
                         linhaT.textContent = `★ ${etapa.textoEtapa}`;
                     } else {
-                        linhaT.style.cssText = 'color: #94a3b8; padding-left: 7px;';
+                        linhaT.style.cssText = 'color: ' + _tUi.fgSecundario + '; padding-left: 7px;';
                         linhaT.textContent = `• ${etapa.textoEtapa}`;
                     }
                     boxTrilha.appendChild(linhaT);
                     if (etapa.observacao) {
                         const linhaObs = docUi.createElement('div');
-                        linhaObs.style.cssText = 'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 10px; color: #fbbf24; font-style: italic; padding-left: 14px; margin-bottom: 2px;';
+                        linhaObs.style.cssText = 'font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 10px; color: ' + _tUi.alerta + '; font-style: italic; padding-left: 14px; margin-bottom: 2px;';
                         linhaObs.textContent = `Obs: ${etapa.observacao}`;
                         boxTrilha.appendChild(linhaObs);
                     }

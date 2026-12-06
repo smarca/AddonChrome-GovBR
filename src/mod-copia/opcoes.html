@@ -261,9 +261,9 @@
                             </div>
                         </div>
                         <div style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding-top: 2px;">
-                            <button type="button" id="btnOptModoGlobal" style="padding: 5px 11px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer;">Todos os Sites</button>
-                            <button type="button" id="btnOptModoUrl" style="padding: 5px 11px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer;">Lista de Sites</button>
-                            <button type="button" id="btnOptModoDesligado" style="padding: 5px 11px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid #cbd5e1; background: #ffffff; color: #475569; cursor: pointer;">Desligado</button>
+                            <button type="button" id="btnOptModoGlobal" style="padding: 5px 11px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid var(--borda-padrao); background: var(--fundo-subcartao); color: var(--texto-principal); cursor: pointer;">Todos os Sites</button>
+                            <button type="button" id="btnOptModoUrl" style="padding: 5px 11px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid var(--borda-padrao); background: var(--fundo-subcartao); color: var(--texto-principal); cursor: pointer;">Lista de Sites</button>
+                            <button type="button" id="btnOptModoDesligado" style="padding: 5px 11px; font-size: 12px; font-weight: 600; border-radius: 6px; border: 1px solid var(--borda-padrao); background: var(--fundo-subcartao); color: var(--texto-principal); cursor: pointer;">Desligado</button>
                             <select id="selectModoTurbo" class="seletor-modo" style="display: none;" aria-hidden="true">
                                 <option value="global">Todos os Sites (Global)</option>
                                 <option value="url">Só Sites da Lista</option>
@@ -271,11 +271,11 @@
                             </select>
                         </div>
                     </div>
-                    <details id="detalhesListaDominiosMotor" open style="border: 1px solid var(--borda-suave); border-radius: 8px; background: #f8fafc; overflow: hidden;">
+                    <details id="detalhesListaDominiosMotor" open style="border: 1px solid var(--borda-suave); border-radius: 8px; background: var(--fundo-subcartao); overflow: hidden;">
                         <summary id="resumoListaUrlsTurbo" style="padding: 8px 12px; font-size: 12.5px; font-weight: 600; color: var(--texto-secundario); cursor: pointer; user-select: none;">
                             🚫 Exibir / Editar Lista de Exceções
                         </summary>
-                        <div style="padding: 10px 12px; border-top: 1px solid var(--borda-suave); background: #ffffff;">
+                        <div style="padding: 10px 12px; border-top: 1px solid var(--borda-suave); background: var(--fundo-cartao);">
                             <textarea id="textoUrlsTurbo" class="lista-urls" spellcheck="false"></textarea>
                         </div>
                     </details>

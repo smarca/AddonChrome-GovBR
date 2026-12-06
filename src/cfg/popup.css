@@ -26,8 +26,9 @@ body {
 }
 
 header {
-    background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
-    color: #ffffff;
+    background: var(--fundo-cabecalho);
+    color: var(--texto-cabecalho);
+    border-bottom: 1px solid var(--borda-padrao);
     padding: 6px 10px;
     display: flex;
     align-items: center;
@@ -113,16 +114,16 @@ main {
     gap: 4px;
     padding: 3px 6px;
     flex-shrink: 0;
-    background: #f1f5f9;
+    background: var(--fundo-subcartao);
 }
 
 .btn-icone-inativo {
     width: 24px;
     height: 24px;
     border-radius: 5px;
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #64748b;
+    border: 1px solid var(--borda-padrao);
+    background: var(--fundo-cartao);
+    color: var(--texto-secundario);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -202,27 +203,27 @@ main {
     width: 15px;
     height: 15px;
     border-radius: 999px;
-    border: 1px solid #cbd5e1;
-    background: #f1f5f9;
-    color: #64748b;
+    border: 1px solid var(--borda-padrao);
+    background: var(--fundo-subcartao);
+    color: var(--texto-secundario);
     flex-shrink: 0;
 }
 
 .indicador-status-discreto.operacional {
     border-color: #34d399;
-    background: #ecfdf5;
+    background: var(--verde-fundo);
     color: #059669;
 }
 
 .indicador-status-discreto.inoperacional {
     border-color: #cbd5e1;
-    background: #f1f5f9;
+    background: var(--fundo-subcartao);
     color: #94a3b8;
 }
 
 .indicador-status-discreto.alerta {
     border-color: #f87171;
-    background: #fef2f2;
+    background: var(--vermelho-fundo);
     color: #dc2626;
 }
 
@@ -258,15 +259,15 @@ main {
 }
 
 .btn-modo:hover {
-    background: #f1f5f9;
+    background: var(--fundo-subcartao);
     border-color: #cbd5e1;
     color: var(--texto-forte);
 }
 
 .btn-modo.ativo {
-    background: #ecfdf5;
+    background: var(--verde-fundo);
     border-color: var(--verde-ativo);
-    color: #065f46;
+    color: var(--verde-texto);
     box-shadow: inset 0 0 0 1px var(--verde-ativo);
 }
 
@@ -278,9 +279,9 @@ main {
 }
 
 .btn-modo.perigo.ativo {
-    background: #fef2f2;
+    background: var(--vermelho-fundo);
     border-color: var(--vermelho-perigo);
-    color: #b91c1c;
+    color: var(--vermelho-texto);
     box-shadow: inset 0 0 0 1px var(--vermelho-perigo);
 }
 
@@ -309,8 +310,8 @@ main {
 }
 
 .btn-alternar-dominio {
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
+    background: var(--fundo-subcartao);
+    border: 1px solid var(--borda-padrao);
     color: var(--texto-forte);
     padding: 3px 7px;
     border-radius: 4px;
@@ -321,7 +322,7 @@ main {
 }
 
 .btn-alternar-dominio:hover {
-    background: #e2e8f0;
+    background: var(--fundo-hover);
 }
 
 .linha-switch {
@@ -362,8 +363,9 @@ main {
 
 .tag-atalho {
     display: inline-block;
-    background: #fef08a;
-    color: #9a3412;
+    background: var(--amarelo-fundo);
+    color: var(--amarelo-texto);
+    border: 1px solid var(--amarelo-alerta);
     font-weight: 700;
     font-size: 10px;
     padding: 1px 5px;
@@ -392,7 +394,7 @@ main {
     left: 0;
     right: 0;
     bottom: 0;
-    background-color: #cbd5e1;
+    background-color: var(--borda-padrao);
     transition: 0.2s;
     border-radius: 19px;
 }
@@ -430,7 +432,7 @@ footer {
 .btn-opcoes {
     width: 100%;
     background: var(--azul-primario);
-    color: #ffffff;
+    color: var(--azul-texto-btn);
     border: none;
     padding: 5px 8px;
     border-radius: 6px;

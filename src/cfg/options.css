@@ -21,8 +21,9 @@ body {
 }
 
 header {
-    background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
-    color: #ffffff;
+    background: var(--fundo-cabecalho);
+    color: var(--texto-cabecalho);
+    border-bottom: 1px solid var(--borda-padrao);
     padding: 24px 32px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
 }
@@ -81,7 +82,7 @@ header {
 }
 
 .barra-abas {
-    background: #ffffff;
+    background: var(--fundo-cartao);
     border-bottom: 1px solid var(--borda-padrao);
     position: sticky;
     top: 0;
@@ -113,7 +114,7 @@ header {
 
 .btn-aba:hover {
     color: var(--azul-jusgov);
-    background: #f8fafc;
+    background: var(--fundo-subcartao);
 }
 
 .btn-aba.ativa {
@@ -207,7 +208,7 @@ header {
 }
 
 .btn-icone-titulo-cartao {
-    background: #f8fafc;
+    background: var(--fundo-subcartao);
     border: 1px solid var(--borda-suave);
     border-radius: 6px;
     padding: 3px 8px;
@@ -259,7 +260,7 @@ abbr.dica-tags {
 
 .caixa-opcao {
     border: 1px solid var(--borda-suave);
-    background: #f8fafc;
+    background: var(--fundo-subcartao);
     border-radius: 8px;
     padding: 14px 16px;
     display: flex;
@@ -285,7 +286,7 @@ select.seletor-modo {
     border-radius: 6px;
     font-size: 13.5px;
     font-weight: 600;
-    background: #ffffff;
+    background: var(--fundo-cartao);
     color: var(--texto-principal);
     cursor: pointer;
 }
@@ -301,8 +302,8 @@ textarea.lista-urls {
     font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
     font-size: 13px;
     line-height: 1.5;
-    background: #f8fafc;
-    color: #1e293b;
+    background: var(--fundo-subcartao);
+    color: var(--texto-principal);
     box-sizing: border-box;
     resize: vertical;
     overflow-y: auto;
@@ -311,7 +312,7 @@ textarea.lista-urls {
 textarea.lista-urls:focus {
     outline: none;
     border-color: var(--azul-jusgov);
-    background: #ffffff;
+    background: var(--fundo-cartao);
     box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.15);
 }
 
@@ -335,7 +336,7 @@ textarea.lista-urls:focus {
 
 .btn-primario {
     background: var(--azul-jusgov);
-    color: #ffffff;
+    color: var(--azul-texto-btn);
 }
 
 .btn-primario:hover {
@@ -343,13 +344,13 @@ textarea.lista-urls:focus {
 }
 
 .btn-secundario {
-    background: #f1f5f9;
+    background: var(--fundo-subcartao);
     border-color: var(--borda-padrao);
     color: var(--texto-principal);
 }
 
 .btn-secundario:hover {
-    background: #e2e8f0;
+    background: var(--fundo-hover);
 }
 
 .btn-clip-permitido {
@@ -388,7 +389,7 @@ details.secao-avancada {
 details.secao-avancada summary {
     font-size: 15.5px;
     font-weight: 700;
-    color: #1e3a8a;
+    color: var(--azul-claro-texto);
     cursor: pointer;
     user-select: none;
     list-style: none;
@@ -471,7 +472,7 @@ details.secao-avancada[open] summary::after {
     resize: none;
     overflow-y: auto;
     white-space: pre-wrap;
-    background: #ffffff;
+    background: var(--fundo-cartao);
     color: var(--texto-principal);
     outline: none;
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -492,7 +493,7 @@ details.secao-avancada[open] summary::after {
     font-size: 11px;
     font-weight: 500;
     color: var(--texto-secundario);
-    background: #ffffff;
+    background: var(--fundo-cartao);
     border: 1px solid var(--borda-suave);
     border-radius: 4px;
     cursor: pointer;
@@ -517,7 +518,7 @@ details.secao-avancada[open] summary::after {
     align-items: center;
     gap: 10px;
     flex-shrink: 0;
-    background: #f8fafc;
+    background: var(--fundo-subcartao);
     border: 1px solid var(--borda-suave);
     border-radius: 8px;
     padding: 6px 12px;
@@ -535,9 +536,9 @@ details.secao-avancada[open] summary::after {
     text-align: center;
     font-size: 12.5px;
     font-weight: 700;
-    color: #1e3a8a;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
+    color: var(--azul-claro-texto);
+    background: var(--azul-claro);
+    border: 1px solid var(--borda-padrao);
     border-radius: 6px;
     padding: 4px 8px;
     white-space: nowrap;
@@ -549,7 +550,7 @@ details.secao-avancada[open] summary::after {
     padding: 1px;
     border: 1px solid var(--borda-padrao);
     border-radius: 6px;
-    background: #ffffff;
+    background: var(--fundo-cartao);
     cursor: pointer;
     flex-shrink: 0;
 }
@@ -572,7 +573,7 @@ details.secao-avancada[open] summary::after {
     position: absolute;
     cursor: pointer;
     inset: 0;
-    background-color: #cbd5e1;
+    background-color: var(--borda-padrao);
     transition: 0.2s;
     border-radius: 24px;
 }
@@ -617,7 +618,7 @@ input:checked+.slider:before {
     font-size: 12px;
     font-weight: 700;
     color: var(--azul-jusgov);
-    background: #eff6ff;
+    background: var(--azul-claro);
     border-left: 3px solid var(--azul-jusgov);
     padding: 6px 10px;
     margin: 14px 0 6px 0;
@@ -641,13 +642,13 @@ input:checked+.slider:before {
     border-left: 4px solid var(--azul-jusgov);
     border-radius: 7px;
     padding: 14px;
-    background: #f8fafc;
+    background: var(--fundo-subcartao);
 }
 
 .card-estagio h3 {
     font-size: 14px;
     font-weight: 700;
-    color: #1e3a8a;
+    color: var(--azul-claro-texto);
     margin-bottom: 6px;
 }
 
@@ -664,8 +665,8 @@ input:checked+.slider:before {
 code,
 .sample-token {
     font-family: Consolas, monospace;
-    background: #e2e8f0;
-    color: #0f172a;
+    background: var(--fundo-hover);
+    color: var(--texto-principal);
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 12.5px;
@@ -678,12 +679,12 @@ code,
 }
 
 .tabela-comparativa code[title]:hover {
-    background: #dbeafe;
+    background: var(--azul-claro);
     color: var(--azul-escuro);
 }
 
 .sample-token {
-    background: #f1f5f9;
+    background: var(--fundo-subcartao);
     border: none;
     display: inline-block;
     margin: 2px 0;
@@ -706,7 +707,7 @@ code,
     display: inline-block;
     background: var(--azul-claro);
     color: #1e40af;
-    border: 1px solid #bfdbfe;
+    border: 1px solid var(--borda-padrao);
     font-weight: 700;
     font-size: 11px;
     padding: 2px 7px;
@@ -730,14 +731,14 @@ table.tabela-doc td {
 }
 
 table.tabela-doc th {
-    background: #f8fafc;
+    background: var(--fundo-subcartao);
     font-weight: 700;
     color: var(--texto-principal);
 }
 
 /* Aba 3: Laboratorio e Tabelas */
 .bloco-teste {
-    background: #f8fafc;
+    background: var(--fundo-subcartao);
     border: 1px dashed #94a3b8;
     border-radius: 8px;
     padding: 16px;
@@ -755,12 +756,12 @@ table.tabela-doc th {
 .editable-demo {
     width: 100%;
     padding: 10px 12px;
-    border: 1px solid #94a3b8;
+    border: 1px solid var(--borda-padrao);
     border-radius: 6px;
     font-size: 13.5px;
     margin-top: 6px;
     font-family: Tahoma, 'Segoe UI', Arial, sans-serif;
-    background: #ffffff;
+    background: var(--fundo-cartao);
     color: var(--texto-principal);
     box-sizing: border-box;
 }
@@ -777,9 +778,9 @@ textarea.editable-demo {
     width: 100%;
     min-width: 100%;
     max-width: 100%;
-    border: 1px solid #94a3b8;
+    border: 1px solid var(--borda-padrao);
     border-radius: 6px;
-    background: #ffffff;
+    background: var(--fundo-cartao);
     margin-top: 6px;
     box-sizing: border-box;
     resize: vertical;
@@ -797,15 +798,15 @@ textarea.editable-demo {
 }
 
 .btn-toggle-toolbar {
-    background: #f1f5f9;
-    border: 1px solid #cbd5e1;
+    background: var(--fundo-subcartao);
+    border: 1px solid var(--borda-padrao);
     border-radius: 5px;
     width: 26px;
     height: 24px;
     padding: 0;
     font-size: 12px;
     cursor: pointer;
-    color: #475569;
+    color: var(--texto-secundario);
     font-family: inherit;
     display: inline-flex;
     align-items: center;
@@ -814,14 +815,14 @@ textarea.editable-demo {
 }
 
 .btn-toggle-toolbar:hover {
-    background: #e2e8f0;
-    color: #0f172a;
+    background: var(--fundo-hover);
+    color: var(--texto-principal);
     border-color: #94a3b8;
 }
 
 .editor-toolbar-main {
-    background: #f8fafc;
-    border-bottom: 1px solid #e2e8f0;
+    background: var(--fundo-subcartao);
+    border-bottom: 1px solid var(--borda-suave);
     padding: 4px 6px;
     display: flex;
     align-items: center;
@@ -831,15 +832,15 @@ textarea.editable-demo {
 }
 
 .btn-tb {
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
+    background: var(--fundo-cartao);
+    border: 1px solid var(--borda-padrao);
     border-radius: 4px;
     min-width: 26px;
     height: 26px;
     padding: 0 4px;
     font-size: 11.5px;
     font-weight: 600;
-    color: #334155;
+    color: var(--texto-principal);
     cursor: pointer;
     display: inline-flex;
     align-items: center;
@@ -851,13 +852,13 @@ textarea.editable-demo {
 }
 
 .btn-tb:hover {
-    background: #f1f5f9;
+    background: var(--fundo-subcartao);
     border-color: #94a3b8;
-    color: #0f172a;
+    color: var(--texto-principal);
 }
 
 .btn-tb:active {
-    background: #e0e7ff;
+    background: var(--azul-claro);
     border-color: #6366f1;
     color: #4338ca;
 }
@@ -867,9 +868,9 @@ textarea.editable-demo {
 }
 
 .btn-tb-limpar:hover {
-    background: #fef2f2;
+    background: var(--vermelho-fundo);
     border-color: #fca5a5;
-    color: #b91c1c;
+    color: var(--vermelho-texto);
 }
 
 .toolbar-sep {
@@ -888,7 +889,7 @@ textarea.editable-demo {
     font-size: 13.5px;
     line-height: 1.6;
     outline: none;
-    background: #ffffff;
+    background: var(--fundo-cartao);
     color: var(--texto-principal);
     word-break: break-word;
     box-sizing: border-box;
@@ -906,7 +907,7 @@ textarea.editable-demo {
 
 .clipboard-inspector {
     margin-bottom: 16px;
-    background: #0f172a;
+    background: var(--fundo-subcartao);
     color: #f8fafc;
     padding: 12px 14px;
     border-radius: 8px;
@@ -942,7 +943,7 @@ textarea.editable-demo {
 }
 
 .clipboard-preview-box {
-    background: #090d16;
+    background: var(--fundo-input);
     border: 1px solid #334155;
     border-radius: 6px;
     padding: 8px 12px;
@@ -973,16 +974,16 @@ textarea.editable-demo {
 }
 
 .clipboard-preview-box::-webkit-scrollbar-track {
-    background: #090d16;
+    background: var(--fundo-input);
 }
 
 .clipboard-preview-box::-webkit-scrollbar-thumb {
-    background: #334155;
+    background: var(--borda-padrao);
     border-radius: 3px;
 }
 
 .clipboard-preview-box::-webkit-scrollbar-thumb:hover {
-    background: #475569;
+    background: var(--fundo-hover);
 }
 
 .clip-linha {
@@ -1000,7 +1001,7 @@ textarea.editable-demo {
 }
 
 .clip-linha-colchete {
-    color: #64748b;
+    color: var(--texto-secundario);
 }
 
 .clip-linha-dados {
@@ -1027,7 +1028,7 @@ textarea.editable-demo {
 }
 
 .simbolo-quebra-br {
-    color: #64748b;
+    color: var(--texto-secundario);
     font-weight: 700;
     margin: 0 1px;
     user-select: none;
@@ -1065,7 +1066,7 @@ table.tabela-teste {
     width: 100%;
     border-collapse: collapse;
     font-size: 12.5px;
-    background: #ffffff;
+    background: var(--fundo-cartao);
 }
 
 table.tabela-teste th,
@@ -1077,18 +1078,18 @@ table.tabela-teste td {
 }
 
 table.tabela-teste th {
-    background: #e2e8f0;
-    color: #0f172a;
+    background: var(--fundo-hover);
+    color: var(--texto-principal);
     font-weight: 700;
     cursor: default;
 }
 
 table.tabela-teste tr:nth-child(even) {
-    background: #f8fafc;
+    background: var(--fundo-subcartao);
 }
 
 table.tabela-teste tr:hover {
-    background: #eff6ff;
+    background: var(--azul-claro);
 }
 
 .barra-perfis-box {
@@ -1097,8 +1098,8 @@ table.tabela-teste tr:hover {
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
-    border: 1px solid #bfdbfe;
+    background: var(--fundo-cartao);
+    border: 1px solid var(--borda-padrao);
     border-radius: 10px;
     padding: 14px 18px;
     margin-bottom: 18px;
@@ -1133,7 +1134,7 @@ table.tabela-teste tr:hover {
 }
 
 .modal-perfis-caixa {
-    background: #ffffff;
+    background: var(--fundo-cartao);
     border: 1px solid var(--borda-padrao);
     border-radius: 10px;
     box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
@@ -1189,7 +1190,7 @@ table.tabela-teste tr:hover {
 #painelResultadoAuditoria {
     margin-top: 14px;
     padding: 14px;
-    background: #0f172a;
+    background: var(--fundo-subcartao);
     color: #e2e8f0;
     font-family: "Arial Narrow", Arial, sans-serif;
     font-size: 11.5px;
@@ -1204,7 +1205,7 @@ table.tabela-teste tr:hover {
 #painelMensagensConsole {
     margin-top: 14px;
     padding: 14px;
-    background: #0f172a;
+    background: var(--fundo-subcartao);
     color: #e2e8f0;
     font-family: Consolas, monospace;
     font-size: 12.5px;
@@ -1227,7 +1228,7 @@ table.tabela-teste tr:hover {
 .caixa-mensagens-console-inline {
     flex: 1;
     min-width: 280px;
-    background: #0f172a;
+    background: var(--fundo-subcartao);
     color: #e2e8f0;
     border: 1px solid #334155;
     border-radius: 8px;
@@ -1245,7 +1246,7 @@ table.tabela-teste tr:hover {
     left: 0;
     width: 100%;
     height: 3px;
-    background: #1e293b;
+    background: var(--fundo-cartao);
     overflow: hidden;
     border-bottom-left-radius: 8px;
     border-bottom-right-radius: 8px;
@@ -1301,10 +1302,10 @@ table.tabela-teste tr:hover {
     text-align: center;
 }
 
-#toastNotificacao.toast-sucesso { background: var(--verde-sucesso, #10b981); }
-#toastNotificacao.toast-erro { background: #dc2626; }
-#toastNotificacao.toast-alerta { background: #d97706; }
-#toastNotificacao.toast-info { background: var(--azul-primario, #2563eb); }
+#toastNotificacao.toast-sucesso { background: #188038; color: #ffffff; }
+#toastNotificacao.toast-erro { background: #c5221f; color: #ffffff; }
+#toastNotificacao.toast-alerta { background: #b06000; color: #ffffff; }
+#toastNotificacao.toast-info { background: #1a73e8; color: #ffffff; }
 
 #toastNotificacao.visivel {
     transform: translate(-50%, 0);

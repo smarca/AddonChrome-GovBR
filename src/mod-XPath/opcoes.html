@@ -10,58 +10,58 @@
  * ========================================================================== -->
 <meta charset="UTF-8">
 <!-- Subgrupo Recolhido para Usuarios Experientes: Mapeamento Manual Avancado de Elementos (XPath / CSS) e Estilos/Temas -->
-            <details class="subsecao-recolhida-avancada" id="detalhesMapeamentoXPath" style="margin-top: 18px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; overflow: hidden;">
-                <summary style="padding: 10px 14px; font-size: 13px; font-weight: 600; color: #38bdf8; cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none;">
+            <details class="subsecao-recolhida-avancada" id="detalhesMapeamentoXPath" style="margin-top: 18px; border: 1px solid var(--borda-padrao); border-radius: 8px; background: var(--fundo-cartao); overflow: hidden;">
+                <summary style="padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--azul-primario); cursor: pointer; display: flex; align-items: center; justify-content: space-between; user-select: none;">
                     <span style="display: flex; align-items: center; gap: 8px;">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: #38bdf8;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: var(--azul-primario);">
                             <polyline points="16 18 22 12 16 6"></polyline>
                             <polyline points="8 6 2 12 8 18"></polyline>
                         </svg>
                         Mapeamento Manual Avançado de Elementos (XPath / CSS)
                     </span>
                 </summary>
-                <div style="padding: 14px; border-top: 1px solid #334155; display: flex; flex-direction: column; gap: 12px;">
-                    <div role="tablist" aria-label="Navegação de Mapeamento e Estilos" style="display: flex; align-items: flex-end; gap: 4px; border-bottom: 1px solid #334155; padding-bottom: 0; flex-wrap: wrap;">
-                        <button type="button" id="tabRegrasUsuario" role="tab" aria-selected="true" class="btn btn-secundario" style="display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; min-height: 29px; font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; border-color: #38bdf8; border-bottom-color: #1e293b; margin-bottom: -1px; background: #1e293b; color: #38bdf8; font-weight: 700;">Regras do Usuário</button>
-                        <button type="button" id="tabRegrasInternas" role="tab" aria-selected="false" class="btn btn-secundario" style="display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; min-height: 29px; font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; background: rgba(30, 41, 59, 0.45); color: #cbd5e1; border-color: #334155; opacity: 0.92; font-weight: 500;">Regras Internas</button>
-                        <button type="button" id="tabRegrasBloqueio" role="tab" aria-selected="false" class="btn btn-secundario" style="display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; min-height: 29px; font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; background: rgba(30, 41, 59, 0.45); color: #cbd5e1; border-color: #334155; opacity: 0.92; font-weight: 500;" title="Personalizar temas de estilos, estilos CSS reutilizáveis e aparência de elementos por site">🎨 Estilos e Temas Personalizados</button>
-                        <label style="margin-left: auto; align-self: center; margin-bottom: 4px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); font-size: 11.5px; font-weight: 600; color: #34d399; cursor: pointer; user-select: none;" title="Ativa ou desativa a aplicação automática de Estilos e Temas Personalizados nas páginas compatíveis">
+                <div style="padding: 14px; border-top: 1px solid var(--borda-suave); display: flex; flex-direction: column; gap: 12px;">
+                    <div role="tablist" aria-label="Navegação de Mapeamento e Estilos" style="display: flex; align-items: flex-end; gap: 4px; border-bottom: 1px solid var(--borda-suave); padding-bottom: 0; flex-wrap: wrap;">
+                        <button type="button" id="tabRegrasUsuario" role="tab" aria-selected="true" class="btn btn-secundario" style="display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; min-height: 29px; font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; border-color: var(--azul-primario); border-bottom-color: var(--fundo-subcartao); margin-bottom: -1px; background: var(--fundo-subcartao); color: var(--azul-primario); font-weight: 700;">Regras do Usuário</button>
+                        <button type="button" id="tabRegrasInternas" role="tab" aria-selected="false" class="btn btn-secundario" style="display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; min-height: 29px; font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; background: var(--fundo-cartao); color: var(--texto-secundario); border-color: var(--borda-padrao); opacity: 0.92; font-weight: 500;">Regras Internas</button>
+                        <button type="button" id="tabRegrasBloqueio" role="tab" aria-selected="false" class="btn btn-secundario" style="display: inline-flex; align-items: center; gap: 5px; line-height: 1.2; min-height: 29px; font-size: 11.5px; padding: 6px 12px; border-radius: 6px 6px 0 0; background: var(--fundo-cartao); color: var(--texto-secundario); border-color: var(--borda-padrao); opacity: 0.92; font-weight: 500;" title="Personalizar temas de estilos, estilos CSS reutilizáveis e aparência de elementos por site">🎨 Estilos e Temas Personalizados</button>
+                        <label style="margin-left: auto; align-self: center; margin-bottom: 4px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(52, 211, 153, 0.35); font-size: 11.5px; font-weight: 600; color: var(--verde-texto); cursor: pointer; user-select: none;" title="Ativa ou desativa a aplicação automática de Estilos e Temas Personalizados nas páginas compatíveis">
                             <input type="checkbox" id="checkOpcaoAmpuletas" checked>
                             <span>Estilos e Temas Ativos</span>
                         </label>
                     </div>
-                    <div id="ajudaAbaRegrasInterface" class="setting-help" style="margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.55;">
-                        <p style="margin: 0 0 8px 0; color: #94a3b8;">
+                    <div id="ajudaAbaRegrasInterface" class="setting-help" style="margin: 0; font-size: 12px; color: var(--texto-principal); line-height: 1.55;">
+                        <p style="margin: 0 0 8px 0; color: var(--texto-secundario);">
                             Use esta área quando uma parte da página não se comportar como você espera na seleção ou cópia inteligente:
                         </p>
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin-bottom: 10px;">
-                            <div style="background: #1e293b; border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 6px; padding: 8px 10px;">
-                                <div style="font-weight: 700; color: #fbbf24; margin-bottom: 3px;">🟡 Interface (Botões, Menus e Links)</div>
-                                <div style="font-size: 11.5px; color: #cbd5e1;"><strong>Na prática:</strong> Clicar normalmente apenas aciona o botão ou navega no site - não copia palavras por engano e limpa a seleção na hora. Se precisar copiar o texto de um botão, segure <code>Alt + Clique</code>.<br><span style="color: #94a3b8;"><em>Ex.: botão Salvar, menus, abas, ícones.</em></span></div>
+                            <div style="background: var(--fundo-subcartao); border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 6px; padding: 8px 10px;">
+                                <div style="font-weight: 700; color: var(--amarelo-texto); margin-bottom: 3px;">🟡 Interface (Botões, Menus e Links)</div>
+                                <div style="font-size: 11.5px; color: var(--texto-principal);"><strong>Na prática:</strong> Clicar normalmente apenas aciona o botão ou navega no site - não copia palavras por engano e limpa a seleção na hora. Se precisar copiar o texto de um botão, segure <code>Alt + Clique</code>.<br><span style="color: var(--texto-secundario);"><em>Ex.: botão Salvar, menus, abas, ícones.</em></span></div>
                             </div>
-                            <div style="background: #1e293b; border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 8px 10px;">
-                                <div style="font-weight: 700; color: #38bdf8; margin-bottom: 3px;">🔵 SemiFlexível (Quadros e Tabelas de Dados)</div>
-                                <div style="font-size: 11.5px; color: #cbd5e1;"><strong>Na prática:</strong> Ignora palavras comuns ao redor (como rótulos &quot;Nome:&quot; ou &quot;Status:&quot;), mas permite copiar com <strong>1 clique</strong> apenas dados estruturados úteis: protocolos, CPF, CNPJ, datas, horas e valores.<br><span style="color: #94a3b8;"><em>Ex.: cabeçalho de cadastro, linha de tabela, fichas resumidas.</em></span></div>
+                            <div style="background: var(--fundo-subcartao); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 6px; padding: 8px 10px;">
+                                <div style="font-weight: 700; color: var(--azul-primario); margin-bottom: 3px;">🔵 SemiFlexível (Quadros e Tabelas de Dados)</div>
+                                <div style="font-size: 11.5px; color: var(--texto-principal);"><strong>Na prática:</strong> Ignora palavras comuns ao redor (como rótulos &quot;Nome:&quot; ou &quot;Status:&quot;), mas permite copiar com <strong>1 clique</strong> apenas dados estruturados úteis: protocolos, CPF, CNPJ, datas, horas e valores.<br><span style="color: var(--texto-secundario);"><em>Ex.: cabeçalho de cadastro, linha de tabela, fichas resumidas.</em></span></div>
                             </div>
-                            <div style="background: #1e293b; border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 6px; padding: 8px 10px;">
-                                <div style="font-weight: 700; color: #34d399; margin-bottom: 3px;">🟢 Textual (Leitura de Documentos e PDFs)</div>
-                                <div style="font-size: 11.5px; color: #cbd5e1;"><strong>Na prática:</strong> Trata a área como texto comum de leitura: 1 clique seleciona palavra, 2 ou mais cliques expandem frases/parágrafos e o destaque continua marcado na tela.<br><span style="color: #94a3b8;"><em>Ex.: relatórios, artigos, PDFs e blocos de leitura.</em></span></div>
+                            <div style="background: var(--fundo-subcartao); border: 1px solid rgba(52, 211, 153, 0.35); border-radius: 6px; padding: 8px 10px;">
+                                <div style="font-weight: 700; color: var(--verde-texto); margin-bottom: 3px;">🟢 Textual (Leitura de Documentos e PDFs)</div>
+                                <div style="font-size: 11.5px; color: var(--texto-principal);"><strong>Na prática:</strong> Trata a área como texto comum de leitura: 1 clique seleciona palavra, 2 ou mais cliques expandem frases/parágrafos e o destaque continua marcado na tela.<br><span style="color: var(--texto-secundario);"><em>Ex.: relatórios, artigos, PDFs e blocos de leitura.</em></span></div>
                             </div>
-                            <div style="background: #1e293b; border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 6px; padding: 8px 10px;">
+                            <div style="background: var(--fundo-subcartao); border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 6px; padding: 8px 10px;">
                                 <div style="font-weight: 700; color: #c084fc; margin-bottom: 3px;">🟣 Editável (Campos de Digitação e Modelos)</div>
-                                <div style="font-size: 11.5px; color: #cbd5e1;"><strong>Na prática:</strong> Deixa você digitar e posicionar o cursor livremente, permite colar com o botão do meio do mouse e ativa a detecção de <em>placeholders</em> (<code>#campo#</code>, <code>@@@@</code>) em modelos de texto.<br><span style="color: #94a3b8;"><em>Ex.: caixas de texto, datas, textarea e editores HTML.</em></span></div>
+                                <div style="font-size: 11.5px; color: var(--texto-principal);"><strong>Na prática:</strong> Deixa você digitar e posicionar o cursor livremente, permite colar com o botão do meio do mouse e ativa a detecção de <em>placeholders</em> (<code>#campo#</code>, <code>@@@@</code>) em modelos de texto.<br><span style="color: var(--texto-secundario);"><em>Ex.: caixas de texto, datas, textarea e editores HTML.</em></span></div>
                             </div>
                         </div>
-                        <div style="font-size: 11.5px; color: #94a3b8; line-height: 1.5;">
+                        <div style="font-size: 11.5px; color: var(--texto-secundario); line-height: 1.5;">
                             <strong>Como capturar na própria página:</strong> passe o mouse segurando <code>Ctrl + Alt + Shift</code> para inspecionar qualquer elemento; faça <code>Ctrl + Alt + Shift + Botão Direito</code> (ou <code>Clique</code>) para abrir o <strong>Seletor de Objetos da Página (CSS / XPath)</strong>, escolha o comportamento, use <strong>👁️ Testar</strong> e salve.<br>
                             <strong>Ordem de decisão automática:</strong> 1) <em>Regras do Usuário</em> (soberanas sobre tudo) -&gt; 2) Detecção automática, <em>Regras Internas</em> (barras de ferramentas e portais web, com suporte a <em>Continuar</em>) e padrão <em>Textual</em>.
                         </div>
                     </div>
-                    <div id="ajudaAbaEstilosTemas" class="setting-help" style="display: none; margin: 0; font-size: 12px; color: #cbd5e1; line-height: 1.55;">
-                        <p style="margin: 0 0 8px 0; color: #cbd5e1;">
-                            <strong style="color: #d8b4fe;">🎨 Estilos Reutilizáveis e Temas Personalizados por Site/URL:</strong> altere a aparência visual de elementos em qualquer site usando estilos compartilhados (como <strong>Bloqueio Total</strong>, <strong>Minimizar Modal Não-Invasivo</strong>, <strong>Fluidez AJAX</strong> e <strong>Cursor Livre</strong>) ou crie seus próprios estilos CSS.
+                    <div id="ajudaAbaEstilosTemas" class="setting-help" style="display: none; margin: 0; font-size: 12px; color: var(--texto-principal); line-height: 1.55;">
+                        <p style="margin: 0 0 8px 0; color: var(--texto-principal);">
+                            <strong style="color: var(--azul-primario);">🎨 Estilos Reutilizáveis e Temas Personalizados por Site/URL:</strong> altere a aparência visual de elementos em qualquer site usando estilos compartilhados (como <strong>Bloqueio Total</strong>, <strong>Minimizar Modal Não-Invasivo</strong>, <strong>Fluidez AJAX</strong> e <strong>Cursor Livre</strong>) ou crie seus próprios estilos CSS.
                         </p>
-                        <div style="font-size: 11.5px; color: #94a3b8; line-height: 1.5; background: #1e293b; border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 6px; padding: 8px 10px;">
+                        <div style="font-size: 11.5px; color: var(--texto-secundario); line-height: 1.5; background: var(--fundo-subcartao); border: 1px solid rgba(192, 132, 252, 0.35); border-radius: 6px; padding: 8px 10px;">
                             - <strong>Catálogo Reutilizável + Temas Colapsados:</strong> expanda um tema para editar suas regras CSS/XPath, associar um estilo do catálogo e restringir domínios (use <code>//dominio/*</code> para http e https, ou <code>*</code> para todos).<br>
                             - <strong>Captura Visual e Backup Local:</strong> clique em <strong>🎯 Capturar da Guia</strong> (ou use <code>Ctrl + Alt + Shift + Botão Direito</code> na página) para vincular elementos diretamente a um tema, e utilize os botões locais <strong>⬇</strong>, <strong>⬆</strong> e <strong>↺ Restaurar Padrões</strong> no topo do painel.
                         </div>

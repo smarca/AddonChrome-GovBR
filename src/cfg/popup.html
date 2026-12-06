@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-densidade="compacto">
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
@@ -43,7 +43,7 @@
         <div class="linha-topo-popup">
             <section class="cartao" id="cartaoPerfilPopup" style="flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px;">
                 <label for="selectPerfilPopup" style="font-size: 11px; font-weight: 700; color: var(--texto-forte); white-space: nowrap;">Perfil de Uso</label>
-                <select id="selectPerfilPopup" class="seletor-acao" aria-label="Perfil de Uso Ativo" style="flex: 1; min-width: 0; font-size: 11px; padding: 2px 5px; border: 1px solid #cbd5e1; border-radius: 5px; background: #ffffff;">
+                <select id="selectPerfilPopup" class="seletor-acao" aria-label="Perfil de Uso Ativo" style="flex: 1; min-width: 0; font-size: 11px; padding: 2px 5px; border: 1px solid var(--borda-padrao); border-radius: 5px; background: var(--fundo-input); color: var(--texto-principal);">
                     <option value="padrao">Padrão</option>
                     <option value="trabalho">Trabalho</option>
                     <option value="casa">Casa</option>
@@ -61,7 +61,7 @@
                 </button>
             </section>
         </div>
-        <div id="avisoMiniTipPopup" role="status" aria-live="polite" style="display: none; background: rgba(15, 23, 42, 0.94); color: #f8fafc; border: 2px solid #2563eb; border-radius: 8px; padding: 5px 10px; font-size: 11px; font-weight: 700; text-align: center; white-space: pre-line; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);"></div>
+        <div id="avisoMiniTipPopup" role="status" aria-live="polite" style="display: none; background: var(--fundo-cartao); color: var(--texto-principal); border: 1px solid var(--azul-primario); border-radius: 8px; padding: 5px 10px; font-size: 11px; font-weight: 700; text-align: center; white-space: pre-line; box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);"></div>
 
                     <div data-slot-modulo="mod-copia" data-slot-tipo="popup"></div>
 
@@ -76,7 +76,7 @@
                 Abrir Opções e Central de Ajuda
             </button>
             <button type="button" id="btnBugsOnline" title="Repositório e Suporte (GitHub)"
-                style="display: inline-flex; align-items: center; justify-content: center; padding: 0 9px; border: 1px solid #cbd5e1; border-radius: 6px; background: #ffffff; color: #b91c1c; cursor: pointer; transition: background-color 0.15s ease;">
+                style="display: inline-flex; align-items: center; justify-content: center; padding: 0 9px; border: 1px solid var(--borda-padrao); border-radius: 6px; background: var(--fundo-cartao); color: var(--vermelho-texto); cursor: pointer; transition: background-color 0.15s ease;">
                 <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M8 2l1.88 1.88M14.12 3.88L16 2M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/>
                     <path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/>

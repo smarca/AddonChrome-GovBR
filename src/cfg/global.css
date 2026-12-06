@@ -4,114 +4,201 @@
  * PROJETO: JusGovBR - Seleção/Cópia Inteligente
  * AUTOR/CONTATO: smarca@gmail.com
  *
- * MÓDULO: CFG - FOLHA DE ESTILOS GLOBAL PADRONIZADA & BASE DE TEMAS (ARQ-11)
+ * MÓDULO: CFG - FOLHA DE ESTILOS GLOBAL PADRONIZADA & TEMA NATIVO DO NAVEGADOR (ARQ-11 / ROOT-17)
  *
  * @MAPA-IA:
  * - Arquivo: src/cfg/global.css
- * - Responsabilidade: Centralizar variáveis de temas, reset base, botões, inputs,
- *   badges, seletores visuais, subgrupos responsivos (ENG-12) e utilitários
- *   compartilhados entre todas as páginas da extensão (options, popup, onboarding).
- * - Diretrizes: ARQ-11 (Compactação visual global; exceção não-compacta em options.css),
- *   ENG-04 (@charset UTF-8), ENG-05 (Cabeçalho padronizado), ENG-12 (Subgrupos lado a lado).
+ * - Responsabilidade: Fonte unica de verdade visual reutilizando color-scheme
+ *   nativo do navegador e paleta oficial Chrome (Claro / Escuro / Automatico)
+ *   + camada de densidade [data-densidade="compacto"|"normal"].
  * ========================================================================== */
 
 :root {
+    color-scheme: light dark;
+
+    /* Paleta nativa do Chrome - Modo Claro (equivalente a chrome://settings) */
     --azul-jusgov: #1a73e8;
     --azul-primario: #1a73e8;
     --cor-primaria: #1a73e8;
     --azul-escuro: #1557b0;
-    --azul-claro: #eff6ff;
-    --fundo-pagina: #f1f5f9;
+    --azul-texto-btn: #ffffff;
+    --azul-claro: #e8f0fe;
+    --azul-claro-texto: #1967d2;
+
+    --fundo-pagina: #f8f9fa;
     --fundo-cartao: #ffffff;
     --bg-card: #ffffff;
+    --fundo-subcartao: #f1f3f4;
+    --fundo-hover: #e8eaed;
     --fundo-input: #ffffff;
-    --texto-principal: #0f172a;
-    --texto-primario: #0f172a;
-    --texto-forte: #0f172a;
-    --texto-secundario: #475569;
-    --texto-medio: #475569;
-    --texto-suave: #64748b;
-    --borda: #cbd5e1;
-    --borda-padrao: #cbd5e1;
-    --borda-suave: #e2e8f0;
-    --verde-sucesso: #10b981;
-    --verde-ativo: #10b981;
-    --verde-fundo: #ecfdf5;
-    --verde-texto: #065f46;
-    --amarelo-alerta: #f59e0b;
-    --amarelo-aviso: #f59e0b;
-    --amarelo-fundo: #fffbeb;
-    --amarelo-texto: #78350f;
-    --vermelho-erro: #ef4444;
-    --vermelho-perigo: #ef4444;
-    --fonte-padrao-ui: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+    --fundo-cabecalho: #ffffff;
+    --texto-cabecalho: #202124;
+    --texto-cabecalho-sub: #5f6368;
+
+    --texto-principal: #202124;
+    --texto-primario: #202124;
+    --texto-forte: #202124;
+    --texto-secundario: #5f6368;
+    --texto-medio: #5f6368;
+    --texto-suave: #70757a;
+
+    --borda: #dadce0;
+    --borda-padrao: #dadce0;
+    --borda-suave: #e8eaed;
+    --sombra-suave: 0 1px 2px rgba(60, 64, 67, 0.12), 0 1px 3px 1px rgba(60, 64, 67, 0.08);
+    --sombra-popup: 0 4px 16px rgba(60, 64, 67, 0.22);
+
+    --kbd-fundo: #f1f3f4;
+    --kbd-borda: #dadce0;
+    --kbd-texto: #202124;
+
+    --verde-sucesso: #188038;
+    --verde-ativo: #188038;
+    --verde-fundo: #e6f4ea;
+    --verde-texto: #137333;
+    --amarelo-alerta: #f29900;
+    --amarelo-aviso: #f29900;
+    --amarelo-fundo: #fef7e0;
+    --amarelo-texto: #b06000;
+    --vermelho-erro: #d93025;
+    --vermelho-perigo: #d93025;
+    --vermelho-fundo: #fce8e6;
+    --vermelho-texto: #c5221f;
+
+    --fonte-padrao-ui: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    --jg-pad-y: 10px;
+    --jg-pad-x: 14px;
+    --jg-gap: 10px;
+    --jg-font-base: 13px;
+    --jg-radius: 8px;
 }
 
-/* Temas claro/escuro/automatico e densidades compartilhadas (ARQ-17 / ROOT-NIVEL-MENOS-1) */
+:root[data-tema="claro"] {
+    color-scheme: light;
+}
+
+/* Paleta nativa do Chrome - Modo Escuro (equivalente a chrome://settings e menu Chrome) */
 :root[data-tema="escuro"] {
     color-scheme: dark;
-    --azul-jusgov: #38bdf8;
-    --azul-primario: #38bdf8;
-    --cor-primaria: #38bdf8;
-    --azul-escuro: #0284c7;
-    --azul-claro: rgba(56, 189, 248, 0.14);
-    --fundo-pagina: #0f172a;
-    --fundo-cartao: #1e293b;
-    --bg-card: #1e293b;
-    --fundo-input: #0b1120;
-    --texto-principal: #f8fafc;
-    --texto-primario: #f8fafc;
-    --texto-forte: #f8fafc;
-    --texto-secundario: #cbd5e1;
-    --texto-medio: #cbd5e1;
-    --texto-suave: #94a3b8;
-    --borda: #334155;
-    --borda-padrao: #334155;
-    --borda-suave: #475569;
-    --verde-fundo: #064e3b;
-    --verde-texto: #a7f3d0;
-    --amarelo-fundo: #451a03;
-    --amarelo-texto: #fde68a;
+    --azul-jusgov: #8ab4f8;
+    --azul-primario: #8ab4f8;
+    --cor-primaria: #8ab4f8;
+    --azul-escuro: #aecbfa;
+    --azul-texto-btn: #202124;
+    --azul-claro: rgba(138, 180, 248, 0.16);
+    --azul-claro-texto: #8ab4f8;
+
+    --fundo-pagina: #202124;
+    --fundo-cartao: #292a2d;
+    --bg-card: #292a2d;
+    --fundo-subcartao: #303134;
+    --fundo-hover: #3c4043;
+    --fundo-input: #202124;
+    --fundo-cabecalho: #292a2d;
+    --texto-cabecalho: #e8eaed;
+    --texto-cabecalho-sub: #9aa0a6;
+
+    --texto-principal: #e8eaed;
+    --texto-primario: #e8eaed;
+    --texto-forte: #e8eaed;
+    --texto-secundario: #9aa0a6;
+    --texto-medio: #bdc1c6;
+    --texto-suave: #9aa0a6;
+
+    --borda: #3c4043;
+    --borda-padrao: #3c4043;
+    --borda-suave: #3c4043;
+    --sombra-suave: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px 1px rgba(0, 0, 0, 0.25);
+    --sombra-popup: 0 8px 24px rgba(0, 0, 0, 0.55);
+
+    --kbd-fundo: #35363a;
+    --kbd-borda: #5f6368;
+    --kbd-texto: #e8eaed;
+
+    --verde-sucesso: #81c995;
+    --verde-ativo: #81c995;
+    --verde-fundo: rgba(129, 201, 149, 0.16);
+    --verde-texto: #81c995;
+    --amarelo-alerta: #fdd663;
+    --amarelo-aviso: #fdd663;
+    --amarelo-fundo: rgba(253, 214, 99, 0.14);
+    --amarelo-texto: #fdd663;
+    --vermelho-erro: #f28b82;
+    --vermelho-perigo: #f28b82;
+    --vermelho-fundo: rgba(242, 139, 130, 0.16);
+    --vermelho-texto: #f28b82;
 }
 
 @media (prefers-color-scheme: dark) {
     :root:not([data-tema="claro"]) {
         color-scheme: dark;
-        --azul-jusgov: #38bdf8;
-        --azul-primario: #38bdf8;
-        --cor-primaria: #38bdf8;
-        --azul-escuro: #0284c7;
-        --azul-claro: rgba(56, 189, 248, 0.14);
-        --fundo-pagina: #0f172a;
-        --fundo-cartao: #1e293b;
-        --bg-card: #1e293b;
-        --fundo-input: #0b1120;
-        --texto-principal: #f8fafc;
-        --texto-primario: #f8fafc;
-        --texto-forte: #f8fafc;
-        --texto-secundario: #cbd5e1;
-        --texto-medio: #cbd5e1;
-        --texto-suave: #94a3b8;
-        --borda: #334155;
-        --borda-padrao: #334155;
-        --borda-suave: #475569;
-        --verde-fundo: #064e3b;
-        --verde-texto: #a7f3d0;
-        --amarelo-fundo: #451a03;
-        --amarelo-texto: #fde68a;
+        --azul-jusgov: #8ab4f8;
+        --azul-primario: #8ab4f8;
+        --cor-primaria: #8ab4f8;
+        --azul-escuro: #aecbfa;
+        --azul-texto-btn: #202124;
+        --azul-claro: rgba(138, 180, 248, 0.16);
+        --azul-claro-texto: #8ab4f8;
+
+        --fundo-pagina: #202124;
+        --fundo-cartao: #292a2d;
+        --bg-card: #292a2d;
+        --fundo-subcartao: #303134;
+        --fundo-hover: #3c4043;
+        --fundo-input: #202124;
+        --fundo-cabecalho: #292a2d;
+        --texto-cabecalho: #e8eaed;
+        --texto-cabecalho-sub: #9aa0a6;
+
+        --texto-principal: #e8eaed;
+        --texto-primario: #e8eaed;
+        --texto-forte: #e8eaed;
+        --texto-secundario: #9aa0a6;
+        --texto-medio: #bdc1c6;
+        --texto-suave: #9aa0a6;
+
+        --borda: #3c4043;
+        --borda-padrao: #3c4043;
+        --borda-suave: #3c4043;
+        --sombra-suave: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 3px 1px rgba(0, 0, 0, 0.25);
+        --sombra-popup: 0 8px 24px rgba(0, 0, 0, 0.55);
+
+        --kbd-fundo: #35363a;
+        --kbd-borda: #5f6368;
+        --kbd-texto: #e8eaed;
+
+        --verde-sucesso: #81c995;
+        --verde-ativo: #81c995;
+        --verde-fundo: rgba(129, 201, 149, 0.16);
+        --verde-texto: #81c995;
+        --amarelo-alerta: #fdd663;
+        --amarelo-aviso: #fdd663;
+        --amarelo-fundo: rgba(253, 214, 99, 0.14);
+        --amarelo-texto: #fdd663;
+        --vermelho-erro: #f28b82;
+        --vermelho-perigo: #f28b82;
+        --vermelho-fundo: rgba(242, 139, 130, 0.16);
+        --vermelho-texto: #f28b82;
     }
 }
 
-:root[data-densidade="compacto"] {
-    --jg-pad-y: 5px;
+/* Camada unica de compactacao sobre o estilo nativo do navegador */
+:root[data-densidade="compacto"],
+[data-densidade="compacto"] {
+    --jg-pad-y: 4px;
     --jg-pad-x: 8px;
-    --jg-gap: 6px;
+    --jg-gap: 5px;
+    --jg-font-base: 11.5px;
+    --jg-radius: 6px;
 }
 
-:root[data-densidade="normal"] {
+:root[data-densidade="normal"],
+[data-densidade="normal"] {
     --jg-pad-y: 10px;
     --jg-pad-x: 14px;
     --jg-gap: 10px;
+    --jg-font-base: 13px;
+    --jg-radius: 8px;
 }
 
 * {
@@ -124,6 +211,56 @@ body {
     font-family: var(--fonte-padrao-ui);
     background-color: var(--fundo-pagina);
     color: var(--texto-principal);
+}
+
+/* Reutilizacao integral dos controles nativos do navegador (claro/escuro) */
+input,
+select,
+textarea,
+button {
+    font-family: inherit;
+    color-scheme: inherit;
+    accent-color: var(--azul-primario);
+}
+
+select,
+input[type="text"],
+input[type="number"],
+input[type="url"],
+input[type="search"],
+input[type="time"],
+input[type="date"],
+textarea {
+    background-color: var(--fundo-input);
+    color: var(--texto-principal);
+    border-color: var(--borda-padrao);
+}
+
+select option,
+select optgroup {
+    background-color: var(--fundo-cartao);
+    color: var(--texto-principal);
+}
+
+kbd,
+code {
+    background-color: var(--kbd-fundo);
+    color: var(--kbd-texto);
+    border: 1px solid var(--kbd-borda);
+    border-radius: 4px;
+    padding: 0 4px;
+    font-family: Consolas, 'Cascadia Mono', monospace;
+    font-size: 0.92em;
+}
+
+pre code {
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+a {
+    color: var(--azul-primario);
 }
 
 /* Subgrupos adjacentes lado a lado com quebra responsiva (ENG-12) */
@@ -140,9 +277,10 @@ body {
     align-items: center;
     gap: 12px;
     flex-wrap: wrap;
-    background: rgba(15, 23, 42, 0.03);
+    background: var(--fundo-subcartao);
+    color: var(--texto-principal);
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: var(--jg-radius);
     border: 1px solid var(--borda-suave);
     flex: 1 1 auto;
 }
@@ -161,7 +299,7 @@ body {
     gap: 6px;
     padding: 4px 9px;
     border-radius: 6px;
-    border: 1px solid var(--borda-suave);
+    border: 1px solid var(--borda-padrao);
     background: var(--fundo-input);
     color: var(--texto-principal);
     font-size: 12px;
@@ -172,6 +310,7 @@ body {
 
 .btn-seletor-visual:hover:not(:disabled) {
     border-color: var(--cor-primaria);
+    background: var(--fundo-hover);
 }
 
 .btn-seletor-visual:disabled {
@@ -187,9 +326,10 @@ body {
     min-width: 170px;
     padding: 5px;
     border-radius: 8px;
-    border: 1px solid var(--borda-suave);
+    border: 1px solid var(--borda-padrao);
     background: var(--fundo-cartao);
-    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+    color: var(--texto-principal);
+    box-shadow: var(--sombra-popup);
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -213,8 +353,9 @@ body {
 
 .item-seletor-visual:hover,
 .item-seletor-visual.ativo {
-    background: rgba(37, 99, 235, 0.08);
-    border-color: rgba(37, 99, 235, 0.25);
+    background: var(--azul-claro);
+    border-color: var(--azul-primario);
+    color: var(--azul-claro-texto);
     font-weight: 600;
 }
 
@@ -229,7 +370,7 @@ body {
     width: 13px;
     height: 13px;
     border-radius: 50%;
-    border: 1px solid rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--borda-padrao);
     cursor: pointer;
     padding: 0;
 }
@@ -247,18 +388,4 @@ body {
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-}
-
-.jg-inline-rotulo {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--texto-secundario);
-}
-
-.jg-select-compacto {
-    padding: 4px 8px;
-    font-size: 12px;
 }

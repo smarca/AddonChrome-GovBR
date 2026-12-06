@@ -12,11 +12,12 @@
  * ==============================================================================
 -->
 <!DOCTYPE html>
-<html lang="pt-BR" data-jusgov-ignore="true">
+<html lang="pt-BR" data-densidade="compacto" data-jusgov-ignore="true">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JusGovBR - Studio de Automação por Contextos</title>
+    <link rel="stylesheet" href="../cfg/global.css">
     <style>
         *, *::before, *::after { box-sizing: border-box; }
         html, body {
@@ -28,8 +29,9 @@
             display: flex;
             flex-direction: column;
             font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: #060b16;
-            color: #e2e8f0;
+            background: var(--fundo-pagina);
+            color: var(--texto-principal);
+            font-size: var(--jg-font-base);
         }
         body.modo-embed {
             height: auto;
@@ -44,9 +46,10 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 10px;
-            padding: 10px 18px;
-            background: linear-gradient(90deg, #090f1d 0%, #0f172a 100%);
-            border-bottom: 1px solid #1e293b;
+            padding: 6px 12px;
+            background: var(--fundo-cabecalho);
+            color: var(--texto-cabecalho);
+            border-bottom: 1px solid var(--borda-padrao);
         }
         body.modo-embed .studio-topo-ampliado {
             display: none !important;
@@ -61,7 +64,7 @@
             margin: 0;
             font-size: 15px;
             font-weight: 800;
-            color: #f8fafc;
+            color: var(--texto-cabecalho);
             letter-spacing: 0.2px;
         }
         .studio-controles-topo {
@@ -77,9 +80,9 @@
             gap: 6px;
             padding: 4px 10px;
             border-radius: 6px;
-            background: #1e293b;
-            border: 1px solid #334155;
-            color: #e2e8f0;
+            background: var(--fundo-subcartao);
+            border: 1px solid var(--borda-padrao);
+            color: var(--texto-principal);
             cursor: pointer;
             font-weight: 600;
             font-size: 11.5px;
@@ -101,13 +104,58 @@
         body.modo-embed .studio-palco-raiz {
             padding: 0;
         }
+        /* Reuso do tema nativo do navegador (claro/escuro) no Studio compacto (ROOT-17) */
+        #containerAutomateComandosObjetos {
+            color-scheme: inherit;
+            background: var(--fundo-pagina);
+            color: var(--texto-principal);
+        }
+        @media (prefers-color-scheme: dark) {
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos select,
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos input[type="text"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos input[type="number"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos input[type="url"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos textarea {
+                background-color: #202124 !important;
+                color: #e8eaed !important;
+                border-color: #3c4043 !important;
+            }
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: rgb(2, 6, 23)"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #020617"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #060b16"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #070d19"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #0b1120"] {
+                background-color: #202124 !important;
+            }
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: rgb(15, 23, 42)"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #0f172a"] {
+                background-color: #292a2d !important;
+            }
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: rgb(30, 41, 59)"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="background: #1e293b"] {
+                background-color: #303134 !important;
+            }
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="border-color: rgb(30, 41, 59)"],
+            :root:not([data-tema="claro"]) #containerAutomateComandosObjetos [style*="border-color: rgb(51, 65, 85)"] {
+                border-color: #3c4043 !important;
+            }
+        }
+        @media (prefers-color-scheme: light) {
+            :root:not([data-tema="escuro"]) #containerAutomateComandosObjetos {
+                filter: invert(0.91) hue-rotate(180deg);
+            }
+            :root:not([data-tema="escuro"]) #containerAutomateComandosObjetos img,
+            :root:not([data-tema="escuro"]) #containerAutomateComandosObjetos svg {
+                filter: invert(1) hue-rotate(180deg);
+            }
+        }
     </style>
 </head>
 <body data-jusgov-ignore="true">
     <header class="studio-topo-ampliado" id="cabecalhoStudioAmpliado">
         <div class="studio-marca">
             <h1 id="tituloHomeStudio" style="cursor: pointer;" title="Ir para a tela inicial (Home) do Studio">⚡ JusGovBR - Studio de Automação por Contextos</h1>
-            <span id="badgeOrigemPaginaStudio" style="display:none; padding:2px 8px; border-radius:999px; background:#0f172a; border:1px solid #38bdf8; color:#38bdf8; font-size:11px; font-family:Consolas,monospace;"></span>
+            <span id="badgeOrigemPaginaStudio" style="display:none; padding:2px 8px; border-radius:999px; background:var(--azul-claro); border:1px solid var(--azul-primario); color:var(--azul-claro-texto); font-size:11px; font-family:Consolas,monospace;"></span>
         </div>
         <div class="studio-controles-topo">
             <label class="studio-toggle-lbl" title="Ativa ou desativa globalmente o motor de Automação de Tarefas">

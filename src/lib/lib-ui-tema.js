@@ -62,21 +62,26 @@
             const esc = temaEfetivo === 'escuro';
             const comp = densidade === 'compacto';
             return {
-                bgPagina: esc ? '#0f172a' : '#f1f5f9',
-                bgSuperficie: esc ? '#1e293b' : '#ffffff',
-                bgElevado: esc ? 'rgba(15, 23, 42, 0.96)' : 'rgba(255, 255, 255, 0.98)',
-                bgInput: esc ? '#0b1120' : '#ffffff',
-                fg: esc ? '#f8fafc' : '#0f172a',
-                fgSecundario: esc ? '#cbd5e1' : '#475569',
-                fgSuave: esc ? '#94a3b8' : '#64748b',
-                borda: esc ? '#334155' : '#cbd5e1',
-                bordaDestaque: esc ? '#38bdf8' : '#1a73e8',
-                acento: esc ? '#38bdf8' : '#1a73e8',
-                ok: '#10b981',
-                alerta: '#f59e0b',
-                erro: '#ef4444',
-                sombra: esc ? '0 10px 28px rgba(0, 0, 0, 0.55)' : '0 8px 24px rgba(15, 23, 42, 0.16)',
-                padY: comp ? '5px' : '10px',
+                colorScheme: esc ? 'dark' : 'light',
+                bgPagina: esc ? '#202124' : '#f8f9fa',
+                bgSuperficie: esc ? '#292a2d' : '#ffffff',
+                bgSubcartao: esc ? '#303134' : '#f1f3f4',
+                bgHover: esc ? '#3c4043' : '#e8eaed',
+                bgElevado: esc ? '#292a2d' : '#ffffff',
+                bgInput: esc ? '#202124' : '#ffffff',
+                fg: esc ? '#e8eaed' : '#202124',
+                fgSecundario: esc ? '#9aa0a6' : '#5f6368',
+                fgSuave: esc ? '#9aa0a6' : '#70757a',
+                borda: esc ? '#3c4043' : '#dadce0',
+                bordaDestaque: esc ? '#8ab4f8' : '#1a73e8',
+                acento: esc ? '#8ab4f8' : '#1a73e8',
+                acentoTexto: esc ? '#202124' : '#ffffff',
+                acentoFundo: esc ? 'rgba(138, 180, 248, 0.16)' : '#e8f0fe',
+                ok: esc ? '#81c995' : '#188038',
+                alerta: esc ? '#fdd663' : '#f29900',
+                erro: esc ? '#f28b82' : '#d93025',
+                sombra: esc ? '0 8px 24px rgba(0, 0, 0, 0.55)' : '0 4px 16px rgba(60, 64, 67, 0.22)',
+                padY: comp ? '4px' : '10px',
                 padX: comp ? '8px' : '14px',
                 fontBase: comp ? '11.5px' : '13px'
             };
@@ -84,7 +89,7 @@
 
         static obterCssTokensShadow(preferencia = 'auto', densidade = 'compacto') {
             const t = JusGovLibUiTema.obterTokensCss(JusGovLibUiTema.resolverTemaEfetivo(preferencia), densidade);
-            return `:host { --jg-bg: ${t.bgSuperficie}; --jg-bg-elev: ${t.bgElevado}; --jg-fg: ${t.fg}; --jg-fg-muted: ${t.fgSecundario}; --jg-border: ${t.borda}; --jg-accent: ${t.acento}; --jg-ok: ${t.ok}; --jg-warn: ${t.alerta}; --jg-err: ${t.erro}; --jg-shadow: ${t.sombra}; --jg-font: ${t.fontBase}; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--jg-fg); }`;
+            return `:host { color-scheme: ${t.colorScheme}; --jg-bg: ${t.bgSuperficie}; --jg-bg-elev: ${t.bgElevado}; --jg-fg: ${t.fg}; --jg-fg-muted: ${t.fgSecundario}; --jg-border: ${t.borda}; --jg-accent: ${t.acento}; --jg-ok: ${t.ok}; --jg-warn: ${t.alerta}; --jg-err: ${t.erro}; --jg-shadow: ${t.sombra}; --jg-font: ${t.fontBase}; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; color: var(--jg-fg); }`;
         }
 
         static observarTema(raizEl, preferencia = 'auto', densidade = 'normal', cb = null) {
