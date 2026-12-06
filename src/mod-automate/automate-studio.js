@@ -8613,16 +8613,15 @@
                     if (refsB.itensNavegaveis.length === 0) {
                         bxUsoB.appendChild(dom('span', { color: '#475569', fontSize: '9.5px', fontStyle: 'italic' }, 'sem uso'));
                     } else {
-                        refsB.itensNavegaveis.slice(0, 3).forEach((it) => {
-                            const chB = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `⚡ ${it.rotulo}`);
+                        refsB.itensNavegaveis.forEach((it) => {
+                            const chB = dom('button', { background: '#0f172a', color: '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '165px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `⚡ ${it.rotulo}`);
                             chB.type = 'button';
                             chB.title = `${it.rotulo} - Leituras: ${it.leituras} (clique para abrir)`;
                             chB.addEventListener('click', () => { if (it.tipo === 'comando') { if (it.caminhoPrimeiro) this.caminhoLinhaSelecionada = it.caminhoPrimeiro; this.abrirItemEmAba('editor_comando', it.id, it.rotulo || it.id); } });
                             bxUsoB.appendChild(chB);
                         });
-                        if (refsB.itensNavegaveis.length > 3) bxUsoB.appendChild(dom('span', { color: '#94a3b8', fontSize: '9.5px' }, `+${refsB.itensNavegaveis.length - 3}`));
                     }
-                    addTd(rowB, bxUsoB, { maxWidth: '260px' });
+                    addTd(rowB, bxUsoB, { width: 'auto' });
 
                     const acB = dom('div', { display: 'inline-flex', gap: '3px' });
                     acB.appendChild(this._microBtn('✎', 'Editar vínculo', false, () => { this.rascunhoNovoVinculoDom = Object.assign(clonar(b), { _origemEdicao: clonar(b) }); this.renderizar(); }, '#38bdf8'));
@@ -8922,15 +8921,20 @@
                 const refs = this._mapearReferenciasVariavelContexto(ctx, k);
                 const editandoEsta = (this._editandoVarEscalarNome === k);
 
-                const row = dom('div', { display: 'grid', gridTemplateColumns: '195px 74px minmax(160px, 1.1fr) minmax(170px, 1.3fr) auto', gap: '6px', alignItems: 'center', padding: '3px 8px', background: editandoEsta ? '#1e293b' : '#0b1120', border: editandoEsta ? '1px solid #38bdf8' : '1px solid #1e293b', borderRadius: '4px', fontFamily: 'Consolas, monospace', fontSize: '11px' });
-                const nmEl = dom('strong', { color: pac.editadasEscalares[k] !== undefined ? '#fbbf24' : '#cbd5e1', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }, k);
+                const row = dom('div', { display: 'flex', alignItems: 'center', gap: '6px', padding: '3px 8px', background: editandoEsta ? '#1e293b' : '#0b1120', border: editandoEsta ? '1px solid #38bdf8' : '1px solid #1e293b', borderRadius: '4px', fontFamily: 'Consolas, monospace', fontSize: '11px' });
+                const nmEl = dom('strong', { color: pac.editadasEscalares[k] !== undefined ? '#fbbf24' : '#cbd5e1', whiteSpace: 'nowrap', flexShrink: '0', cursor: 'pointer' }, k);
                 nmEl.title = 'Clique para editar, renomear ou unir esta variável';
                 nmEl.addEventListener('click', () => { this._editandoVarEscalarNome = editandoEsta ? null : k; this.renderizar(); });
                 row.appendChild(nmEl);
-                row.appendChild(this._pill(tpReal, '#020617', Array.isArray(v) ? '#38bdf8' : (typeof v === 'boolean' ? '#34d399' : (typeof v === 'number' ? '#facc15' : '#94a3b8'))));
+                const pillTp = this._pill(tpReal, '#020617', Array.isArray(v) ? '#38bdf8' : (typeof v === 'boolean' ? '#34d399' : (typeof v === 'number' ? '#facc15' : '#94a3b8')));
+                pillTp.style.flexShrink = '0';
+                row.appendChild(pillTp);
 
-                const inpVal = document.createElement('input'); inpVal.type = 'text'; inpVal.value = (typeof v === 'object' && v !== null) ? JSON.stringify(v) : String(v ?? ''); inpVal.dataset.ideFocusId = 'var-esc-' + k;
-                Object.assign(inpVal.style, { padding: '2.5px 6px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '11px', fontFamily: 'Consolas, monospace' });
+                const valStrInp = (typeof v === 'object' && v !== null) ? JSON.stringify(v) : String(v ?? '');
+                const inpVal = document.createElement('input'); inpVal.type = 'text'; inpVal.value = valStrInp; inpVal.dataset.ideFocusId = 'var-esc-' + k;
+                inpVal.size = Math.max(4, Math.min(46, valStrInp.length + 2));
+                Object.assign(inpVal.style, { padding: '2px 5px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '11px', fontFamily: 'Consolas, monospace', width: 'auto', minWidth: '46px', maxWidth: '320px', flex: '0 1 auto' });
+                inpVal.addEventListener('input', () => { inpVal.size = Math.max(4, Math.min(46, inpVal.value.length + 2)); });
                 inpVal.addEventListener('change', async () => {
                     const raw = inpVal.value; let nv = raw;
                     if (typeof v === 'boolean') nv = (raw === 'true' || raw === '1');
@@ -8940,12 +8944,12 @@
                 });
                 row.appendChild(inpVal);
 
-                const bxUsos = dom('div', { display: 'flex', gap: '3px', flexWrap: 'wrap', alignItems: 'center', minWidth: '0', overflow: 'hidden' });
+                const bxUsos = dom('div', { display: 'flex', gap: '3px', flexWrap: 'wrap', alignItems: 'center', flex: '1 1 auto', minWidth: '0' });
                 if (refs.itensNavegaveis.length === 0) {
                     bxUsos.appendChild(dom('span', { color: '#475569', fontSize: '10px', fontStyle: 'italic' }, 'sem uso'));
                 } else {
-                    refs.itensNavegaveis.slice(0, 3).forEach((it) => {
-                        const chipU = dom('button', { background: '#0f172a', color: it.escritas > 0 ? '#fde68a' : '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `${it.tipo === 'tela' ? '⚙' : '⚡'} ${it.rotulo}${it.escritas > 0 ? ' (✎)' : ''}`);
+                    refs.itensNavegaveis.forEach((it) => {
+                        const chipU = dom('button', { background: '#0f172a', color: it.escritas > 0 ? '#fde68a' : '#7dd3fc', border: '1px solid #334155', borderRadius: '3px', padding: '0 4px', fontSize: '9.5px', cursor: 'pointer', maxWidth: '175px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: 'inherit' }, `${it.tipo === 'tela' ? '⚙' : '⚡'} ${it.rotulo}${it.escritas > 0 ? ' (✎)' : ''}`);
                         chipU.type = 'button';
                         chipU.title = `${it.rotulo} - Leituras: ${it.leituras} | Atribuições: ${it.escritas} (clique para abrir)`;
                         chipU.addEventListener('click', () => {
@@ -8953,7 +8957,6 @@
                         });
                         bxUsos.appendChild(chipU);
                     });
-                    if (refs.itensNavegaveis.length > 3) bxUsos.appendChild(dom('span', { color: '#94a3b8', fontSize: '9.5px' }, `+${refs.itensNavegaveis.length - 3}`));
                 }
                 row.appendChild(bxUsos);
 
