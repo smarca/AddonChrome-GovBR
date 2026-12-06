@@ -11,7 +11,7 @@
  * - Modulo: mod-automate (Submodulo de Dialogos Modais Nativos HTML5 / Shadow DOM)
  * - Contexto: Content Script / ISOLATED World e Runners Headless V8
  * - Dependencias: Zero dependencias externas (usa DOM nativo com `data-jusgov-ignore="true"`)
- * - Responsabilidade: Substituir nativamente os dialogos do Power Automate Desktop (`DialogoCFG` AdaptiveCard,
+ * - Responsabilidade: Renderizar nativamente os dialogos declarativos interativos (`DialogoCFG` AdaptiveCard,
  *   `DialogoAção` SelectFromListDialog, `DialogoStartTarefa` InputDialog e `ShowMessageWithTimeout`),
  *   com suporte a manipulador mock/headless para testes automatizados e execucao silenciosa.
  * - Isolamento: 100% independente; pode ser removido sem quebrar nenhum outro modulo.

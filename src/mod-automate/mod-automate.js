@@ -46,7 +46,7 @@
                 v_CFGMovimentar: 'Perguntar, com Sugestão Padrão'
             },
             constantes: {
-                c_EtiquetaManterPadrao: 'PJE+R, D E S P A C H O, S E N T E N Ç A, D E C I S Ã O, Prioridade, Sigilo'
+                c_EtiquetaManterPadrao: ''
             },
             estadoExecucao: {
                 v_ContadorProcSequencialX: 0

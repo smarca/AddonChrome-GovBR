@@ -51,7 +51,7 @@
         }
 
         /**
-         * Executa um seletor no formato hibrido do Power Automate Desktop (`pad_custom`),
+         * Executa um seletor no formato hibrido híbrido estendido (`pad_custom`),
          * suportando pseudo-seletores `:eq(N)`, `[Text="..."]`, `[Text*="..."]`, `[Text@="regex"]`,
          * `[Title@="regex"]` e encadeamento hierarquico.
          * @param {string} expressaoPad
@@ -195,7 +195,7 @@
         }
 
         /**
-         * Avalia predicados customizados do Power Automate Desktop (`[Text="..."]`, `[Text@="regex"]`, `[Title@="regex"]`).
+         * Avalia predicados customizados híbrido estendido (`[Text="..."]`, `[Text@="regex"]`, `[Title@="regex"]`).
          * @private
          */
         _avaliarPredicadosPad(elemento, predicados) {

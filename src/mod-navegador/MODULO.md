@@ -3,7 +3,7 @@
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.
 
 ## Finalidade
-Gerenciamento de guias e janelas (anti-duplicacao, ordenacao, grupos, historico recente, janela unica e sub-origens IPvFoo).
+Gerenciamento de guias e janelas (anti-duplicacao, ordenacao, grupos, historico recente, janela unica e sub-origens da aba sob demanda).
 
 ## Inventario Real de Arquivos (12)
 | Arquivo | Linhas | Exportacao / Papel |

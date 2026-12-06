@@ -12,7 +12,7 @@
  * - Contexto: Content Script / ISOLATED World e Runners Headless V8
  * - Dependencias: JusGovAutomateSeletores, JusGovAutomateEspera, JusGovAutomateDialogos
  * - Responsabilidade: Manter o estado de variaveis da automacao, interpretar passos declarativos JSON
- *   (para o futuro Pseudo-Editor) e executar todos os 23 subfluxos migrados 1:1 do Power Automate Desktop
+ *   (para o futuro Pseudo-Editor) e executar todos os 23 subfluxos declarativos por contexto
  *   (`ValoresPadrão`, `Checkagem`, `GetInfo_Tarefa_Listagem`, `SetInfo_Tarefa`, `GetInfo_Processo_Listagem#º`,
  *   `GetInfo_Processo_Tarefa`, `AguardarNovaTarefa`, `AguardarNovoProcesso`, `DialogoCFG`, `DialogoStartTarefa`,
  *   `Selecionar_ListaAutos`, `AutosDocs_Abrir`, `AutosDocs_Fechar`, `AutosDocs_FecharTodos`, `PrazosFases`,
@@ -239,7 +239,7 @@
                 v_CFGTermoPesquisa: '',
                 v_CFGEtiquetaAuto: true,
                 v_CFGMovimentar: 'Perguntar, com Sugestão Padrão',
-                c_EtiquetaManterPadrao: 'PJE+R, D E S P A C H O, S E N T E N Ç A, D E C I S Ã O, Prioridade, Sigilo',
+                c_EtiquetaManterPadrao: '',
                 v_ContadorProcSequencialX: 0
             }, flatVars, cfg, cst, est, {
                 c_Lista_MovimentosPadrao: listaPadrao,

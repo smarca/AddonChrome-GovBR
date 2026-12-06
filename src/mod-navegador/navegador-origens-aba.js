@@ -3,7 +3,7 @@
  * PROJETO: JusGovBR - Seleção/Cópia Inteligente
  * AUTOR/CONTATO: smarca@gmail.com
  *
- * MÓDULO: NAVEGADOR - Rastreador Sob Demanda de Sub-Origens da Aba (Estilo IPvFoo)
+ * MÓDULO: NAVEGADOR - Rastreador Sob Demanda de Sub-Origens da Aba (Sob Demanda)
  *
  * @MAPA-IA:
  * - Arquivo: src/mod-navegador/navegador-origens-aba.js

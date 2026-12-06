@@ -30,7 +30,7 @@
     'use strict';
 
     /**
-     * Motor desacoplado de resolucao de objetos de UI (XPath, CSS, seletores hibridos Power Automate
+     * Motor desacoplado de resolucao de objetos de UI (XPath, CSS, seletores hibridos estendidos
      * com :eq(N) e predicados de texto/atributos, alem de travessia automatica de iframes).
      */
     class JusGovAutomateSeletores {

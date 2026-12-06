@@ -10,7 +10,7 @@ Motor declarativo de automacao por contextos (Linguagem Marca .marca/.md/.json),
 | :--- | ---: | :--- |
 | `automate-barra-pje.js` | 3001 | AutomateBarraPje (self.JusGovAutomateBarraPje) extends BaseModulo |
 | `automate-contextos.js` | 438 | AutomateContextos (self.JusGovAutomateContextos) extends BaseModulo |
-| `automate-dialogos.js` | 931 | Substituir nativamente os dialogos do Power Automate Desktop (`DialogoCFG` AdaptiveCard, |
+| `automate-dialogos.js` | 931 | Renderizar nativamente os dialogos declarativos interativos (`DialogoCFG` AdaptiveCard, |
 | `automate-espera.js` | 689 | Executar algoritmos declarativos de espera de objetos (aguardar elemento aparecer, |
 | `automate-fluxo-movimentos.js` | 68 | AutomateFluxoMovimentos (self.JusGovAutomateFluxoMovimentos) extends BaseModulo |
 | `automate-fluxo-tarefas.js` | 67 | AutomateFluxoTarefas (self.JusGovAutomateFluxoTarefas) extends BaseModulo |
