@@ -8913,7 +8913,13 @@
                 fe.appendChild(iNm.wrap); fe.appendChild(sTp.wrap); fe.appendChild(iVl.wrap); fe.appendChild(be); secE.appendChild(fe);
             }
 
-            const gradeE = dom('div', { display: 'flex', flexDirection: 'column', gap: '3px' });
+            const gradeE = dom('table', { width: '100%', borderCollapse: 'separate', borderSpacing: '0 3px', fontFamily: 'Consolas, monospace', fontSize: '11px' });
+            const addTdE = (trEl, child, st = {}) => {
+                const td = dom('td', Object.assign({ padding: '3px 6px', verticalAlign: 'middle' }, st));
+                td.appendChild(child);
+                trEl.appendChild(td);
+                return td;
+            };
             chavesE.forEach((k) => {
                 const v = pac.escalares[k];
                 const tpSimples = Array.isArray(v) ? 'list' : (v !== null && typeof v === 'object' ? 'json' : (typeof v === 'boolean' ? 'boolean' : (typeof v === 'number' ? 'number' : 'string')));
@@ -8921,20 +8927,18 @@
                 const refs = this._mapearReferenciasVariavelContexto(ctx, k);
                 const editandoEsta = (this._editandoVarEscalarNome === k);
 
-                const row = dom('div', { display: 'flex', alignItems: 'center', gap: '6px', padding: '3px 8px', background: editandoEsta ? '#1e293b' : '#0b1120', border: editandoEsta ? '1px solid #38bdf8' : '1px solid #1e293b', borderRadius: '4px', fontFamily: 'Consolas, monospace', fontSize: '11px' });
-                const nmEl = dom('strong', { color: pac.editadasEscalares[k] !== undefined ? '#fbbf24' : '#cbd5e1', whiteSpace: 'nowrap', flexShrink: '0', cursor: 'pointer' }, k);
+                const row = dom('tr', { background: editandoEsta ? '#1e293b' : '#0b1120', outline: editandoEsta ? '1px solid #38bdf8' : '1px solid #1e293b', borderRadius: '4px' });
+                const nmEl = dom('strong', { color: pac.editadasEscalares[k] !== undefined ? '#fbbf24' : '#cbd5e1', whiteSpace: 'nowrap', cursor: 'pointer' }, k);
                 nmEl.title = 'Clique para editar, renomear ou unir esta variável';
                 nmEl.addEventListener('click', () => { this._editandoVarEscalarNome = editandoEsta ? null : k; this.renderizar(); });
-                row.appendChild(nmEl);
+                addTdE(row, nmEl, { width: '1%', whiteSpace: 'nowrap' });
+
                 const pillTp = this._pill(tpReal, '#020617', Array.isArray(v) ? '#38bdf8' : (typeof v === 'boolean' ? '#34d399' : (typeof v === 'number' ? '#facc15' : '#94a3b8')));
-                pillTp.style.flexShrink = '0';
-                row.appendChild(pillTp);
+                addTdE(row, pillTp, { width: '1%', whiteSpace: 'nowrap' });
 
                 const valStrInp = (typeof v === 'object' && v !== null) ? JSON.stringify(v) : String(v ?? '');
                 const inpVal = document.createElement('input'); inpVal.type = 'text'; inpVal.value = valStrInp; inpVal.dataset.ideFocusId = 'var-esc-' + k;
-                inpVal.size = Math.max(4, Math.min(46, valStrInp.length + 2));
-                Object.assign(inpVal.style, { padding: '2px 5px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '11px', fontFamily: 'Consolas, monospace', width: 'auto', minWidth: '46px', maxWidth: '320px', flex: '0 1 auto' });
-                inpVal.addEventListener('input', () => { inpVal.size = Math.max(4, Math.min(46, inpVal.value.length + 2)); });
+                Object.assign(inpVal.style, { padding: '2px 5px', borderRadius: '4px', background: '#020617', color: '#f8fafc', border: '1px solid #334155', fontSize: '11px', fontFamily: 'Consolas, monospace', width: '100%', minWidth: '80px', maxWidth: '210px', boxSizing: 'border-box' });
                 inpVal.addEventListener('change', async () => {
                     const raw = inpVal.value; let nv = raw;
                     if (typeof v === 'boolean') nv = (raw === 'true' || raw === '1');
@@ -8942,9 +8946,9 @@
                     else if (Array.isArray(v) || (v !== null && typeof v === 'object')) { try { nv = JSON.parse(raw); } catch (_) { nv = raw.split(',').map((s) => s.trim()).filter(Boolean); } }
                     this._garantirSlotVariaveisUsuario(ctx.id).escalares[k] = nv; await this.persistirTudo('Variável "' + k + '" atualizada.');
                 });
-                row.appendChild(inpVal);
+                addTdE(row, inpVal, { width: '185px', whiteSpace: 'nowrap' });
 
-                const bxUsos = dom('div', { display: 'flex', gap: '3px', flexWrap: 'wrap', alignItems: 'center', flex: '1 1 auto', minWidth: '0' });
+                const bxUsos = dom('div', { display: 'flex', gap: '3px', flexWrap: 'wrap', alignItems: 'center' });
                 if (refs.itensNavegaveis.length === 0) {
                     bxUsos.appendChild(dom('span', { color: '#475569', fontSize: '10px', fontStyle: 'italic' }, 'sem uso'));
                 } else {
@@ -8958,14 +8962,14 @@
                         bxUsos.appendChild(chipU);
                     });
                 }
-                row.appendChild(bxUsos);
+                addTdE(row, bxUsos, { width: 'auto' });
 
                 const slotDesab = this._garantirSlotVariaveisUsuario(ctx.id);
                 const desabList = Array.isArray(slotDesab.desabilitadas) ? slotDesab.desabilitadas : [];
                 const estaDesabVar = desabList.includes(k);
                 if (estaDesabVar) row.style.opacity = '0.48';
 
-                const acs = dom('div', { display: 'flex', gap: '3px' });
+                const acs = dom('div', { display: 'inline-flex', gap: '3px' });
                 acs.appendChild(this._microBtn('✎', 'Editar, renomear ou substituir por vínculo DOM', false, () => { this._editandoVarEscalarNome = editandoEsta ? null : k; this.renderizar(); }, '#38bdf8'));
                 acs.appendChild(this._microBtn(estaDesabVar ? '🚫' : '✓', estaDesabVar ? 'Reativar variável' : 'Desabilitar variável', false, async () => {
                     const s = this._garantirSlotVariaveisUsuario(ctx.id);
@@ -8976,11 +8980,14 @@
                 }, estaDesabVar ? '#94a3b8' : '#34d399'));
                 if (pac.editadasEscalares[k] !== undefined && pac.originaisEscalares[k] !== undefined) acs.appendChild(this._microBtn('↺', 'Restaurar padrão', false, async () => { delete this._garantirSlotVariaveisUsuario(ctx.id).escalares[k]; await this.persistirTudo('Padrão de "' + k + '" restaurado.'); }, '#fbbf24'));
                 acs.appendChild(this._microBtn('×', 'Remover variável', false, async () => { const s = this._garantirSlotVariaveisUsuario(ctx.id); delete s.escalares[k]; if (pac.originaisEscalares[k] !== undefined && !s.ocultas.includes(k)) s.ocultas.push(k); await this.persistirTudo('Variável "' + k + '" removida.'); }, '#fca5a5'));
-                row.appendChild(acs);
+                addTdE(row, acs, { width: '1%', whiteSpace: 'nowrap', textAlign: 'right' });
                 gradeE.appendChild(row);
 
                 if (editandoEsta) {
-                    const pnEd = dom('div', { padding: '8px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '5px', display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '4px' });
+                    const trEd = dom('tr', {});
+                    const tdEd = dom('td', { padding: '0 0 4px 0' });
+                    tdEd.colSpan = 5;
+                    const pnEd = dom('div', { padding: '8px', background: '#0f172a', border: '1px solid #38bdf8', borderRadius: '5px', display: 'flex', flexDirection: 'column', gap: '6px' });
                     const grEd = dom('div', { display: 'grid', gridTemplateColumns: '1.2fr 0.7fr 1.4fr auto', gap: '6px', alignItems: 'end' });
                     const iEdNm = this._inputIde('Nome (novo = renomear | existente = unir | vínculo DOM = somente leitura)', k);
                     iEdNm.input.setAttribute('list', dlId);
@@ -9012,7 +9019,9 @@
                         });
                         pnEd.appendChild(bxDet);
                     }
-                    gradeE.appendChild(pnEd);
+                    tdEd.appendChild(pnEd);
+                    trEd.appendChild(tdEd);
+                    gradeE.appendChild(trEd);
                 }
             });
             secE.appendChild(gradeE); area.appendChild(secE);
