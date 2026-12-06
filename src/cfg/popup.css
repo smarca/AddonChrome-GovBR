@@ -10,21 +10,6 @@
  * - Arquivo: src/cfg/popup.css
  * - Responsabilidade: Folha de estilos dedicada extraída de popup.html (ENG-00)
  * ========================================================================== */
-:root {
-    --azul-primario: #1a73e8;
-    --azul-escuro: #1557b0;
-    --azul-claro: #eff6ff;
-    --fundo-pagina: #f8fafc;
-    --fundo-cartao: #ffffff;
-    --texto-forte: #0f172a;
-    --texto-medio: #475569;
-    --texto-suave: #64748b;
-    --borda-padrao: #e2e8f0;
-    --verde-ativo: #10b981;
-    --amarelo-aviso: #f59e0b;
-    --vermelho-perigo: #ef4444;
-}
-
 * {
     margin: 0;
     padding: 0;

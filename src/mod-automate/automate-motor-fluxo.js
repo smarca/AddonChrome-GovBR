@@ -968,7 +968,7 @@
                 return await Promise.race([
                     promessa,
                     new Promise((_, rej) => {
-                        timer = setTimeout(() => rej(new Error(`TIMEOUT_WATCHDOG (${limite}ms) em ${rotulo}`)), limite);
+                        timer = setTimeout(() => rej(new Error(`Tempo limite esgotado (${limite}ms) em ${rotulo}`)), limite);
                     })
                 ]);
             } finally {

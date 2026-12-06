@@ -308,15 +308,13 @@
                 painel.setAttribute('data-jusgov-origem-frame', origemEfetiva);
                 if (typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype) painel.setAttribute('popover', 'manual');
                 painel.style.cssText = 'position: fixed !important; left: -9999px; top: -9999px; inset: auto !important; right: auto !important; bottom: auto !important; margin: 0 !important; z-index: 2147483647 !important; isolation: isolate !important; pointer-events: none !important; cursor: default !important; background: rgba(15, 23, 42, 0.96); color: #f8fafc; border: 1px solid #38bdf8; border-radius: 8px; padding: 8px 10px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; line-height: 1.45; box-shadow: 0 10px 25px rgba(0,0,0,0.55); max-width: 420px; word-break: break-word;';
-                const fecharAoPassarMouseSemModificador = (ev) => {
-                    if (ev && ev.ctrlKey && ev.altKey && ev.shiftKey) return;
-                    try { if (typeof painel.hidePopover === 'function') painel.hidePopover(); } catch (_) { }
-                    try { if (painel && painel.parentNode) painel.parentNode.removeChild(painel); } catch (_) { }
-                    this.ocultarInspetorTempoReal();
-                    this.notificarOutrosFramesOcultarInspetor();
+                this._p_posManualInspetor = null;
+                const fecharAoPassarMouse = (ev) => {
+                    if (ev && ev.target && ev.target.closest && ev.target.closest('[data-jusgov-drag-handle="true"]')) return;
+                    try { this.ocultarInspetorTempoReal(); } catch (_) { }
+                    try { this.notificarOutrosFramesOcultarInspetor(); } catch (_) { }
                 };
-                painel.addEventListener('mouseenter', fecharAoPassarMouseSemModificador);
-                painel.addEventListener('mousemove', fecharAoPassarMouseSemModificador);
+                painel.addEventListener('mouseenter', fecharAoPassarMouse);
             }
             if (!painel.isConnected) docUi.body.appendChild(painel);
             if (typeof painel.showPopover === 'function') {
@@ -326,7 +324,15 @@
             this._p_painelInspetorEl.replaceChildren();
 
             const l1 = docUi.createElement('div');
-            l1.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid #334155; padding-bottom: 4px;';
+            l1.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; border-bottom: 1px solid #334155; padding-bottom: 4px; pointer-events: auto !important; cursor: move !important; user-select: none;';
+            l1.setAttribute('data-jusgov-drag-handle', 'true');
+            l1.title = 'Arraste para mover';
+            if (typeof self !== 'undefined' && self.JusGovLibUiComponentes && typeof self.JusGovLibUiComponentes.habilitarArraste === 'function') {
+                self.JusGovLibUiComponentes.habilitarArraste(l1, this._p_painelInspetorEl, {
+                    doc: docUi, win: winUi, usarImportant: true,
+                    onFim: (pos) => { this._p_posManualInspetor = pos; }
+                });
+            }
             const badgeTipo = docUi.createElement('span');
             badgeTipo.style.cssText = `font-weight: 700; color: ${dadosCartao.corTipo || '#34d399'};`;
             badgeTipo.textContent = dadosCartao.rotuloTipo || '● Textual';
@@ -389,18 +395,20 @@
             const rectPainel = this._p_painelInspetorEl.getBoundingClientRect();
             const larguraPainel = rectPainel.width || 420;
             const alturaPainel = rectPainel.height || 200;
-            const margemTela = 8;
-            const deslocamentoCursor = 16;
             const vwUi = Math.max(winUi.innerWidth || 0, docUi.documentElement ? docUi.documentElement.clientWidth : 0, 320);
             const vhUi = Math.max(winUi.innerHeight || 0, docUi.documentElement ? docUi.documentElement.clientHeight : 0, 240);
-            let left = xTela + deslocamentoCursor;
-            if (left + larguraPainel > vwUi - margemTela) left = xTela - larguraPainel - deslocamentoCursor;
-            left = Math.max(margemTela, Math.min(left, vwUi - larguraPainel - margemTela));
-            let top = yTela + deslocamentoCursor;
-            if (top + alturaPainel > vhUi - margemTela) top = yTela - alturaPainel - deslocamentoCursor;
-            top = Math.max(margemTela, Math.min(top, vhUi - alturaPainel - margemTela));
-            this._p_painelInspetorEl.style.left = `${Math.round(left)}px`;
-            this._p_painelInspetorEl.style.top = `${Math.round(top)}px`;
+            let posFinal = this._p_posManualInspetor;
+            if (!posFinal) {
+                if (typeof self !== 'undefined' && self.JusGovLibUiComponentes && typeof self.JusGovLibUiComponentes.posicionarCentroEvitandoCursor === 'function') {
+                    posFinal = self.JusGovLibUiComponentes.posicionarCentroEvitandoCursor(larguraPainel, alturaPainel, xTela, yTela, vwUi, vhUi, 10);
+                } else {
+                    const cx = Math.max(10, Math.round((vwUi - larguraPainel) / 2));
+                    const cy = Math.max(10, Math.round((vhUi - alturaPainel) / 2));
+                    posFinal = { left: cx, top: cy };
+                }
+            }
+            this._p_painelInspetorEl.style.setProperty('left', `${Math.round(posFinal.left)}px`, 'important');
+            this._p_painelInspetorEl.style.setProperty('top', `${Math.round(posFinal.top)}px`, 'important');
         }
         obterDiagnosticoRegraDetalhado(el, apenasUsuario = false) {
             if (!el) return null;
@@ -526,7 +534,7 @@
                         diag.origem = 'Controle / Rótulo';
                         diag.rotuloDetalhe = 'Elemento UI';
                         diag.detalhe = `<${tagB.toLowerCase()}>`;
-                        registrarEtapa('3. Heurística', `controle/rótulo <${tagB.toLowerCase()}>`, 'interface', false);
+                        registrarEtapa('3. Detecção automática', `controle/rótulo <${tagB.toLowerCase()}>`, 'interface', false);
                     } else if (
                         !['P', 'ARTICLE', 'BLOCKQUOTE', 'PRE', 'CODE', 'BODY', 'HTML', 'MAIN'].includes(tagB) &&
                         typeof base.querySelector === 'function' &&
@@ -555,7 +563,7 @@
                                 diag.origem = 'Contêiner de Formulário';
                                 diag.rotuloDetalhe = 'Layout UI';
                                 diag.detalhe = `<${tagB.toLowerCase()}> com controles/rótulos`;
-                                registrarEtapa('3. Heurística', `entorno de formulário em <${tagB.toLowerCase()}>`, 'interface', false);
+                                registrarEtapa('3. Detecção automática', `entorno de formulário em <${tagB.toLowerCase()}>`, 'interface', false);
                             }
                         }
                     }
@@ -571,16 +579,16 @@
                     const tabIdx = base.getAttribute ? base.getAttribute('tabindex') : null;
                     if (us === 'none') {
                         diag.tipo = 'interface';
-                        diag.origem = 'Heurística Browser';
+                        diag.origem = 'Regra do navegador';
                         diag.rotuloDetalhe = 'Heurística';
                         diag.detalhe = 'user-select: none';
-                        registrarEtapa('3. Heurística', 'user-select: none', 'interface', false);
+                        registrarEtapa('3. Detecção automática', 'user-select: none', 'interface', false);
                     } else if (tabIdx === '0') {
                         diag.tipo = 'interface';
-                        diag.origem = 'Heurística Browser';
+                        diag.origem = 'Regra do navegador';
                         diag.rotuloDetalhe = 'Heurística';
                         diag.detalhe = 'tabindex="0"';
-                        registrarEtapa('3. Heurística', 'tabindex="0"', 'interface', false);
+                        registrarEtapa('3. Detecção automática', 'tabindex="0"', 'interface', false);
                     } else {
                         const tagB = (base.tagName || '').toUpperCase();
                         const ehParagrafo = tagB === 'P' || tagB === 'ARTICLE' || tagB === 'BLOCKQUOTE';
@@ -591,27 +599,27 @@
                         );
                         if (!ehEditavelDireto && !ehTagDocumentalSemTextoDireto && !this._p_temTextoDiretoVisivel(base)) {
                             diag.tipo = 'interface';
-                            diag.origem = 'Heurística Estrutural';
+                            diag.origem = 'Detecção estrutural';
                             diag.rotuloDetalhe = 'Sem Texto Direto';
                             diag.detalhe = `<${tagB.toLowerCase()}> apenas estrutural/propriedades`;
-                            registrarEtapa('3. Heurística', `sem texto direto <${tagB.toLowerCase()}>`, 'interface', false);
+                            registrarEtapa('3. Detecção automática', `sem texto direto <${tagB.toLowerCase()}>`, 'interface', false);
                         } else {
                             const txt = (base.textContent || '').trim();
                             if (!ehParagrafo && txt.length > 0 && txt.length <= 80 && !txt.includes('\n')) {
                                 const temMascara = /\b(\d{2}\/\d{2}\/\d{4}|\d{2}:\d{2}(?::\d{2})?|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})\b/.test(txt);
                                 if (temMascara) {
                                     diag.tipo = 'semiflexivel';
-                                    diag.origem = 'Heurística Browser';
+                                    diag.origem = 'Regra do navegador';
                                     diag.rotuloDetalhe = 'Heurística';
                                     diag.detalhe = 'Texto curto com máscara forense';
-                                    registrarEtapa('3. Heurística', 'máscara forense curta', 'semiflexivel', false);
+                                    registrarEtapa('3. Detecção automática', 'máscara forense curta', 'semiflexivel', false);
                                 }
                             } else if (txt.length > 100) {
                                 diag.tipo = 'textual';
-                                diag.origem = 'Heurística Browser';
+                                diag.origem = 'Regra do navegador';
                                 diag.rotuloDetalhe = 'Heurística';
                                 diag.detalhe = `Bloco de texto longo (${txt.length} chars)`;
-                                registrarEtapa('3. Heurística', `texto longo (${txt.length} chars)`, 'textual', false);
+                                registrarEtapa('3. Detecção automática', `texto longo (${txt.length} chars)`, 'textual', false);
                             }
                         }
                     }

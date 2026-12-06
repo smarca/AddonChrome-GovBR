@@ -47,12 +47,18 @@
     --fonte-padrao-ui: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
 }
 
-/* Base pronta para futuros temas (ARQ-11) */
+/* Temas claro/escuro/automatico e densidades compartilhadas (ARQ-17 / ROOT-NIVEL-MENOS-1) */
 :root[data-tema="escuro"] {
+    color-scheme: dark;
+    --azul-jusgov: #38bdf8;
+    --azul-primario: #38bdf8;
+    --cor-primaria: #38bdf8;
+    --azul-escuro: #0284c7;
+    --azul-claro: rgba(56, 189, 248, 0.14);
     --fundo-pagina: #0f172a;
     --fundo-cartao: #1e293b;
     --bg-card: #1e293b;
-    --fundo-input: #0f172a;
+    --fundo-input: #0b1120;
     --texto-principal: #f8fafc;
     --texto-primario: #f8fafc;
     --texto-forte: #f8fafc;
@@ -61,7 +67,51 @@
     --texto-suave: #94a3b8;
     --borda: #334155;
     --borda-padrao: #334155;
-    --borda-suave: #1e293b;
+    --borda-suave: #475569;
+    --verde-fundo: #064e3b;
+    --verde-texto: #a7f3d0;
+    --amarelo-fundo: #451a03;
+    --amarelo-texto: #fde68a;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) {
+        color-scheme: dark;
+        --azul-jusgov: #38bdf8;
+        --azul-primario: #38bdf8;
+        --cor-primaria: #38bdf8;
+        --azul-escuro: #0284c7;
+        --azul-claro: rgba(56, 189, 248, 0.14);
+        --fundo-pagina: #0f172a;
+        --fundo-cartao: #1e293b;
+        --bg-card: #1e293b;
+        --fundo-input: #0b1120;
+        --texto-principal: #f8fafc;
+        --texto-primario: #f8fafc;
+        --texto-forte: #f8fafc;
+        --texto-secundario: #cbd5e1;
+        --texto-medio: #cbd5e1;
+        --texto-suave: #94a3b8;
+        --borda: #334155;
+        --borda-padrao: #334155;
+        --borda-suave: #475569;
+        --verde-fundo: #064e3b;
+        --verde-texto: #a7f3d0;
+        --amarelo-fundo: #451a03;
+        --amarelo-texto: #fde68a;
+    }
+}
+
+:root[data-densidade="compacto"] {
+    --jg-pad-y: 5px;
+    --jg-pad-x: 8px;
+    --jg-gap: 6px;
+}
+
+:root[data-densidade="normal"] {
+    --jg-pad-y: 10px;
+    --jg-pad-x: 14px;
+    --jg-gap: 10px;
 }
 
 * {

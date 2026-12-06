@@ -47,6 +47,8 @@
         'src/lib-verificadores/lib-verificadores.js',
         'src/lib/lib-escopo-url.js',
         'src/lib/lib-ui-tela.js',
+        'src/lib/lib-ui-tema.js',
+        'src/lib/lib-ui-componentes.js',
         'src/lib/lib-ui-ancorado.js',
         'src/lib-seletor/lib-seletor-extratores.js',
         'src/lib-seletor/lib-seletor-dialogo.js',

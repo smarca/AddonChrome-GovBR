@@ -648,10 +648,19 @@
                         const addP = (p) => {
                             if (!p || typeof p !== 'object') return;
                             const cs = Array.isArray(p.contextos) ? p.contextos : (p.id ? [p] : []);
-                            cs.forEach((c) => {
-                                if (!c || !c.id) return;
-                                const idFinal = String(c.id);
-                                if (idsV.has(idFinal)) return;
+                            cs.forEach((cOrig) => {
+                                if (!cOrig || !cOrig.id) return;
+                                let c = cOrig;
+                                let idFinal = String(c.id);
+                                if (idsV.has(idFinal)) {
+                                    let nDup = 2;
+                                    while (idsV.has(idFinal + '_' + nDup)) nDup++;
+                                    idFinal = idFinal + '_' + nDup;
+                                    c = Object.assign({}, c, { id: idFinal, nome: String(c.nome || c.id).trim() + ' (' + nDup + ')' });
+                                    if (Array.isArray(c.comandosInternos)) {
+                                        c.comandosInternos = c.comandosInternos.map((cm) => cm ? Object.assign({}, cm, { contextoId: idFinal }) : cm);
+                                    }
+                                }
                                 idsV.add(idFinal);
                                 mesc.contextos.push(c);
                             });

@@ -289,7 +289,7 @@
                     apiChrome.contextMenus.create({ id: 'automate-ctx-console', parentId: 'jusgov-automate-pai', title: '📊 Abrir Mini-Console nesta Guia', contexts: ['page', 'frame', 'action'] }, ignErr);
                     apiChrome.contextMenus.create({ id: 'automate-ctx-studio', parentId: 'jusgov-automate-pai', title: '⚡ Abrir Studio de Automação', contexts: ['page', 'frame', 'action'] }, ignErr);
                     apiChrome.contextMenus.create({ id: 'configurar-extensao', title: 'Configurar Extensão', contexts: ['action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'abrir-painel-extensao', title: 'Desenvolvimento (Página do Plugin)', contexts: ['action'] }, ignErr);
+                    apiChrome.contextMenus.create({ id: 'abrir-painel-extensao', title: 'Gerenciar extensão (Chrome)', contexts: ['action'] }, ignErr);
                 });
             } catch (_) { }
         }

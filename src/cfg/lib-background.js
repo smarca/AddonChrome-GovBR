@@ -262,6 +262,17 @@
             } = this.#deps;
             const depsConfig = { urls, injecao, navegador };
 
+            if (acao === 'OBTER_ORIGENS_ABA') {
+                const ClsOrig = (typeof self !== 'undefined' && typeof self.JusGovNavegadorOrigensAba === 'function') ? self.JusGovNavegadorOrigensAba : null;
+                if (!ClsOrig) { sendResponse({ ok: false, origens: [] }); return false; }
+                const instOrig = new ClsOrig();
+                const alvoTabId = msg.tabId || (sender && sender.tab && sender.tab.id) || 0;
+                instOrig.coletarOrigensDaAba(alvoTabId, chromeApi)
+                    .then((r) => sendResponse(r))
+                    .catch(() => sendResponse({ ok: false, origens: [] }));
+                return true;
+            }
+
             if (acao === 'OBTER_PACOTES_MODULO') {
                 const mod = String(msg.modulo || 'mod-automate').replace(/[^A-Za-z0-9_-]/g, '');
                 if (!mod || !chromeApi || !chromeApi.runtime || typeof fetch !== 'function') {

@@ -326,7 +326,7 @@
                         if (antM) antM.remove();
                         const m = criarEl('div', {
                             position: 'fixed', left: Math.min(window.innerWidth - 230, evCtx.clientX) + 'px', top: (evCtx.clientY + 4) + 'px',
-                            zIndex: '2147483647', background: '#0f172a', color: '#f8fafc', border: '1px solid #38bdf8',
+                            zIndex: '2147483647', background: bg, color: fg, border: '1px solid ' + borda,
                             borderRadius: '7px', padding: '4px', display: 'flex', flexDirection: 'column', gap: '2px',
                             boxShadow: '0 10px 28px rgba(0,0,0,0.65)', fontSize: '11.5px', minWidth: '215px'
                         });

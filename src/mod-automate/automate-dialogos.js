@@ -220,7 +220,7 @@
             }
 
             return new Promise((resolve) => {
-                const ui = this._criarOverlayBase(opcoes.titulo || 'Automacao PJe');
+                const ui = this._criarOverlayBase(opcoes.titulo || 'Automação');
                 if (!ui) {
                     resolve({ ButtonPressed: padraoTimeout });
                     return;
@@ -252,7 +252,7 @@
 
                 if (botoesTipo === 'YesNo') {
                     criarBotao('Sim', 'Yes', true);
-                    criarBotao('Nao', 'No', false);
+                    criarBotao('Não', 'No', false);
                 } else if (botoesTipo === 'RetryCancel') {
                     criarBotao('Repetir', 'Retry', true);
                     criarBotao('Cancelar', 'Cancel', false);

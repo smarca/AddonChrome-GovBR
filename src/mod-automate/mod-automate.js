@@ -270,9 +270,20 @@
                             const anexarPacote = (pacObj) => {
                                 if (!pacObj || typeof pacObj !== 'object') return;
                                 const listaC = Array.isArray(pacObj.contextos) ? pacObj.contextos : (pacObj.id ? [pacObj] : []);
-                                listaC.forEach((c) => {
-                                    if (!c || !c.id || idsCtxVistos.has(c.id)) return;
-                                    idsCtxVistos.add(c.id);
+                                listaC.forEach((cOrig) => {
+                                    if (!cOrig || !cOrig.id) return;
+                                    let c = cOrig;
+                                    let idFinal = String(c.id);
+                                    if (idsCtxVistos.has(idFinal)) {
+                                        let nDup = 2;
+                                        while (idsCtxVistos.has(idFinal + '_' + nDup)) nDup++;
+                                        idFinal = idFinal + '_' + nDup;
+                                        c = Object.assign({}, c, { id: idFinal, nome: String(c.nome || c.id).trim() + ' (' + nDup + ')' });
+                                        if (Array.isArray(c.comandosInternos)) {
+                                            c.comandosInternos = c.comandosInternos.map((cm) => cm ? Object.assign({}, cm, { contextoId: idFinal }) : cm);
+                                        }
+                                    }
+                                    idsCtxVistos.add(idFinal);
                                     mesclado.contextos.push(c);
                                     if (c.repositorioObjetos && typeof c.repositorioObjetos === 'object') Object.assign(mesclado.repositorioObjetos, c.repositorioObjetos);
                                     if (Array.isArray(c.comandosInternos)) mesclado.comandosInternos.push(...c.comandosInternos);

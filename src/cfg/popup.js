@@ -209,7 +209,19 @@
                         : null;
                     const ctxsPac = [];
                     const vistos = new Set();
-                    const addCtx = (c) => { if (c && c.id && !vistos.has(c.id)) { vistos.add(c.id); ctxsPac.push(c); } };
+                    const addCtx = (cOrig) => {
+                        if (!cOrig || !cOrig.id) return;
+                        let c = cOrig;
+                        let idFinal = String(c.id);
+                        if (vistos.has(idFinal)) {
+                            let nDup = 2;
+                            while (vistos.has(idFinal + '_' + nDup)) nDup++;
+                            idFinal = idFinal + '_' + nDup;
+                            c = Object.assign({}, c, { id: idFinal, nome: String(c.nome || c.id).trim() + ' (' + nDup + ')' });
+                        }
+                        vistos.add(idFinal);
+                        ctxsPac.push(c);
+                    };
                     if (rPacs && rPacs.ok && Array.isArray(rPacs.itens)) {
                         rPacs.itens.forEach((it) => {
                             if (it && it.tipo === 'md' && it.texto) extrairContextosLeveMd(it.texto).forEach(addCtx);
@@ -877,7 +889,7 @@
                         btnInspTema.title = `Inspecionar sob demanda quantos objetos este tema afeta na aba atual`;
 
                         const boxDetTema = document.createElement('div');
-                        boxDetTema.style.cssText = 'display:none;margin-top:3px;padding:4px 6px;border-radius:4px;background:#f8fafc;border:1px solid #cbd5e1;font-size:10px;color:#334155;';
+                        boxDetTema.style.cssText = 'display:none;margin-top:3px;padding:5px 7px;border-radius:4px;background:var(--fundo-pagina,#f8fafc);border:1px solid var(--borda,#cbd5e1);font-size:10px;color:var(--texto-principal,#334155);white-space:pre-wrap;line-height:1.35;';
 
                         btnInspTema.addEventListener('click', async () => {
                             if (boxDetTema.style.display === 'block') {
@@ -907,13 +919,23 @@
                                     target: { tabId, allFrames: true },
                                     func: (lista) => {
                                         const selsValidos = [];
+                                        const nomeEl = (el) => {
+                                            if (!el) return '';
+                                            if (el.id) return '#' + el.id;
+                                            const nm = el.getAttribute && el.getAttribute('name');
+                                            if (nm) return nm;
+                                            const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).filter(Boolean)[0] : '';
+                                            if (cls) return '.' + cls;
+                                            return String(el.tagName || 'el').toLowerCase();
+                                        };
                                         const resLista = lista.map((it) => {
-                                            let qtd = 0;
+                                            let els = [];
                                             try {
-                                                qtd = document.querySelectorAll(it.seletor).length;
-                                                if (qtd > 0) selsValidos.push(it.seletor);
-                                            } catch (_) { qtd = 0; }
-                                            return { nome: it.nome, seletor: it.seletor, qtd };
+                                                els = Array.from(document.querySelectorAll(it.seletor));
+                                                if (els.length > 0) selsValidos.push(it.seletor);
+                                            } catch (_) { els = []; }
+                                            const nomes = Array.from(new Set(els.map(nomeEl).filter(Boolean))).slice(0, 8);
+                                            return { nome: it.nome, seletor: it.seletor, qtd: els.length, nomes };
                                         });
                                         if (selsValidos.length > 0) {
                                             const idTmp = 'jusgov-lupa-expor-temp';
@@ -932,9 +954,11 @@
                                 const totais = new Map();
                                 (execRes || []).forEach((fr) => {
                                     (Array.isArray(fr && fr.result) ? fr.result : []).forEach((item) => {
-                                        const k = item.nome + '||' + item.seletor;
-                                        const ant = totais.get(k) || { nome: item.nome, qtd: 0 };
+                                        if (!item || !(Number(item.qtd) > 0)) return;
+                                        const k = item.seletor;
+                                        const ant = totais.get(k) || { seletor: item.seletor, qtd: 0, nomes: new Set() };
                                         ant.qtd += Number(item.qtd || 0);
+                                        (Array.isArray(item.nomes) ? item.nomes : []).forEach((nm) => ant.nomes.add(nm));
                                         totais.set(k, ant);
                                     });
                                 });
@@ -942,9 +966,15 @@
                                 const linhasResumo = [];
                                 totais.forEach((v) => {
                                     somaTotal += v.qtd;
-                                    linhasResumo.push(`${v.nome}: ${v.qtd}`);
+                                    const listaNomes = Array.from(v.nomes).slice(0, 6).join(', ');
+                                    const selCurto = v.seletor.length > 52 ? (v.seletor.slice(0, 49) + '...') : v.seletor;
+                                    linhasResumo.push(`${selCurto} > ${listaNomes || (v.qtd + ' obj')}`);
                                 });
-                                boxDetTema.textContent = `Total afetado: ${somaTotal} objeto(s) | ` + linhasResumo.slice(0, 6).join(' · ');
+                                if (linhasResumo.length === 0) {
+                                    boxDetTema.textContent = '0 classes modificadas, 0 objetos afetados nesta página.';
+                                } else {
+                                    boxDetTema.textContent = `${linhasResumo.length} classes modificadas, ${somaTotal} objetos afetados:\n` + linhasResumo.join('\n');
+                                }
                             } catch (_) {
                                 boxDetTema.textContent = 'Não foi possível inspecionar esta aba.';
                             }
@@ -1285,6 +1315,10 @@
                         const nomeSel = (resp.perfil && resp.perfil.nome) ? resp.perfil.nome : novoPerfilId;
                         avisoMiniTipPopup.textContent = `Perfil de Uso:\n${nomeSel}`;
                         avisoMiniTipPopup.style.display = 'block';
+                        avisoMiniTipPopup.style.cursor = 'pointer';
+                        avisoMiniTipPopup.onclick = () => { avisoMiniTipPopup.style.display = 'none'; };
+                        if (window._jgTimerBannerPopup) clearTimeout(window._jgTimerBannerPopup);
+                        window._jgTimerBannerPopup = setTimeout(() => { avisoMiniTipPopup.style.display = 'none'; }, 3500);
                     } else if (avisoMiniTipPopup) {
                         avisoMiniTipPopup.style.display = 'none';
                     }
