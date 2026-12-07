@@ -421,7 +421,17 @@
                     subtelasAtivas: subtelasAtivas.map((s) => s.id),
                     rotasFilhas,
                     temEventosNestaPagina,
-                    ehSubtelaFilhaPassiva
+                    ehSubtelaFilhaPassiva,
+                    telasDialogo: (ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {},
+                    parametrosInicializacao: (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object') ? ctx.parametrosInicializacao : {},
+                    temTelaConfiguracao: Boolean(
+                        ctx.id === 'pje_trf1_1g' ||
+                        (ctx.telasDialogo && typeof ctx.telasDialogo === 'object' && Object.keys(ctx.telasDialogo).length > 0) ||
+                        (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object' && (
+                            Boolean(ctx.parametrosInicializacao.dialogoInicialId) ||
+                            (ctx.parametrosInicializacao.variaveisIniciais && Object.keys(ctx.parametrosInicializacao.variaveisIniciais).length > 0)
+                        ))
+                    )
                 });
             }
             return compativeis;
