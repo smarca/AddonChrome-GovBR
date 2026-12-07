@@ -285,6 +285,109 @@
                 : null;
 
             this._registrarAtalhoTeclado();
+            this._registrarMenuCopiarNomes();
+        }
+
+        _registrarMenuCopiarNomes() {
+            if (typeof document === 'undefined' || this._menuCopiarNomesRegistrado) return;
+            this._menuCopiarNomesRegistrado = true;
+            const removerMenu = () => {
+                const ant = document.getElementById('jusgov-studio-ctx-copy');
+                if (ant && ant.parentNode) ant.parentNode.removeChild(ant);
+            };
+            const copiarTexto = async (valor) => {
+                const s = String(valor || '');
+                if (!s) return;
+                try {
+                    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(s);
+                    else throw new Error('fallback');
+                } catch (_) {
+                    const ta = document.createElement('textarea');
+                    ta.value = s;
+                    ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    try { document.execCommand('copy'); } catch (_e) { }
+                    document.body.removeChild(ta);
+                }
+                this.avisoTexto = 'Copiado: ' + s;
+                this.avisoTipo = 'ok';
+                const toast = document.createElement('div');
+                toast.textContent = '📋 Copiado: ' + s;
+                toast.style.cssText = 'position:fixed;bottom:14px;right:14px;z-index:2147483647;background:#0f172a;color:#6ee7b7;border:1px solid #059669;border-radius:6px;padding:6px 10px;font-size:11px;font-family:Consolas,monospace;box-shadow:0 6px 18px rgba(0,0,0,0.45);pointer-events:none;';
+                document.body.appendChild(toast);
+                setTimeout(() => { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 1600);
+            };
+            const extrairNomeAlvo = (elInicial) => {
+                if (!elInicial || !(elInicial instanceof Element)) return null;
+                const comAttr = elInicial.closest('[data-copiar-nome]');
+                if (comAttr && comAttr.dataset && comAttr.dataset.copiarNome) {
+                    return String(comAttr.dataset.copiarNome).trim();
+                }
+                const rxPref = /@?(?:Obj_|Win_|CMD_|Cmd_|Evt_|Var_|cfg_|tabela|v_|c_|s_|t_|al_|g_|pje_)[A-Za-z0-9_.\-ºª]+/i;
+                let cur = elInicial;
+                for (let d = 0; d < 4 && cur && cur !== this.container; d++) {
+                    const txt = String(cur.textContent || '').replace(/\s+/g, ' ').trim();
+                    if (txt && txt.length <= 160) {
+                        const mPref = txt.match(rxPref);
+                        if (mPref) return mPref[0];
+                        const tag = (cur.tagName || '').toUpperCase();
+                        if (tag === 'STRONG' || tag === 'CODE' || tag === 'BUTTON' || tag === 'SPAN' || tag === 'TD' || cur.classList.contains('st-leaf')) {
+                            const limpo = txt
+                                .replace(/^[\u{1F300}-\u{1FAFF}\u2600-\u27BF⚡📌🔒🧩📍📊🏛️🪟⚙️📄✏️✎✓✕×🚫\s]+/gu, '')
+                                .replace(/\s*(?:\[\d+\]|\(\d+\))\s*$/g, '')
+                                .trim();
+                            if (/^@?[A-Za-z_][A-Za-z0-9_.\-ºª]{1,64}$/.test(limpo)) return limpo;
+                        }
+                    }
+                    cur = cur.parentElement;
+                }
+                return null;
+            };
+            document.addEventListener('click', removerMenu);
+            document.addEventListener('scroll', removerMenu, true);
+            document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') removerMenu(); });
+            document.addEventListener('contextmenu', (ev) => {
+                removerMenu();
+                if (!this.container || !this.container.contains(ev.target)) return;
+                const selTxt = (window.getSelection && String(window.getSelection().toString() || '').trim()) || '';
+                if (selTxt.length > 0) return;
+                const tg = ev.target;
+                if (tg && tg.closest && tg.closest('input, textarea, select, [contenteditable="true"]')) return;
+                const bruto = extrairNomeAlvo(tg);
+                if (!bruto) return;
+                ev.preventDefault();
+                const temArroba = bruto.startsWith('@');
+                const limpo = bruto.replace(/^@/, '');
+                const ehObj = temArroba || /^Obj_/i.test(limpo);
+                const ehVar = /^(?:Var_|v_|c_|s_|t_|al_|g_|_)[A-Za-z0-9_.\-ºª]+$/.test(limpo);
+                const menu = document.createElement('div');
+                menu.id = 'jusgov-studio-ctx-copy';
+                menu.style.cssText = 'position:fixed;z-index:2147483647;min-width:170px;background:#0f172a;color:#e2e8f0;border:1px solid #38bdf8;border-radius:6px;padding:4px;box-shadow:0 10px 26px rgba(0,0,0,0.55);font-family:Consolas,monospace;font-size:11px;display:flex;flex-direction:column;gap:2px;';
+                const addOp = (rotulo, valorCopiar) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = rotulo;
+                    b.style.cssText = 'text-align:left;background:transparent;color:#e2e8f0;border:none;border-radius:4px;padding:5px 8px;cursor:pointer;font-family:inherit;font-size:11px;white-space:nowrap;';
+                    b.addEventListener('mouseenter', () => { b.style.background = '#1e293b'; b.style.color = '#38bdf8'; });
+                    b.addEventListener('mouseleave', () => { b.style.background = 'transparent'; b.style.color = '#e2e8f0'; });
+                    b.addEventListener('click', (eClick) => { eClick.stopPropagation(); removerMenu(); copiarTexto(valorCopiar); });
+                    menu.appendChild(b);
+                };
+                addOp('📋 Copiar "' + limpo + '"', limpo);
+                if (ehObj) {
+                    addOp('📋 Copiar "@' + limpo + '"', '@' + limpo);
+                    addOp('📋 Copiar "obj.' + limpo + '"', 'obj.' + limpo);
+                } else if (ehVar) {
+                    addOp('📋 Copiar "${' + limpo + '}"', '${' + limpo + '}');
+                }
+                document.body.appendChild(menu);
+                const vw = window.innerWidth || 1280;
+                const vh = window.innerHeight || 720;
+                const rect = menu.getBoundingClientRect();
+                menu.style.left = Math.max(6, Math.min(ev.clientX, vw - rect.width - 8)) + 'px';
+                menu.style.top = Math.max(6, Math.min(ev.clientY, vh - rect.height - 8)) + 'px';
+            });
         }
 
         _registrarAtalhoTeclado() {
@@ -2916,7 +3019,8 @@
 
         _wsParametrosIniciais(area, ctx) {
             if (!ctx.parametrosInicializacao || typeof ctx.parametrosInicializacao !== 'object') {
-                ctx.parametrosInicializacao = { dialogoInicialId: '', modoPadrao: 'Silente', minimizarAoIniciar: true, variaveisIniciais: {} };
+                const telasInit = (ctx && ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {};
+                ctx.parametrosInicializacao = { dialogoInicialId: telasInit.cfg_inicial ? 'cfg_inicial' : '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} };
             }
             const p = ctx.parametrosInicializacao;
             if (!p.variaveisIniciais || typeof p.variaveisIniciais !== 'object') p.variaveisIniciais = {};
@@ -2941,7 +3045,7 @@
                 { valor: 'Silente', rotulo: 'Silente (Automático)' },
                 { valor: 'Automatizar', rotulo: 'Automatizar (Com confirmação)' },
                 { valor: 'Perguntar', rotulo: 'Perguntar ao iniciar (abrir diálogo)' }
-            ], p.modoPadrao || 'Silente');
+            ], p.modoPadrao || 'Perguntar');
             sModo.select.addEventListener('change', () => { p.modoPadrao = sModo.select.value; });
 
             const btnCriarCfg = this._btnIde('+ Criar Diálogo cfg_inicial', '#0284c7', '#ffffff', async () => {
@@ -3005,7 +3109,7 @@
             } else {
                 chavesP.forEach((k) => {
                     const rowP = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1.6fr auto', gap: '6px', alignItems: 'center', padding: '4px 8px', background: '#020617', border: '1px solid #1e293b', borderRadius: '4px' });
-                    rowP.appendChild(dom('strong', { color: '#93c5fd', fontFamily: 'Consolas, monospace', fontSize: '11px' }, 'this.' + k));
+                    rowP.appendChild(dom('strong', { color: '#93c5fd', fontFamily: 'Consolas, monospace', fontSize: '11px' }, k));
                     const inpV = document.createElement('input');
                     inpV.type = 'text';
                     inpV.value = String(p.variaveisIniciais[k] ?? '');

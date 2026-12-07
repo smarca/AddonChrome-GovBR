@@ -630,6 +630,15 @@
                     i++;
                     continue;
                 }
+                if (c === '$' && expr[i + 1] === '{') {
+                    let idBr = '';
+                    i += 2;
+                    while (i < expr.length && expr[i] !== '}') { idBr += expr[i]; i++; }
+                    if (expr[i] === '}') i++;
+                    const idL = idBr.trim().replace(/^this\./, '');
+                    if (idL) out.push({ tipo: 'id', v: idL, vUpper: idL.toUpperCase() });
+                    continue;
+                }
                 if (c === '[' && expr[i + 1] === '@') {
                     let id = '';
                     i += 2;
@@ -740,7 +749,17 @@
                     return;
                 }
 
-                if (secaoH2.includes('estado inicial') || secaoH2.includes('variaveis padrao') || secaoH2.includes('propriedades')) {
+                if (secaoH2.includes('parametros de inicializa') || secaoH2.includes('parâmetros de inicializa')) {
+                    if (!ctxAtual.parametrosInicializacao) ctxAtual.parametrosInicializacao = { dialogoInicialId: '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} };
+                    if (!ctxAtual.parametrosInicializacao.variaveisIniciais) ctxAtual.parametrosInicializacao.variaveisIniciais = {};
+                    linhasDados.forEach((ln) => {
+                        const c = dividirLinhaTabelaMd(ln);
+                        if (!c[0]) return;
+                        const kVar = c[0].replace(/^this\./, '').trim();
+                        const valBruto = c.length >= 3 ? c[2] : (c[1] !== undefined ? c[1] : '');
+                        ctxAtual.parametrosInicializacao.variaveisIniciais[kVar] = valBruto === '-' ? '' : desescaparCelulaMd(valBruto);
+                    });
+                } else if (secaoH2.includes('estado inicial') || secaoH2.includes('variaveis padrao') || secaoH2.includes('propriedades')) {
                     linhasDados.forEach((ln) => {
                         const c = dividirLinhaTabelaMd(ln);
                         if (!c[0]) return;
@@ -930,6 +949,7 @@
                         id: idCtx, nome: nomeCtx, canal: 'beta', habilitado: true, sempreAtivo: false, isolamento: 'fechado_poo',
                         urlsBase: [], dominiosAutoAtivacao: [],
                         estadoInicial: { configuracao: {}, sessao: {}, variaveis: {} },
+                        parametrosInicializacao: { dialogoInicialId: '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} },
                         variaveisInternasSemaforo: [], variaveisGlobaisAssociadas: [],
                         telasDialogo: {},
                         matrizes: {}, variaveisVinculadasDom: [],
@@ -1044,6 +1064,11 @@
                             } catch (_) { cmdAtual.variaveisLocais = []; }
                         }
                         else if (chv === 'tipoRotina') cmdAtual.tipoRotina = vlr;
+                    } else if (ctxAtual && (secaoH2.includes('parametros de inicializa') || secaoH2.includes('parâmetros de inicializa'))) {
+                        if (!ctxAtual.parametrosInicializacao) ctxAtual.parametrosInicializacao = { dialogoInicialId: '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} };
+                        if (chv === 'dialogoInicialId') ctxAtual.parametrosInicializacao.dialogoInicialId = (vlr === '-' ? '' : vlr);
+                        else if (chv === 'modoPadrao') ctxAtual.parametrosInicializacao.modoPadrao = vlr || 'Perguntar';
+                        else if (chv === 'minimizarAoIniciar') ctxAtual.parametrosInicializacao.minimizarAoIniciar = (vlr !== 'false');
                     } else if (ctxAtual && !secaoH2) {
                         if (chv === 'canal') ctxAtual.canal = vlr;
                         else if (chv === 'habilitado') ctxAtual.habilitado = (vlr !== 'false');
@@ -1595,8 +1620,12 @@
                 const ehStringSimples = (exprDir.startsWith('"') && exprDir.endsWith('"') && !exprDir.slice(1, -1).includes('"'))
                     || (exprDir.startsWith("'") && exprDir.endsWith("'") && !exprDir.slice(1, -1).includes("'"));
                 const ehPrimitivo = exprDir === 'true' || exprDir === 'false' || /^-?\d+(\.\d+)?$/.test(exprDir);
+                const ehIdentVar = /^(?:this\.)?[A-Za-z_][A-Za-z0-9_.\-ºª]*$/.test(exprDir);
                 if (ehStringSimples || ehPrimitivo) {
                     return { acao: 'SET_VAR', variavel: varDest, valor: limparLiteralOuRef(exprDir) };
+                }
+                if (ehIdentVar) {
+                    return { acao: 'SET_VAR', variavel: varDest, valor: exprDir.replace(/^this\./, '') };
                 }
                 return { acao: 'EVAL_EXPRESSION', variavel: varDest, expressao: exprDir };
             }
@@ -1666,6 +1695,26 @@
                 out.push(`- modoPartida: ${ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia'}`);
                 out.push(`- dominiosAutoAtivacao: ${(ctx.dominiosAutoAtivacao || []).join(' | ')}`);
                 out.push('');
+
+                const pInit = ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object' ? ctx.parametrosInicializacao : null;
+                const varsInitObj = (pInit && pInit.variaveisIniciais && typeof pInit.variaveisIniciais === 'object') ? pInit.variaveisIniciais : {};
+                const chavesInit = Object.keys(varsInitObj);
+                if (pInit && (pInit.dialogoInicialId || pInit.modoPadrao || chavesInit.length > 0)) {
+                    out.push('## Parametros de Inicializacao');
+                    if (pInit.dialogoInicialId) out.push(`- dialogoInicialId: ${pInit.dialogoInicialId}`);
+                    out.push(`- modoPadrao: ${pInit.modoPadrao || 'Perguntar'}`);
+                    out.push(`- minimizarAoIniciar: ${pInit.minimizarAoIniciar !== false}`);
+                    if (chavesInit.length > 0) {
+                        out.push('');
+                        out.push('| Variavel | Valor Inicial |');
+                        out.push('| :--- | :--- |');
+                        chavesInit.forEach((kI) => {
+                            const vI = varsInitObj[kI];
+                            out.push(`| ${escaparCelulaMd(kI)} | ${escaparCelulaMd(vI === '' ? '-' : String(vI ?? '-'))} |`);
+                        });
+                    }
+                    out.push('');
+                }
 
                 const varsPad = Object.assign({}, dados.variaveisPadrao || {}, (ctx.estadoInicial && ctx.estadoInicial.variaveis) || {});
                 const chavesVar = Object.keys(varsPad);

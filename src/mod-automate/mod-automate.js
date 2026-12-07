@@ -2097,7 +2097,8 @@
                                 const temTelaConfiguracao = Boolean(
                                     c.id === 'pje_trf1_1g' ||
                                     Object.keys(telasCtx).length > 0 ||
-                                    Boolean(paramsInit.dialogoInicialId)
+                                    Boolean(paramsInit.dialogoInicialId) ||
+                                    (paramsInit.variaveisIniciais && Object.keys(paramsInit.variaveisIniciais).length > 0)
                                 );
                                 let infoAut = null;
                                 let arvoreFilhas = [];
@@ -2150,11 +2151,14 @@
                     if (msg.acao === 'AUTOMATE_PLAY_CONTEXTO' && window === window.top) {
                         (async () => {
                             if (!inst.estaAtivo()) inst.definirAtivo(true, { restaurarBarra: true, expandir: false });
+                            inst._escopoForcadoSessao = msg.escopoExecucao || '';
+                            inst._papelGuiaAutomate = msg.escopoExecucao === 'guia_mestre' ? 'mestre' : 'global_browser';
+                            if (typeof inst.iniciarContextoComParametros === 'function') {
+                                return await inst.iniciarContextoComParametros(msg.contextoId || '', { escopoExecucao: msg.escopoExecucao });
+                            }
                             await inst.carregarDadosDeclarativos();
                             const ctxsDisp = inst.listarContextosCompativeisComUrl();
                             const idAlvoPlay = String(msg.contextoId || (ctxsDisp[0] && ctxsDisp[0].id) || '');
-                            inst._escopoForcadoSessao = msg.escopoExecucao || '';
-                            inst._papelGuiaAutomate = msg.escopoExecucao === 'guia_mestre' ? 'mestre' : 'global_browser';
                             if (inst.motorFluxo && idAlvoPlay) inst.motorFluxo.contextoAtivoId = idAlvoPlay;
                             if (typeof inst._carregarParametrosStorage === 'function') await inst._carregarParametrosStorage(idAlvoPlay);
                             const modoSalvo = inst.motorFluxo ? String(inst.motorFluxo.obterVariavel('v_CFGSelecionar', 'Silente')) : 'Silente';

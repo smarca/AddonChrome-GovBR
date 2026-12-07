@@ -53,6 +53,39 @@
          * quando o usuario confirma com `Automatizar` ou `Silente`.
          * @returns {Promise<Object>}
          */
+        async iniciarContextoComParametros(contextoId = '', opcoes = {}) {
+            await this.carregarDadosDeclarativos();
+            const ctxsDisp = (typeof this.listarContextosCompativeisComUrl === 'function') ? this.listarContextosCompativeisComUrl() : [];
+            const listaTodos = (typeof this.listarTodosContextosDeclarados === 'function')
+                ? this.listarTodosContextosDeclarados()
+                : (Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []);
+            const idAlvo = String(contextoId || (ctxsDisp[0] && ctxsDisp[0].id) || (listaTodos[0] && listaTodos[0].id) || '');
+            const ctxAlvo = listaTodos.find((c) => c && c.id === idAlvo) || ctxsDisp.find((c) => c && c.id === idAlvo) || null;
+            if (this.motorFluxo && idAlvo) this.motorFluxo.contextoAtivoId = idAlvo;
+            if (typeof this._carregarParametrosStorage === 'function') await this._carregarParametrosStorage(idAlvo);
+            const paramsInit = (ctxAlvo && ctxAlvo.parametrosInicializacao && typeof ctxAlvo.parametrosInicializacao === 'object') ? ctxAlvo.parametrosInicializacao : {};
+            const telasCtx = (ctxAlvo && ctxAlvo.telasDialogo && typeof ctxAlvo.telasDialogo === 'object') ? ctxAlvo.telasDialogo : {};
+            const temCfg = Boolean(paramsInit.dialogoInicialId || Object.keys(telasCtx).length > 0 || idAlvo === 'pje_trf1_1g');
+            const modoPadraoCfg = String(paramsInit.modoPadrao || (temCfg ? 'Perguntar' : 'Silente'));
+            if (!opcoes.pularDialogo && temCfg && modoPadraoCfg === 'Perguntar') {
+                const resCfg = await this.abrirDialogoConfiguracao(idAlvo);
+                return { ok: true, sucesso: Boolean(resCfg && resCfg.confirmado), aguardouDialogo: true, resultadoDialogo: resCfg };
+            }
+            const modoFinal = modoPadraoCfg === 'Silente'
+                ? 'Silente'
+                : (this.motorFluxo ? String(this.motorFluxo.obterVariavel('v_CFGSelecionar', 'Silente', idAlvo)) : 'Silente');
+            const ex = (typeof this.iniciarAutomacaoContexto === 'function')
+                ? this.iniciarAutomacaoContexto(idAlvo, modoFinal)
+                : (typeof this.iniciarMonitorAutomacao === 'function' ? this.iniciarMonitorAutomacao(modoFinal) : null);
+            if (paramsInit.minimizarAoIniciar !== false) this.minimizado = true;
+            this.atualizarStatusBarra(
+                modoFinal === 'Silente' ? 'Silente ●' : `${modoFinal} ●`,
+                `Modo ativo: ${modoFinal} - aguardando seleção`
+            );
+            this.renderizarOuRemoverBarraControlePje(true);
+            return { ok: true, sucesso: true, estado: ex, modo: modoFinal };
+        }
+
         async abrirDialogoConfiguracao(contextoId = '') {
             // Ao chamar Configurar, pausa/para qualquer execucao ativa do contexto alvo antes de editar parametros
             if (this.monitorAtivo || (this.motorFluxo && this.motorFluxo.emExecucao)) {
@@ -176,6 +209,9 @@
             const idCtx = (ctxAlvo && ctxAlvo.id) ? ctxAlvo.id : (contextoId || 'padrao');
             if (ctxAlvo && ctxAlvo.estadoInicial && ctxAlvo.estadoInicial.variaveis && typeof ctxAlvo.estadoInicial.variaveis === 'object') {
                 this.motorFluxo.importarEstadoVariaveis(ctxAlvo.estadoInicial.variaveis, false);
+            }
+            if (ctxAlvo && ctxAlvo.parametrosInicializacao && ctxAlvo.parametrosInicializacao.variaveisIniciais && typeof ctxAlvo.parametrosInicializacao.variaveisIniciais === 'object') {
+                this.motorFluxo.importarEstadoVariaveis(ctxAlvo.parametrosInicializacao.variaveisIniciais, false);
             }
             if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
             try {
@@ -1309,22 +1345,7 @@
                                 'rgba(45,212,191,0.18)',
                                 `Iniciar automação: ${ctxItem.nome}`,
                                 async () => {
-                                    await this.carregarDadosDeclarativos();
-                                    if (this.motorFluxo) this.motorFluxo.contextoAtivoId = ctxItem.id;
-                                    await this._carregarParametrosStorage(ctxItem.id);
-                                    const modoSalvo = this.motorFluxo
-                                        ? String(this.motorFluxo.obterVariavel('v_CFGSelecionar', 'Silente', ctxItem.id))
-                                        : 'Silente';
-                                    if (typeof this.iniciarAutomacaoContexto === 'function') {
-                                        this.iniciarAutomacaoContexto(ctxItem.id, modoSalvo);
-                                    } else if (typeof this.iniciarMonitorAutomacao === 'function') {
-                                        this.iniciarMonitorAutomacao(modoSalvo);
-                                    }
-                                    this.atualizarStatusBarra(
-                                        modoSalvo === 'Silente' ? 'Silente ●' : `${modoSalvo} ●`,
-                                        `Ativo: ${ctxItem.nome}`
-                                    );
-                                    this.renderizarOuRemoverBarraControlePje(true);
+                                    await this.iniciarContextoComParametros(ctxItem.id);
                                 }
                             ));
                             const ehConfiguradoCtx = Boolean(this._contextosConfigurados && this._contextosConfigurados[ctxItem.id]);

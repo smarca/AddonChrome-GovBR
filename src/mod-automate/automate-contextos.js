@@ -205,9 +205,15 @@
                 if (!cu || !cu.id || excluidos.has(cu.id)) return;
                 if (mapa.has(cu.id)) {
                     const prev = mapa.get(cu.id);
+                    const pPrev = (prev.parametrosInicializacao && typeof prev.parametrosInicializacao === 'object') ? prev.parametrosInicializacao : {};
+                    const pUsr = (cu.parametrosInicializacao && typeof cu.parametrosInicializacao === 'object') ? cu.parametrosInicializacao : {};
+                    const pMerged = Object.assign({}, pPrev, pUsr, {
+                        variaveisIniciais: Object.assign({}, pPrev.variaveisIniciais || {}, pUsr.variaveisIniciais || {})
+                    });
                     mapa.set(cu.id, Object.assign({}, prev, JSON.parse(JSON.stringify(cu)), {
                         subtelas: Array.isArray(cu.subtelas) && cu.subtelas.length > 0 ? cu.subtelas : prev.subtelas,
-                        eventos: Array.isArray(cu.eventos) ? cu.eventos : prev.eventos
+                        eventos: Array.isArray(cu.eventos) ? cu.eventos : prev.eventos,
+                        parametrosInicializacao: pMerged
                     }));
                 } else {
                     mapa.set(cu.id, JSON.parse(JSON.stringify(cu)));

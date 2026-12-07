@@ -185,20 +185,29 @@
                         const saida = [];
                         const linhas = String(textoMd || '').replace(/\r\n?/g, '\n').split('\n');
                         let atual = null;
+                        let emCabecalho = false;
                         for (let i = 0; i < linhas.length; i++) {
                             const ln = linhas[i].trim();
                             const mCtx = ln.match(/^#\s+Contexto:\s*([^\s\-]+)\s*(?:-\s*(.+))?$/i);
                             if (mCtx) {
-                                atual = { id: mCtx[1].trim(), nome: (mCtx[2] || mCtx[1]).trim(), habilitado: true, urlsBase: [], dominiosAutoAtivacao: [], escopoExecucao: 'global_browser', modoPartida: 'manual_guia', permitirExecucoesParalelas: false };
+                                atual = { id: mCtx[1].trim(), nome: (mCtx[2] || mCtx[1]).trim(), habilitado: true, urlsBase: [], dominiosAutoAtivacao: [], escopoExecucao: 'global_browser', modoPartida: 'manual_guia', permitirExecucoesParalelas: false, temTelaConfiguracao: false };
+                                emCabecalho = true;
                                 saida.push(atual);
                                 continue;
                             }
                             if (!atual) continue;
-                            if (/^##\s+/.test(ln)) { atual = null; continue; }
+                            if (/^###\s+Tela:/i.test(ln)) { atual.temTelaConfiguracao = true; continue; }
+                            if (/^##\s+/.test(ln)) {
+                                emCabecalho = false;
+                                if (/parametros\s+de\s+inicializa|parâmetros\s+de\s+inicializa/i.test(ln)) atual.temTelaConfiguracao = true;
+                                continue;
+                            }
                             const mProp = ln.match(/^-\s*([A-Za-z0-9_]+)\s*:\s*(.+)$/);
                             if (!mProp) continue;
                             const k = mProp[1].trim();
                             const v = mProp[2].trim();
+                            if (k === 'dialogoInicialId' && v && v !== '-') { atual.temTelaConfiguracao = true; continue; }
+                            if (!emCabecalho) continue;
                             if (k === 'habilitado') atual.habilitado = v.toLowerCase() !== 'false';
                             else if (k === 'urlsBase') atual.urlsBase = v.split('|').map((s) => s.trim()).filter(Boolean);
                             else if (k === 'dominiosAutoAtivacao') atual.dominiosAutoAtivacao = v.split('|').map((s) => s.trim()).filter(Boolean);
@@ -264,10 +273,22 @@
                 });
                 if (bateBase || bateDom) {
                     const nomeCurto = String(ctx.nomeCurto || String(ctx.nome || ctx.id).split(/[\u2014\-\u2013(]/)[0] || ctx.id).trim().slice(0, 22);
+                    const telasC = (ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {};
+                    const pInitC = (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object') ? ctx.parametrosInicializacao : {};
+                    const temCfgC = Boolean(
+                        ctx.temTelaConfiguracao ||
+                        ctx.id === 'pje_trf1_1g' ||
+                        Object.keys(telasC).length > 0 ||
+                        Boolean(pInitC.dialogoInicialId) ||
+                        (pInitC.variaveisIniciais && Object.keys(pInitC.variaveisIniciais).length > 0)
+                    );
                     encontrados.push({
                         id: ctx.id,
                         nome: ctx.nome || ctx.id,
                         nomeCurto,
+                        escopoExecucao: ctx.escopoExecucao || 'global_browser',
+                        modoPartida: ctx.modoPartida || 'manual_guia',
+                        temTelaConfiguracao: temCfgC,
                         ativo: false,
                         pausado: false,
                         ciclos: 0,
@@ -420,7 +441,7 @@
                 grpBtns.appendChild(badgeFilha);
             }
 
-            if (!ctx.ativo && !ctx.ehSubtelaFilhaPassiva && ctx.temTelaConfiguracao) {
+            if (!ctx.ehSubtelaFilhaPassiva && ctx.temTelaConfiguracao) {
                 const btnCfgCtx = document.createElement('button');
                 btnCfgCtx.type = 'button';
                 btnCfgCtx.className = 'btn-modo modo-url ativo';

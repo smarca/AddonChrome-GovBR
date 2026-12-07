@@ -254,20 +254,53 @@
          * @param {Object} [variaveisLocais]
          * @returns {string}
          */
+        _obterNomesVariaveisConhecidas(variaveisLocais = {}) {
+            const nomes = new Set();
+            const addObj = (o) => {
+                if (!o || typeof o !== 'object') return;
+                Object.keys(o).forEach((k) => { if (k && !k.startsWith('__')) nomes.add(k); });
+            };
+            addObj(variaveisLocais);
+            addObj(this.variaveis);
+            const idCtx = String((variaveisLocais && variaveisLocais.__contextoExecId) || this.contextoAtivoId || '').trim();
+            if (idCtx && typeof this.obterEstadoContexto === 'function') {
+                const ec = this.obterEstadoContexto(idCtx);
+                if (ec) { addObj(ec.variaveis); addObj(ec.vars); }
+            }
+            const ctxs = Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : [];
+            const ctxAt = idCtx ? ctxs.find((c) => c && c.id === idCtx) : ctxs[0];
+            if (ctxAt) {
+                (ctxAt.variaveisVinculadasDom || []).forEach((b) => { if (b && b.variavel) nomes.add(b.variavel); });
+                (ctxAt.variaveisGlobaisAssociadas || []).forEach((a) => { if (a && a.apelido) nomes.add(a.apelido); });
+            }
+            return nomes;
+        }
+
         interpolarTexto(texto, variaveisLocais = {}) {
-            if (typeof texto !== 'string' || texto.indexOf('${') === -1) {
+            if (typeof texto !== 'string') {
                 return texto !== undefined && texto !== null ? String(texto) : '';
             }
-            return texto.replace(/\$\{([^}]+)\}/g, (_, chaveBruta) => {
+            const idCtx = variaveisLocais && variaveisLocais.__contextoExecId;
+            const resolverChaveDireta = (chave) => {
+                if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, chave)) {
+                    const vLocal = variaveisLocais[chave];
+                    return vLocal !== undefined && vLocal !== null ? String(vLocal) : '';
+                }
+                const vMotor = this.obterVariavel(chave, '', idCtx);
+                return vMotor !== undefined && vMotor !== null ? String(vMotor) : '';
+            };
+            const conhecidas = this._obterNomesVariaveisConhecidas(variaveisLocais);
+            if (texto.indexOf('${') === -1) {
+                const trimBare = texto.trim().replace(/^this\./, '');
+                if (trimBare && /^[A-Za-z_][A-Za-z0-9_.\-ºª]*$/.test(trimBare) && conhecidas.has(trimBare)) {
+                    return resolverChaveDireta(trimBare);
+                }
+            }
+            let res = texto.indexOf('${') === -1 ? texto : texto.replace(/\$\{([^}]+)\}/g, (_, chaveBruta) => {
                 const bruto = String(chaveBruta || '').trim();
                 const chave = bruto.replace(/^this\./, '');
                 if (/^[A-Za-z0-9_.\-ºª]+$/.test(chave)) {
-                    if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, chave)) {
-                        const vLocal = variaveisLocais[chave];
-                        return vLocal !== undefined && vLocal !== null ? String(vLocal) : '';
-                    }
-                    const vMotor = this.obterVariavel(chave, '', variaveisLocais && variaveisLocais.__contextoExecId);
-                    return vMotor !== undefined && vMotor !== null ? String(vMotor) : '';
+                    return resolverChaveDireta(chave);
                 }
                 try {
                     const vExpr = this.avaliarExpressaoFx(bruto, variaveisLocais);
@@ -277,6 +310,17 @@
                     return '';
                 }
             });
+            if (res && /(?:Var_|v_|c_|s_|t_|al_|g_|_)[A-Za-z0-9]/.test(res)) {
+                const estruturadas = Array.from(conhecidas)
+                    .filter((nm) => /^(?:Var_|v_|c_|s_|t_|al_|g_|_)[A-Za-z0-9_.\-ºª]{2,}$/.test(nm) && res.includes(nm))
+                    .sort((a, b) => b.length - a.length);
+                estruturadas.forEach((nm) => {
+                    const esc = nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const rx = new RegExp(`(?<![A-Za-z0-9_.\\-$])${esc}(?![A-Za-z0-9_\\-])`, 'g');
+                    res = res.replace(rx, () => resolverChaveDireta(nm));
+                });
+            }
+            return res;
         }
         /**
          * Exporta um snapshot profundo de todas as variaveis atuais.
