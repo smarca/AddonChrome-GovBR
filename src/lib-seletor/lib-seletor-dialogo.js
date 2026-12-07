@@ -62,7 +62,7 @@
                 '#jusgov-modal-mapeamento-regra h3 { margin: 0 !important; padding: 0 !important; background: transparent !important; border: none !important; font-size: 13px !important; font-weight: 700 !important; line-height: 1.3 !important; color: #38bdf8 !important; }',
                 '#jusgov-modal-mapeamento-regra label { width: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; background: transparent !important; border: none !important; color: #cbd5e1 !important; display: inline-block !important; }',
                 '#jusgov-modal-mapeamento-regra .jusgov-dmg-chk { appearance: checkbox !important; -webkit-appearance: checkbox !important; width: 14px !important; height: 14px !important; min-width: 14px !important; min-height: 14px !important; max-width: 14px !important; max-height: 14px !important; margin: 2px 0 0 0 !important; padding: 0 !important; background: transparent !important; border: none !important; display: inline-block !important; flex: 0 0 auto !important; box-shadow: none !important; opacity: 1 !important; visibility: visible !important; position: static !important; }',
-                '#jusgov-modal-mapeamento-regra .jusgov-dmg-textarea { appearance: none !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; min-height: 24px !important; height: 24px !important; max-height: 62px !important; margin: 0 !important; padding: 2px 6px !important; color: #f8fafc !important; background: #0f172a !important; border: 1px solid #475569 !important; box-shadow: none !important; border-radius: 4px !important; display: block !important; opacity: 1 !important; visibility: visible !important; }',
+                '#jusgov-modal-mapeamento-regra .jusgov-dmg-textarea { appearance: none !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; min-height: 24px !important; max-height: 112px !important; resize: vertical !important; margin: 0 !important; padding: 2px 6px !important; color: #f8fafc !important; background: #0f172a !important; border: 1px solid #475569 !important; box-shadow: none !important; border-radius: 4px !important; display: block !important; opacity: 1 !important; visibility: visible !important; }',
                 '#jusgov-modal-mapeamento-regra .jusgov-dmg-input { appearance: none !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; height: 28px !important; min-height: 28px !important; max-height: 36px !important; margin: 0 !important; padding: 4px 8px !important; font-size: 12px !important; line-height: 1.3 !important; color: #f8fafc !important; background: #1e293b !important; border: 1px solid #475569 !important; border-radius: 6px !important; box-shadow: none !important; display: block !important; opacity: 1 !important; visibility: visible !important; }',
                 '#jusgov-modal-mapeamento-regra select.jusgov-dmg-select { appearance: menulist !important; -webkit-appearance: menulist !important; -moz-appearance: menulist !important; display: block !important; visibility: visible !important; opacity: 1 !important; position: static !important; clip: auto !important; clip-path: none !important; pointer-events: auto !important; width: 100% !important; height: 28px !important; min-height: 28px !important; max-height: 32px !important; margin: 0 !important; padding: 3px 8px !important; font-size: 12px !important; line-height: 1.25 !important; color: #f8fafc !important; background: #1e293b !important; background-color: #1e293b !important; border: 1px solid #475569 !important; border-radius: 6px !important; box-shadow: none !important; color-scheme: dark !important; }',
                 '#jusgov-modal-mapeamento-regra select.jusgov-dmg-select-sm { appearance: menulist !important; -webkit-appearance: menulist !important; -moz-appearance: menulist !important; display: inline-block !important; visibility: visible !important; opacity: 1 !important; position: static !important; clip: auto !important; clip-path: none !important; pointer-events: auto !important; width: auto !important; min-width: 150px !important; max-width: 340px !important; flex: 0 1 auto !important; height: 22px !important; min-height: 22px !important; max-height: 24px !important; margin: 0 !important; padding: 1px 6px !important; font-size: 11.5px !important; line-height: 1.2 !important; color: #e2e8f0 !important; background: #0f172a !important; background-color: #0f172a !important; border: 1px solid #475569 !important; border-radius: 4px !important; box-shadow: none !important; color-scheme: dark !important; }',
@@ -356,7 +356,7 @@
                     ta.rows = 1;
                     ta.value = val;
                     ta.title = val;
-                    ta.style.cssText = `font-family:${fonteCondensada};font-stretch:condensed;font-size:12px;line-height:1.2;color:#e2e8f0;background:#0f172a;border:1px solid #475569;padding:2px 6px;border-radius:4px;flex:1;min-width:0;min-height:22px;height:22px;max-height:60px;overflow-y:auto;resize:vertical;box-sizing:border-box;`;
+                    ta.style.cssText = `font-family:${fonteCondensada};font-stretch:condensed;font-size:12px;line-height:1.2;color:#e2e8f0;background:#0f172a;border:1px solid #475569;padding:2px 6px;border-radius:4px;flex:1;min-width:0;min-height:22px;height:22px;max-height:112px;overflow-y:auto;resize:vertical;box-sizing:border-box;`;
                     wrap.appendChild(lb);
                     wrap.appendChild(ta);
                     return wrap;
@@ -380,7 +380,7 @@
             codeDetalhe.value = textoDetalheInicial;
             codeDetalhe.textContent = textoDetalheInicial;
             codeDetalhe.title = textoDetalheInicial;
-            codeDetalhe.style.cssText = `font-family:${fonteCondensada};font-stretch:condensed;font-size:12.5px;letter-spacing:-0.015em;line-height:1.3;color:#a5f3fc;background:#0f172a;border:1px solid #475569;padding:3px 6px;border-radius:4px;flex:1;min-width:0;min-height:43px;height:43px;max-height:88px;overflow-y:auto;scrollbar-width:thin;resize:vertical;box-sizing:border-box;`;
+            codeDetalhe.style.cssText = `font-family:${fonteCondensada};font-stretch:condensed;font-size:12.5px;letter-spacing:-0.015em;line-height:1.3;color:#a5f3fc;background:#0f172a;border:1px solid #475569;padding:3px 6px;border-radius:4px;flex:1;min-width:0;min-height:43px;height:43px;max-height:112px;overflow-y:auto;scrollbar-width:thin;resize:vertical;box-sizing:border-box;`;
 
             const boxNavPaiFilho = criarEl('div');
             boxNavPaiFilho.style.cssText = `display:flex;flex-direction:column;gap:2px;flex-shrink:0;font-family:${fonteCondensada};`;
@@ -496,7 +496,7 @@
 
             const lblSecSeletores = criarEl('label');
             lblSecSeletores.style.cssText = 'font-size: 12px; font-weight: 600; color: #cbd5e1;';
-            lblSecSeletores.textContent = 'Selecione os tipos de pesquisa a cadastrar (cada opção gera uma regra individual):';
+            lblSecSeletores.textContent = 'Selecione até 1 seletor (CSS ou XPath) + Text (opcional, operação AND), ou somente Text:';
             secSeletores.appendChild(lblSecSeletores);
 
             const txtBaseDlg = String((baseEl && (baseEl.innerText || baseEl.textContent || baseEl.value || (baseEl.getAttribute && (baseEl.getAttribute('title') || baseEl.getAttribute('aria-label'))))) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -681,22 +681,35 @@
                 const inputExprModal = criarEl('textarea');
                 inputExprModal.className = 'jusgov-dmg-textarea';
                 inputExprModal.rows = 1;
-                inputExprModal.style.cssText = `width: 100%; box-sizing: border-box; font-family: ${fonteCondensada}; font-stretch: condensed; font-size: 13px; letter-spacing: -0.015em; line-height: 1.3; color: #f8fafc; background: #0f172a; padding: 2px 6px; min-height: 24px; height: 24px; max-height: 62px; overflow-y: auto; scrollbar-width: thin; border-radius: 4px; border: 1px solid #475569; resize: vertical;`;
+                inputExprModal.style.cssText = `width: 100%; box-sizing: border-box; font-family: ${fonteCondensada}; font-stretch: condensed; font-size: 13px; letter-spacing: -0.015em; line-height: 1.3; color: #f8fafc; background: #0f172a; padding: 2px 6px; min-height: 24px; height: 24px; max-height: 112px; overflow-y: auto; scrollbar-width: thin; border-radius: 4px; border: 1px solid #475569; resize: vertical;`;
                 inputExprModal.value = item.valor || '';
                 inputExprModal.placeholder = '(Não disponível - digite manualmente se desejar)';
+                const ehLinhaTexto = String(item.tipoSeletor || '').toLowerCase() === 'text';
                 const selecionarApenasEsteTipo = (valorAtualizado) => {
                     const temTexto = Boolean(valorAtualizado && String(valorAtualizado).trim());
                     chk.disabled = !temTexto;
                     if (temTexto) {
-                        caixasOpcoes.forEach((c) => {
-                            if (c.chk !== chk) c.chk.checked = false;
-                        });
+                        if (!ehLinhaTexto) {
+                            caixasOpcoes.forEach((c) => {
+                                const cEhTxt = String(c.item && c.item.tipoSeletor || '').toLowerCase() === 'text';
+                                if (c.chk !== chk && !cEhTxt) c.chk.checked = false;
+                            });
+                        }
                         chk.checked = true;
                     } else {
                         chk.checked = false;
                     }
                     atualizarVisibilidadeAvisoCurto();
                 };
+                chk.addEventListener('change', () => {
+                    if (chk.checked && !ehLinhaTexto) {
+                        caixasOpcoes.forEach((c) => {
+                            const cEhTxt = String(c.item && c.item.tipoSeletor || '').toLowerCase() === 'text';
+                            if (c.chk !== chk && !cEhTxt) c.chk.checked = false;
+                        });
+                    }
+                    atualizarVisibilidadeAvisoCurto();
+                });
 
                 inputExprModal.addEventListener('input', () => {
                     item.valor = inputExprModal.value.trim();
@@ -1310,10 +1323,25 @@
                     obsFinal = obsFinal.substring(0, 150);
 
                     if (ehModoCapturaObjeto) {
-                        const seletoresCapturados = selecionados.map((s) => ({
-                            tipo: s.item.tipoSeletor.toLowerCase().includes('xpath') ? 'XPATH' : 'CSS',
-                            expressao: normalizar(s.item.valor, s.item.tipoSeletor)
-                        }));
+                        const selEstrut = selecionados.find((s) => String(s.item.tipoSeletor || '').toLowerCase() !== 'text');
+                        const selTexto = selecionados.find((s) => String(s.item.tipoSeletor || '').toLowerCase() === 'text');
+                        const seletoresCapturados = [];
+                        if (selEstrut) {
+                            const objSel = {
+                                tipo: selEstrut.item.tipoSeletor.toLowerCase().includes('xpath') ? 'XPATH' : 'CSS',
+                                expressao: normalizar(selEstrut.item.valor, selEstrut.item.tipoSeletor)
+                            };
+                            if (selTexto) {
+                                objSel.textoFiltro = normalizar(selTexto.item.valor, selTexto.item.tipoSeletor);
+                                objSel.combinacao = 'AND';
+                            }
+                            seletoresCapturados.push(objSel);
+                        } else if (selTexto) {
+                            seletoresCapturados.push({
+                                tipo: 'TEXT',
+                                expressao: normalizar(selTexto.item.valor, selTexto.item.tipoSeletor)
+                            });
+                        }
                         const urlPagAtual = (typeof window !== 'undefined' && window.location) ? String(window.location.href || '') : '';
                         const camPagAtual = (typeof window !== 'undefined' && window.location)
                             ? (String(window.location.pathname || '/') + String(window.location.search || '') + String(window.location.hash || ''))
