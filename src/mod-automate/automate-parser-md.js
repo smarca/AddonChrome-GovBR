@@ -1452,19 +1452,19 @@
             const mIncDecPos = exprDir.match(/^(?:this\.)?([A-Za-z_][A-Za-z0-9_-]*)\s*(\+\+|--)$/);
             if (mIncDecPos) {
                 const nmV = mIncDecPos[1];
-                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `this.${nmV} ${mIncDecPos[2] === '++' ? '+' : '-'} 1` };
+                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `${nmV} ${mIncDecPos[2] === '++' ? '+' : '-'} 1` };
             }
             const mIncDecFn = exprDir.match(/^(inc|dec)\(\s*(?:this\.)?([A-Za-z_][A-Za-z0-9_-]*)(?:\s*,\s*(.+))?\s*\)$/i);
             if (mIncDecFn) {
                 const nmV = mIncDecFn[2];
                 const opS = mIncDecFn[1].toLowerCase() === 'inc' ? '+' : '-';
                 const passoD = mIncDecFn[3] ? mIncDecFn[3].trim() : '1';
-                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `this.${nmV} ${opS} (${passoD})` };
+                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `${nmV} ${opS} (${passoD})` };
             }
             const mCompAtrib = exprDir.match(/^(?:this\.)?([A-Za-z_][A-Za-z0-9_-]*)\s*([+\-*/])=\s*(.+)$/);
             if (mCompAtrib) {
                 const nmV = mCompAtrib[1];
-                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `this.${nmV} ${mCompAtrib[2]} (${mCompAtrib[3].trim()})` };
+                return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `${nmV} ${mCompAtrib[2]} (${mCompAtrib[3].trim()})` };
             }
             // Captura opcional de destino: let x = chamada(...) ou this.x = chamada(...)
             const mAtrib = exprDir.match(/^(?:(?:let|set|var)\s+)?(?:this\.)?([A-Za-z0-9_-]+)\s*:?=\s*(.+)$/);
@@ -1570,9 +1570,9 @@
                     return { acao: 'TABLE_LOOKUP', tabela: mTab[1], colunaBusca: pos[0] || kw.column || kw.coluna || '', valorBusca: pos[1] || kw.value || kw.valor || '', operador: opTNorm, destinoEncontrada: varDest || kw.found || kw.encontrada || '', mapearColunas: kw.map || kw.mapear || '' };
                 }
 
-                // Chamada de metodo da propria classe/contexto: this.metodo() ou call metodo()
-                if (fn.startsWith('this.') || fnLow === 'call') {
-                    const nomeSub = fnLow === 'call' ? String(pos[0] || '') : fn.slice(5);
+                // Chamada de metodo da propria classe/contexto: metodo(), this.metodo() ou call metodo()
+                if (fn.startsWith('this.') || fnLow === 'call' || (!fn.includes('.') && !varDest)) {
+                    const nomeSub = fnLow === 'call' ? String(pos[0] || '') : (fn.startsWith('this.') ? fn.slice(5) : fn);
                     const argsPass = fnLow === 'call' ? pos.slice(1) : pos;
                     const argumentosObj = Object.assign({}, kw);
                     if (argsPass.length > 0) argumentosObj.__argsPosicionais = argsPass;
@@ -1981,7 +1981,7 @@
                     return;
                 }
                 if (ac === 'IF_WEB_CONTAINS') {
-                    const dpWc = p.variavelDestino ? `this.${p.variavelDestino} = ` : '';
+                    const dpWc = p.variavelDestino ? `${p.variavelDestino} = ` : '';
                     const tgtWc = p.objeto ? `, target=obj.${p.objeto}` : '';
                     const rxWc = p.regex ? `, regex=${formatarStrJg(p.regex)}` : '';
                     linhas.push(`${pad}${pref}${dpWc}web.contains(${formatarStrJg(p.texto || '')}${tgtWc}${rxWc})`);
@@ -1998,23 +1998,23 @@
                     return;
                 }
 
-                const destPref = (p.variavelDestino || p.variavelResultado || p.itemDestino || p.botaoDestino) ? `this.${p.variavelDestino || p.variavelResultado || p.itemDestino || p.botaoDestino} = ` : '';
+                const destPref = (p.variavelDestino || p.variavelResultado || p.itemDestino || p.botaoDestino) ? `${p.variavelDestino || p.variavelResultado || p.itemDestino || p.botaoDestino} = ` : '';
                 const enModoTab = (m) => ({ igual: 'equal', diferente: 'notEqual', sempre: 'always' }[m] || m || 'equal');
                 const enAcaoTab = (a) => ({ clicar_e_fechar: 'clickAndClose', preencher: 'fill', fechar: 'close' }[a] || a || 'clickAndClose');
                 const enOpTab = (o) => ({ contem: 'contains', igual: 'equal', comecacom: 'startsWith' }[o] || o || 'equal');
                 const enOpGlob = (o) => ({ se_diferente: 'ifDifferent', definir: 'set' }[o] || o || 'set');
-                if (ac === 'SET_VAR') { linhas.push(`${pad}${pref}this.${p.variavel} = ${formatarStrJg(p.valor)}`); return; }
-                if (ac === 'EVAL_EXPRESSION') { linhas.push(`${pad}${pref}this.${p.variavel} = ${p.expressao || ''}`); return; }
-                if (ac === 'VAR_INC') { linhas.push(`${pad}${pref}this.${p.variavel} += ${p.valor ?? 1}`); return; }
-                if (ac === 'VAR_DEC') { linhas.push(`${pad}${pref}this.${p.variavel} -= ${p.valor ?? 1}`); return; }
-                if (ac === 'CALL_SUBFLOW') { linhas.push(`${pad}${pref}${p.variavelDestino ? `this.${p.variavelDestino} = ` : ''}this.${p.subfluxo}()`); return; }
-                if (ac === 'CALL_EVENT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `this.${p.variavelDestino} = ` : ''}event.trigger(${formatarStrJg(p.evento || '')})`); return; }
+                if (ac === 'SET_VAR') { linhas.push(`${pad}${pref}${p.variavel} = ${formatarStrJg(p.valor)}`); return; }
+                if (ac === 'EVAL_EXPRESSION') { linhas.push(`${pad}${pref}${p.variavel} = ${p.expressao || ''}`); return; }
+                if (ac === 'VAR_INC') { linhas.push(`${pad}${pref}${p.variavel} += ${p.valor ?? 1}`); return; }
+                if (ac === 'VAR_DEC') { linhas.push(`${pad}${pref}${p.variavel} -= ${p.valor ?? 1}`); return; }
+                if (ac === 'CALL_SUBFLOW') { linhas.push(`${pad}${pref}${p.variavelDestino ? `${p.variavelDestino} = call ` : ''}${p.subfluxo}()`); return; }
+                if (ac === 'CALL_EVENT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `${p.variavelDestino} = ` : ''}event.trigger(${formatarStrJg(p.evento || '')})`); return; }
                 if (ac === 'SET_STATUS') { linhas.push(`${pad}${pref}status(${formatarStrJg(p.substatus || p.status || '')})`); return; }
                 if (ac === 'WAIT_MS') { linhas.push(`${pad}${pref}wait(${p.ms || 250})`); return; }
                 const fmtAlvoObj = (ob) => { const s = String(ob || ''); return (/^[A-Za-z_][A-Za-z0-9_\[\].ºª-]*$/.test(s) && !s.startsWith('obj.')) ? `obj.${s}` : formatarStrJg(s); };
-                if (ac === 'BIND_VAR_DOM') { linhas.push(`${pad}${pref}bind(this.${p.variavel}, ${p.objeto === '__page__' ? '"__page__"' : fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.propriedade || 'Text')}, event=${formatarStrJg(p.eventos || 'auto')}${p.aoMudarSubfluxo ? `, routine=${formatarStrJg(p.aoMudarSubfluxo)}` : ''}${p.regex ? `, regex=${formatarStrJg(p.regex)}` : ''})`); return; }
-                if (ac === 'CLICK') { linhas.push(`${pad}${pref}${p.variavelResultado ? `this.${p.variavelResultado} = ` : ''}web.click(${fmtAlvoObj(p.objeto)})`); return; }
-                if (ac === 'CLICK_IF_UNCHECKED') { linhas.push(`${pad}${pref}${p.variavelResultado ? `this.${p.variavelResultado} = ` : ''}web.check(obj.${p.objeto})`); return; }
+                if (ac === 'BIND_VAR_DOM') { linhas.push(`${pad}${pref}bind(${p.variavel}, ${p.objeto === '__page__' ? '"__page__"' : fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.propriedade || 'Text')}, event=${formatarStrJg(p.eventos || 'auto')}${p.aoMudarSubfluxo ? `, routine=${formatarStrJg(p.aoMudarSubfluxo)}` : ''}${p.regex ? `, regex=${formatarStrJg(p.regex)}` : ''})`); return; }
+                if (ac === 'CLICK') { linhas.push(`${pad}${pref}${p.variavelResultado ? `${p.variavelResultado} = ` : ''}web.click(${fmtAlvoObj(p.objeto)})`); return; }
+                if (ac === 'CLICK_IF_UNCHECKED') { linhas.push(`${pad}${pref}${p.variavelResultado ? `${p.variavelResultado} = ` : ''}web.check(obj.${p.objeto})`); return; }
                 if (ac === 'POPULATE_TEXT') { linhas.push(`${pad}${pref}web.fill(obj.${p.objeto}, ${formatarStrJg(p.texto ?? '')})`); return; }
                 if (ac === 'GET_ELEMENT_DETAIL') { linhas.push(`${pad}${pref}${destPref}web.read(obj.${p.objeto}, ${formatarStrJg(p.atributo || 'Own Text')})`); return; }
                 if (ac === 'WEB_READ_ALL') { linhas.push(`${pad}${pref}${destPref}web.readAll(obj.${p.objeto}, ${formatarStrJg(p.atributo || 'Own Text')})`); return; }
@@ -2026,15 +2026,15 @@
                 if (ac === 'UI_ENSURE_CLOSED') { linhas.push(`${pad}${pref}${destPref}web.ensureClosed(obj.${p.objeto}, obj.${p.indicador || ''}, ${p.timeoutMs || 5000})`); return; }
                 if (ac === 'CLICK_LINK') { linhas.push(`${pad}${pref}web.clickText(obj.${p.objetoMenu}, ${formatarStrJg(p.texto || '')}${p.modo && p.modo !== 'cascata' ? `, mode=${formatarStrJg(p.modo)}` : ''})`); return; }
                 if (ac === 'READ_SUBTELA_STATES') { linhas.push(`${pad}${pref}subscreen.read(${formatarStrJg(p.subtelaId || '')})`); return; }
-                if (ac === 'TABLE_LOOKUP') { linhas.push(`${pad}${pref}${p.destinoEncontrada ? `this.${p.destinoEncontrada} = ` : ''}table.${p.tabela || 'tabelaMenuMovimentos'}.lookup(${formatarStrJg(p.colunaBusca || '')}, ${formatarStrJg(p.valorBusca || '')}, operator=${formatarStrJg(enOpTab(p.operador))}, map=${formatarStrJg(p.mapearColunas || '')})`); return; }
-                if (ac === 'REGEX_PARSE') { linhas.push(`${pad}${pref}${destPref}regex.parse(this.${p.variavelFonte}, ${formatarStrJg(p.padrao || '')}, ${p.grupo ?? 1})`); return; }
-                if (ac === 'REGEX_REPLACE') { linhas.push(`${pad}${pref}${destPref}regex.replace(this.${p.variavelFonte}, ${formatarStrJg(p.padrao || '')}, ${formatarStrJg(p.substituto ?? '')})`); return; }
+                if (ac === 'TABLE_LOOKUP') { linhas.push(`${pad}${pref}${p.destinoEncontrada ? `${p.destinoEncontrada} = ` : ''}table.${p.tabela || 'tabelaMenuMovimentos'}.lookup(${formatarStrJg(p.colunaBusca || '')}, ${formatarStrJg(p.valorBusca || '')}, operator=${formatarStrJg(enOpTab(p.operador))}, map=${formatarStrJg(p.mapearColunas || '')})`); return; }
+                if (ac === 'REGEX_PARSE') { linhas.push(`${pad}${pref}${destPref}regex.parse(${p.variavelFonte}, ${formatarStrJg(p.padrao || '')}, ${p.grupo ?? 1})`); return; }
+                if (ac === 'REGEX_REPLACE') { linhas.push(`${pad}${pref}${destPref}regex.replace(${p.variavelFonte}, ${formatarStrJg(p.padrao || '')}, ${formatarStrJg(p.substituto ?? '')})`); return; }
                 if (ac === 'TAB_CHECK_MATCH') { linhas.push(`${pad}${pref}${destPref}tab.check(${formatarStrJg(p.padraoUrl || '')}, obj.${p.objetoVerificar || ''}, regex=${formatarStrJg(p.regexExtrair || '')}, expected=${formatarStrJg(p.textoEsperado || '')}, mode=${formatarStrJg(enModoTab(p.modoMatch || 'igual'))}${Number(p.aguardarCargaMs) > 0 ? `, waitMs=${Number(p.aguardarCargaMs)}` : ''})`); return; }
                 if (ac === 'TAB_ACTION_MATCH') { linhas.push(`${pad}${pref}tab.action(${formatarStrJg(p.padraoUrl || '')}, target=${formatarStrJg(p.objetoVerificar || '')}, regex=${formatarStrJg(p.regexExtrair || '')}, expected=${formatarStrJg(p.textoEsperado || '')}, mode=${formatarStrJg(enModoTab(p.modoMatch || 'diferente'))}, action=${formatarStrJg(enAcaoTab(p.acaoNaAba || 'clicar_e_fechar'))}, actionTarget=${formatarStrJg(p.objetoAcao || '')}, ifVar=${formatarStrJg(p.variavelExecutarAcao || '')}, text=${formatarStrJg(p.textoPreencher || '')})`); return; }
-                if (ac === 'DIALOG_FORM') { linhas.push(`${pad}${pref}${p.botaoDestino ? `this.${p.botaoDestino} = ` : ''}dialog.form(${formatarStrJg(p.telaId || '')})`); return; }
-                if (ac === 'DIALOG_SELECT_LIST') { linhas.push(`${pad}${pref}${p.itemDestino ? `this.${p.itemDestino} = ` : ''}dialog.select(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, items=${formatarStrJg(p.itensVar || '')}, fixed=${formatarStrJg(p.opcoesFixas || '')}, button=${formatarStrJg(p.botaoDestino || '')})`); return; }
-                if (ac === 'DIALOG_MESSAGE') { linhas.push(`${pad}${pref}${p.botaoDestino ? `this.${p.botaoDestino} = ` : ''}dialog.message(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, buttons=${formatarStrJg(p.botoes || 'OK')}, timeout=${p.timeoutSeg || 30})`); return; }
-                if (ac === 'DIALOG_INPUT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `this.${p.variavelDestino} = ` : ''}dialog.input(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, default=${formatarStrJg(p.valorPadrao || '')}, button=${formatarStrJg(p.botaoDestino || '')})`); return; }
+                if (ac === 'DIALOG_FORM') { linhas.push(`${pad}${pref}${p.botaoDestino ? `${p.botaoDestino} = ` : ''}dialog.form(${formatarStrJg(p.telaId || '')})`); return; }
+                if (ac === 'DIALOG_SELECT_LIST') { linhas.push(`${pad}${pref}${p.itemDestino ? `${p.itemDestino} = ` : ''}dialog.select(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, items=${formatarStrJg(p.itensVar || '')}, fixed=${formatarStrJg(p.opcoesFixas || '')}, button=${formatarStrJg(p.botaoDestino || '')})`); return; }
+                if (ac === 'DIALOG_MESSAGE') { linhas.push(`${pad}${pref}${p.botaoDestino ? `${p.botaoDestino} = ` : ''}dialog.message(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, buttons=${formatarStrJg(p.botoes || 'OK')}, timeout=${p.timeoutSeg || 30})`); return; }
+                if (ac === 'DIALOG_INPUT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `${p.variavelDestino} = ` : ''}dialog.input(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, default=${formatarStrJg(p.valorPadrao || '')}, button=${formatarStrJg(p.botaoDestino || '')})`); return; }
                 if (ac === 'CLIPBOARD_GET') { linhas.push(`${pad}${pref}${destPref}clipboard.get()`); return; }
                 if (ac === 'CLIPBOARD_SET') { linhas.push(`${pad}${pref}clipboard.set(${formatarStrJg(p.texto || '')})`); return; }
                 if (ac === 'CLIPBOARD_CLEAR') { linhas.push(`${pad}${pref}clipboard.clear()`); return; }
