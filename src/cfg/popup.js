@@ -1324,10 +1324,11 @@
     /* Passo 4.5: Evento de abertura da pagina completa de Opcoes e Central de Ajuda */
     adicionarOuvinteSeguro(btnAbrirOpcoes, 'click', () => {
         if (typeof chrome !== 'undefined' && chrome.runtime) {
-            if (chrome.runtime.openOptionsPage) {
-                chrome.runtime.openOptionsPage();
-            } else if (chrome.runtime.getURL) {
-                window.open(chrome.runtime.getURL('src/cfg/options.html'));
+            const urlOpcoes = chrome.runtime.getURL ? chrome.runtime.getURL('src/cfg/options.html') : 'options.html';
+            if (chrome.tabs && chrome.tabs.create) {
+                chrome.tabs.create({ url: urlOpcoes, active: true });
+            } else {
+                window.open(urlOpcoes);
             }
         }
         window.close();

@@ -2866,13 +2866,13 @@
             linFerr.appendChild(this._btnIde('+ Objeto DOM', '#0369a1', '#ffffff', () => this._iniciarNovoObjeto(ctx)));
             linFerr.appendChild(this._btnIde('+ Comando / Evento', '#2563eb', '#ffffff', () => this._iniciarNovoComando(ctx)));
             linFerr.appendChild(this._btnIde('🤖 Modelo IA (.md)', '#4c1d95', '#e9d5ff', () => this.abrirModalPromptIaExterna(ctx, null)));
-            linFerr.appendChild(this._btnIde('✅ Validar Estática JG', '#065f46', '#d1fae5', () => {
+            linFerr.appendChild(this._btnIde('✅ Validar Estática Marca', '#065f46', '#d1fae5', () => {
                 const objsV = this.obterObjetosContexto(ctx);
                 const pacV = this._obterPacoteVariaveisContexto(ctx);
                 const errosV = [], avisosV = [];
                 (pacV.vinculosDom || []).forEach((v) => { if (v && v.objeto && v.objeto !== '__page__' && !objsV[v.objeto]) errosV.push('Vínculo this.' + v.variavel + ' -> @' + v.objeto + ' inexistente'); });
                 Object.keys(objsV).forEach((idO) => { if (this.normalizarSeletores(objsV[idO]).length === 0) avisosV.push('Objeto @' + idO + ' sem seletores'); });
-                this.avisoTexto = errosV.length ? ('Validação JG: ' + errosV.length + ' erro(s) - ' + errosV.slice(0, 3).join('; ')) : ('Validação JG OK (' + Object.keys(objsV).length + ' objetos, ' + (pacV.vinculosDom || []).length + ' vínculos' + (avisosV.length ? ', ' + avisosV.length + ' aviso(s)' : '') + ').');
+                this.avisoTexto = errosV.length ? ('Validação Marca: ' + errosV.length + ' erro(s) - ' + errosV.slice(0, 3).join('; ')) : ('Validação Marca OK (' + Object.keys(objsV).length + ' objetos, ' + (pacV.vinculosDom || []).length + ' vínculos' + (avisosV.length ? ', ' + avisosV.length + ' aviso(s)' : '') + ').');
                 this.avisoTipo = errosV.length ? 'erro' : 'ok';
                 this.renderizar();
             }));
@@ -5859,7 +5859,7 @@
             } else if (ac === 'EVAL_EXPRESSION') {
                 const iEvVar = this._inputIde('Variável Destino', passo.variavel || '');
                 iEvVar.input.addEventListener('change', () => mutar(() => { passo.variavel = iEvVar.input.value.trim(); }));
-                const iEvFx = this._inputIde('Expressão (jg / fx)', passo.expressao || passo.fx || '');
+                const iEvFx = this._inputIde('Expressão (Marca / fx)', passo.expressao || passo.fx || '');
                 iEvFx.input.addEventListener('change', () => mutar(() => { passo.expressao = iEvFx.input.value; }));
                 box.appendChild(iEvVar.wrap); box.appendChild(iEvFx.wrap);
             } else if (ac === 'WEB_CLICK_MATCHING') {
@@ -5873,7 +5873,7 @@
                 const fxAtual = String(passo.fx || passo.condicao.fx || '').trim();
                 const modoCond = fxAtual ? 'fx' : ((passo.condicao.operador === 'existeElemento' || passo.condicao.operador === 'naoExisteElemento') ? 'objeto' : 'guiado');
                 const sModoC = this._selectIde('Modo da Condição', [
-                    { valor: 'fx', rotulo: 'ƒx Expressão Direta (jg)' },
+                    { valor: 'fx', rotulo: 'ƒx Expressão Direta (Marca)' },
                     { valor: 'objeto', rotulo: '🧩 Objeto DOM Existe / Não Existe' },
                     { valor: 'guiado', rotulo: '⚖️ Comparar Variável / Página' }
                 ], modoCond);
@@ -5891,7 +5891,7 @@
                 box.appendChild(sModoC.wrap);
 
                 if (modoCond === 'fx') {
-                    const iFx = this._inputIde('Condição jg (ex: this.v_Ativo && !isBlank(this._Proc))', fxAtual);
+                    const iFx = this._inputIde('Condição Marca (ex: v_Ativo && !isBlank(_Proc))', fxAtual);
                     iFx.input.addEventListener('change', () => mutar(() => {
                         passo.fx = iFx.input.value.trim();
                         passo.condicao = { fx: passo.fx };
@@ -7406,7 +7406,7 @@
                 '- Declarative Retry: `retry(times=3, waitMs=1000, backoff="exponential", maxWaitMs=2000) { ... } onFail (err) { ... }`',
                 '- Termination: `return [val]`, `checkStop()`, `exit(code, msg="")`.',
                 '',
-                '## 3. Concurrency, Locks, Scopes & Events (JG v2)',
+                '## 3. Concurrency, Locks, Scopes & Events (Marca v2)',
                 '- Parallelism: `parallel(modo="allSettled", timeoutMs=30000) { branch { ... } branch { ... } }`',
                 '- Async Lock (1:1 Mutex + Deferred Barrier): `with lock(this.s_Lock, "exclusive") { ... }`',
                 '- Cancelable Scopes & Detached Workers: `scope("key:${id}") { spawn("w1") { ... } }`, `scope.cancel("key:*")`, `scope.isCancelled()`, `spawn("cleanup", detached=true) { ... }`',
@@ -7481,17 +7481,17 @@
             const cabGuia = [
                 'Você é um especialista na linguagem Literate RPA .md + linguagem Marca do motor JusGovBR (Chrome MV3).',
                 'Reescreva ou crie o pacote/método solicitado mantendo 100% de compatibilidade com JusGovAutomateParserMd.',
-                'REGRAS E PRIMITIVAS COMPLETAS jg:',
+                'REGRAS E PRIMITIVAS COMPLETAS Marca:',
                 '- NUNCA escreva JS DOM/fetch/eval puro; use apenas blocos ```marca e tabelas Markdown do schema.',
                 '- Objetos DOM atravessam iframes same-origin automaticamente, suportam ${this.var} e :eq(N).',
                 '- Expressões/Estado: this.x = "val", this.n += 1, this.n -= 1, isBlank/isEmpty/Trim/Upper/Lower/Len/Contains/StartsWith/EndsWith/Sum/Min/Max/Int/Round/Number/Text/If/Coalesce/Switch.',
                 '- Fluxo/Concorrência: if (cond) { } else if (c2) { } else { }, if (web.exists(obj.id)) { }, if (!web.exists(obj.id)) { }, switch ("${this.v}") { case "A": case ~"Contem": case ^"Pref": default: }, while (cond) max=50 { }, for (it of this.lista) { }, for (i = 0..10) { }, try "Nome" onError="continue" { } catch (v_Erro) { }, parallel(modo="allSettled", timeoutMs=25000) { branch { ... } branch { ... } }, with lock(this.s_Lock, "intent_write") { }, off <stmt>, break, continue, checkStop(), return x, stop("msg").',
                 '- Chamadas: this.metodo(), this.r = this.metodo(), async this.metodoParalelo().',
-                '- Eventos e Vínculos DOM (sempre sintaxe jg em inglês): gatilhos ao_abrir_pagina | ao_carregar_frame | ao_carregar_parte | ao_existir_objeto | ao_ocultar_objeto | ao_evento_objeto | ao_mudar_titulo | ao_mutar_dom; bind(this.NPROC, obj.processoPublico[1], "Text", event="auto"); índices obj.id[1], obj.id[2], obj.id[last] e curingas <a class="processo-publico *">.',
+                '- Eventos e Vínculos DOM (sempre sintaxe Marca em inglês): gatilhos ao_abrir_pagina | ao_carregar_frame | ao_carregar_parte | ao_existir_objeto | ao_ocultar_objeto | ao_evento_objeto | ao_mudar_titulo | ao_mutar_dom; bind(this.NPROC, obj.processoPublico[1], "Text", event="auto"); índices obj.id[1], obj.id[2], obj.id[last] e curingas <a class="processo-publico *">.',
                 '- Web/DOM: subtela.read("id"), status("txt"), wait(300), web.click(obj.id[1]), this.ok = web.check(obj.id), web.fill(obj.id, "txt"), this.t = web.text(obj.id[1]), this.n = web.number(obj.divContador), this.qtd = web.count(obj.itens), this.temN = web.hasNumber(obj.div), this.tit = web.title(), this.arr = web.readAll(obj.id), web.clickMatching(obj.id, "${this.rx}", atributo="title"), web.clickText(obj.menu, "txt"), web.hover(obj.id), web.sendKeys("Enter", objeto=obj.id), web.navigate("url"), web.wait(obj.id, 8000), web.waitGone(obj.spinner, 12000), web.waitContent("txt"), this.ok = web.contains("txt").',
                 '- Multi-Guia: this.ok = tab.check("url", obj.id, regex="(...)", esperado="${this._Proc}", modo="igual"), tab.action("url", objeto="id", esperado="${this._Proc}", modo="diferente", acao="clicar_e_fechar", objetoAcao="idBtn", seVar="v_Flag").',
-                '- Utilitários & StdLib JG: str.trim/lower/upper/len/split/join/contains/startsWith/endsWith/indexOf/slice/left/right/replace; regex.parse/match/matchAll/replace/escape; math.int/floor/ceil/mod/min/max/abs; date.today/now/parse("dd/MM/yyyy","pt-BR")/diff/compare; table.<id>.search/lookup/first/append; isBlank/isError/isBlankOrError/coalesce/toString/toNumber/toInt/toBoolean.',
-                '- Motor Reativo JG v2 (ZERO polling / ZERO magia implícita): dom.waitChange / dom.waitMount / dom.waitGone / dom.onMount / dom.onChange (MutationObserver); net.afterAction(urlMatch, timeoutMs); ui.ensureOpen / ui.ensureClosed (idempotentes anti-duplo-clique); event.emit / event.wait; scope("chave") / scope.cancel("padrao:*") / spawn(..., detached=true); tab.background / tab.on / tab.waitFocus; host.hasCapability; runtime.isRunning("main").',
+                '- Utilitários & StdLib Marca: str.trim/lower/upper/len/split/join/contains/startsWith/endsWith/indexOf/slice/left/right/replace; regex.parse/match/matchAll/replace/escape; math.int/floor/ceil/mod/min/max/abs; date.today/now/parse("dd/MM/yyyy","pt-BR")/diff/compare; table.<id>.search/lookup/first/append; isBlank/isError/isBlankOrError/coalesce/toString/toNumber/toInt/toBoolean.',
+                '- Motor Reativo Marca v2 (ZERO polling / ZERO magia implícita): dom.waitChange / dom.waitMount / dom.waitGone / dom.onMount / dom.onChange (MutationObserver); net.afterAction(urlMatch, timeoutMs); ui.ensureOpen / ui.ensureClosed (idempotentes anti-duplo-clique); event.emit / event.wait; scope("chave") / scope.cancel("padrao:*") / spawn(..., detached=true); tab.background / tab.on / tab.waitFocus; host.hasCapability; runtime.isRunning("main").',
                 '- Seletores & Vínculos DOM: suporte a cadeia de prioridades (1,2,3...), travessia cross-iframe >>, [attr@="regex"], [text@="regex"], :eq(N), web.clickText(..., modo="cascata"), web.clickMatching(..., limite=1). Cada vínculo DOM possui política individualizada aoFalhar ("zerar" | "manter_anterior") e sincroniza automaticamente ao atualizar o objeto.',
                 '', '--- CÓDIGO .MD ATUAL (' + (cmdOpcional ? ('Rotina: ' + cmdOpcional.id) : ('Contexto: ' + ctx.id)) + ') ---', mdAtual, '', '--- MEU PEDIDO PARA A IA ---', '[Descreva aqui o que deseja criar ou alterar]'
             ].join('\n');
@@ -7504,11 +7504,11 @@
             const btns = dom('div', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
             const txt = dom('textarea', { width: '100%', minHeight: '380px', flex: '1', padding: '10px', background: '#020617', color: '#fde68a', border: '1px solid #334155', borderRadius: '6px', fontFamily: 'Consolas, monospace', fontSize: '11.5px', lineHeight: '1.4', boxSizing: 'border-box' });
             txt.value = cabGuia;
-            btns.appendChild(this._btnIde('📋 Copiar Tudo p/ IA Externa', '#6d28d9', '#ffffff', async () => { try { await navigator.clipboard.writeText(txt.value); } catch (_) { txt.select(); document.execCommand('copy'); } this.avisoTexto = 'Prompt completo jg + código .md copiado!'; this.avisoTipo = 'ok'; this.renderizar(); }));
+            btns.appendChild(this._btnIde('📋 Copiar Tudo p/ IA Externa', '#6d28d9', '#ffffff', async () => { try { await navigator.clipboard.writeText(txt.value); } catch (_) { txt.select(); document.execCommand('copy'); } this.avisoTexto = 'Prompt completo Marca + código .md copiado!'; this.avisoTipo = 'ok'; this.renderizar(); }));
             btns.appendChild(this._btnIde('📥 Compilar .md Colado no Studio', '#059669', '#ffffff', async () => {
                 if (!parserMd) return; const bruto = txt.value.trim();
                 if (cmdOpcional && !bruto.includes('# Contexto:')) {
-                    const limpoJg = bruto.replace(/^```(?:jg|js|rpa)?\s*/i, '').replace(/```\s*$/, '');
+                    const limpoJg = bruto.replace(/^```(?:marca|jg|js|rpa)?\s*/i, '').replace(/```\s*$/, '');
                     this.empilharUndoComando(); cmdOpcional.passos = parserMd.compilarBlocoJgParaPassos(limpoJg.split(/\r?\n/)); this.marcarComandoSujo(); ov.remove();
                     this.avisoTexto = 'Código Marca compilado na rotina "' + cmdOpcional.id + '"! Clique em Salvar (Ctrl+S).'; this.avisoTipo = 'ok'; this.renderizar(); return;
                 }

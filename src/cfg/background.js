@@ -305,7 +305,7 @@ if (chrome.contextMenus) {
     chrome.contextMenus.onClicked.addListener(async (info, tab) => {
         const menuId = String(info && info.menuItemId || '');
         if (menuId === 'configurar-extensao') {
-            chrome.runtime.openOptionsPage();
+            chrome.tabs.create({ url: chrome.runtime.getURL('src/cfg/options.html'), active: true });
             return;
         }
         if (menuId === 'abrir-repositorio-extensao' || menuId === 'abrir-painel-extensao') {
