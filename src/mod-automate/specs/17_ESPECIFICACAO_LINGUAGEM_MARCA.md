@@ -1101,3 +1101,479 @@ Todo símbolo identificador da Linguagem Marca segue o formato uniforme **`<sím
 - **Escapes completos em strings e templates:** `\n`, `\t`, `\r`, `\b`, `\f`, `\v`, `\0`, `\\`, `\"`, `\'`, `\xHH`, `\uXXXX`, `\u{...}`.
 - **Ternário de comando:** `$_ativo ? :clicar() : :ignorar()`, `($_x > 10 ? >cmd1() : >cmd2())`, `$_ok ? \cmdA() : ^cmdB()`, `$_ok ? &cmdA() : &cmdB()` — compilados nativamente para `IF_CONDITION` (`entao`/`senao`).
 - **Comandos encadeados e verbos PT/EN:** `@_botao.esperar(2500).clicar()`, `#_Tela.@_campo.preencher("OK").sendKeys("Enter")`, `clicar(@_botao)`, `preencher(@_campo, "x")`, `ler(@_campo)`, `marcar(@_chk)`.
+
+---
+
+## Adendo Oficial (v26.1214.12): Tipo `objeto`, `;` Opcional/Separador, Operadores Polimorficos & Biblioteca Pipe Base (26 Dominios)
+
+1. **Tipo Universal `objeto` (`objeto` / `object`):** aceita qualquer valor (numero, texto, booleano, lista, matriz, registro, data ou funcao), preservando acesso a propriedades (`obj.valor`) e chamadas de metodos (`obj.funcao(x, v)`).
+2. **Ponto e Virgula `;` Opcional e Separador:** na importacao de blocos, `;` e opcional ao final da linha e pode separar multiplas instrucoes na mesma linha (`a=b;`, `a=b; b=c; d=e;`, `a=b; b=c; d=e`), sendo ignorado dentro de strings, parenteses, chaves e colchetes.
+3. **Operadores Polimorficos:**
+   - **Texto:** `+`, `-` (remocao de substring), `&` (concatenacao), `*` (repeticao por inteiro), `+=`, `-=`, `&=`.
+   - **Numeros:** `+=`, `-=`, `*=`, `/=`, `%=`, `**=`, `++` e `--` (pre e pos-fixados).
+   - **Listas / Datas / Booleanos:** `+` e `-` em listas (concatenacao/remocao de itens) e datas (soma/subtracao de dias), alem de `&&=`, `||=`, `^=` e `??=`.
+4. **Biblioteca Pipe da Linguagem Base:** 26 dominios (`contratoTipo`), 301 funcoes ativas (`pertenceLinguagemBase: true`, `disponivelNoStudio: true`) com gating dinamico de permissoes pelo `manifest.json`.
+---
+
+## Biblioteca Pipe Oficial da Linguagem Marca (26 Dominios / 301 Funcoes Implementadas)
+
+> Todas as funcoes abaixo pertencem ao nucleo oficial da Linguagem Marca, estao 100% implementadas em `pipe-engine.js` / `pipe-engine-async.js`, integradas ao compilador/runtime e disponiveis no Studio conforme as permissoes do `manifest.json`. Para o catalogo completo de controle ("o que desejo vs. o que ja tenho"), consulte `21_ESPECIFICACAO_FUNCOES_PIPE_COMPLETA.md`.
+
+### 1. Texto (`String`) (contratoTipo: `String`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``trim`` | ``trim`` | `string -> string` | *(nenhum)* | Remove espaços em branco, tabulações e quebras de linha do... |
+| ``trim_left`` | ``trim_inicio`` | `string -> string` | *(nenhum)* | Remove espaços em branco apenas da extremidade esquerda |
+| ``trim_right`` | ``trim_fim`` | `string -> string` | *(nenhum)* | Remove espaços em branco apenas da extremidade direita |
+| ``compact`` | ``compactar`` | `string -> string` | *(nenhum)* | Remove espaços das pontas e reduz múltiplos espaços internos... |
+| ``word(index)`` | ``palavra(indice)`` | `string -> string` | `index`: inteiro (base `1`) ou string `"last"` para a última palavra. | Extrai a enésima palavra do texto delimitada por espaços |
+| ``words(start, end)`` | ``palavras(ini, fim)`` | `string -> string` | `start`: inteiro (base `1`); `end`: inteiro inclusivo. | Extrai um intervalo contínuo de palavras do texto |
+| ``left(count)`` | ``inicio(qtd)`` | `string -> string` | `count`: inteiro `>= 0` indicando o número de caracteres. | Retorna os primeiros count caracteres a partir da esquerda |
+| ``mid(start, count)`` | ``meio(ini, qtd)`` | `string -> string` | `start`: inteiro (base `1`); `count`: inteiro indicando a quantidade de caracteres. | Extrai count caracteres iniciando exatamente na posição start |
+| ``right(count)`` | ``fim(qtd)`` | `string -> string` | `count`: inteiro `>= 0` indicando o número de caracteres. | Retorna os últimos count caracteres a partir da direita |
+| ``slice(start, end)`` | ``fatia_texto(ini, fim)`` | `string -> string` | `start`: inteiro (base `0`, aceita negativos); `end`: inteiro opcional (exclusivo). | Extrai uma substring entre os índices especificados |
+| ``before(delimiter)`` | ``antes(delimitador)`` | `string -> string` | `delimiter`: string de busca (case-sensitive). | Retorna todo o texto localizado antes da primeira ocorrência do... |
+| ``after(delimiter)`` | ``depois(delimitador)`` | `string -> string` | `delimiter`: string de busca (case-sensitive). | Retorna todo o texto localizado após a primeira ocorrência do... |
+| ``between(open, close)`` | ``entre(abre, fecha)`` | `string -> string` | `open`: string delimitadora inicial; `close`: string delimitadora final. | Extrai o conteúdo situado estritamente entre os dois delimitadores |
+| ``split(sep, index)`` | ``split(sep, indice)`` | `string -> array` | `sep`: string separadora; `index`: inteiro opcional (base `1`). Se omitido, retorna `Array`. | Divide o texto pelo separador |
+| ``replace(old, new)`` | ``sub(de, para)`` | `string -> string` | `old`: string ou regex a substituir; `new`: string substituta. | Substitui todas as ocorrências do trecho old por new |
+| ``remove(target)`` | ``remover(trecho)`` | `string -> string` | `target`: string ou regex a excluir. | Remove todas as ocorrências do trecho especificado do texto |
+| ``prepend(prefix)`` | ``prefixo(txt)`` | `string -> string` | `prefix`: string a ser inserida no início. | Concatena um texto fixo à esquerda da string atual |
+| ``append(suffix)`` | ``apensar(txt)`` | `string -> string` | `suffix`: string a ser inserida no final. | Concatena um texto fixo à direita da string atual |
+| ``pad_start(len, char)`` | ``pad_inicio(tam, char)`` | `string -> string` | `len`: inteiro alvo; `char`: caractere de preenchimento (padrão `" "`). | Preenche o início da string com char até atingir o comprimento len |
+| ``pad_end(len, char)`` | ``pad_fim(tam, char)`` | `string -> string` | `len`: inteiro alvo; `char`: caractere de preenchimento (padrão `" "`). | Preenche o final da string com char até atingir o comprimento len |
+| ``to_upper`` | ``upper`` | `string -> string` | *(nenhum)* | Converte todos os caracteres alfabéticos para maiúsculas |
+| ``to_lower`` | ``lower`` | `string -> string` | *(nenhum)* | Converte todos os caracteres alfabéticos para minúsculas |
+| ``title_case`` | ``capitalizar`` | `string -> string` | *(nenhum)* | Converte a primeira letra de cada palavra para maiúscula e as... |
+| ``strip_accents`` | ``sem_acentos`` | `string -> string` | *(nenhum)* | Normaliza Unicode e remove todos os diacríticos, acentos e cedilhas |
+| ``only_numbers`` | ``numeros`` | `string -> string` | *(nenhum)* | Remove qualquer caractere que não seja dígito decimal |
+| ``only_letters`` | ``letras`` | `string -> string` | *(nenhum)* | Mantém estritamente letras , descartando números, espaços e... |
+| ``length`` | ``tamanho`` | `string -> number` | *(nenhum)* | Retorna o número total de caracteres da string |
+| ``regex_extract(pat, grp)`` | ``regex(padrao, grupo)`` | `string -> string` | `pat`: expressão regular; `grp`: inteiro opcional do grupo de captura (padrão `0`). | Extrai o primeiro trecho compatível com a expressão regular |
+| ``regex_extract_all(pat)`` | ``regex_todos(padrao)`` | `string -> array` | `pat`: expressão regular. | Retorna uma lista com todas as ocorrências compatíveis no texto |
+| ``lines`` | ``linhas`` | `string -> array` | *(nenhum)* | Divide um texto multilinha em uma lista de strings por linha |
+
+### 2. Booleana (`Boolean`) (contratoTipo: `Boolean`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``eq(val)` / `=val`` | ``igual(val)` / `=val`` | `any -> boolean` | `val`: qualquer tipo primitivo (`string`, `number`, `boolean`). | Verifica igualdade estrita de valor com o operando informado |
+| ``neq(val)` / `!=val`` | ``diferente(val)` / `!=val`` | `any -> boolean` | `val`: qualquer tipo primitivo. | Verifica se o valor atual é diferente do operando informado |
+| ``gt(num)` / `>num`` | ``maior_que(num)` / `>num`` | `any -> boolean` | `num`: valor numérico. | Retorna true se o valor atual for estritamente maior que num |
+| ``lt(num)` / `<num`` | ``menor_que(num)` / `<num`` | `any -> boolean` | `num`: valor numérico. | Retorna true se o valor atual for estritamente menor que num |
+| ``ge(num)` / `>=num`` | ``maior_igual(num)` / `>=num`` | `any -> boolean` | `num`: valor numérico. | Retorna true se o valor atual for maior ou igual a num |
+| ``le(num)` / `<=num`` | ``menor_igual(num)` / `<=num`` | `any -> boolean` | `num`: valor numérico. | Retorna true se o valor atual for menor ou igual a num |
+| ``in_range(min, max)`` | ``entre_num(min, max)`` | `any -> boolean` | `min`: limite numérico inferior; `max`: limite numérico superior. | Verifica se o número está dentro do intervalo fechado [min, max] |
+| ``contains(sub)`` | ``contem(trecho)`` | `any -> boolean` | `sub`: string de busca. | Retorna true se o texto contiver a substring especificada |
+| ``not_contains(sub)`` | ``nao_contem(trecho)`` | `any -> boolean` | `sub`: string de busca. | Retorna true se o texto não contiver a substring especificada |
+| ``starts_with(prefix)`` | ``comeca_com(prefixo)`` | `any -> boolean` | `prefix`: string inicial esperada. | Verifica se o texto começa exatamente com prefix |
+| ``ends_with(suffix)`` | ``termina_com(sufixo)`` | `any -> boolean` | `suffix`: string final esperada. | Verifica se o texto termina exatamente com suffix |
+| ``is_empty`` | ``vazio`` | `any -> boolean` | *(nenhum)* | Retorna true se o valor for null, undefined, string vazia ou... |
+| ``is_not_empty`` | ``nao_vazio`` | `any -> boolean` | *(nenhum)* | Retorna true se o valor contiver dados válidos e não vazios |
+| ``not`` | ``nao`` | `any -> boolean` | *(nenhum)* | Negação lógica: inverte true para false e false para true |
+| ``and(other)`` | ``e(outro)`` | `any -> boolean` | `other`: expressão booleana ou variável (`$Var`). | Operador lógico de conjunção entre o fluxo atual e other |
+| ``or(other)`` | ``ou(outro)`` | `any -> boolean` | `other`: expressão booleana ou variável (`$Var`). | Operador lógico de disjunção (OR) entre o fluxo atual e other |
+| ``regex_match(pat)`` | ``regex_match(padrao)`` | `any -> boolean` | `pat`: expressão regular. | Verifica se o texto satisfaz o padrão da expressão regular |
+
+### 3. Matemática (`Number`) (contratoTipo: `Number`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``add(n)` / `+n`` | ``somar(n)` / `+n`` | `number -> number` | `n`: valor numérico a somar. | Soma n ao valor numérico atual |
+| ``sub(n)` / `-n`` | ``subtrair(n)` / `-n`` | `number -> number` | `n`: valor numérico a subtrair. | Subtrai n do valor numérico atual |
+| ``mul(n)` / `*n`` | ``multiplicar(n)` / `*n`` | `number -> number` | `n`: fator multiplicador numérico. | Multiplica o valor atual por n |
+| ``div(n)` / `/n`` | ``dividir(n)` / `/n`` | `number -> number` | `n`: divisor numérico diferente de zero. | Divide o valor atual por n |
+| ``mod(n)` / `%n`` | ``resto(n)` / `%n`` | `number -> number` | `n`: divisor inteiro. | Retorna o resto da divisão inteira por n |
+| ``inc`` | ``inc`` | `number -> number` | *(nenhum)* | Incrementa o valor numérico atual em +1 |
+| ``dec`` | ``dec`` | `number -> number` | *(nenhum)* | Decrementa o valor numérico atual em -1 |
+| ``abs`` | ``modulo`` | `number -> number` | *(nenhum)* | Retorna o valor absoluto |
+| ``neg`` | ``neg`` | `number -> number` | *(nenhum)* | Inverte o sinal aritmético do número |
+| ``round(decimals)`` | ``arredondar(casas)`` | `number -> number` | `decimals`: inteiro `>= 0` (padrão `0`). | Arredonda o número para decimals casas decimais |
+| ``trunc`` | ``inteiro`` | `number -> number` | *(nenhum)* | Remove a parte fracionária, retornando apenas a parte inteira |
+| ``ceil`` | ``teto`` | `number -> number` | *(nenhum)* | Arredonda o número para o próximo inteiro maior ou igual |
+| ``floor`` | ``piso`` | `number -> number` | *(nenhum)* | Arredonda o número para o inteiro menor ou igual |
+| ``min(limit)`` | ``min(limite)`` | `number -> number` | `limit`: teto numérico máximo. | Retorna o menor valor entre a entrada e limit |
+| ``max(limit)`` | ``max(limite)`` | `number -> number` | `limit`: piso numérico mínimo. | Retorna o maior valor entre a entrada e limit |
+| ``to_number`` | ``numero`` | `string -> number` | *(nenhum)* | Converte strings monetárias ou formatadas em float calculável |
+| ``percent(p)`` | ``porcentagem(p)`` | `number -> number` | `p`: percentual numérico (ex.: `15` para 15%). | Calcula p% sobre o valor numérico atual |
+
+### 4. Data, Hora e Data/Hora (`DateTime`) (contratoTipo: `DateTime`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``today`` | ``hoje`` | `void -> date` | *(nenhum)* | Retorna a data atual do sistema com horário zerado |
+| ``now`` | ``agora`` | `void -> date` | *(nenhum)* | Retorna o timestamp completo do sistema |
+| ``format_date_br`` | ``data_br`` | `date -> date` | *(nenhum)* | Formata um objeto de data ou string ISO para DD/MM/AAAA |
+| ``format_time_br`` | ``hora_br`` | `date -> date` | *(nenhum)* | Extrai e formata o horário no padrão HH:mm |
+| ``format_datetime_br`` | ``data_hora_br`` | `date -> date` | *(nenhum)* | Formata data e hora completas no padrão DD/MM/AAAA HH:mm |
+| ``add_days(n)`` | ``+dias(n)`` | `date -> date` | `n`: inteiro positivo ou negativo. | Adiciona n dias corridos à data |
+| ``sub_days(n)`` | ``-dias(n)`` | `date -> date` | `n`: inteiro positivo. | Subtrai n dias corridos da data atual |
+| ``add_months(n)`` | ``+meses(n)`` | `date -> date` | `n`: inteiro positivo ou negativo. | Adiciona n meses à data, ajustando o fim do mês automaticamente |
+| ``add_years(n)`` | ``+anos(n)`` | `date -> date` | `n`: inteiro positivo ou negativo. | Adiciona n anos à data informada |
+| ``add_hours(n)`` | ``+horas(n)`` | `date -> date` | `n`: inteiro ou decimal. | Adiciona n horas ao objeto temporal |
+| ``add_minutes(n)`` | ``+minutos(n)`` | `date -> date` | `n`: inteiro. | Adiciona n minutos ao objeto temporal |
+| ``days_until(target)`` | ``dias_ate(alvo)`` | `date -> number` | `target`: data alvo (`string` BR/ISO ou objeto `Date`). | Calcula a diferença inteira em dias entre a data atual e target |
+| ``hours_until(target)`` | ``horas_ate(alvo)`` | `date -> number` | `target`: timestamp alvo. | Calcula a diferença em horas entre o timestamp atual e target |
+| ``minutes_until(target)`` | ``minutos_ate(alvo)`` | `date -> number` | `target`: timestamp alvo. | Calcula a diferença em minutos entre o timestamp atual e target |
+| ``day`` | ``dia`` | `date -> number` | *(nenhum)* | Extrai o número do dia do mês |
+| ``month`` | ``mes`` | `date -> number` | *(nenhum)* | Extrai o número do mês |
+| ``year`` | ``ano`` | `date -> number` | *(nenhum)* | Extrai o ano com 4 dígitos |
+| ``weekday`` | ``dia_semana`` | `date -> string` | *(nenhum)* | Retorna o nome do dia da semana por extenso em português |
+| ``start_of_month`` | ``inicio_mes`` | `date -> date` | *(nenhum)* | Ajusta a data para o dia 01 do respectivo mês |
+| ``end_of_month`` | ``fim_mes`` | `date -> date` | *(nenhum)* | Ajusta a data para o último dia válido do respectivo mês |
+
+### 5. Listas / Coleções (`Array`) (contratoTipo: `Array`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``at(index)`` | ``item(indice)`` | `array -> any` | `index`: inteiro (base `0`, aceita negativos como `-1`). | Retorna o elemento na posição index |
+| ``first`` | ``primeiro`` | `array -> any` | *(nenhum)* | Retorna o primeiro elemento da lista |
+| ``last`` | ``ultimo`` | `array -> any` | *(nenhum)* | Retorna o último elemento da lista |
+| ``slice_list(start, end)`` | ``fatia(ini, fim)`` | `array -> array` | `start`: inteiro (base `0`); `end`: inteiro opcional (exclusivo). | Retorna uma sublista contendo os itens entre start e end |
+| ``join(sep)`` | ``juntar(sep)`` | `array -> string` | `sep`: string separadora (padrão `","`). | Concatena todos os itens da lista em uma única string separada... |
+| ``unique`` | ``unicos`` | `array -> array` | *(nenhum)* | Remove elementos duplicados preservando a ordem original |
+| ``sort(order)`` | ``ordenar(ordem)`` | `array -> array` | `order`: opcional `"asc"` (padrão) ou `"desc"`. | Ordena os elementos alfabeticamente ou numericamente |
+| ``reverse`` | ``inverter`` | `array -> array` | *(nenhum)* | Inverte a ordem dos elementos da lista |
+| ``filter_by(query)`` | ``filtrar(txt)`` | `array -> array` | `query`: string de filtro. | Mantém apenas os itens cujo conteúdo textual inclui query |
+| ``count`` | ``contar`` | `array -> number` | *(nenhum)* | Retorna a quantidade total de elementos na lista |
+| ``includes(item)`` | ``contem_item(item)`` | `array -> boolean` | `item`: valor exato a buscar. | Retorna true se o elemento exato existir na lista |
+| ``index_of(item)`` | ``indice(item)`` | `array -> number` | `item`: valor exato a localizar. | Retorna o índice da primeira ocorrência ou -1 se não encontrado |
+
+### 6. Objetos / JSON (`Dictionary`) (contratoTipo: `Dictionary`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``get(key)`` | ``prop(chave)`` | `object -> any` | `key`: string com o nome da chave (suporta notação ponto `"a.b"`). | Lê o valor associado à propriedade especificada no objeto |
+| ``set(key, val)`` | ``definir(chave, val)`` | `object -> object` | `key`: string da chave; `val`: qualquer valor ou expressão. | Define ou atualiza uma propriedade no objeto e retorna o objeto... |
+| ``delete_key(key)`` | ``remover_prop(chave)`` | `object -> object` | `key`: string com o nome da chave a remover. | Exclui a propriedade especificada do objeto |
+| ``keys`` | ``chaves`` | `object -> array` | *(nenhum)* | Retorna uma lista contendo todas as chaves do objeto |
+| ``values`` | ``valores`` | `object -> array` | *(nenhum)* | Retorna uma lista contendo todos os valores do objeto |
+| ``parse_json`` | ``de_json`` | `string -> object` | *(nenhum)* | Converte uma string JSON válida em um objeto ou lista manipulável |
+| ``to_json(pretty)`` | ``para_json(identar)`` | `object -> string` | `pretty`: booleano opcional (padrão `false`). | Serializa o objeto ou lista para texto JSON |
+| ``merge(other_obj)`` | ``mesclar($Obj)`` | `object -> object` | `other_obj`: outro objeto ou variável contendo objeto. | Mescla as propriedades de other_obj sobre o objeto atual |
+
+### 7. DOM / Página Web (`Element`) (contratoTipo: `Element`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``inner_text`` | ``texto_interno`` | `element -> string` | *(nenhum)* | Extrai o texto visível renderizado dentro do elemento |
+| ``inner_html`` | ``html`` | `element -> string` | *(nenhum)* | Retorna a marcação HTML interna do elemento |
+| ``input_value`` | ``valor_input`` | `element -> string` | *(nenhum)* | Lê o valor atual de campos input, select ou textarea |
+| ``attr(name)`` | ``atributo(nome)`` | `element -> string` | `name`: string com o nome do atributo HTML (ex.: `"href"`, `"title"`). | Obtém o valor de qualquer atributo do elemento |
+| ``dataset(key)`` | ``data_attr(chave)`` | `element -> string` | `key`: nome do atributo sem o prefixo `data-`. | Lê o valor de atributos data-* do elemento |
+| ``is_visible`` | ``visivel`` | `element -> boolean` | *(nenhum)* | Retorna true se o elemento estiver visível no layout |
+| ``is_enabled`` | ``habilitado`` | `element -> boolean` | *(nenhum)* | Retorna true se o controle não possuir o atributo disabled |
+| ``exists`` | ``existe`` | `element -> boolean` | *(nenhum)* | Retorna true se o seletor localizou um elemento válido no DOM |
+| ``parent`` | ``pai`` | `element -> element` | *(nenhum)* | Navega para o elemento pai imediato |
+| ``child(index)`` | ``filho(indice)`` | `element -> element` | `index`: inteiro (base `0`). | Seleciona o enésimo elemento filho direto |
+| ``next_sibling`` | ``proximo`` | `element -> element` | *(nenhum)* | Seleciona o próximo elemento irmão no DOM |
+
+### 8. Utilitários / Controle e Codificação (`Utils`) (contratoTipo: `Utils`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``default(fallback)`` | ``padrao(valor)`` | `any -> any` | `fallback`: valor substituto caso a entrada seja nula ou vazia. | Retorna fallback se o valor em fluxo for null, undefined ou "" |
+| ``coalesce(v1, v2...)`` | ``coalescer(v1, v2...)`` | `any -> any` | `v1, v2...`: lista variável de expressões ou variáveis. | Retorna o primeiro valor não nulo e não vazio encontrado na... |
+| ``type_of`` | ``tipo`` | `any -> string` | *(nenhum)* | Retorna o tipo do dado atual |
+| ``url_encode`` | ``url_encode`` | `any -> string` | *(nenhum)* | Codifica a string para transmissão segura em parâmetros de URL |
+| ``url_decode`` | ``url_decode`` | `any -> string` | *(nenhum)* | Decodifica uma string escapada de URL de volta para texto legível |
+| ``base64_encode`` | ``base64_encode`` | `any -> string` | *(nenhum)* | Codifica o texto em Base64 compatível com UTF-8 |
+| ``base64_decode`` | ``base64_decode`` | `any -> string` | *(nenhum)* | Decodifica uma string Base64 para texto UTF-8 original |
+| ``md5`` | ``hash_md5`` | `any -> string` | *(nenhum)* | Gera o hash MD5 hexadecimal de 32 caracteres do texto |
+| ``log(label)`` | ``log(etiqueta)`` | `any -> any` | `label`: string identificadora opcional no console. | Imprime o valor atual no console de depuração e repassa o mesmo... |
+
+### 9. Domínio Jurídico, Documentos e Máscaras BR (`Specialized`) (contratoTipo: `Specialized`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``extract_cpf`` | ``cpf`` | `string -> string` | *(nenhum)* | Localiza o primeiro CPF em um texto e o retorna formatado |
+| ``extract_cnpj`` | ``cnpj`` | `string -> string` | *(nenhum)* | Localiza o primeiro CNPJ em um texto e o retorna no padrão 00 |
+| ``extract_cnj`` | ``cnj`` | `string -> string` | *(nenhum)* | Localiza o primeiro número único de processo em um texto e... |
+| ``extract_oab`` | ``oab`` | `string -> string` | *(nenhum)* | Localiza inscrição da OAB em textos livres e normaliza para UF... |
+| ``extract_cep`` | ``cep`` | `string -> string` | *(nenhum)* | Localiza o primeiro CEP brasileiro no texto e devolve formatado |
+| ``extract_phone`` | ``telefone`` | `string -> string` | *(nenhum)* | Localiza o primeiro telefone fixo ou celular com DDD no texto e... |
+| ``extract_email`` | ``email`` | `string -> string` | *(nenhum)* | Localiza e extrai o primeiro endereço de e-mail válido dentro de... |
+| ``mask_cpf`` | ``mascara_cpf`` | `string -> string` | *(nenhum)* | Higieniza os dígitos e aplica a máscara 000 |
+| ``mask_cnpj`` | ``mascara_cnpj`` | `string -> string` | *(nenhum)* | Higieniza os dígitos e aplica a máscara 00 |
+| ``mask_cnj`` | ``mascara_cnj`` | `string -> string` | *(nenhum)* | Higieniza os dígitos e aplica a máscara NNNNNNN-DD |
+| ``mask_cep`` | ``mascara_cep`` | `string -> string` | *(nenhum)* | Higieniza os dígitos e aplica a máscara 00000-000 a uma... |
+| ``is_valid_cpf`` | ``cpf_valido`` | `string -> boolean` | *(nenhum)* | Valida matematicamente os dois dígitos verificadores do CPF... |
+| ``is_valid_cnpj`` | ``cnpj_valido`` | `string -> boolean` | *(nenhum)* | Valida matematicamente os dois dígitos verificadores do CNPJ... |
+| ``is_valid_cnj`` | ``cnj_valido`` | `string -> boolean` | *(nenhum)* | Valida os dígitos verificadores do número de processo informado |
+| ``format_currency_br`` | ``moeda_br`` | `number -> string` | *(nenhum)* | Formata um número ou string numérica para o padrão monetário... |
+| ``add_business_days(n)`` | ``+dias_uteis(n)`` | `string -> date` | `n`: inteiro positivo ou negativo de dias úteis. | Soma n dias úteis à data, saltando sábados, domingos e feriados... |
+| ``sub_business_days(n)`` | ``-dias_uteis(n)`` | `string -> date` | `n`: inteiro positivo de dias úteis. | Subtrai n dias úteis da data, retrocedendo sobre fins de semana... |
+| ``next_business_day`` | ``proximo_dia_util`` | `string -> date` | *(nenhum)* | Se a data cair em sábado, domingo ou feriado, avança para o... |
+| ``is_business_day`` | ``eh_dia_util`` | `string -> boolean` | *(nenhum)* | Retorna true se a data corresponder a um dia útil |
+
+### 10. Texto Avançado e Análise Semântica (`String Advanced`) (contratoTipo: `String Advanced`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``strip_html`` | ``remover_html`` | `string -> string` | *(nenhum)* | Remove todas as tags HTML/XML e decodifica entidades ... |
+| ``escape_html`` | ``escapar_html`` | `string -> string` | *(nenhum)* | Converte caracteres especiais em entidades HTML seguras |
+| ``normalize_spaces`` | ``normalizar_espacos`` | `string -> string` | *(nenhum)* | Converte quebras de linha , tabulações e espaços não-quebráveis... |
+| ``slugify`` | ``slug`` | `string -> string` | *(nenhum)* | Remove acentos, converte para minúsculas e substitui espaços e... |
+| ``camel_case`` | ``camel_case`` | `string -> string` | *(nenhum)* | Converte o texto para o formato camelCase |
+| ``snake_case`` | ``snake_case`` | `string -> string` | *(nenhum)* | Converte o texto para o formato snake_case minúsculo |
+| ``pascal_case`` | ``pascal_case`` | `string -> string` | *(nenhum)* | Converte o texto para o formato PascalCase |
+| ``repeat(count)`` | ``repetir(vezes)`` | `string -> string` | `count`: inteiro `>= 0` indicando o número de repetições. | Repete a string atual count vezes consecutivas |
+| ``reverse_str`` | ``inverter_texto`` | `string -> string` | *(nenhum)* | Inverte a ordem de todos os caracteres da string |
+| ``truncate(max_len, suffix)`` | ``truncar(tam, sufixo)`` | `string -> string` | `max_len`: inteiro máximo; `suffix`: string final opcional (padrão `"..."`). | Corta o texto no limite max_len e adiciona suffix se o texto... |
+| ``mask_sensitive(keep_start, keep_end, char)`` | ``ocultar_dados(ini, fim, char)`` | `string -> string` | `keep_start`: dígitos visíveis no início; `keep_end`: dígitos visíveis no fim; `char`: caractere de máscara (padrão `"*"`). | Oculta caracteres intermediários para anonimização LGPD de CPF... |
+| ``similarity(other_str)`` | ``similaridade(outro_txt)`` | `string -> number` | `other_str`: string a comparar. | Calcula o índice de similaridade via distância de Levenshtein... |
+| ``word_count`` | ``contar_palavras`` | `string -> number` | *(nenhum)* | Retorna a quantidade exata de palavras existentes no texto |
+| ``count_occurrences(sub)`` | ``contar_ocorrencias(trecho)`` | `string -> number` | `sub`: substring de busca. | Conta quantas vezes sub aparece dentro do texto atual |
+| ``wrap(left_str, right_str)`` | ``envolver(esq, dir)`` | `string -> string` | `left_str`: prefixo; `right_str`: sufixo (se omitido, repete `left_str`). | Envolve o texto atual entre dois delimitadores |
+
+### 11. Matemática Avançada e Estatística (`Math & Stats`) (contratoTipo: `Math & Stats`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``pow(exp)` / `^exp`` | ``potencia(exp)` / `^exp`` | `number -> number` | `exp`: expoente numérico. | Eleva o número atual à potência exp |
+| ``sqrt`` | ``raiz_quadrada`` | `number -> number` | *(nenhum)* | Calcula a raiz quadrada do número atual |
+| ``cbrt`` | ``raiz_cubica`` | `number -> number` | *(nenhum)* | Calcula a raiz cúbica do número atual |
+| ``log10`` | ``log10`` | `number -> number` | *(nenhum)* | Calcula o logaritmo na base 10 do número atual |
+| ``ln`` | ``log_natural`` | `number -> number` | *(nenhum)* | Calcula o logaritmo natural do número atual |
+| ``clamp(min, max)`` | ``limitar(min, max)`` | `number -> number` | `min`: limite inferior; `max`: limite superior. | Restringe o valor numérico estritamente dentro do intervalo... |
+| ``sign`` | ``sinal`` | `number -> number` | *(nenhum)* | Retorna 1 para números positivos, -1 para negativos e 0 para zero |
+| ``random_int(min, max)`` | ``aleatorio_int(min, max)`` | `void -> number` | `min`: inteiro mínimo inclusivo; `max`: inteiro máximo inclusivo. | Gera um número inteiro pseudoaleatório entre min e max |
+| ``sum`` | ``soma`` | `array -> number` | *(nenhum)* | Soma todos os valores numéricos de uma lista |
+| ``avg`` | ``media`` | `array -> number` | *(nenhum)* | Calcula a média aritmética simples de uma lista numérica |
+| ``median`` | ``mediana`` | `array -> number` | *(nenhum)* | Retorna o valor central de uma lista numérica ordenada |
+| ``min_list`` | ``minimo_lista`` | `array -> number` | *(nenhum)* | Retorna o menor valor numérico encontrado em uma lista |
+| ``max_list`` | ``maximo_lista`` | `array -> number` | *(nenhum)* | Retorna o maior valor numérico encontrado em uma lista |
+| ``std_dev`` | ``desvio_padrao`` | `array -> number` | *(nenhum)* | Calcula o desvio padrão populacional de uma lista numérica |
+
+### 12. Listas Avançadas e Operações Funcionais (`Array Functional`) (contratoTipo: `Array Functional`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``map_pipe(expr)`` | ``mapear(expr)`` | `array -> array` | `expr`: cadeia de funções pipe aplicada a cada item da lista. | Aplica uma transformação pipe a todos os elementos da lista e... |
+| ``filter_pipe(pred)`` | ``filtrar_expr(pred)`` | `array -> array` | `pred`: expressão booleana avaliada para cada item. | Mantém apenas os itens da lista para os quais a expressão... |
+| ``reject_pipe(pred)`` | ``rejeitar_expr(pred)`` | `array -> array` | `pred`: expressão booleana avaliada para cada item. | Remove os itens da lista para os quais a expressão booleana... |
+| ``find_pipe(pred)`` | ``encontrar(pred)`` | `array -> any` | `pred`: expressão booleana avaliada para cada item. | Retorna o primeiro elemento da lista que satisfaz a condição pred |
+| ``every_pipe(pred)`` | ``todos(pred)`` | `array -> boolean` | `pred`: expressão booleana avaliada para cada item. | Retorna true se **todos** os elementos da lista satisfizerem pred |
+| ``some_pipe(pred)`` | ``algum(pred)`` | `array -> boolean` | `pred`: expressão booleana avaliada para cada item. | Retorna true se **pelo menos um** elemento da lista satisfizer pred |
+| ``pluck(key)`` | ``extrair_campo(chave)`` | `array -> array` | `key`: nome da propriedade em uma lista de objetos. | Extrai o valor de key de cada objeto da lista, retornando uma... |
+| ``group_by(key)`` | ``agrupar_por(chave)`` | `array -> object` | `key`: nome da propriedade de agrupamento. | Agrupa uma lista de objetos em um dicionário indexado pelos... |
+| ``sort_by(key, order)`` | ``ordenar_por(chave, ordem)`` | `array -> array` | `key`: propriedade do objeto; `order`: `"asc"` (padrão) ou `"desc"`. | Ordena uma lista de objetos com base no valor de uma propriedade... |
+| ``chunk(size)`` | ``dividir_lotes(tam)`` | `array -> array` | `size`: inteiro `>= 1` indicando o tamanho máximo de cada sublista. | Divide uma lista grande em lotes menores de tamanho size |
+| ``flatten(depth)`` | ``achatar(nivel)`` | `array -> array` | `depth`: inteiro opcional de profundidade (padrão `1`). | Achata listas aninhadas em uma única lista linear |
+| ``compact_list`` | ``limpar_nulos`` | `array -> array` | *(nenhum)* | Remove todos os valores null, undefined, false e "" de uma lista |
+| ``intersect(other_list)`` | ``intersecao($Lista)`` | `array -> array` | `other_list`: outra lista ou variável contendo lista. | Retorna uma lista contendo apenas os elementos presentes em... |
+| ``diff(other_list)`` | ``diferenca_lista($Lista)`` | `array -> array` | `other_list`: outra lista ou variável contendo lista. | Retorna os elementos da lista atual que **não** existem em... |
+| ``zip(other_list)`` | ``parear($Lista)`` | `array -> array` | `other_list`: outra lista de mesmo comprimento. | Combina elemento a elemento duas listas em pares [itemA, itemB] |
+
+### 13. Objetos Avançados e Tabular (`Objects & CSV/Table`) (contratoTipo: `Objects & CSV/Table`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``has_key(key)`` | ``tem_chave(chave)`` | `object -> boolean` | `key`: string com o nome da chave (suporta caminho `"a.b"`). | Retorna true se o objeto possuir a chave especificada |
+| ``pick(k1, k2...)`` | ``selecionar_chaves(k1, k2...)`` | `object -> object` | `k1, k2...`: nomes das chaves desejadas. | Cria um novo objeto contendo **apenas** as chaves especificadas |
+| ``omit(k1, k2...)`` | ``omitir_chaves(k1, k2...)`` | `object -> object` | `k1, k2...`: nomes das chaves a descartar. | Cria um novo objeto removendo todas as chaves listadas nos... |
+| ``entries`` | ``entradas`` | `object -> array` | *(nenhum)* | Converte o objeto em uma lista de pares [chave, valor] |
+| ``from_entries`` | ``de_entradas`` | `array -> object` | *(nenhum)* | Reconstrói um objeto a partir de uma lista de pares [chave, valor] |
+| ``to_csv(sep)`` | ``para_csv(sep)`` | `array -> string` | `sep`: delimitador de coluna (padrão `";"` para compatibilidade com Excel PT-BR). | Converte uma lista de objetos em texto CSV com cabeçalho automático |
+| ``from_csv(sep)`` | ``de_csv(sep)`` | `string -> array` | `sep`: delimitador de coluna (padrão `";"`). | Converte um texto CSV com cabeçalho na primeira linha em uma... |
+| ``to_query_string`` | ``para_query_url`` | `object -> string` | *(nenhum)* | Serializa um objeto plano em parâmetros de query string URL... |
+| ``from_query_string`` | ``de_query_url`` | `string -> object` | *(nenhum)* | Extrai parâmetros de uma URL ou query string e os converte em um... |
+
+### 14. Data/Hora Avançada e Cronologia (`DateTime Advanced`) (contratoTipo: `DateTime Advanced`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``parse_date(format)`` | ``ler_data(formato)`` | `string -> date` | `format`: máscara de entrada (ex.: `"DD/MM/YYYY"`, `"YYYY-MM-DD"`, `"DD.MM.YY"`). | Interpreta uma string de data fora do padrão ISO e a converte em... |
+| ``to_iso`` | ``para_iso`` | `date -> string` | *(nenhum)* | Converte o objeto de data/hora para o padrão internacional ISO 8601 |
+| ``to_unix`` | ``para_unix`` | `date -> number` | *(nenhum)* | Retorna o timestamp Unix em segundos |
+| ``from_unix`` | ``de_unix`` | `number -> date` | *(nenhum)* | Converte um timestamp Unix em objeto Date |
+| ``is_before(other_date)`` | ``antes_de(outra_data)`` | `date -> boolean` | `other_date`: data de referência (`string` ou `Date`). | Retorna true se a data atual for cronologicamente anterior a... |
+| ``is_after(other_date)`` | ``depois_de(outra_data)`` | `date -> boolean` | `other_date`: data de referência (`string` ou `Date`). | Retorna true se a data atual for cronologicamente posterior a... |
+| ``is_same_day(other_date)`` | ``mesmo_dia(outra_data)`` | `date -> boolean` | `other_date`: data de referência. | Retorna true se ambas as datas corresponderem ao mesmo dia, mês... |
+| ``is_weekend`` | ``eh_fim_de_semana`` | `date -> boolean` | *(nenhum)* | Retorna true se a data cair em sábado ou domingo |
+| ``age_years`` | ``idade_anos`` | `date -> number` | *(nenhum)* | Calcula a idade completa em anos desde a data de nascimento... |
+| ``date_full_br`` | ``data_extenso`` | `date -> string` | *(nenhum)* | Formata a data por extenso em português brasileiro |
+
+### 15. DOM Avançado e Inspeção de Página (`DOM Advanced`) (contratoTipo: `DOM Advanced`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``query(selector)`` | ``buscar_um(seletor)`` | `string -> element` | `selector`: seletor CSS válido (ex.: `".classe"`, `"input[name='cpf']"`). | Busca o primeiro elemento descendente dentro do elemento atual |
+| ``query_all(selector)`` | ``buscar_todos(seletor)`` | `string -> array` | `selector`: seletor CSS válido. | Retorna uma lista com todos os elementos descendentes compatíveis |
+| ``closest(selector)`` | ``ancestral(seletor)`` | `element -> element` | `selector`: seletor CSS do ancestral desejado. | Sobe na árvore DOM até encontrar o ancestral mais próximo que... |
+| ``prev_sibling`` | ``anterior`` | `element -> element` | *(nenhum)* | Seleciona o elemento irmão imediatamente anterior no DOM |
+| ``siblings`` | ``irmaos`` | `element -> array` | *(nenhum)* | Retorna uma lista com todos os elementos irmãos do elemento atual |
+| ``has_class(class_name)`` | ``tem_classe(classe)`` | `element -> boolean` | `class_name`: nome da classe CSS. | Retorna true se o elemento possuir a classe CSS informada |
+| ``is_checked`` | ``marcado`` | `element -> boolean` | *(nenhum)* | Retorna true se um checkbox ou radio estiver marcado |
+| ``selected_text`` | ``texto_selecionado`` | `element -> string` | *(nenhum)* | Extrai o texto visível da opção atualmente selecionada em um... |
+| ``table_to_json`` | ``tabela_para_json`` | `element -> array` | *(nenhum)* | Converte um elemento <table> HTML diretamente em uma lista de... |
+| ``rect`` | ``coordenadas`` | `element -> object` | *(nenhum)* | Retorna um objeto {x, y, width, height, top, left} com a posição... |
+| ``computed_style(prop_name)`` | ``estilo_computado(propriedade)`` | `element -> string` | `prop_name`: nome da propriedade CSS (ex.: `"display"`, `"visibility"`, `"background-color"`). | Lê o valor CSS final aplicado pelo navegador via window |
+
+### 16. Domínio Jurídico, Financeiro e Documentos BR - Parte 2 (`Specialized Extended`) (contratoTipo: `Specialized Extended`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``parse_cnj`` | ``decompor_cnj`` | `string -> object` | *(nenhum)* | Decompõe um número CNJ em um objeto estruturado com todos os... |
+| ``cnj_court`` | ``tribunal_cnj`` | `string -> string` | *(nenhum)* | Identifica a sigla do tribunal a partir dos segmentos J |
+| ``cnj_year`` | ``ano_cnj`` | `string -> string` | *(nenhum)* | Extrai o ano de ajuizamento diretamente do número CNJ |
+| ``extract_currency`` | ``extrair_moeda`` | `string -> number` | *(nenhum)* | Localiza o primeiro valor monetário em reais em um texto livre e... |
+| ``extract_all_currencies`` | ``extrair_todas_moedas`` | `string -> array` | *(nenhum)* | Extrai todos os valores monetários em reais de um texto como lista numérica |
+| ``extract_percent`` | ``extrair_percentual`` | `string -> number` | *(nenhum)* | Localiza o primeiro percentual em um texto e retorna o número... |
+| ``extract_dates`` | ``extrair_datas`` | `string -> array` | *(nenhum)* | Localiza todas as datas no padrão brasileiro dentro de um texto... |
+| ``extract_cpfs`` | ``extrair_cpfs`` | `string -> array` | *(nenhum)* | Localiza **todos** os CPFs presentes em um texto longo e retorna... |
+| ``extract_cnpjs`` | ``extrair_cnpjs`` | `string -> array` | *(nenhum)* | Localiza **todos** os CNPJs presentes em um texto longo e... |
+| ``extract_cnjs`` | ``extrair_cnjs`` | `string -> array` | *(nenhum)* | Localiza **todos** os números de processos CNJ mencionados em um... |
+| ``mask_phone`` | ``mascara_telefone`` | `string -> string` | *(nenhum)* | Higieniza os dígitos e formata números de 10 dígitos XXXX-XXXX... |
+| ``mask_oab`` | ``mascara_oab`` | `string -> string` | *(nenhum)* | Padroniza uma inscrição da OAB para o formato oficial OAB/UF 00 |
+| ``is_valid_email`` | ``email_valido`` | `string -> boolean` | *(nenhum)* | Verifica se a string possui sintaxe válida de endereço de e-mail |
+| ``is_valid_cep`` | ``cep_valido`` | `string -> boolean` | *(nenhum)* | Verifica se o CEP possui exatamente 8 dígitos numéricos válidos |
+| ``is_valid_pis`` | ``pis_valido`` | `string -> boolean` | *(nenhum)* | Valida matematicamente o dígito verificador de PIS/PASEP/NIT |
+| ``is_valid_renavam`` | ``renavam_valido`` | `string -> boolean` | *(nenhum)* | Valida matematicamente o dígito verificador do código RENAVAM de... |
+| ``is_valid_placa`` | ``placa_valida`` | `string -> boolean` | *(nenhum)* | Verifica se a placa veicular segue o padrão antigo ou Mercosul |
+| ``procedural_deadline(days, mode)`` | ``prazo_processual(dias, modo)`` | `string -> date` | `days`: inteiro de prazo (ex.: `15`); `mode`: `"cpc"` (dias úteis, padrão) ou `"cpp"` (dias corridos com prorrogação). | Calcula a data final fatal do prazo processual partindo da data... |
+| ``business_days_between(end_date)`` | ``dias_uteis_entre(data_fim)`` | `string -> number` | `end_date`: data final alvo. | Conta quantos dias úteis existem estritamente entre a data atual... |
+| ``number_to_words_br`` | ``valor_extenso`` | `number -> string` | *(nenhum)* | Converte um valor numérico monetário para sua representação por... |
+
+### 17. Criptografia, Geração de IDs e Segurança (`Security & IDs`) (contratoTipo: `Security & IDs`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``uuid`` | ``gerar_uuid`` | `void -> string` | *(nenhum)* | Gera um identificador único universal UUID v4 |
+| ``nanoid(size)`` | ``gerar_id_curto(tam)`` | `void -> string` | `size`: inteiro opcional indicando o comprimento (padrão `12`). | Gera um identificador alfanumérico curto, seguro e amigável para... |
+| ``sha256`` | ``hash_sha256`` | `any -> string` | *(nenhum)* | Calcula o resumo criptográfico SHA-256 hexadecimal de 64... |
+| ``sha1`` | ``hash_sha1`` | `any -> string` | *(nenhum)* | Calcula o resumo criptográfico SHA-1 hexadecimal de 40... |
+| ``hex_encode`` | ``para_hex`` | `any -> string` | *(nenhum)* | Converte uma string UTF-8 para sua representação hexadecimal |
+| ``hex_decode`` | ``de_hex`` | `any -> string` | *(nenhum)* | Converte uma string hexadecimal de volta para texto UTF-8 legível |
+
+### 18. Controle de Fluxo, Ramificação e Resiliência (`Control Flow & Error Handling`) (contratoTipo: `Control Flow & Error Handling`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``iif(cond, true_val, false_val)`` | ``se_entao(cond, val_verd, val_falso)`` | `any -> any` | `cond`: expressão booleana; `true_val`: retorno se verdadeiro; `false_val`: retorno se falso. | Operador ternário funcional em linha |
+| ``switch_case(c1, v1, ..., fallback)`` | ``escolher(c1, v1, ..., padrao)`` | `any -> any` | `c1, v1...`: pares de valor/condição e resultado; `fallback`: valor padrão final. | Avalia múltiplos casos em sequência e retorna o resultado... |
+| ``tap(pipe_expr)`` | ``espiar(expr_pipe)`` | `any -> any` | `pipe_expr`: cadeia de comandos executada como efeito colateral. | Executa uma ação paralela sobre o dado atual e **devolve o valor... |
+| ``try_catch(pipe_expr, fallback)`` | ``tentar(expr_pipe, padrao)`` | `any -> any` | `pipe_expr`: expressão passível de erro; `fallback`: valor retornado em caso de falha. | Executa pipe_expr de forma protegida; se lançar erro ou retornar... |
+| ``assert(cond, error_msg)`` | ``garantir(cond, msg_erro)`` | `any -> any` | `cond`: expressão booleana obrigatória; `error_msg`: mensagem de exceção. | Interrompe a execução com erro controlado se a condição não for... |
+| ``retry(attempts, delay_ms, expr)`` | ``tentar_novamente(vezes, espera_ms, expr)`` | `any -> any` | `attempts`: inteiro de tentativas; `delay_ms`: intervalo em ms; `expr`: ação a executar. | Reexecuta uma expressão ou busca DOM até attempts vezes caso... |
+| ``save_var(var_name)`` | ``salvar_var(nome_var)`` | `any -> any` | `var_name`: string com o nome da variável de escopo (sem `$`). | Armazena o valor atual do pipe na variável especificada e mantém... |
+| ``load_var(var_name)`` | ``ler_var(nome_var)`` | `any -> any` | `var_name`: string com o nome da variável de escopo. | Injeta o conteúdo de uma variável dinâmica no fluxo atual do pipe |
+
+### 19. Ações Ativas no DOM e Automação de Interface (`Browser Actions`) (contratoTipo: `Browser Actions`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``click`` | ``clicar`` | `element -> element` | *(nenhum)* | Dispara clique nativo no elemento atual e retorna o próprio... |
+| ``double_click`` | ``duplo_clique`` | `element -> element` | *(nenhum)* | Dispara evento dblclick no elemento atual |
+| ``type_text(text, delay_ms)`` | ``digitar(texto, atraso_ms)`` | `element -> element` | `text`: string a digitar; `delay_ms`: atraso opcional por tecla (padrão `0`). | Foca o campo, limpa o conteúdo anterior, insere text e dispara... |
+| ``clear_input`` | ``limpar_campo`` | `element -> element` | *(nenhum)* | Limpa o valor de um campo de formulário e dispara o evento change |
+| ``select_option(val_or_text)`` | ``selecionar_opcao(val_ou_txt)`` | `element -> element` | `val_or_text`: atributo `value` ou texto visível da `<option>`. | Seleciona uma opção em um menu <select> e dispara o evento change |
+| ``set_checked(state)`` | ``marcar_check(estado)`` | `element -> element` | `state`: booleano (`true` para marcar, `false` para desmarcar). | Garante que um checkbox ou radio fique no estado desejado... |
+| ``focus`` | ``focar`` | `element -> element` | *(nenhum)* | Move o foco do teclado para o elemento ) |
+| ``scroll_into_view`` | ``rolar_ate`` | `element -> element` | *(nenhum)* | Rola a janela suavemente até que o elemento fique visível na... |
+| ``press_key(key_name)`` | ``pressionar_tecla(tecla)`` | `element -> element` | `key_name`: nome da tecla (ex.: `"Enter"`, `"Tab"`, `"Escape"`). | Simula o pressionamento e liberação de uma tecla no elemento focado |
+| ``wait_selector(timeout_ms)`` | ``aguardar_elemento(tempo_ms)`` | `string -> element` | `timeout_ms`: tempo limite em milissegundos (padrão `5000`). | Recebe uma string seletora CSS, aguarda o elemento aparecer no... |
+| ``wait_hidden(timeout_ms)`` | ``aguardar_sumir(tempo_ms)`` | `string -> boolean` | `timeout_ms`: tempo limite em milissegundos (padrão `10000`). | Aguarda até que um elemento desapareça ou fique oculto |
+| ``sleep(ms)`` | ``esperar(ms)`` | `element -> any` | `ms`: tempo de pausa assíncrona em milissegundos. | Pausa o fluxo cooperativamente por ms milissegundos e repassa o... |
+
+### 27. Eventos, Observadores Reativos e Interceptação (`Events, DOM Observers & Network Hooks`) (contratoTipo: `Events, DOM Observers & Network Hooks`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``watch_dom(selector, expr, once)`` | ``observar_dom(seletor, expr, uma_vez)`` | `any -> any` | `selector`: seletor CSS monitorado; `expr`: pipeline executado quando aparecer/mudar; `once`: booleano (padrão `true`). | Instala um MutationObserver reativo que dispara expr assim que o... |
+| ``wait_network(url_pattern, timeout_ms)`` | ``aguardar_rede(padrao_url, tempo_ms)`` | `any -> any` | `url_pattern`: trecho ou regex da URL da API; `timeout_ms`: limite em ms (padrão `10000`). | Intercepta requisições fetch/XHR da página e captura o corpo... |
+| ``dispatch_event(event_name, bubbles)`` | ``disparar_evento(nome_evento, propagar)`` | `any -> element` | `event_name`: nome do evento DOM (ex.: `"change"`, `"blur"`, `"input"`); `bubbles`: booleano (padrão `true`). | Dispara um Event ou CustomEvent sintetizado no elemento atual... |
+| ``debounce_pipe(ms, expr)`` | ``estabilizar(ms, expr)`` | `any -> any` | `ms`: janela de silêncio em milissegundos; `expr`: pipeline executado após estabilizar. | Atrasa a execução de expr até que parem de chegar novos eventos... |
+
+### 28. Interação Humana, UI Rápida e Caixa de Ferramentas (`Human-in-the-Loop & UI Prompts`) (contratoTipo: `Human-in-the-Loop & UI Prompts`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``toast(message, type, duration_ms)`` | ``notificar(mensagem, tipo, duracao_ms)`` | `any -> any` | `message`: texto (usa valor do pipe se omitido); `type`: `"info"`, `"success"`, `"warn"`, `"error"`; `duration_ms`: padrão `3000`. | Exibe um aviso visual flutuante não-bloqueante no canto da... |
+| ``prompt_input(label, default_val)`` | ``perguntar_texto(rotulo, padrao)`` | `any -> string` | `label`: pergunta exibida ao usuário; `default_val`: valor inicial sugerido (pode usar o valor do pipe). | Pausa o pipeline e abre um modal limpo para o usuário digitar ou... |
+| ``confirm_step(message)`` | ``confirmar_passo(mensagem)`` | `any -> boolean` | `message`: texto de confirmação (ex.: `"Deseja assinar agora?"`). | Exibe diálogo de confirmação ; se o usuário cancelar, interrompe... |
+| ``highlight(color, duration_ms)`` | ``destacar(cor, duracao_ms)`` | `any -> element` | `color`: cor CSS (padrão `"#ffeb3b"`); `duration_ms`: tempo de destaque (padrão `2000`). | Desenha uma borda/fundo de destaque visual sobre o elemento DOM... |
+
+### 52. Finanças, Juros, Amortização e Correção Monetária (`Financial & Actuarial`) (contratoTipo: `Financial & Actuarial`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``compound_interest(rate_pct, periods)`` | ``juros_compostos(taxa_pct, periodos)`` | `number -> number` | `rate_pct`: taxa percentual por período (ex.: `1.5` para 1,5%); `periods`: quantidade de períodos. | Calcula o montante final sob regime de juros compostos ^n) sobre... |
+| ``simple_interest(rate_pct, periods)`` | ``juros_simples(taxa_pct, periodos)`` | `number -> number` | `rate_pct`: taxa percentual por período; `periods`: quantidade de períodos. | Calcula o montante final sob regime de juros simples ) |
+| ``pmt(rate_pct, periods)`` | ``parcela_price(taxa_pct, periodos)`` | `number -> number` | `rate_pct`: taxa percentual por período; `periods`: número total de parcelas. | Calcula o valor da prestação fixa para amortizar o saldo devedor... |
+| ``present_value(rate_pct, periods)`` | ``valor_presente(taxa_pct, periodos)`` | `number -> number` | `rate_pct`: taxa de desconto por período; `periods`: períodos futuros. | Traz um montante futuro a valor presente ^n, padrão Excel VP/PV) |
+| ``apply_index_series(rates_list)`` | ``corrigir_serie_indices(lista_taxas)`` | `number -> number` | `rates_list`: lista de percentuais mensais (ex.: índices IPCA/INPC/SELIC do período). | Aplica sucessivamente uma série histórica de percentuais sobre o... |
+| ``pro_rata_days(annual_rate_pct, days)`` | ``juros_pro_rata(taxa_anual_pct, dias)`` | `number -> number` | `annual_rate_pct`: taxa anual em %; `days`: número de dias corridos. | Calcula o fator proporcional exponencial ^ ) aplicado ao capital... |
+
+### 64. Texto Web, Markdown e Extração Estruturada (`Web Text & Markdown`) (contratoTipo: `Web Text & Markdown`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``html_to_markdown`` | ``html_para_markdown`` | `string -> string` | *(nenhum)* | Converte uma string HTML em Markdown limpo preservando links e... |
+| ``markdown_to_html`` | ``markdown_para_html`` | `string -> string` | *(nenhum)* | Renderiza texto Markdown para HTML seguro pronto para injeção em... |
+| ``extract_urls`` | ``extrair_urls`` | `string -> array` | *(nenhum)* | Localiza e extrai todas as URLs presentes em um texto livre ou... |
+| ``extract_hashtags`` | ``extrair_tags`` | `string -> array` | *(nenhum)* | Extrai todos os marcadores #tag ou @mencoes de um texto |
+| ``split_sentences`` | ``dividir_frases`` | `string -> array` | *(nenhum)* | Divide um parágrafo longo em uma lista de frases respeitando... |
+| ``redact_pii`` | ``anonimizar_lgpd`` | `string -> string` | *(nenhum)* | Detecta e substitui automaticamente todos os CPFs, CNPJs... |
+| ``highlight_terms(terms_list, tag)`` | ``destacar_termos(lista_termos, tag)`` | `string -> string` | `terms_list`: lista de palavras-chave; `tag`: tag HTML opcional (padrão `"mark"`). | Envolve todas as ocorrências dos termos buscados em tags HTML... |
+| ``word_frequency(top_n)`` | ``frequencia_palavras(top_n)`` | `string -> object` | `top_n`: inteiro opcional (padrão `10`). | Conta a frequência das palavras relevantes e retorna um objeto... |
+
+### 88. Extração Contextual de Texto e Limpeza Documental (`Context Text & Document Cleanup`) (contratoTipo: `Context Text & Document Cleanup`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``extract_around(term, before_chars, after_chars)`` | ``extrair_ao_redor(termo, antes, depois)`` | `string -> string` | `term`: palavra ou expressão-âncora; `before_chars`: caracteres anteriores (padrão `50`); `after_chars`: caracteres posteriores (padrão `100`). | Localiza a primeira ocorrência de term e recorta a janela de... |
+| ``extract_between_all(open_delim, close_delim)`` | ``extrair_todos_entre(abre, fecha)`` | `string -> array` | `open_delim`: delimitador inicial; `close_delim`: delimitador final. | Localiza **todas** as ocorrências situadas entre open_delim e... |
+| ``extract_line_with(term)`` | ``extrair_linha_com(termo)`` | `string -> string` | `term`: palavra ou trecho buscado. | Divide o texto em linhas e retorna a primeira linha inteira que... |
+| ``extract_all_lines_with(term)`` | ``extrair_todas_linhas_com(termo)`` | `string -> array` | `term`: palavra ou trecho buscado. | Retorna uma lista com **todas** as linhas do texto que contêm term |
+| ``extract_paragraph_with(term)`` | ``extrair_paragrafo_com(termo)`` | `string -> string` | `term`: palavra ou trecho buscado. | Divide o texto por quebras de parágrafo e retorna o parágrafo... |
+| ``normalize_whitespace`` | ``normalizar_quebras`` | `string -> string` | *(nenhum)* | Remove espaços não-quebráveis , junta palavras partidas por... |
+| ``strip_boilerplate`` | ``limpar_cabecalho_rodape`` | `string -> string` | *(nenhum)* | Remove assinaturas eletrônicas repetitivas de margem/rodapé que... |
+
+### 89. Localização Inteligente no DOM e Geometria Visual (`Smart DOM & Visual Locators`) (contratoTipo: `Smart DOM & Visual Locators`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``find_by_label(label_text)`` | ``buscar_por_rotulo(texto_rotulo)`` | `string -> element` | `label_text`: texto visível do rótulo (busca exata ou parcial, ignorando `:` e espaços). | Localiza o <label>, <span> ou <td> correspondente ao rótulo e... |
+| ``find_in_row(row_text, target_selector)`` | ``buscar_na_linha(texto_linha, seletor_alvo)`` | `string -> element` | `row_text`: texto identificador da linha (ex.: número do processo ou nome da parte); `target_selector`: seletor CSS do botão/link/célula dentro da linha. | Localiza a linha que contém row_text e retorna o elemento... |
+| ``find_below(anchor_text, target_selector)`` | ``buscar_abaixo(texto_ancora, seletor_alvo)`` | `string -> element` | `anchor_text`: texto do título/cabeçalho acima; `target_selector`: seletor CSS do elemento desejado. | Calcula as coordenadas na tela e retorna o elemento compatível... |
+| ``find_right_of(anchor_text, target_selector)`` | ``buscar_a_direita(texto_ancora, seletor_alvo)`` | `string -> element` | `anchor_text`: texto do campo/título à esquerda; `target_selector`: seletor CSS do elemento alvo. | Localiza o elemento compatível alinhado horizontalmente e... |
+| ``query_visible(css_selector)`` | ``buscar_visivel(seletor_css)`` | `string -> element` | `css_selector`: seletor CSS que pode retornar vários elementos ocultos no DOM. | Filtra todos os resultados de querySelectorAll e retorna o... |
+| ``scroll_until_found(selector_or_text, max_scrolls)`` | ``rolar_ate_encontrar(seletor_ou_texto, max_rolagens)`` | `string -> element` | `selector_or_text`: seletor CSS ou texto visível esperado; `max_scrolls`: limite de rolagens (padrão `15`). | Rola a página ou container gradualmente até que o seletor ou... |
+
+### 90. Extração em Lote de Datas e Valores Monetários (`Batch Financial & Date Parsers`) (contratoTipo: `Batch Financial & Date Parsers`)
+
+| en | pt | in -> out | Parametros | Descricao |
+| :--- | :--- | :---: | :--- | :--- |
+| ``extract_money_all`` | ``extrair_valores_moeda`` | `string -> array` | *(nenhum)* | Varre o texto em busca de todos os valores monetários em Real e... |
+| ``extract_dates_all`` | ``extrair_datas`` | `string -> array` | *(nenhum)* | Localiza todas as datas no texto - tanto numéricas quanto por... |
+| ``parse_written_date_br`` | ``data_extenso_para_br`` | `string -> date` | *(nenhum)* | Converte uma data escrita por extenso em português para o... |
+
+
+---
+
+## Existencia, Espera Inline, Loop Separado e Eventos Reativos (`@_Objeto` e `#_Guia`) - `v26.1214.15`
+
+1. **No mesmo comando (espera embutida + fallback/default):**
+   - `@_Campo.read(waitMs=5000, visibleOnly=true, stabilizeMs=150, default="")`
+   - `@_Campo.attr("href", waitMs=3000)`
+   - `#_Guia.title(waitMs=5000)`, `#_Guia.url(waitMs=5000)`, `#_Guia.status(waitMs=5000)`
+   - `#_Guia.searchText("texto", frame="iframe#id", waitMs=5000)`
+   - `#_Guia.readObject(@_Objeto, frame="iframe#id", waitMs=5000)`
+2. **Em comandos separados / loop:**
+   - `while (!@_Campo.exists()) { await wait(300); }` seguido de `$__v = @_Campo.read()`
+   - `#_Guia.waitLoaded(10000)`, `#_Guia.waitObject(@_Objeto, 8000)`, `#_Guia.waitChanged(prop="url", timeoutMs=10000)`
+3. **Orientado a eventos (reativo nao-bloqueante):**
+   - `@_Campo.onAppear(var=$__v, prop="Text", onMatch="tratarCampo", once=true)` / `@_Campo.watch(...)`
+   - `#_Guia.watch(var=$__url, prop="url", object=@_Objeto, searchText="texto", onMatch="tratarGuia", timeoutMs=30000)`
+---
+
+## Associacao de `%_Eventos` e `$_Variaveis` + Estados Completos (`@_Objeto` e `#_Guia`) - `v26.1214.16`
+
+1. **Inspecao completa de estado (`DOM_OBJECT_STATE`):**
+   - `@_Obj.state(css=".ativo", xpath="//div", tema="dark", waitMs=5000)` -> `{ exists, visible, loading, text, value, html, classes, cssMatched, xpathMatched, themeMatched }`
+   - Atalhos booleanos diretos: `@_Obj.isLoading()`, `@_Obj.hasTheme("dark")`, `@_Obj.matchesCss(".ativo")`, `@_Obj.matchesXpath("//div")`
+2. **Associacao direta a `%_Eventos` e `$_Variaveis`:**
+   - `@_Obj.on(%_MeuEvento, condicao="exists", var=$_Destino, css=".ok", tema="dark")` / `@_Obj.bind($_Destino, event=%_MeuEvento)` / `@_Obj.onDisappear(%_Sumiu)`
+   - `#_Guia.on(%_GuiaPronta, condicao="loaded", var=$_Url, prop="url")` / `#_Guia.bind($_Url, event=%_GuiaPronta)`

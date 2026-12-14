@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio-paineis.js
-- Hash: 2c190e2e04df737ac7f4ad834831c2c3
-- Sign: 85cb6a6bae38397433c637892c1be83ecb7486fb5b71b718ded356f1579c1522
+- Hash: bd812aa7fcf5a4de403f339670eadd7f
+- Sign: 19157d6867d817350e5eb079c0019447c036eeca6125da0ee9921edf28ddb6f2
 - ============================================================================ */
 
 /*
@@ -29,6 +29,20 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_studio_paineis', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio_paineis', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_studio_paineis', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio_paineis', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     /* Helper DOM integrado ao tradutor de tokens de tema claro/escuro do Studio */
     function dom(tag, estilos, texto) {
@@ -76,7 +90,7 @@
             grpToggles.appendChild(ide._btnIde(ctxHabAtual ? '✅ Contexto Habilitado' : '⛔ Contexto Desabilitado', ctxHabAtual ? '#065f46' : '#475569', ctxHabAtual ? '#6ee7b7' : '#e2e8f0', () => {
                 const novoHab = !ctxHabAtual;
                 if (!novoHab && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: ctx.id, escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    _comEnviarRuntime({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: ctx.id, escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                 }
                 salvarCampoCtx({ habilitado: novoHab }, 'Contexto "' + (ctx.nome || ctx.id) + '" ' + (novoHab ? 'habilitado.' : 'desabilitado.'));
             }));

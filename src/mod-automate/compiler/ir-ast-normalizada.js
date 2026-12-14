@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/ir-ast-normalizada.js
-- Hash: a89b0e16390b390a6ca79cbac2d617f1
-- Sign: bd8ba11f915be4bccd397a9a95b9897df5921c857dd04152cc248174130bd643
+- Hash: f309a8fff555526d6399bfa39bad29c0
+- Sign: 7ef282b058e8bedf1774cf7235b9d027d9c03a45f28dae03d7a1f45f2bb5f008
 - ============================================================================ */
 
 /*
@@ -137,7 +137,19 @@
                     return (no.argumentos || []).every((a) => calcularPurezaSincrona(a && a.tipoNo === 'ArgumentoNomeado' ? a.valor : a));
                 }
                 if (t === 'ExpressaoUnaria') return calcularPurezaSincrona(no.argumento);
-                if (t === 'ExpressaoBinaria') return calcularPurezaSincrona(no.esquerda) && calcularPurezaSincrona(no.direita);
+                if (t === 'ExpressaoBinaria') {
+                    if (no.operador === '->') return false;
+                    if (no.operador === '|>' || no.operador === '|') {
+                        const Pe = (typeof self !== 'undefined' && self.JusGovMarcaPipeEngine) || (typeof window !== 'undefined' && window.JusGovMarcaPipeEngine) || null;
+                        const fnP = (no.direita && (no.direita.nome || (no.direita.chamado && no.direita.chamado.nome))) || '';
+                        if (Pe && fnP && typeof Pe.obterContratoDominio === 'function') {
+                            const cP = Pe.obterContratoDominio(fnP);
+                            if (cP && (cP.contratoTipo === 'Element' || (cP.dominioInfo && cP.dominioInfo.ehDomOuEfeito))) return false;
+                        }
+                        return calcularPurezaSincrona(no.esquerda);
+                    }
+                    return calcularPurezaSincrona(no.esquerda) && calcularPurezaSincrona(no.direita);
+                }
                 if (t === 'AcessoMembro') return calcularPurezaSincrona(no.objeto) && (!no.computado || calcularPurezaSincrona(no.propriedade));
                 if (t === 'DeclaracaoVar') return !no.inicializador || calcularPurezaSincrona(no.inicializador);
                 if (t === 'Atribuicao') return calcularPurezaSincrona(no.valor);

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-barramento-observer.js
-- Hash: c7d157048882030786ccc65df7e26e48
-- Sign: 643df6ce42256469e864fcab7702c96dcb1e6f8b19c64c1bdeb1159a1cf92d74
+- Hash: 0a8b28b977832b1edcf3a287afa4612f
+- Sign: 4287447404a2acc862514bc81b1676079150d448e7d92053d40745a41c74061f
 - ============================================================================ */
 
 /*
@@ -162,7 +162,8 @@
             this._totalDeduplicadosCrossModulo = 0;
             this._receptoresModulos = new Map();
             this._uidsComunicacao = new Map();
-            this._statsCom = { recebidas: 0, repassadas: 0, falhasRepasse: 0, deduplicadasUid: 0, avisosAtivos: 0, consultasPassivas: 0, avisosExpirados: 0, descartesFilaCheia: 0 };
+            this._dlqCom = [];
+            this._statsCom = { latenciaTotalMs: 0, latenciaAmostras: 0, recebidas: 0, repassadas: 0, falhasRepasse: 0, deduplicadasUid: 0, avisosAtivos: 0, consultasPassivas: 0, avisosExpirados: 0, descartesFilaCheia: 0 };
             this._avisosEntrega = new Map();
             this._politicasModulos = new Map();
             this._portas = new Map();
@@ -454,6 +455,8 @@
         }
 
         _purgarAvisosObsoletos(agora = Date.now()) {
+            if (this._ultimaPurgaAvisosTs && (agora - this._ultimaPurgaAvisosTs) < 5000) return;
+            this._ultimaPurgaAvisosTs = agora;
             try {
                 this._avisosEntrega.forEach((av, uid) => {
                     if (!av || agora > Number(av.expiraEm || 0)) {
@@ -494,11 +497,23 @@
          * ADR-123 / ADR-124: Roteador inter-módulos com UID/Hash anti-duplicidade, ACK_RECEBIMENTO imediato
          * e Aviso de Entrega pré-agendado (`nenhum` | `ativo` | `passivo` | `ambos`) com TTL e fila limitada.
          */
+        obterMetricasComunicacao() {
+            const st = this._statsCom || {};
+            const am = Number(st.latenciaAmostras || 0);
+            return {
+                stats: Object.assign({}, st),
+                latenciaMediaMs: am > 0 ? Math.round((Number(st.latenciaTotalMs || 0) / am) * 100) / 100 : 0,
+                dlqCount: Array.isArray(this._dlqCom) ? this._dlqCom.length : 0,
+                ultimasDlq: Array.isArray(this._dlqCom) ? this._dlqCom.slice(-10) : []
+            };
+        }
+
         enviarComunicacao(opcoes = {}) {
             try {
                 const agora = Date.now();
                 this._purgarAvisosObsoletos(agora);
                 const origem = String(opcoes.origem || 'anonimo').trim().toLowerCase();
+                const owner = String(opcoes.owner || opcoes.ownerMensagem || opcoes.moduloOrigem || origem || 'sistema').trim();
                 const destino = String(opcoes.destino || '*').trim().toLowerCase();
                 const acao = String(opcoes.acao || 'evento').trim();
                 const polMod = this._politicasModulos.get(origem) || null;
@@ -526,6 +541,12 @@
                 const payloadSeguro = _sanitizarPayloadSeguro(opcoes.payload || {});
                 const eventHash = opcoes.eventHash ? String(opcoes.eventHash) : _calcularHashEventoObs(`${destino}:${acao}`, payloadSeguro);
                 const eventoUid = opcoes.eventoUid ? String(opcoes.eventoUid) : _gerarUidEventoObs(eventHash);
+                const dataMensagemTs = agora;
+                const dataMensagemIso = new Date(agora).toISOString();
+                const dataMensagemFmt = new Date(agora).toLocaleString('pt-BR');
+                const latMs = Math.max(0, Date.now() - agora);
+                this._statsCom.latenciaTotalMs = (this._statsCom.latenciaTotalMs || 0) + latMs;
+                this._statsCom.latenciaAmostras = (this._statsCom.latenciaAmostras || 0) + 1;
                 const chaveDedup = `${eventoUid}|${eventHash}`;
 
                 this._statsCom.recebidas++;
@@ -602,6 +623,10 @@
                     timeoutRepasseMs,
                     eventoUid,
                     eventHash,
+                    owner,
+                    dataMensagemTs,
+                    dataMensagemIso,
+                    dataMensagemFmt,
                     tsRecebimento: agora
                 };
 

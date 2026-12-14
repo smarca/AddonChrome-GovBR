@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-motor-fluxo.js
-- Hash: 09d70c89a5305639c299a9ce390aec7e
-- Sign: e0d851f4abe51c38285439917f58b1b9d3baac02459d9f559a94ec7f3037995c
+- Hash: e5188b1de030ddd7bb442a81f71bece5
+- Sign: 15d1ad4a7bd40b58cdd08c5c8862c5f8cabcf618133f7ef5a581f1c84678d84a
 - ============================================================================ */
 
 /*
@@ -75,6 +75,9 @@
             this._arvoreTarefasParalelas = new Map();
             this._pilhaTarefasParalelas = [];
             this._seqTarefaParalela = 0;
+            /* Baseline pos-configuracao para filtro de variaveis modificadas na execucao */
+            this._baselineVarsExecucao = null;
+            this._varsModificadasExecucao = new Set();
             this._vinculosVariaveisDom = new Map();
             const ClsParserMd = (typeof self !== 'undefined' && typeof self.JusGovAutomateParserMd === 'function')
                 ? self.JusGovAutomateParserMd
@@ -374,7 +377,37 @@
             return rem;
         }
 
+        _serializarValorBaseline(v) {
+            if (v === undefined) return 'undefined';
+            if (v === null) return 'null';
+            if (typeof v === 'object') { try { return JSON.stringify(v); } catch (_) { return String(v); } }
+            return typeof v + ':' + String(v);
+        }
+
+        marcarBaselinePosConfiguracao() {
+            const base = Object.create(null);
+            const vars = this.variaveis || {};
+            Object.keys(vars).forEach((k) => {
+                if (k && !k.startsWith('__')) base[k] = this._serializarValorBaseline(vars[k]);
+            });
+            this._baselineVarsExecucao = base;
+            if (!this._varsModificadasExecucao) this._varsModificadasExecucao = new Set();
+            this._varsModificadasExecucao.clear();
+        }
+
+        obterVariaveisModificadasExecucao() {
+            return Array.from(this._varsModificadasExecucao || []);
+        }
+
         definirVariavel(nome, valor, opcoes = {}) {
+            try {
+                const nmLimpo = String(nome || '').replace(/^\$+/, '');
+                if (nmLimpo && this._baselineVarsExecucao && !nmLimpo.startsWith('__')) {
+                    const serNovo = this._serializarValorBaseline(valor);
+                    if (this._baselineVarsExecucao[nmLimpo] !== serNovo) this._varsModificadasExecucao.add(nmLimpo);
+                    else this._varsModificadasExecucao.delete(nmLimpo);
+                }
+            } catch (_) { }
             const kChkC = String(nome || '').trim().replace(/^\$/, '');
             if (this._constantesImutaveis && Object.prototype.hasOwnProperty.call(this._constantesImutaveis, kChkC)) {
                 throw new TypeError(`Atribuição inválida à constante imutável "${kChkC}".`);
@@ -656,7 +689,31 @@
          * a partir de `automate-dados.json`.
          * @returns {Object} Estado inicializado das variaveis.
          */
-        valoresPadrao() {
+        /* Dispara %_Evento declarativo e executa rotinas vinculadas (ARQ-132) */
+        async _dispararEventoDeclarativoPorId(nomeEvento, payload = {}, variaveisLocais = null) {
+            const evId = String(nomeEvento || '').replace(/^%_?/, '').trim();
+            if (!evId) return false;
+            try { if (this.espera && typeof this.espera.emitirEvento === 'function') this.espera.emitirEvento(evId, payload); } catch (_) { }
+            const ctx = (typeof this.obterContextoAtivo === 'function') ? this.obterContextoAtivo() : null;
+            const listaEv = (ctx && Array.isArray(ctx.eventos)) ? ctx.eventos : [];
+            const defEv = listaEv.find((e) => e && (String(e.id || '').toLowerCase() === evId.toLowerCase() || String(e.nome || '').toLowerCase() === evId.toLowerCase()));
+            if (defEv && typeof this.executarSubfluxoPorNome === 'function') {
+                const cmds = Array.isArray(defEv.comandos) ? defEv.comandos : String(defEv.comandos || '').split(/[|,]/).map((s) => s.trim()).filter(Boolean);
+                for (let i = 0; i < cmds.length; i++) {
+                    await this.executarSubfluxoPorNome(cmds[i], variaveisLocais || {}).catch(() => { });
+                }
+            }
+            return true;
+        }
+
+        valoresPadrao(forcar = false) {
+            const listaCtxAssin = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
+            const vpAssin = (this.dadosAutomate && this.dadosAutomate.variaveisPadrao) || {};
+            const assinaturaAtual = String(listaCtxAssin.length) + '|' + String(Object.keys(vpAssin).length) + '|' + String(listaCtxAssin.reduce((acc, c) => acc + (c && c.constantesContexto ? Object.keys(c.constantesContexto).length : 0) + (c && c.matrizes ? Object.keys(c.matrizes).length : 0) + (c && Array.isArray(c.variaveisVinculadasDom) ? c.variaveisVinculadasDom.length : 0), 0));
+            if (!forcar && this._valoresPadraoCarregadosAssinatura === assinaturaAtual && this.variaveis && Object.keys(this.variaveis).length > 0) {
+                return this.variaveis;
+            }
+            this._valoresPadraoCarregadosAssinatura = assinaturaAtual;
             const vp = (this.dadosAutomate && this.dadosAutomate.variaveisPadrao) || {};
             const cfg = vp.configuracao || {};
             const cst = vp.constantes || {};
@@ -714,10 +771,13 @@
                 }
             });
             const temDadosCustom = Object.keys(flatVars).length > 0 || listaCtx.some((c) => c && ((c.matrizes && Object.keys(c.matrizes).length > 0) || (Array.isArray(c.variaveisVinculadasDom) && c.variaveisVinculadasDom.length > 0)));
-            if (!this._logValoresPadraoEmitido && temDadosCustom) {
+            const jaLogouJanela = (typeof window !== 'undefined' && window.__jusgovLogValoresPadraoEmitido);
+            if (!this._logValoresPadraoEmitido && !jaLogouJanela && temDadosCustom) {
                 this._logValoresPadraoEmitido = true;
+                if (typeof window !== 'undefined') window.__jusgovLogValoresPadraoEmitido = true;
                 this.registrarLog('ValoresPadrão', 'Variaveis padrao, matrizes e vinculos DOM carregados.');
             }
+            this.marcarBaselinePosConfiguracao();
             return this.variaveis;
         }
 
@@ -2632,13 +2692,19 @@
                         this.interpolarTexto(String(passo.objeto || ''), variaveisLocais),
                         {
                             var: passo.variavel || '',
+                            evento: String(passo.evento || '').replace(/^%_?/, ''),
+                            condicao: String(passo.condicao || 'exists'),
+                            css: String(passo.css || ''),
+                            xpath: String(passo.xpath || ''),
+                            tema: String(passo.tema || ''),
+                            once: Boolean(passo.once),
                             prop: passo.propriedade || 'Text',
                             regex: passo.regex || '',
                             signal: passo.signal || '',
                             onAppear: passo.onAppear || '',
                             onRefresh: passo.onRefresh || '',
                             onDisappear: passo.onDisappear || '',
-                            once: Boolean(passo.once)
+                            onEvento: (evId, payload) => this._dispararEventoDeclarativoPorId(evId, variaveisLocais, payload)
                         }
                     );
                     if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, idObs, variaveisLocais);
@@ -3025,8 +3091,42 @@
                     return valB;
                 }
 
+                case 'DOM_OBJECT_STATE': {
+                    const waitS = Math.max(0, Number(this._resolverValorOuVar(passo.aguardarMs ?? 0, variaveisLocais) || 0));
+                    if (waitS > 0 && passo.objeto && this.espera && typeof this.espera.aguardarElemento === 'function') {
+                        await this.espera.aguardarElemento(passo.objeto, { timeoutMs: waitS }).catch(() => null);
+                    }
+                    const el = (this.seletores && passo.objeto) ? this.seletores.localizar(passo.objeto) : null;
+                    const exists = Boolean(el);
+                    let visible = false, loading = false, text = '', value = '', html = '', classes = '';
+                    if (el) {
+                        try { const r = el.getBoundingClientRect(); visible = Boolean(r && (r.width > 0 || r.height > 0)); } catch (_) { }
+                        classes = String(el.className || '');
+                        loading = Boolean(el.getAttribute && (el.getAttribute('aria-busy') === 'true' || el.dataset && el.dataset.jgAjaxBusy === '1')) || /\b(?:loading|spinner|aguarde|busy|carregando)\b/i.test(classes);
+                        text = String(el.innerText || el.textContent || '').trim();
+                        value = el.value !== undefined ? String(el.value) : '';
+                        html = String(el.innerHTML || '').slice(0, 500);
+                    }
+                    let cssMatched = true, xpathMatched = true, themeMatched = true;
+                    if (passo.css) { try { cssMatched = Boolean(el && el.matches && el.matches(passo.css)); } catch (_) { cssMatched = false; } }
+                    if (passo.xpath) { try { const docX = (el && el.ownerDocument) || document; const xr = docX.evaluate(passo.xpath, el || docX, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null); xpathMatched = Boolean(xr && xr.singleNodeValue); } catch (_) { xpathMatched = false; } }
+                    if (passo.tema) { themeMatched = classes.toLowerCase().includes(String(passo.tema).toLowerCase()); }
+                    const estObj = { exists, visible, loading, text, value, html, classes, cssMatched, xpathMatched, themeMatched };
+                    const outV = passo.subprop ? estObj[passo.subprop] : estObj;
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, outV, variaveisLocais);
+                    return outV;
+                }
                 case 'GET_ELEMENT_DETAIL': {
                     if (!this.seletores) return null;
+                    /* Espera inline opcional antes da leitura/extracao (@_Obj.read(waitMs=5000)) */
+                    const waitDetMs = Number(this._resolverValorOuVar(passo.aguardarMs ?? passo.waitMs ?? 0, variaveisLocais) || 0);
+                    if (waitDetMs > 0 && passo.objeto && this.espera && typeof this.espera.aguardarElemento === 'function') {
+                        await this.espera.aguardarElemento(passo.objeto, {
+                            timeoutMs: waitDetMs,
+                            apenasVisiveis: Boolean(passo.apenasVisiveis),
+                            estabilizacaoMs: Number(passo.estabilizacaoMs || 0)
+                        }).catch(() => null);
+                    }
                     const attrDet = passo.atributo || 'Own Text';
                     const val = this._extrairValorTipadoDom(passo.objeto, attrDet, passo.regex || '', variaveisLocais);
                     const valFinal = (val !== undefined && val !== null && val !== '') ? val : (passo.valorPadrao !== undefined ? passo.valorPadrao : (val ?? ''));
@@ -3421,6 +3521,17 @@
                     return false;
                 }
 
+                case 'AUTOMATE_COMUNICACAO_ENVIAR': {
+                    try {
+                        if (typeof this.ponteAbas === 'function') {
+                            return await this.ponteAbas('AUTOMATE_COMUNICACAO_ENVIAR', passo.payload || passo);
+                        }
+                        if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                            return await new Promise((res) => chrome.runtime.sendMessage(Object.assign({ acao: 'AUTOMATE_COMUNICACAO_ENVIAR' }, passo.payload || passo), (r) => { void chrome.runtime.lastError; res(r || { ok: true }); }));
+                        }
+                    } catch (_) { }
+                    return { ok: true };
+                }
                 case 'TAB_READ': {
                     /* ADR-024: Lê valor/texto de objeto em aba externa com failbacks (P1 SW executeScript -> P2 guia local se compatível) */
                     const padUrlR = this.interpolarTexto(String(passo.padraoUrl || ''), variaveisLocais);
@@ -3494,6 +3605,104 @@
                 case 'TAB_IS_BLANK':
                 case 'TAB_HAS_OBJECT':
                 case 'TAB_WAIT_OBJECT':
+                case 'TAB_PROP': {
+                    const padP = this.interpolarTexto(String(passo.padraoUrl || passo.alvo || ''), variaveisLocais).trim();
+                    const propP = String(passo.prop || 'url').toLowerCase();
+                    const waitP = Math.max(0, Number(this._resolverValorOuVar(passo.aguardarMs ?? 0, variaveisLocais) || 0));
+                    const apenasF = passo.apenasFilhas !== false;
+                    const tFimP = Date.now() + waitP;
+                    let valP = passo.valorPadrao !== undefined ? passo.valorPadrao : '';
+                    do {
+                        const rP = await this.ponteAbas('AUTOMATE_INSPECIONAR_GUIAS', { padraoUrl: padP, apenasFilhas: apenasF }).catch(() => null);
+                        if (rP && rP.ok && (rP.opened || rP.url || rP.title)) {
+                            if (propP === 'title' || propP === 'titulo') valP = String(rP.title || '');
+                            else if (propP === 'url') valP = String(rP.url || '');
+                            else valP = rP.isBlank ? 'blank' : (rP.loaded ? 'complete' : 'loading');
+                            if (valP) break;
+                        }
+                        if (Date.now() >= tFimP || this.cancelado) break;
+                        await new Promise((r) => setTimeout(r, 250));
+                    } while (Date.now() < tFimP && !this.cancelado);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, valP, variaveisLocais);
+                    return valP;
+                }
+                case 'TAB_SEARCH_TEXT': {
+                    const padS = this.interpolarTexto(String(passo.padraoUrl || passo.alvo || ''), variaveisLocais).trim();
+                    const txtS = this.interpolarTexto(String(passo.textoProcurar || ''), variaveisLocais);
+                    const rxS = this.interpolarTexto(String(passo.regexExtrair || ''), variaveisLocais);
+                    const frS = this.interpolarTexto(String(passo.frameSeletor || ''), variaveisLocais);
+                    const waitS = Math.max(0, Number(this._resolverValorOuVar(passo.aguardarMs ?? 0, variaveisLocais) || 0));
+                    const apenasF = passo.apenasFilhas !== false;
+                    const tFimS = Date.now() + waitS;
+                    let resS = { ok: false, matched: false, text: '', url: '', title: '' };
+                    do {
+                        const rS = await this.ponteAbas('AUTOMATE_INSPECIONAR_GUIAS', { padraoUrl: padS, frameSeletor: frS, textoEsperado: txtS, regexExtrair: rxS, apenasFilhas: apenasF }).catch(() => null);
+                        if (rS && rS.ok) {
+                            const txtGuia = String(rS.extractedText || rS.text || '');
+                            let achou = Boolean(rS.matched);
+                            if (!achou && txtS) achou = txtGuia.toLowerCase().includes(txtS.toLowerCase());
+                            if (!achou && rxS) { try { achou = new RegExp(rxS, 'i').test(txtGuia); } catch (_) { } }
+                            resS = { ok: achou, matched: achou, text: txtGuia, url: String(rS.url || ''), title: String(rS.title || '') };
+                            if (achou) break;
+                        }
+                        if (Date.now() >= tFimS || this.cancelado) break;
+                        await new Promise((r) => setTimeout(r, 250));
+                    } while (Date.now() < tFimS && !this.cancelado);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resS, variaveisLocais);
+                    return resS;
+                }
+                case 'TAB_WAIT_CHANGED': {
+                    const padC = this.interpolarTexto(String(passo.padraoUrl || passo.alvo || ''), variaveisLocais).trim();
+                    const propC = String(passo.prop || 'any').toLowerCase();
+                    const toC = Math.max(250, Number(this._resolverValorOuVar(passo.timeoutMs ?? 10000, variaveisLocais) || 10000));
+                    const apenasF = passo.apenasFilhas !== false;
+                    const iniC = await this.ponteAbas('AUTOMATE_INSPECIONAR_GUIAS', { padraoUrl: padC, apenasFilhas: apenasF }).catch(() => ({}));
+                    const u0 = String((iniC && iniC.url) || ''), t0 = String((iniC && iniC.title) || ''), s0 = Boolean(iniC && iniC.loaded);
+                    const tFimC = Date.now() + toC;
+                    let mudou = false, ultC = iniC || {};
+                    while (Date.now() < tFimC && !this.cancelado) {
+                        await new Promise((r) => setTimeout(r, 250));
+                        const curC = await this.ponteAbas('AUTOMATE_INSPECIONAR_GUIAS', { padraoUrl: padC, apenasFilhas: apenasF }).catch(() => null);
+                        if (curC && curC.ok) {
+                            ultC = curC;
+                            if (propC === 'url' && String(curC.url || '') !== u0) { mudou = true; break; }
+                            if ((propC === 'title' || propC === 'titulo') && String(curC.title || '') !== t0) { mudou = true; break; }
+                            if (propC === 'status' && Boolean(curC.loaded) !== s0) { mudou = true; break; }
+                            if (propC === 'any' && (String(curC.url || '') !== u0 || String(curC.title || '') !== t0 || Boolean(curC.loaded) !== s0)) { mudou = true; break; }
+                        }
+                    }
+                    const outC = { ok: mudou, changed: mudou, url: String(ultC.url || ''), title: String(ultC.title || ''), status: ultC.isBlank ? 'blank' : (ultC.loaded ? 'complete' : 'loading') };
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, outC, variaveisLocais);
+                    return outC;
+                }
+                case 'TAB_WATCH': {
+                    const padW = this.interpolarTexto(String(passo.padraoUrl || passo.alvo || ''), variaveisLocais).trim();
+                    const varW = String(passo.variavel || passo.variavelDestino || '').replace(/^(?:\$\$_?|\$_?|&_)/, '');
+                    const propW = String(passo.prop || 'url').toLowerCase();
+                    const objW = this.interpolarTexto(String(passo.objetoVerificar || ''), variaveisLocais).replace(/^@_?/, '');
+                    const txtW = this.interpolarTexto(String(passo.textoProcurar || ''), variaveisLocais);
+                    const toW = Math.max(500, Number(this._resolverValorOuVar(passo.timeoutMs ?? 30000, variaveisLocais) || 30000));
+                    const apenasF = passo.apenasFilhas !== false;
+                    (async () => {
+                        const tFimW = Date.now() + toW;
+                        while (Date.now() < tFimW && !this.cancelado) {
+                            const rW = await this.ponteAbas('AUTOMATE_INSPECIONAR_GUIAS', { padraoUrl: padW, objetoVerificar: objW, textoEsperado: txtW, apenasFilhas: apenasF }).catch(() => null);
+                            if (rW && rW.ok && rW.opened && (!objW || rW.hasObject) && (!txtW || rW.matched)) {
+                                const valW = propW === 'title' ? String(rW.title || '') : (propW === 'status' ? (rW.loaded ? 'complete' : 'loading') : (propW === 'text' ? String(rW.extractedText || '') : String(rW.url || '')));
+                                if (varW) this._definirVariavelNoEscopo(varW, valW, variaveisLocais);
+                                if (passo.evento) {
+                                    await this._dispararEventoDeclarativoPorId(passo.evento, { padraoUrl: padW, valor: valW }, variaveisLocais).catch(() => { });
+                                }
+                                if (passo.onMatch && typeof this.executarSubfluxoPorNome === 'function') {
+                                    await this.executarSubfluxoPorNome(passo.onMatch, variaveisLocais).catch(() => { });
+                                }
+                                break;
+                            }
+                            await new Promise((r) => setTimeout(r, 300));
+                        }
+                    })();
+                    return true;
+                }
                 case 'TAB_VERIFY':
                 case 'TAB_CLOSE': {
                     const alvoBrutoTs = this.interpolarTexto(String(passo.padraoUrl || passo.alvo || ''), variaveisLocais).trim();

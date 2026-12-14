@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/popup-ui-helpers.js
-- Hash: 947d4255ffb5f14edd2f8fad112017c5
-- Sign: d1d9c29d05d04f7be9865575d76452b37f2f46bf0c2c9733a01581f1fe365c8e
+- Hash: cbd3cf527f9623258013399104f18825
+- Sign: 6de85a567e261c4e086b321db8c5ff5f6a856e9d5e2fe869dff1f503502c1975
 - ============================================================================ */
 
 /*
@@ -19,6 +19,20 @@
 
 (function (raiz) {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_popup_helpers', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_popup_helpers', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_popup_helpers', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_popup_helpers', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     /* Rotina auxiliar: aplicar Indicador Discreto */
     function aplicarIndicadorDiscreto(el, operacional, textoTitle, modoAlerta = false) {
@@ -263,7 +277,7 @@
             rodapeProdutividadeOnline.textContent = corridoMin > 0 ? `👉 Corrido ${hh}h:${mm}m` : '';
         };
         if (chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage({ acao: 'OBTER_STATUS_TRABALHO' }, (resp) => {
+            _comEnviarRuntime({ acao: 'OBTER_STATUS_TRABALHO' }, (resp) => {
                 if (!chrome.runtime.lastError && resp && resp.ok && resp.estado) {
                     renderizar(resp.estado, resp.config || null, resp.nuvemMeta || null, resp.agoraServidor || null);
                     return;
@@ -291,16 +305,16 @@
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             const tabId = tabs && tabs[0] && tabs[0].id;
             if (!tabId) return;
-            chrome.tabs.sendMessage(tabId, { acao: acaoAutomate }, (resp) => {
+            _comEnviarAba(tabId, { acao: acaoAutomate }, (resp) => {
                 if (chrome.runtime && chrome.runtime.lastError && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({
+                    _comEnviarRuntime({
                         acao: 'AUTOMATE_GARANTIR_INJECAO_ABA',
                         tabId,
                         ativo: true,
                         restaurarBarra: acaoAutomate !== 'AUTOMATE_PARAR',
                         expandirBarra: acaoAutomate === 'AUTOMATE_ALTERNAR_BARRA' || acaoAutomate === 'AUTOMATE_ABRIR_CFG'
                     }, () => {
-                        chrome.tabs.sendMessage(tabId, { acao: acaoAutomate }, (respRetry) => { if (chrome.runtime) void chrome.runtime.lastError;
+                        _comEnviarAba(tabId, { acao: acaoAutomate }, (respRetry) => { if (chrome.runtime) void chrome.runtime.lastError;
                             if (typeof aoResponder === 'function') aoResponder(respRetry);
                             if (fecharPopup) window.close();
                         });

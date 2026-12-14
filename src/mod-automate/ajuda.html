@@ -1,0 +1,97 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Selecao/Copia Inteligente
+- Modulo: Automacao Universal (Marca)
+- Origem: src/mod-automate/ajuda.html
+- ============================================================================ -->
+<meta charset="UTF-8">
+<section class="cartao">
+    <h2>Arquitetura por Nivel / Camada da Linguagem Marca</h2>
+    <p class="subtitulo">
+        Visao funcional de todos os 7 niveis da linguagem Marca, desde a especificacao ate a execucao reativa e a interface.
+    </p>
+    <div style="overflow-x: auto; margin-top: 10px;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 1px solid rgba(148,163,184,0.35);">
+                    <th style="padding: 8px;">Nivel / Camada</th>
+                    <th style="padding: 8px;">Finalidade e Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>0. Especificacao &amp; Definicao</strong></td>
+                    <td style="padding: 8px;">Sincronizado e completo (tipos, <code>objeto</code>, 26 dominios Pipe, <code>@_Objeto</code>, <code>#_Guia</code>, operadores).</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>1. Analise Lexica &amp; Sintatica</strong></td>
+                    <td style="padding: 8px;">Ativo (suporte a <code>;</code> opcional, <code>@_Objeto</code>, <code>#_Guia</code>, <code>%_Eventos</code>, <code>$_Variaveis</code>).</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>2. Validacao Semantica &amp; IR</strong></td>
+                    <td style="padding: 8px;">Equalizado (operadores <code>+=</code>, <code>-=</code>, <code>&amp;=</code>, <code>*=</code>, <code>/=</code>, <code>%=</code>, <code>^=</code>, <code>**=</code>, <code>++</code>, <code>--</code> e pipes <code>|&gt;</code>).</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>3. Contratos de Integracao</strong></td>
+                    <td style="padding: 8px;">100% em paridade para operacoes de elementos da pagina e guias do navegador.</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>4. Execucao de Fluxo</strong></td>
+                    <td style="padding: 8px;">Ativo (leitura de estado, espera inteligente, busca em guias e controle de fluxo).</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>5. Observacao Reativa &amp; Pipes</strong></td>
+                    <td style="padding: 8px;">Ativo (observacao por condicao, CSS, XPath, tema, carga, desaparecimento, disparo de <code>%_Evento</code> e 301 funcoes Pipe).</td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px;"><strong>6. Integracao &amp; Interface</strong></td>
+                    <td style="padding: 8px;">Ativo (roteamento de guias, autocomplete no Studio, catalogo de blocos e pausa sincronizada online).</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="cartao" style="margin-top: 14px;">
+    <h2>Modulos de Sistema (Infraestrutura, Saude e Monitoramento)</h2>
+    <p class="subtitulo">
+        Arquitetura de resiliencia e monitoramento continuo em tempo real.
+    </p>
+    <div style="overflow-x: auto; margin-top: 10px;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 1px solid rgba(148,163,184,0.35);">
+                    <th style="padding: 8px;">Modulo</th>
+                    <th style="padding: 8px;">Funcao Principal</th>
+                    <th style="padding: 8px;">Monitoramento</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>Health Central</strong></td>
+                    <td style="padding: 8px;">Registro de erros, aborts e estado publico datado</td>
+                    <td style="padding: 8px;">Consulta direta e em tempo real</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>Watchdog</strong></td>
+                    <td style="padding: 8px;">Monitora modulos ativos e inativos com data e hora</td>
+                    <td style="padding: 8px;">Consulta direta e em tempo real</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>Comunicacao</strong></td>
+                    <td style="padding: 8px;">Ponte segura entre Studio, Painel Lateral, Minipopup e Guias</td>
+                    <td style="padding: 8px;">Transporte em memoria com failback</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>Observer</strong></td>
+                    <td style="padding: 8px;">Observacao reativa de elementos, CSS, XPath, temas e eventos</td>
+                    <td style="padding: 8px;">Reativo sem polling</td>
+                </tr>
+                <tr>
+                    <td style="padding: 8px;"><strong>Monitor Global</strong></td>
+                    <td style="padding: 8px;">Telemetria de execucao, pausa online e painel lateral</td>
+                    <td style="padding: 8px;">Sincronizado entre todas as UIs</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca de Configuração e Perfis
 - Origem: src/lib-config/lib-config-icone.js
-- Hash: e7f1f4707f7c10c86af3b696f2b4791a
-- Sign: 529846d97ca7824264dc3b01bdf4d843ff3f27616ba2cce12e0fa0591119eaef
+- Hash: d9a7086676301de38c4c5757e96de912
+- Sign: 7b507abf97c9a359eeaf79353bbf475168381d934e3d0823581db03c1376ac57
 - ============================================================================ */
 
 /*
@@ -287,9 +287,9 @@
             try {
                 apiChrome.contextMenus.removeAll(() => {
                     const ignErr = () => { if (apiChrome.runtime) void apiChrome.runtime.lastError; };
-                    apiChrome.contextMenus.create({ id: 'abrir-painel-lateral', title: '◫ Painel Lateral (Monitor / Debug)', contexts: ['action'] }, ignErr);
-                    apiChrome.contextMenus.create({ id: 'jusgov-automate-abrir', title: '🤖 Automação', contexts: ['action'] }, ignErr);
                     apiChrome.contextMenus.create({ id: 'configurar-extensao', title: '⚙️ Configurar Extensão', contexts: ['action'] }, ignErr);
+                    apiChrome.contextMenus.create({ id: 'abrir-painel-lateral', title: '🪟 Painel Lateral (Monitor / Debug)', contexts: ['action'] }, ignErr);
+                    apiChrome.contextMenus.create({ id: 'jusgov-automate-abrir', title: '🤖 Automação', contexts: ['action'] }, ignErr);
                     apiChrome.contextMenus.create({ id: 'abrir-repositorio-extensao', title: '📦 Repositório', contexts: ['action'] }, ignErr);
                     if (comSubmenu) {
                         apiChrome.contextMenus.create({ id: 'jusgov-automate-pagina-pai', title: '🤖 Automação', contexts: ['page', 'frame'] }, ignErr);
@@ -298,11 +298,11 @@
                         apiChrome.contextMenus.create({ id: 'automate-ctx-pausar', parentId: 'jusgov-automate-pagina-pai', title: '⏸ Pausar / Retomar', contexts: ['page', 'frame'] }, ignErr);
                         apiChrome.contextMenus.create({ id: 'automate-ctx-parar-guia', parentId: 'jusgov-automate-pagina-pai', title: '⏹ Parar nesta guia (+ filhas)', contexts: ['page', 'frame'] }, ignErr);
                         apiChrome.contextMenus.create({ id: 'automate-ctx-parar-global', parentId: 'jusgov-automate-pagina-pai', title: '⏹ Parar em todas as guias', contexts: ['page', 'frame'] }, ignErr);
-                        apiChrome.contextMenus.create({ id: 'automate-ctx-sidepanel', parentId: 'jusgov-automate-pagina-pai', title: '◫ Abrir Painel Lateral (Monitor / Debug)', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-sidepanel', parentId: 'jusgov-automate-pagina-pai', title: '🪟 Abrir Painel Lateral (Monitor / Debug)', contexts: ['page', 'frame'] }, ignErr);
                         apiChrome.contextMenus.create({ id: 'automate-ctx-console', parentId: 'jusgov-automate-pagina-pai', title: '📊 Abrir painel de execução', contexts: ['page', 'frame'] }, ignErr);
                         apiChrome.contextMenus.create({ id: 'automate-ctx-studio', parentId: 'jusgov-automate-pagina-pai', title: '⚡ Abrir Studio de Automação', contexts: ['page', 'frame'] }, ignErr);
                     } else {
-                        apiChrome.contextMenus.create({ id: 'automate-ctx-sidepanel', title: '◫ Painel Lateral (Monitor / Debug)', contexts: ['page', 'frame'] }, ignErr);
+                        apiChrome.contextMenus.create({ id: 'automate-ctx-sidepanel', title: '🪟 Painel Lateral (Monitor / Debug)', contexts: ['page', 'frame'] }, ignErr);
                         apiChrome.contextMenus.create({ id: 'jusgov-automate-pagina-simples', title: '🤖 Automação', contexts: ['page', 'frame'] }, ignErr);
                     }
                 });

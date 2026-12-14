@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio.js
-- Hash: cda5a2178ded011173feaa2cea9fd5c2
-- Sign: d3999622c522a4f242191fa74ecdf1772ef5a80e6ae0b23744a5b8a2f6ed78e4
+- Hash: 8418252a725ee8b978fecbb498274ca3
+- Sign: 11c054637568a0aa29dc24f1e7653d7c057f78f1bd4668d74d0812dc6d370b28
 - ============================================================================ */
 
 /*
@@ -22,6 +22,20 @@
 
 (function () {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_studio', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_studio', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     const CHAVE_CONTEXTOS_USUARIO = 'jusgovAutomateContextosUsuario';
     const CHAVE_COMANDOS_USUARIO = 'jusgovAutomateComandosUsuario';
@@ -1248,7 +1262,7 @@
                 const v = Boolean(chk.checked);
                 chrome.storage.sync.set({ automatePjeAtivo: v });
                 if (!v && typeof chrome.runtime !== 'undefined' && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    _comEnviarRuntime({ acao: 'AUTOMATE_ENCERRAR_SESSAO', escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                 }
             });
             if (chrome.storage.onChanged) {
@@ -1287,7 +1301,7 @@
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 try {
                     const rPacs = await new Promise((res) => {
-                        chrome.runtime.sendMessage({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (x) => res(chrome.runtime.lastError ? null : x));
+                        _comEnviarRuntime({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (x) => res(chrome.runtime.lastError ? null : x));
                     });
                     if (rPacs && rPacs.ok && Array.isArray(rPacs.itens) && rPacs.itens.length > 0) {
                         const mesc = { contextos: [], variaveisGlobaisPreDefinidas: [] };
@@ -1406,7 +1420,7 @@
             if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
             try {
                 const resp = await new Promise((res) => {
-                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_GLOBAL_STATUS' }, (r) => res(chrome.runtime.lastError ? null : r));
+                    _comEnviarRuntime({ acao: 'AUTOMATE_GLOBAL_STATUS' }, (r) => res(chrome.runtime.lastError ? null : r));
                 });
                 if (resp && resp.sucesso && resp.variaveis) {
                     this.statusGlobaisVivo = resp.variaveis;
@@ -1514,7 +1528,7 @@
             if (rel.totalErros > 0) {
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                     try {
-                        chrome.runtime.sendMessage({
+                        _comEnviarRuntime({
                             acao: 'AUTOMATE_MONITOR_PUBLICAR_DIAGNOSTICO',
                             diagnostico: {
                                 severidade: 'erro', fase: 'parser', codigo: 'QUEBRA_PARSER_STUDIO',
@@ -1630,7 +1644,7 @@
             const ctxEnt = this.obterContexto(ctxId);
             this.atualizarPresencaGuiaCtx(ctxEnt);
             if (ctxId && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                chrome.runtime.sendMessage({ acao: 'AUTOMATE_SIDEPANEL_SELECIONAR_CONTEXTO_STUDIO', contextoId: ctxId }, (respSel) => {
+                _comEnviarRuntime({ acao: 'AUTOMATE_SIDEPANEL_SELECIONAR_CONTEXTO_STUDIO', contextoId: ctxId }, (respSel) => {
                     if (chrome.runtime) void chrome.runtime.lastError;
                     if (respSel && respSel.ok && Number(respSel.tabId) > 0 && typeof this._conectarBridgeAbaStudio === 'function') {
                         this._conectarBridgeAbaStudio(Number(respSel.tabId));
@@ -1706,7 +1720,7 @@
         _descreverVisaoCurta(v) {
             if (!v) return 'Contextos';
             if (v.itemId) return String(v.itemId);
-            const m = { raiz_contexto: 'Arquitetura', comandos: 'Comandos', eventos: 'Eventos', objetos: 'Objetos', subtelas: 'Subtelas', variaveis: 'Variáveis & Matrizes', editor_objetos_lote: 'Lote Objetos', statecharts_signals: 'Statecharts & Signals' };
+            const m = { raiz_contexto: 'Arquitetura', comandos: 'Comandos', eventos: 'Eventos', objetos: 'Objetos', subtelas: 'Subtelas', variaveis: 'Variáveis & Matrizes', editor_objetos_lote: 'Lote Objetos', statecharts_signals: 'Statecharts & Signals', eng_camadas_linguagem: 'Camadas da Linguagem', eng_modulos_sistema: 'Módulos do Sistema' };
             return m[v.tipo] || v.tipo || 'Anterior';
         }
 
@@ -1825,6 +1839,8 @@
             if (t === 'erros_auditoria') return { chave: 'erros_auditoria', tipo: 'erros_auditoria', itemId: null, filtroSubtela: 'TODAS', icone: '💡', titulo: 'Erros & Diagnósticos' };
             if (t === 'timetravel_traces') return { chave: 'timetravel_traces', tipo: 'timetravel_traces', itemId: null, filtroSubtela: 'TODAS', icone: '⏪', titulo: 'Time-Travel' };
             if (t === 'pipeline_compilador') return { chave: 'pipeline_compilador', tipo: 'pipeline_compilador', itemId: null, filtroSubtela: 'TODAS', icone: '⚙️', titulo: 'Compilador & VM' };
+            if (t === 'eng_camadas_linguagem') return { chave: 'eng_camadas_linguagem', tipo: 'eng_camadas_linguagem', itemId: null, filtroSubtela: 'TODAS', icone: '🏗️', titulo: 'Camadas da Linguagem' };
+            if (t === 'eng_modulos_sistema') return { chave: 'eng_modulos_sistema', tipo: 'eng_modulos_sistema', itemId: null, filtroSubtela: 'TODAS', icone: '🛡️', titulo: 'Módulos do Sistema' };
             if (t === 'configuracoes_ctx') return { chave: 'configuracoes_ctx', tipo: 'configuracoes_ctx', itemId: null, filtroSubtela: 'TODAS', icone: '⚙️', titulo: 'Configurações' };
             return { chave: t + ':' + (idIt || fSub), tipo: t, itemId: idIt, filtroSubtela: fSub, icone: '📄', titulo: this._descreverVisaoCurta(v) };
         }
@@ -2072,7 +2088,7 @@
                 /* Publica resumo da Camada 1 no Monitoramento Global centralizado (ADR-012) */
                 try {
                     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                        chrome.runtime.sendMessage({
+                        _comEnviarRuntime({
                             acao: 'AUTOMATE_MONITOR_PUBLICAR_COMPILACAO',
                             contextoId: this.contextoAbertoId || 'padrao',
                             resultado: {
@@ -3656,7 +3672,7 @@
                         }
                         try {
                             if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-                                chrome.runtime.sendMessage({ acao: 'AUTOMATE_GLOBAL_EXCLUIR', chave: 'global:' + g.nome }, () => { void chrome.runtime.lastError; });
+                                _comEnviarRuntime({ acao: 'AUTOMATE_GLOBAL_EXCLUIR', chave: 'global:' + g.nome }, () => { void chrome.runtime.lastError; });
                             }
                         } catch (_) { }
                         await this.persistirTudo('Variável global "' + uidG + '" excluída.');
@@ -4451,7 +4467,7 @@
                 return false;
             };
             const aoEditar = (ev) => {
-                if (this.visaoAtual && (this.visaoAtual.tipo === 'raiz_contexto' || this.visaoAtual.tipo === 'timetravel_traces' || this.visaoAtual.tipo === 'statecharts_signals' || this.visaoAtual.tipo === 'erros_auditoria')) return;
+                if (this.visaoAtual && (this.visaoAtual.tipo === 'raiz_contexto' || this.visaoAtual.tipo === 'timetravel_traces' || this.visaoAtual.tipo === 'statecharts_signals' || this.visaoAtual.tipo === 'erros_auditoria' || this.visaoAtual.tipo === 'eng_camadas_linguagem' || this.visaoAtual.tipo === 'eng_modulos_sistema')) return;
                 if (ehCampoFiltroOuLeitura(ev && ev.target)) return;
                 this.marcarVisaoAtualSujaEAutoFixar(ctx, true);
             };
@@ -4486,6 +4502,8 @@
                     else if (t === 'erros_auditoria') res = this._wsErrosAuditoria(area, ctx);
                     else if (t === 'timetravel_traces') res = this._wsTimeTravelTraces(area, ctx);
                     else if (t === 'pipeline_compilador') res = this._wsPipelineCompilador(area, ctx);
+                else if (t === 'eng_camadas_linguagem') res = this._wsEngenhariaCamadasLinguagem(area, ctx);
+                else if (t === 'eng_modulos_sistema') res = this._wsEngenhariaModulosSistema(area, ctx);
                     else if (t === 'configuracoes_ctx') res = this._wsConfiguracoesContexto(area, ctx);
                     else if (t === 'variaveis' || t === 'estado' || t === 'regras') res = this._wsVariaveisEMatrizes(area, ctx);
                     else res = this._wsRaizContexto(area, ctx);
@@ -4517,6 +4535,396 @@
         }
 
         /* ARQ-30: Painel visual de Time-Travel Debugging, Traces, Failbacks e Auto-Cura em 1 Clique */
+        _wsEngenhariaCamadasLinguagem(area, ctx) {
+            const g = typeof globalThis !== 'undefined' ? globalThis : window;
+            const diag = (typeof this._agruparProblemasAuditoriaContexto === 'function' && ctx)
+                ? this._agruparProblemasAuditoriaContexto(ctx, true)
+                : { totalErros: 0, totalAvisos: 0, totalGeral: 0 };
+
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'padding:16px;display:flex;flex-direction:column;gap:12px;color:#e2e8f0;';
+
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #334155;padding-bottom:10px;';
+            const tit = document.createElement('h2');
+            tit.textContent = '🏗️ Camadas da Linguagem Marca (Status Atual no Código)';
+            tit.style.cssText = 'margin:0;font-size:15px;color:#f8fafc;';
+            hdr.appendChild(tit);
+
+            const acoes = document.createElement('div');
+            acoes.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+            acoes.appendChild(this._btnIde('🔄 Revalidar Camadas', '#0f766e', '#ccfbf1', () => this.renderizarAreaTrabalho()));
+            acoes.appendChild(this._btnIde('🧬 Abrir Compilador/IR', '#1d4ed8', '#dbeafe', () => this.navegarPara({ tipo: 'pipeline_compilador' })));
+            if (diag.totalGeral > 0) {
+                acoes.appendChild(this._btnIde(`💡 Ver Erros (${diag.totalGeral})`, '#991b1b', '#fee2e2', () => this.navegarPara({ tipo: 'erros_auditoria' })));
+            }
+            hdr.appendChild(acoes);
+            wrap.appendChild(hdr);
+
+            const todosProb = Array.isArray(diag.todos) ? diag.todos : [];
+            const fmtVeredito = (lista) => {
+                const errs = lista.filter((x) => x.severidade !== 'aviso');
+                const avis = lista.filter((x) => x.severidade === 'aviso');
+                if (errs.length > 0) {
+                    const msg1 = String(errs[0].mensagem || errs[0].codigo || 'falha').slice(0, 70);
+                    return `❌ Reprovou (${errs.length} erro(s), ${avis.length} aviso(s)) - ${msg1}`;
+                }
+                if (avis.length > 0) return `⚠️ Passou com avisos (0 erros, ${avis.length} aviso(s))`;
+                return '✅ Passou (0 erros, 0 avisos)';
+            };
+            const probParser = todosProb.filter((x) => ['parser', 'serializador', 'lexico'].includes(String(x.fase || '').toLowerCase()) || String(x.codigo || '').includes('PARSER'));
+            const probSem = todosProb.filter((x) => !probParser.includes(x));
+            const qtdRot = ctx && Array.isArray(ctx.rotinas) ? ctx.rotinas.length : 0;
+            const qtdObj = ctx && Array.isArray(ctx.objetos) ? ctx.objetos.length : 0;
+            const qtdGuias = ctx && Array.isArray(ctx.subtelas) ? ctx.subtelas.length : 0;
+            const qtdEvt = ctx && Array.isArray(ctx.eventos) ? ctx.eventos.length : 0;
+            const qtdVar = ctx && ctx.variaveis ? Object.keys(ctx.variaveis).length : 0;
+
+            const camadas = [
+                {
+                    id: '0_specs',
+                    nivel: '0. Especificação & Definição',
+                    status: ` | ${qtdRot} rotina(s), ${qtdObj} @_Objeto(s), ${qtdGuias} #_Guia(s), ${qtdEvt} %_Evento(s), ${qtdVar} $_Var(s)`,
+                    ok: true,
+                    fn: () => { this.filtroCamadaEng = ''; this.renderizarAreaTrabalho(); }
+                },
+                {
+                    id: '1_parser',
+                    nivel: '1. Análise Léxica & Sintática',
+                    status: `${g.JusGovAutomateParserMd ? 'Parser ativo' : 'Parser indisponível'} | ${g.JusGovMarcaLexer ? 'Lexer ativo' : 'Lexer sob demanda'} | ; opcional, @_Objeto, #_Guia`,
+                    ok: Boolean(g.JusGovAutomateParserMd),
+                    fn: () => this.navegarPara({ tipo: 'pipeline_compilador' })
+                },
+                {
+                    id: '2_ir_ast',
+                    nivel: '2. Validação Semântica & IR',
+                    status: fmtVeredito(probSem),
+                    ok: diag.totalErros === 0,
+                    fn: () => this.navegarPara({ tipo: diag.totalGeral > 0 ? 'erros_auditoria' : 'pipeline_compilador' })
+                },
+                {
+                    id: '3_wit',
+                    nivel: '3. Contratos de Integração',
+                    status: `${g.JusGovPonteWitWebIdl ? 'Contratos ativos' : 'Contratos em runtime da página'} | Operações de elementos e guias sincronizadas`,
+                    ok: true,
+                    fn: () => this.navegarPara({ tipo: 'pipeline_compilador' })
+                },
+                {
+                    id: '4_motor',
+                    nivel: '4. Execução de Fluxo',
+                    status: `${g.JusGovAutomateMotorFluxo ? 'Motor carregado' : 'Motor em runtime da aba'} | Leitura de estado, espera inteligente e controle de guias`,
+                    ok: true,
+                    fn: () => this.navegarPara({ tipo: 'timetravel_traces' })
+                },
+                {
+                    id: '5_reativo',
+                    nivel: '5. Observação Reativa & Pipes',
+                    status: `${g.JusGovObservadorObjetosReativo ? 'Observador ativo' : 'Observador em runtime'} | condicao, css, xpath, tema, loading, disappear, %_Evento + 301 Pipes`,
+                    ok: true,
+                    fn: () => this.navegarPara({ tipo: 'statecharts_signals' })
+                },
+                {
+                    id: '6_pos_runtime',
+                    nivel: '6. Integração & Interface',
+                    status: `Studio & Autocomplete ativos | Roteamento de guias e pausa online sincronizada`,
+                    ok: true,
+                    fn: () => { this.filtroCamadaEng = ''; this.renderizarAreaTrabalho(); }
+                }
+            ];
+
+            const filtradas = this.filtroCamadaEng ? camadas.filter((c) => c.id === this.filtroCamadaEng) : camadas;
+            const tbl = document.createElement('table');
+            tbl.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px;background:#0f172a;border:1px solid #334155;border-radius:6px;overflow:hidden;';
+            const thead = document.createElement('thead');
+            const trH = document.createElement('tr');
+            trH.style.cssText = 'background:#1e293b;text-align:left;border-bottom:1px solid #334155;';
+            ['Nível / Camada', 'Status Atual', 'Ação Permitida'].forEach((col) => {
+                const th = document.createElement('th');
+                th.textContent = col;
+                th.style.cssText = 'padding:8px 10px;color:#94a3b8;font-weight:600;';
+                trH.appendChild(th);
+            });
+            thead.appendChild(trH);
+            tbl.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            filtradas.forEach((c) => {
+                const tr = document.createElement('tr');
+                tr.style.cssText = 'border-bottom:1px solid #1e293b;';
+                const td1 = document.createElement('td');
+                td1.textContent = c.nivel;
+                td1.style.cssText = 'padding:8px 10px;font-weight:600;color:#f8fafc;';
+                
+                const td3 = document.createElement('td');
+                td3.textContent = (c.ok ? '🟢 ' : '🟡 ') + c.status;
+                td3.style.cssText = 'padding:8px 10px;color:#e2e8f0;';
+                const td4 = document.createElement('td');
+                td4.style.cssText = 'padding:8px 10px;';
+                td4.appendChild(this._btnIde('Inspecionar', '#334155', '#f8fafc', c.fn));
+                tr.appendChild(td1);
+                tr.appendChild(td3);
+                tr.appendChild(td4);
+                tbody.appendChild(tr);
+            });
+            tbl.appendChild(tbody);
+            wrap.appendChild(tbl);
+
+            if (todosProb.length > 0) {
+                const titAl = document.createElement('h3');
+                titAl.textContent = `⚠️ Mensagens de Erro & Aviso (${todosProb.length})`;
+                titAl.style.cssText = 'margin:8px 0 0 0;font-size:13px;color:#fde68a;';
+                wrap.appendChild(titAl);
+
+                const tblAl = document.createElement('table');
+                tblAl.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px;background:#0f172a;border:1px solid #334155;border-radius:6px;overflow:hidden;';
+                const theadAl = document.createElement('thead');
+                const trHAl = document.createElement('tr');
+                trHAl.style.cssText = 'background:#1e293b;text-align:left;border-bottom:1px solid #334155;';
+                ['Módulo / Camada Originária', 'Tipo', 'Alvo / Linha', 'Mensagem / Detalhe'].forEach((c) => {
+                    const th = document.createElement('th');
+                    th.textContent = c;
+                    th.style.cssText = 'padding:6px 10px;color:#94a3b8;font-weight:600;';
+                    trHAl.appendChild(th);
+                });
+                theadAl.appendChild(trHAl);
+                tblAl.appendChild(theadAl);
+                const tbodyAl = document.createElement('tbody');
+                const limparTxtUi = (s) => String(s || '').replace(/[A-Za-z0-9_.-]+\.(?:js|json|html)\b/gi, '[módulo]').trim();
+                todosProb.slice(0, 40).forEach((p) => {
+                    const tr = document.createElement('tr');
+                    tr.style.cssText = 'border-bottom:1px solid #1e293b;';
+                    const modOrig = limparTxtUi(p.fase || p.alvoTipo || 'Compilador').toUpperCase();
+                    const tipoAl = p.severidade === 'aviso' ? '⚠️ Aviso' : '❌ Erro';
+                    const alvoLinha = `${limparTxtUi(p.alvoId || p.rotinaId || '-')}${p.linha ? ' (L' + p.linha + ')' : ''}`;
+                    const msgAl = limparTxtUi((p.codigo ? '[' + p.codigo + '] ' : '') + (p.mensagem || 'Problema detectado'));
+                    [modOrig, tipoAl, alvoLinha, msgAl].forEach((val, idx) => {
+                        const td = document.createElement('td');
+                        td.textContent = val;
+                        td.style.cssText = idx === 0 ? 'padding:6px 10px;font-weight:600;color:#f8fafc;' : 'padding:6px 10px;color:#cbd5e1;';
+                        tr.appendChild(td);
+                    });
+                    tbodyAl.appendChild(tr);
+                });
+                tblAl.appendChild(tbodyAl);
+                wrap.appendChild(tblAl);
+            }
+
+            area.appendChild(wrap);
+            return wrap;
+        }
+
+        _wsEngenhariaModulosSistema(area, ctx) {
+            const g = typeof globalThis !== 'undefined' ? globalThis : window;
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'padding:16px;display:flex;flex-direction:column;gap:12px;color:#e2e8f0;';
+
+            const hdr = document.createElement('div');
+            hdr.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #334155;padding-bottom:10px;';
+            const tit = document.createElement('h2');
+            tit.textContent = '🛡️ Módulos do Sistema (Health, Watchdog, Comunicação & Observer)';
+            tit.style.cssText = 'margin:0;font-size:15px;color:#f8fafc;';
+            hdr.appendChild(tit);
+
+            const diagCtx = (ctx && typeof this._agruparProblemasAuditoriaContexto === 'function') ? this._agruparProblemasAuditoriaContexto(ctx, false) : { todos: [] };
+            const alertasMod = [];
+            const boxResp = document.createElement('div');
+            boxResp.style.cssText = 'font-size:12px;padding:8px 10px;background:#0f172a;border:1px solid #334155;border-radius:6px;color:#cbd5e1;';
+            boxResp.textContent = 'Estado online: clique em "Atualizar Online" ou consulte Health / Watchdog diretamente.';
+
+            const consultarIpc = (acao, rotulo) => {
+                try {
+                    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                        _comEnviarRuntime({ acao }, (resp) => {
+                            if (chrome.runtime.lastError) {
+                                boxResp.textContent = `${rotulo}: IPC indisponível (${chrome.runtime.lastError.message})`;
+                                return;
+                            }
+                            boxResp.textContent = `${rotulo} (${new Date().toLocaleString('pt-BR')}): ${JSON.stringify(resp || {})}`;
+                        });
+                    } else {
+                        boxResp.textContent = `${rotulo}: runtime Chrome indisponível neste contexto.`;
+                    }
+                } catch (e) {
+                    boxResp.textContent = `${rotulo}: erro ${String((e && e.message) || e)}`;
+                }
+            };
+
+            const acoes = document.createElement('div');
+            acoes.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+            acoes.appendChild(this._btnIde('🔄 Atualizar Online', '#0f766e', '#ccfbf1', () => this.renderizarAreaTrabalho()));
+            acoes.appendChild(this._btnIde('🩺 Consultar Health', '#991b1b', '#fee2e2', () => consultarIpc('AUTOMATE_HEALTH_STATUS_PUBLICO', 'Health Central')));
+            acoes.appendChild(this._btnIde('🐕 Consultar Watchdog', '#92400e', '#fef3c7', () => consultarIpc('AUTOMATE_WATCHDOG_STATUS_PUBLICO', 'Watchdog Paralelo')));
+            hdr.appendChild(acoes);
+            wrap.appendChild(hdr);
+            wrap.appendChild(boxResp);
+
+            const hSt = (g.JusGovAutomateHealthCentral && typeof g.JusGovAutomateHealthCentral.obterStatusPublicoErros === 'function')
+                ? g.JusGovAutomateHealthCentral.obterStatusPublicoErros()
+                : null;
+            const wSt = (g.JusGovAutomateWatchdogParalelo && typeof g.JusGovAutomateWatchdogParalelo.obterStatusPublicoModulos === 'function')
+                ? g.JusGovAutomateWatchdogParalelo.obterStatusPublicoModulos()
+                : null;
+
+            const modulos = [
+                {
+                    id: 'health',
+                    nome: '❤️ Health Central',
+                    canal: 'Consulta direta em memória e tempo real',
+                    status: hSt ? `${hSt.haErros ? '🔴 Com erros' : '🟢 Sem erros'} (${hSt.dataHora || hSt.atualizadoEm || 'agora'})` : (g.JusGovAutomateHealthCentral ? '🟢 Carregado em memória' : '🟡 Sob demanda'),
+                    detalhe: hSt ? `Erros ativos: ${hSt.totalErrosAtivos ?? 0} | Histórico: ${hSt.totalHistorico ?? 0}` : 'Use "Consultar Health" para ler estado datado.'
+                },
+                {
+                    id: 'watchdog',
+                    nome: '🐕 Watchdog Paralelo & Clássico',
+                    canal: 'Consulta direta em memória e tempo real',
+                    status: wSt ? `🟢 Ativo (${wSt.dataHora || wSt.atualizadoEm || 'agora'})` : (g.JusGovAutomateWatchdogParalelo || g.JusGovAutomateWatchdog ? '🟢 Carregado em memória' : '🟡 Sob demanda'),
+                    detalhe: wSt ? `Módulos monitorados: ${wSt.modulos ? Object.keys(wSt.modulos).length : 0}` : 'Use "Consultar Watchdog" para ler estado datado.'
+                },
+                {
+                    id: 'comunicacao',
+                    nome: '📡 Comunicação & IPC',
+                    canal: 'Transporte direto em memória com failback seguro',
+                    status: g.JusGovBarramentoProtocolo ? '🟢 Barramento ativo' : '🟢 Canal chrome.runtime ativo',
+                    detalhe: (g.JusGovComunicacaoUi && typeof g.JusGovComunicacaoUi.obterMetricas === 'function') ? (() => { const cm = g.JusGovComunicacaoUi.obterMetricas(); const trS = (g.JusGovComunicacaoUi && typeof g.JusGovComunicacaoUi.obterStatusTriade === 'function') ? g.JusGovComunicacaoUi.obterStatusTriade() : null; return `Memória: ${cm.totalMemoria} | IPC: ${cm.totalIpc} | Latência: ${cm.latenciaMediaMs}ms | DLQ: ${cm.dlqCount}${trS ? ' | Tríade P2 OK: ' + trS.totalPulsosOciosos : ''}`; })() : 'Ponte unificada entre Studio, SidePanel, Minipopup e Guias.'
+                },
+                {
+                    id: 'observer',
+                    nome: '👁️ Barramento Observer',
+                    canal: 'MutationObserver + Observador Reativo de Objetos',
+                    status: (g.JusGovAutomateBarramentoObserver || g.JusGovObservadorObjetosReativo) ? '🟢 Carregado em memória' : '🟡 Sob demanda na aba alvo',
+                    detalhe: 'Suporte a condicao, css, xpath, tema, loading, disappear e disparo de %_Evento.'
+                },
+                {
+                    id: 'monitor',
+                    nome: '📊 Monitor Global',
+                    canal: 'Telemetria de execução & pausa sincronizada online',
+                    status: g.JusGovAutomateMonitorGlobal ? '🟢 Carregado em memória' : '🟡 Via SidePanel / Minipopup',
+                    detalhe: 'Sincroniza estado de pausa entre Minipopup, Monitor e Debug.'
+                }
+            ];
+
+            const filtrados = this.filtroModuloSist ? modulos.filter((m) => m.id === this.filtroModuloSist) : modulos;
+            const tbl = document.createElement('table');
+            tbl.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px;background:#0f172a;border:1px solid #334155;border-radius:6px;overflow:hidden;';
+            const thead = document.createElement('thead');
+            const trH = document.createElement('tr');
+            trH.style.cssText = 'background:#1e293b;text-align:left;border-bottom:1px solid #334155;';
+            ['Módulo', 'Canal / Arquitetura', 'Status Online (Data/Hora)', 'Detalhes / Telemetria'].forEach((col) => {
+                const th = document.createElement('th');
+                th.textContent = col;
+                th.style.cssText = 'padding:8px 10px;color:#94a3b8;font-weight:600;';
+                trH.appendChild(th);
+            });
+            thead.appendChild(trH);
+            tbl.appendChild(thead);
+
+            const tbody = document.createElement('tbody');
+            filtrados.forEach((m) => {
+                const tr = document.createElement('tr');
+                tr.style.cssText = 'border-bottom:1px solid #1e293b;';
+                [m.nome, m.canal, m.status, m.detalhe].forEach((val, idx) => {
+                    const td = document.createElement('td');
+                    td.textContent = val;
+                    td.style.cssText = idx === 0 ? 'padding:8px 10px;font-weight:600;color:#f8fafc;' : 'padding:8px 10px;color:#cbd5e1;';
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+            tbl.appendChild(tbody);
+            wrap.appendChild(tbl);
+                        const secAlMod = document.createElement('div');
+            secAlMod.style.cssText = 'display:none;flex-direction:column;gap:6px;margin-top:6px;';
+            const titAlMod = document.createElement('h3');
+            titAlMod.style.cssText = 'margin:0;font-size:13px;color:#fde68a;';
+            secAlMod.appendChild(titAlMod);
+            const tblAlMod = document.createElement('table');
+            tblAlMod.style.cssText = 'width:100%;border-collapse:collapse;font-size:12px;background:#0f172a;border:1px solid #334155;border-radius:6px;overflow:hidden;';
+            const theadAlMod = document.createElement('thead');
+            const trHAlMod = document.createElement('tr');
+            trHAlMod.style.cssText = 'background:#1e293b;text-align:left;border-bottom:1px solid #334155;';
+            ['Módulo / Owner Originário', 'Tipo', 'Data / Local', 'Mensagem Detalhada'].forEach((c) => {
+                const th = document.createElement('th');
+                th.textContent = c;
+                th.style.cssText = 'padding:6px 10px;color:#94a3b8;font-weight:600;';
+                trHAlMod.appendChild(th);
+            });
+            theadAlMod.appendChild(trHAlMod);
+            tblAlMod.appendChild(theadAlMod);
+            const tbodyAlMod = document.createElement('tbody');
+            tblAlMod.appendChild(tbodyAlMod);
+            secAlMod.appendChild(tblAlMod);
+            wrap.appendChild(secAlMod);
+
+            const renderAlertasMod = () => {
+                while (tbodyAlMod.firstChild) tbodyAlMod.removeChild(tbodyAlMod.firstChild);
+                if (alertasMod.length === 0) {
+                    secAlMod.style.display = 'none';
+                    return;
+                }
+                secAlMod.style.display = 'flex';
+                titAlMod.textContent = `⚠️ Mensagens de Erro & Aviso (${alertasMod.length})`;
+                alertasMod.slice(0, 40).forEach((al) => {
+                    const tr = document.createElement('tr');
+                    tr.style.cssText = 'border-bottom:1px solid #1e293b;';
+                    [al.modulo, al.tipo, al.local, al.msg].forEach((val, idx) => {
+                        const td = document.createElement('td');
+                        td.textContent = val;
+                        td.style.cssText = idx === 0 ? 'padding:6px 10px;font-weight:600;color:#f8fafc;' : 'padding:6px 10px;color:#cbd5e1;';
+                        tr.appendChild(td);
+                    });
+                    tbodyAlMod.appendChild(tr);
+                });
+            };
+
+            if (Array.isArray(diagCtx.todos)) {
+                diagCtx.todos.forEach((p) => {
+                    alertasMod.push({
+                        modulo: String(p.fase || p.alvoTipo || 'Compilador').toUpperCase(),
+                        tipo: p.severidade === 'aviso' ? '⚠️ Aviso' : '❌ Erro',
+                        local: `${p.alvoId || p.rotinaId || '-'}${p.linha ? ' L' + p.linha : ''}`,
+                        msg: String(p.mensagem || p.codigo || 'Problema no contexto').replace(/[A-Za-z0-9_.-]+\.(?:js|json|html)\b/gi, '[módulo]')
+                    });
+                });
+            }
+            renderAlertasMod();
+
+            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                _comEnviarRuntime({ acao: 'AUTOMATE_HEALTH_STATUS_PUBLICO' }, (rh) => {
+                    void chrome.runtime.lastError;
+                    const hp = (rh && rh.statusPublico) ? rh.statusPublico : rh;
+                    if (hp && Array.isArray(hp.modulosComErro)) {
+                        hp.modulosComErro.forEach((m) => {
+                            alertasMod.push({
+                                modulo: String(m.owner || m.id || 'Health Central'),
+                                tipo: '❌ Erro',
+                                local: String(m.ultimoErroFmt || 'agora'),
+                                msg: String(m.ultimoErroMsg || 'Erro reportado').replace(/[A-Za-z0-9_.-]+\.(?:js|json|html)\b/gi, '[módulo]')
+                            });
+                        });
+                        renderAlertasMod();
+                    }
+                    _comEnviarRuntime({ acao: 'AUTOMATE_WATCHDOG_STATUS_PUBLICO' }, (rw) => {
+                        void chrome.runtime.lastError;
+                        const wp = (rw && rw.statusPublico) ? rw.statusPublico : rw;
+                        if (wp && Array.isArray(wp.modulos)) {
+                            wp.modulos.filter((m) => !m.ativo).forEach((m) => {
+                                alertasMod.push({
+                                    modulo: String(m.nome || m.id || 'Watchdog'),
+                                    tipo: '⚠️ Aviso',
+                                    local: String(m.ultimaMudancaFmt || 'agora'),
+                                    msg: `Módulo inativo (${m.estado || 'inativo'})`
+                                });
+                            });
+                            renderAlertasMod();
+                        }
+                    });
+                });
+            }
+
+            area.appendChild(wrap);
+            return wrap;
+        }
+
         _wsTimeTravelTraces(area, ctx) {
             if (!this._moduloTimeTravel && typeof window !== 'undefined' && typeof window.JusGovStudioTimeTravel === 'function') {
                 this._moduloTimeTravel = new window.JusGovStudioTimeTravel(this);
@@ -5999,7 +6407,7 @@
                         borderRadius: '4px', padding: '2px 7px', fontSize: '10.5px', fontWeight: '700', cursor: 'pointer', whiteSpace: 'nowrap'
                     }, '📖 Ajuda & Sintaxe');
                     btnToggleHelp.type = 'button';
-                    btnToggleHelp.title = 'Expandir catálogo completo de ajuda, sintaxe e exemplos (puxado de definicao-linguagem-marca.json)';
+                    btnToggleHelp.title = 'Expandir catálogo completo de ajuda, sintaxe e exemplos';
 
                     const chipsBox = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', width: '100%' });
                     const helpPanel = document.createElement('div');
@@ -6043,7 +6451,7 @@
                             inpBuscaH.addEventListener('input', () => renderizarChipsEAjuda(inpBuscaH.value));
                             topH.append(
                                 inpBuscaH,
-                                dom('span', { color: '#7dd3fc', fontSize: '10px', whiteSpace: 'nowrap' }, `${filtrados.length} item(ns) · definicao-linguagem-marca.json`)
+                                dom('span', { color: '#7dd3fc', fontSize: '10px', whiteSpace: 'nowrap' }, `${filtrados.length} item(ns)`)
                             );
                             helpPanel.appendChild(topH);
 
@@ -6228,7 +6636,7 @@
                 chrome.tabs.query({}, (abas) => {
                     (abas || []).forEach((a) => {
                         if (a && a.id && /^https?:\/\//i.test(String(a.url || ''))) {
-                            chrome.tabs.sendMessage(a.id, { acao: 'JUSGOV_GRAVADOR_ACOES_INICIAR' }, () => { void chrome.runtime.lastError; });
+                            _comEnviarAba(a.id, { acao: 'JUSGOV_GRAVADOR_ACOES_INICIAR' }, () => { void chrome.runtime.lastError; });
                         }
                     });
                 });
@@ -6331,7 +6739,7 @@
                 chrome.storage.local.set({ jusgovAutomateGravadorAtivo: false });
                 chrome.tabs.query({}, (abas) => {
                     (abas || []).forEach((a) => {
-                        if (a && a.id) chrome.tabs.sendMessage(a.id, { acao: 'JUSGOV_GRAVADOR_ACOES_PARAR' }, () => { void chrome.runtime.lastError; });
+                        if (a && a.id) _comEnviarAba(a.id, { acao: 'JUSGOV_GRAVADOR_ACOES_PARAR' }, () => { void chrome.runtime.lastError; });
                     });
                 });
                 this.avisoTexto = '⏹ Gravação encerrada. Revise os passos gerados e clique em Salvar (Ctrl+S).';
@@ -8624,7 +9032,7 @@
                 await chrome.tabs.update(alvo.id, { active: true });
                 if (alvo.windowId && chrome.windows) chrome.windows.update(alvo.windowId, { focused: true }).catch(() => { });
                 const abaOrigCap = (chrome.tabs && typeof chrome.tabs.getCurrent === 'function') ? await new Promise((rC) => chrome.tabs.getCurrent((t) => rC(t || null))) : null;
-                chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: ob.id, abaOrigemId: abaOrigCap ? abaOrigCap.id : 0, janelaOrigemId: abaOrigCap ? abaOrigCap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                _comEnviarAba(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: ob.id, abaOrigemId: abaOrigCap ? abaOrigCap.id : 0, janelaOrigemId: abaOrigCap ? abaOrigCap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             }));
 
             btnsSel.appendChild(this._btnIde('+ Adicionar seletor alternativo', '#0284c7', '#ffffff', () => {
@@ -9046,7 +9454,7 @@
                         const atualizadas = atuais.concat(validas);
                         chrome.storage.sync.set({ regrasMapeamentoElementos: atualizadas }, () => {
                             if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                                chrome.runtime.sendMessage({ acao: 'regrasMapeamentoAtualizadas', regrasMapeamentoElementos: atualizadas }).catch(() => { });
+                                _comEnviarRuntime({ acao: 'regrasMapeamentoAtualizadas', regrasMapeamentoElementos: atualizadas }).catch(() => { });
                             }
                             resolve();
                         });
@@ -9286,7 +9694,7 @@
             await chrome.tabs.update(alvo.id, { active: true });
             if (alvo.windowId && chrome.windows) chrome.windows.update(alvo.windowId, { focused: true }).catch(() => { });
             const abaOrigRap = (chrome.tabs && typeof chrome.tabs.getCurrent === 'function') ? await new Promise((rC) => chrome.tabs.getCurrent((t) => rC(t || null))) : null;
-            chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: idTemp, abaOrigemId: abaOrigRap ? abaOrigRap.id : 0, janelaOrigemId: abaOrigRap ? abaOrigRap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            _comEnviarAba(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'captura_objeto', contextoId: ctx.id, objetoId: idTemp, abaOrigemId: abaOrigRap ? abaOrigRap.id : 0, janelaOrigemId: abaOrigRap ? abaOrigRap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
         }
 
         abrirEditorObjetosLote(subtelaFiltro, listaIds, tituloLote) {
@@ -9810,7 +10218,6 @@
             const vinculosDom = Array.isArray(slot.vinculosDom) ? clonar(slot.vinculosDom) : (Array.isArray(ctx.variaveisVinculadasDom) ? clonar(ctx.variaveisVinculadasDom) : []);
             const matrizes = {};
             if (ctx.matrizes && typeof ctx.matrizes === 'object') Object.keys(ctx.matrizes).forEach((km) => { if (Array.isArray(ctx.matrizes[km])) matrizes[km] = clonar(ctx.matrizes[km]); });
-            if (Array.isArray(ctx.tabelaMenuMovimentos) && ctx.tabelaMenuMovimentos.length > 0 && !matrizes.tabelaMenuMovimentos) matrizes.tabelaMenuMovimentos = clonar(ctx.tabelaMenuMovimentos);
             if (slot.matrizes && typeof slot.matrizes === 'object') Object.keys(slot.matrizes).forEach((km) => { if (slot.matrizes[km] === null) delete matrizes[km]; else if (Array.isArray(slot.matrizes[km])) matrizes[km] = clonar(slot.matrizes[km]); });
             return { escalares, originaisEscalares: origEsc, editadasEscalares: slot.escalares || {}, vinculosDom, matrizes };
         }
@@ -10148,7 +10555,7 @@
         async _garantirInjecaoAutomateNaAba(tabId) {
             if (!tabId || typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return false;
             try {
-                const r = await new Promise((res) => chrome.runtime.sendMessage(
+                const r = await new Promise((res) => _comEnviarRuntime(
                     { acao: 'AUTOMATE_GARANTIR_INJECAO_ABA', tabId },
                     (resp) => res(chrome.runtime && chrome.runtime.lastError ? null : resp)
                 ));
@@ -10161,7 +10568,7 @@
         }
 
         async _enviarMensagemFrameComAutoInjecao(tabId, frameId, payload, estadoInjecaoAba) {
-            const enviar = () => new Promise((res) => chrome.tabs.sendMessage(
+            const enviar = () => new Promise((res) => _comEnviarAba(
                 tabId,
                 payload,
                 { frameId },
@@ -12276,7 +12683,7 @@
                             const bruto = String(p.codigoBruto || '').trim();
                             if (bruto && parserInst && typeof parserInst.compilarBlocoJgParaPassos === 'function') {
                                 const limpo = bruto
-                                    .replace(/([$@#%])\{\s*\1?([A-Za-z_][A-Za-z0-9_.\-ºª]*)\s*\}/g, '$1$2')
+                                    .replace(/([$@#%&])\{\s*\1?([A-Za-z_][A-Za-z0-9_.\-ºª]*)\s*\}/g, '$1$2')
                                     .replace(/^(\$?[A-Za-z_][A-Za-z0-9_-]*)\s*===\s*(.+)$/, '$1 = $2');
                                 const recomp = parserInst.compilarBlocoJgParaPassos([limpo], 'marca');
                                 const errsR = Array.isArray(recomp && recomp.__errosParser) ? recomp.__errosParser : [];
@@ -13140,7 +13547,7 @@
 
             if ((ehErro || ehAlerta || opcoes.forcarMonitor) && !opcoes.jaPublicouMonitor && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 try {
-                    chrome.runtime.sendMessage({
+                    _comEnviarRuntime({
                         acao: 'AUTOMATE_MONITOR_PUBLICAR_DIAGNOSTICO',
                         diagnostico: {
                             origem: String(opcoes.origem || 'studio_central'),

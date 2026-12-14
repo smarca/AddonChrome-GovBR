@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/options-laboratorio.js
-- Hash: 2e83761adc6fffd9fa8e3a51c4ed2646
-- Sign: 4ef47ecfb68f5dc330d1d588c722499757954c94d55276b7dae10444b4ca0bfa
+- Hash: fab9242249dae3bc7764b8d9243cfc57
+- Sign: 706772b2123c896b9add8d84763aaf783ade3b0b8763e64fc66dd6b178139886
 - ============================================================================ */
 
 /*
@@ -46,6 +46,20 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_options_lab', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_options_lab', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_options_lab', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_options_lab', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     const PRIORIDADES_LOG = Object.freeze({
         TRACE: 10,

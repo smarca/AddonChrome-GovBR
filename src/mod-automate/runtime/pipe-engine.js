@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação Web (Pipe Engine Unificado Bilíngue en_US / pt_BR)
 - Origem: src/mod-automate/runtime/pipe-engine.js
-- Hash: c32d3d2ff9caa85feb5b895d5b77a189
-- Sign: bebb0e1c750616242aa58875e9b05b5da52ab932acb7a4ea4bf5d2bce1da5231
+- Hash: 194ff7d04ec4f48a5a8ec27c44cf483a
+- Sign: bb985b9c704468ac6cbc20346a967e760f9a4fb40d1e54d0a030572046f63311
 - ============================================================================ */
 
 /*
@@ -518,6 +518,79 @@
     }
 
     class JusGovMarcaPipeEngine {
+        /* 13 Dominios Canonicos (contratoTipo) da Biblioteca Pipe */
+        static get DOMINIOS_CONTRATO() {
+            return Object.freeze([
+                { numero: 1, id: 'String', titulo: 'Texto (String)', tiposJs: ['string'] },
+                { numero: 2, id: 'Boolean', titulo: 'Booleana (Boolean)', tiposJs: ['boolean'] },
+                { numero: 3, id: 'Number', titulo: 'Matematica (Number)', tiposJs: ['number'] },
+                { numero: 4, id: 'DateTime', titulo: 'Data, Hora e Data/Hora (DateTime)', tiposJs: ['string', 'number', 'date'] },
+                { numero: 5, id: 'Array', titulo: 'Listas / Colecoes (Array)', tiposJs: ['array'] },
+                { numero: 6, id: 'Dictionary', titulo: 'Objetos / JSON (Dictionary)', tiposJs: ['object'] },
+                { numero: 7, id: 'Element', titulo: 'DOM / Pagina Web (Element)', tiposJs: ['element', 'object'] },
+                { numero: 8, id: 'Utils', titulo: 'Utilitarios / Controle e Codificacao (Utils)', tiposJs: ['any'] },
+                { numero: 9, id: 'Specialized', titulo: 'Dominio Juridico, Documentos e Mascaras BR (Specialized)', tiposJs: ['string'] },
+                { numero: 10, id: 'String Advanced', titulo: 'Texto Avancado e Analise Semantica (String Advanced)', tiposJs: ['string'] },
+                { numero: 11, id: 'Math & Stats', titulo: 'Matematica Avancada e Estatistica (Math & Stats)', tiposJs: ['number', 'array'] },
+                { numero: 12, id: 'Array Functional', titulo: 'Listas Avancadas e Operacoes Funcionais (Array Functional)', tiposJs: ['array'] },
+                { numero: 13, id: 'Objects & CSV/Table', titulo: 'Objetos Avancados e Tabular (Objects & CSV/Table)', tiposJs: ['array', 'object', 'string'] },
+                { numero: 14, id: 'DateTime Advanced', titulo: 'Data/Hora Avancada e Cronologia (DateTime Advanced)', tiposJs: ['string', 'number', 'date'] },
+                { numero: 15, id: 'DOM Advanced', titulo: 'DOM Avancado e Inspecao de Pagina (DOM Advanced)', tiposJs: ['element', 'object'], ehDomOuEfeito: true },
+                { numero: 16, id: 'Specialized Extended', titulo: 'Dominio Juridico, Financeiro e Documentos BR - Parte 2 (Specialized Extended)', tiposJs: ['string'] },
+                { numero: 17, id: 'Security & IDs', titulo: 'Criptografia, Geracao de IDs e Seguranca (Security & IDs)', tiposJs: ['string'] },
+                { numero: 18, id: 'Control Flow & Error Handling', titulo: 'Controle de Fluxo, Ramificacao e Resiliencia (Control Flow & Error Handling)', tiposJs: ['any'], ehDomOuEfeito: true },
+                { numero: 19, id: 'Browser Actions', titulo: 'Acoes Ativas no DOM e Automacao de Interface (Browser Actions)', tiposJs: ['element', 'object', 'string'], ehDomOuEfeito: true },
+                { numero: 27, id: 'Events, DOM Observers & Network Hooks', titulo: 'Eventos, Observadores Reativos e Interceptacao (Events, DOM Observers & Network Hooks)', tiposJs: ['element', 'object', 'string'], ehDomOuEfeito: true },
+                { numero: 28, id: 'Human-in-the-Loop & UI Prompts', titulo: 'Interacao Humana, UI Rapida e Caixa de Ferramentas (Human-in-the-Loop & UI Prompts)', tiposJs: ['any'], ehDomOuEfeito: true },
+                { numero: 52, id: 'Financial & Actuarial', titulo: 'Financas, Juros, Amortizacao e Correcao Monetaria (Financial & Actuarial)', tiposJs: ['number', 'object'] },
+                { numero: 64, id: 'Web Text & Markdown', titulo: 'Texto Web, Markdown e Extracao Estruturada (Web Text & Markdown)', tiposJs: ['string'] },
+                { numero: 88, id: 'Context Text & Document Cleanup', titulo: 'Extracao Contextual de Texto e Limpeza Documental (Context Text & Document Cleanup)', tiposJs: ['string'] },
+                { numero: 89, id: 'Smart DOM & Visual Locators', titulo: 'Localizacao Inteligente no DOM e Geometria Visual (Smart DOM & Visual Locators)', tiposJs: ['element', 'object', 'string'], ehDomOuEfeito: true },
+                { numero: 90, id: 'Batch Financial & Date Parsers', titulo: 'Extracao em Lote de Datas e Valores Monetarios (Batch Financial & Date Parsers)', tiposJs: ['string', 'array'] }
+            ]);
+        }
+
+        static listarDominiosContrato() {
+            return this.DOMINIOS_CONTRATO.slice();
+        }
+
+        static obterContratoDominio(nomeOp) {
+            const en = this.normalizarNomeEn(nomeOp);
+            const mapa = (typeof self !== 'undefined' && self.__JUSGOV_PIPE_CONTRATO_MAP__) ? self.__JUSGOV_PIPE_CONTRATO_MAP__ : null;
+            const dom = (mapa && mapa[en]) || 'Utils';
+            const info = this.DOMINIOS_CONTRATO.find((d) => d.id === dom) || this.DOMINIOS_CONTRATO[7];
+            return { operacao: en, contratoTipo: dom, dominioInfo: info };
+        }
+
+        static validarContratoDominio(nomeOp, valorEntrada) {
+            const c = this.obterContratoDominio(nomeOp);
+            const tipoAtual = Array.isArray(valorEntrada) ? 'array'
+                : (valorEntrada instanceof Date ? 'date'
+                : (typeof Element !== 'undefined' && valorEntrada instanceof Element ? 'element'
+                : (valorEntrada === null ? 'null' : typeof valorEntrada)));
+            const aceitos = (c.dominioInfo && c.dominioInfo.tiposJs) || ['any'];
+            const ok = aceitos.includes('any') || aceitos.includes(tipoAtual) || valorEntrada === undefined || valorEntrada === null;
+            return { ok, contratoTipo: c.contratoTipo, tipoAtual, aviso: ok ? '' : ('Esperado ' + aceitos.join('/') + ', recebido ' + tipoAtual) };
+        }
+
+        /* Executa 1 estagio de pipe preservando objetos DOM, Date, Array e Object sem serializacao */
+        static executarEstagio(valorEntrada, fnNome, argsArray = [], helpers = {}) {
+            const en = this.normalizarNomeEn(fnNome);
+            const perm = this.operacaoPermitidaNoManifest(en);
+            if (perm && !perm.permitida) {
+                throw new Error('Funcao "' + fnNome + '" desabilitada dinamicamente pelo manifest.json (requer permissao: ' + perm.faltantes.join(', ') + ').');
+            }
+            if (!Array.isArray(argsArray) || argsArray.length === 0) {
+                return this.executar(valorEntrada, en, helpers);
+            }
+            const argsFmt = argsArray.map((x) => {
+                if (typeof x === 'string') return JSON.stringify(x);
+                if (typeof x === 'number' || typeof x === 'boolean' || x === null) return String(x);
+                try { return JSON.stringify(x); } catch (_) { return 'null'; }
+            }).join(', ');
+            return this.executar(valorEntrada, en + '(' + argsFmt + ')', helpers);
+        }
+
         static get NULL_OBJECT() {
             return Object.freeze({
                 executarPassoExtendido: () => ({ tratado: false }),

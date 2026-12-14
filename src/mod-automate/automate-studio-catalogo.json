@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio-catalogo.json
-- Hash: 8ab601e597cf33c519af4928193016d2
-- Sign: cfc10710e0ce406297b0af22d8e267780b7f97f7ebc66c08cd79beb57b6bb052
+- Hash: 8f8f08ce20a1cb449e3a36fc9ba2b5a8
+- Sign: 8c9aa9ac10efbabac8b02dbdaa194999f99c4ead520f9b280c579895d37c0197
 - ============================================================================ */
 
 {
@@ -346,7 +346,12 @@
       "rotulo": "Verificar Existência de Janela / Subtela (#Janela)"
     },
     {
-      "acao": "DOM_WATCH_OBJECT",
+      "acao": "DOM_OBJECT_STATE", "rotulo": "Estado do Objeto (@_Obj.state / isLoading / hasTheme / matchesCss / matchesXpath)" },
+        { "acao": "TAB_PROP", "rotulo": "Propriedade da Guia (#_Guia.title / url / status)" },
+        { "acao": "TAB_SEARCH_TEXT", "rotulo": "Buscar Texto na Guia (#_Guia.searchText)" },
+        { "acao": "TAB_WAIT_CHANGED", "rotulo": "Aguardar Mudanca na Guia (#_Guia.waitChanged)" },
+        { "acao": "TAB_WATCH", "rotulo": "Observar/Vincular Guia (#_Guia.watch / on / bind / bindEvent)" },
+        { "acao": "DOM_WATCH_OBJECT",
       "icone": "👁️",
       "cor": "#22d3ee",
       "tag": "WATCH",

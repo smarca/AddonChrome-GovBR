@@ -482,3 +482,9 @@ $__Verif = await tab.verify(#_Consulta-Processo, @_Autos, expected=$_Selecionado
 - contrato: timeoutMs<=30000; maxPassos<=80; root00=estrito
 ```
 - **Integração com o Catálogo Mestre (`21_ESPECIFICACAO_FUNCOES_PIPE_COMPLETA.md`):** As 592 funções e procedimentos das 90 categorias (bilíngues `en_US` ⇄ `pt_BR`, com ajuda sempre em `pt_BR`) têm suas cláusulas formais (`in -> out`, aridade `[min..max]`, tipos, `enum` e política `ROOT-00`) catalogadas em `21_ESPECIFICACAO_FUNCOES_PIPE_COMPLETA.md` e `compiler/catalogo-funcoes-pipe.json`, auditadas nos 4 Portões (**Salvar**, **Exportar**, **Importar**, **Executar**).
+
+---
+
+## Adendo Formato `.md` (v26.1214.12)
+- A tabela de variaveis aceita o tipo universal `objeto` (`object`).
+- Blocos ```` ```marca ```` aceitam `;` opcional ao final da linha e multiplas instrucoes separadas por `;` na mesma linha na importacao, alem dos operadores polimorficos (`&`, `&=`, `%=`, `**=`, `^=`, `++`, `--`).

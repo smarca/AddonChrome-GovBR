@@ -1,12 +1,6 @@
-<!-- ============================================================================
-- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
-- Autor/Contato: smarca@gmail.com
-- Módulo: Automação Web (Especificação Unificada de Funções Pipe — 90 Categorias)
-- Origem: src/mod-automate/specs/21_ESPECIFICACAO_FUNCOES_PIPE_COMPLETA.md
-- Hash: d58558bdb007c16117e7f956eaf74b08
-- Sign: b51d31b602afd187786f8dd56a020ecbcb561fae67da7ed63840184271e4391b
-- ============================================================================ -->
-
+> **Separacao Oficial Nucleo da Linguagem Base & Editor Studio vs. Categorias Estendidas (`v26.1214.12`):**
+> - **Nucleo da Linguagem Base & Editor Studio (`26` dominios / `301` funcoes):** categorias `1..19, 27, 28, 52, 64, 88, 89, 90` (`pertenceLinguagemBase: true`, `disponivelNoStudio: true` quando `status = ✅ Implementado` e permissoes presentes no `manifest.json`).
+> - **Categorias Estendidas Fora do Nucleo (`64` categorias / `291` funcoes):** mantidas apenas como referencia estendida (`pertenceLinguagemBase: false`, `disponivelNoStudio: false`), nao expostas no autocomplete padrao do Studio.
 # Especificação Completa e Unificada de Funções, Procedimentos e Contratos (`Pipe Engine` — 90 Categorias)
 
 > **Fonte Única de Verdade (`SSOT` — `ADR-114` / `ADR-115` / `UX-101` / `v26.1212.149-beta`):**

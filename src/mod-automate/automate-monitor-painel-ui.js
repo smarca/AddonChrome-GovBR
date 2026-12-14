@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-monitor-painel-ui.js
-- Hash: 719dc421a73215468d2b88bdef04aab8
-- Sign: 41ad7cf6a8270d9d20aec0d7c57627cc4387da16ee52bb5c4e9be5d179dec071
+- Hash: 7dffb8d877c49ebbb061ad1ae6c058e9
+- Sign: 09e27773567b3d12a2cb075277ba748b4d2b37203a7d3bd0c48e2ffd62973bc7
 - ============================================================================ */
 
 /*
@@ -30,6 +30,20 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_monitor_painel', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_monitor_painel', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_monitor_painel', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_monitor_painel', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     function formatarHoraCurta(ts) {
         const dt = new Date(Number(ts) || Date.now());
@@ -144,7 +158,7 @@
                     if (typeof acoes.aoAbrirStudio === 'function') {
                         acoes.aoAbrirStudio(ctxId);
                     } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                        chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_STUDIO', contextoId: ctxId }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                        _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_STUDIO', contextoId: ctxId }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                     }
                 });
                 topPE.appendChild(btnAbrirStPE);
@@ -410,7 +424,7 @@
 
             const criarLinhaVariavel = (it, grp, mostrarTagEscopo = false) => {
                 const row = doc.createElement('div');
-                row.className = 'sp-var-row' + (it.diff ? ' is-changed' : '');
+                row.className = 'sp-var-row' + (mostrarTagEscopo ? ' sp-var-row-flat' : '') + (it.diff ? ' is-changed' : '');
                 const histTip = it.hist && it.hist.alteradoEmFmt
                     ? `\nÚltima mudança: ${it.hist.alteradoEmFmt} (${it.hist.qtdMudancas || 1}x)${it.hist.valorAnterior !== undefined ? ' · Antes: ' + String(it.hist.valorAnterior).slice(0, 60) : ''}`
                     : '';
@@ -425,7 +439,7 @@
                 }
                 const spNm = doc.createElement('span');
                 spNm.className = 'sp-var-name';
-                spNm.textContent = sigGrp + it.nome;
+                spNm.textContent = (it.diff ? 'Δ ' : '') + sigGrp + it.nome;
                 const spVal = doc.createElement('span');
                 spVal.className = 'sp-var-val is-' + it.fmt.tipo;
                 spVal.textContent = it.fmt.texto;

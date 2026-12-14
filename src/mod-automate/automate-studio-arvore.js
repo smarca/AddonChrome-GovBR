@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio-arvore.js
-- Hash: 1bd3826b6f2afab6da6228b4a5c23d8a
-- Sign: 615ea41f4ebe0df73db5544d81915720f7ead7b72fc0432dc49d429542ee2c16
+- Hash: d331f73b8d9d60ee73b78194df30186a
+- Sign: c58d87c088201821c02926516ea10ad050f4f517c31f01dc15db0e7a34b4772d
 - ============================================================================ */
 
 /*
@@ -290,17 +290,21 @@
 
             /* Nó Folha com clique para abrir/editar, duplo clique para fixar, ⧉ para duplicar e botão direito contextual */
             const criarFolha = (rotulo, selecionado, corPonto, nivel, onClick, onDuplicar = null, dica = '', botoesDir = [], ctxMenuInfo = null) => {
+                const ehRaiz = Number(nivel || 0) === 0;
                 const f = dom('div', {
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px',
-                    padding: '3px 5px 3px ' + (15 + nivel * 11) + 'px',
+                    padding: ehRaiz ? '4px 6px' : ('3px 5px 3px ' + (15 + nivel * 11) + 'px'),
                     borderRadius: '5px', cursor: 'pointer',
-                    color: selecionado ? '#fbbf24' : '#94a3b8',
+                    color: ehRaiz ? (selecionado ? '#60a5fa' : '#cbd5e1') : (selecionado ? '#fbbf24' : '#94a3b8'),
                     background: selecionado ? '#1e293b' : 'transparent',
-                    borderLeft: selecionado ? '2px solid #fbbf24' : (nivel > 0 ? '1px solid #1e293b' : '2px solid transparent'),
+                    borderLeft: selecionado ? (ehRaiz ? '2px solid #38bdf8' : '2px solid #fbbf24') : (nivel > 0 ? '1px solid #1e293b' : '2px solid transparent'),
+                    fontWeight: ehRaiz ? '700' : '400',
                     transition: 'background 0.12s ease'
                 });
                 const esq = dom('div', { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: '1', minWidth: '0' });
-                esq.appendChild(dom('span', { color: corPonto, marginRight: '5px', fontSize: '9px' }, '●'));
+                if (!ehRaiz) {
+                    esq.appendChild(dom('span', { color: corPonto, marginRight: '5px', fontSize: '9px' }, '●'));
+                }
                 esq.appendChild(dom('span', null, rotulo));
                 f.title = (dica || ('Clique para abrir: ' + rotulo)) + ' · Botão direito para mais ações';
                 f.appendChild(esq);
@@ -972,6 +976,92 @@
                     [mkBtnFixarRaiz({ tipo: 'timetravel_traces' }, 'Time-Travel')],
                     { tipoEntidade: 'timetravel', visaoFixar: { tipo: 'timetravel_traces' } }
                 ));
+
+                /* Ramo 1: Camadas da Linguagem Marca (todos os 7 niveis ate runtime e pos-runtime) */
+                const pCam = criarItemGrupoDireto(
+                    'eng_camadas_linguagem',
+                    '🏗️',
+                    'Camadas da Linguagem',
+                    7,
+                    ide.visaoAtual.tipo === 'eng_camadas_linguagem' && !ide.filtroCamadaEng,
+                    () => {
+                        ide.filtroCamadaEng = '';
+                        ide.navegarPara({ tipo: 'eng_camadas_linguagem' });
+                    },
+                    [mkBtnFixarRaiz({ tipo: 'eng_camadas_linguagem' }, 'Camadas')],
+                    'Auditoria ao vivo dos 7 níveis/camadas da linguagem Marca até o runtime e pós-runtime',
+                    { tipoEntidade: 'eng_camadas_linguagem', visaoFixar: { tipo: 'eng_camadas_linguagem' } }
+                );
+                nav.appendChild(pCam.el);
+                if (pCam.aberto) {
+                    const camadasLista = [
+                        { id: '0_specs', titulo: '0. Specs & JSON Canônico', cor: '#94a3b8' },
+                        { id: '1_parser', titulo: '1. Lexer / Normalizador / Parser', cor: '#60a5fa' },
+                        { id: '2_ir_ast', titulo: '2. Semântico / IR / Transpilador / AST', cor: '#34d399' },
+                        { id: '3_wit', titulo: '3. Contratos WIT / WebIDL', cor: '#a78bfa' },
+                        { id: '4_motor', titulo: '4. Runtime - Motor de Fluxo', cor: '#fbbf24' },
+                        { id: '5_reativo', titulo: '5. Runtime - Observador & Pipes', cor: '#f472b6' },
+                        { id: '6_pos_runtime', titulo: '6. Pós-Runtime - IPC & Studio', cor: '#38bdf8' }
+                    ];
+                    camadasLista.forEach((cam) => {
+                        nav.appendChild(criarFolha(
+                            cam.titulo,
+                            ide.visaoAtual.tipo === 'eng_camadas_linguagem' && ide.filtroCamadaEng === cam.id,
+                            cam.cor,
+                            1,
+                            () => {
+                                ide.filtroCamadaEng = cam.id;
+                                ide.navegarPara({ tipo: 'eng_camadas_linguagem' });
+                            },
+                            null,
+                            `Inspecionar status atual de ${cam.titulo}`,
+                            [],
+                            { tipoEntidade: 'eng_camada_item', visaoFixar: { tipo: 'eng_camadas_linguagem' } }
+                        ));
+                    });
+                }
+
+                /* Ramo 2: Modulos do Sistema (Health, Watchdog, Comunicacao IPC, Observer, Monitor) */
+                const pMod = criarItemGrupoDireto(
+                    'eng_modulos_sistema',
+                    '🛡️',
+                    'Módulos do Sistema',
+                    5,
+                    ide.visaoAtual.tipo === 'eng_modulos_sistema' && !ide.filtroModuloSist,
+                    () => {
+                        ide.filtroModuloSist = '';
+                        ide.navegarPara({ tipo: 'eng_modulos_sistema' });
+                    },
+                    [mkBtnFixarRaiz({ tipo: 'eng_modulos_sistema' }, 'Módulos')],
+                    'Status online de Health, Watchdog, Comunicação IPC, Observer e Monitor Global',
+                    { tipoEntidade: 'eng_modulos_sistema', visaoFixar: { tipo: 'eng_modulos_sistema' } }
+                );
+                nav.appendChild(pMod.el);
+                if (pMod.aberto) {
+                    const modulosLista = [
+                        { id: 'health', titulo: '❤️ Health Central', cor: '#f87171' },
+                        { id: 'watchdog', titulo: '🐕 Watchdog Paralelo', cor: '#fbbf24' },
+                        { id: 'comunicacao', titulo: '📡 Comunicação & IPC', cor: '#38bdf8' },
+                        { id: 'observer', titulo: '👁️ Barramento Observer', cor: '#c084fc' },
+                        { id: 'monitor', titulo: '📊 Monitor Global', cor: '#34d399' }
+                    ];
+                    modulosLista.forEach((mod) => {
+                        nav.appendChild(criarFolha(
+                            mod.titulo,
+                            ide.visaoAtual.tipo === 'eng_modulos_sistema' && ide.filtroModuloSist === mod.id,
+                            mod.cor,
+                            1,
+                            () => {
+                                ide.filtroModuloSist = mod.id;
+                                ide.navegarPara({ tipo: 'eng_modulos_sistema' });
+                            },
+                            null,
+                            `Consultar status online de ${mod.titulo}`,
+                            [],
+                            { tipoEntidade: 'eng_modulo_item', visaoFixar: { tipo: 'eng_modulos_sistema' } }
+                        ));
+                    });
+                }
             }
 
             return nav;

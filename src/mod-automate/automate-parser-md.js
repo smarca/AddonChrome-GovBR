@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-parser-md.js
-- Hash: 9cadd72d53387eb24aa863556a1feb4d
-- Sign: 281559477de2112d1f4b3ed250d46520352bcfa8c421dc0f8a38ca6352e07add
+- Hash: 0ad1fbabf9ebbf7be3c0ab166fdae621
+- Sign: bc67a063acb1ca74dfed2d1675fc823807a00759a9d58d56f977f25d533a7ed9
 - ============================================================================ */
 
 /*
@@ -1072,19 +1072,6 @@
                                 selsArr.push(descSel);
                             }
                         }
-                    });
-                } else if (secaoH2.includes('matriz tarefas') || cabLower[0] === 'tarefa_cadastrada') {
-                    linhasDados.forEach((ln) => {
-                        const c = dividirLinhaTabelaMd(ln);
-                        if (!c[0]) return;
-                        ctxAtual.tabelaMenuMovimentos.push({
-                            Tarefa_Cadastrada: c[0],
-                            Movimento_Selecionado: c[1] === '-' ? '' : c[1],
-                            VisualizarAutos: c[2] === 'true',
-                            EtiquetaTarefaTp1: c[3] === 'true',
-                            EtiquetaTarefaTp2: c[4] === 'true',
-                            Historico: c[5] !== 'false'
-                        });
                     });
                 }
             };
@@ -2483,6 +2470,37 @@
                         if (ultLow === 'waitobject') return { acao: 'TAB_WAIT_OBJECT', padraoUrl: '#_' + winIdD, frameSeletor: String(kw.frame || kw.iframe || ''), objetoVerificar: limparRefObj(pos[0] || kw.target || ''), timeoutMs: numOuVar(pos[1] ?? kw.timeoutMs, 10000), apenasFilhas: String(kw.onlyChildren ?? 'true').toLowerCase() !== 'false', variavelDestino: varDest || undefined };
                         if (ultLow === 'verify') return { acao: 'TAB_VERIFY', padraoUrl: '#_' + winIdD, frameSeletor: String(kw.frame || kw.iframe || ''), objetoVerificar: limparRefObj(pos[0] || kw.target || ''), textoEsperado: kw.expected ?? pos[1] ?? '', regexExtrair: kw.regex || '', aguardarCargaMs: numOuVar(kw.waitMs ?? kw.timeoutMs ?? pos[2], 8000), apenasFilhas: String(kw.onlyChildren ?? 'true').toLowerCase() !== 'false', variavelDestino: varDest || undefined };
                         if (ultLow === 'close') return { acao: 'TAB_CLOSE', padraoUrl: '#_' + winIdD, apenasFilhas: String(kw.onlyChildren ?? 'true').toLowerCase() !== 'false', variavelDestino: varDest || undefined };
+                        if (ultLow === 'title' || ultLow === 'titulo' || ultLow === 'url' || ultLow === 'status') {
+                            return { acao: 'TAB_PROP', padraoUrl: '#_' + winIdD, prop: ultLow === 'titulo' ? 'title' : ultLow, aguardarMs: numOuVar(pos[0] ?? kw.waitMs ?? kw.timeoutMs, 0), valorPadrao: kw.default ?? kw.padrao, apenasFilhas: String(kw.onlyChildren ?? 'true').toLowerCase() !== 'false', variavelDestino: varDest || undefined };
+                        }
+                        if (ultLow === 'searchtext' || ultLow === 'buscartexto') {
+                            return { acao: 'TAB_SEARCH_TEXT', padraoUrl: '#_' + winIdD, textoProcurar: pos[0] ?? kw.text ?? kw.texto ?? '', regexExtrair: kw.regex || '', frameSeletor: String(kw.frame || kw.iframe || ''), aguardarMs: numOuVar(pos[1] ?? kw.waitMs ?? kw.timeoutMs, 0), apenasFilhas: String(kw.onlyChildren ?? 'true').toLowerCase() !== 'false', variavelDestino: varDest || undefined };
+                        }
+                        if (ultLow === 'readobject' || ultLow === 'lerobjeto') {
+                            return { acao: 'TAB_READ', padraoUrl: '#_' + winIdD, objetoVerificar: limparRefObj(pos[0] || kw.target || ''), atributo: String(pos[1] || kw.attr || 'Text'), frameSeletor: String(kw.frame || kw.iframe || ''), aguardarMs: numOuVar(pos[2] ?? kw.waitMs ?? kw.timeoutMs, 0), valorPadrao: kw.default ?? kw.padrao, apenasFilhas: String(kw.onlyChildren ?? 'true').toLowerCase() !== 'false', variavelDestino: varDest || undefined };
+                        }
+                        if (ultLow === 'waitchanged' || ultLow === 'aguardarmudanca') {
+                            return { acao: 'TAB_WAIT_CHANGED', padraoUrl: '#_' + winIdD, prop: String(pos[0] || kw.prop || 'any'), timeoutMs: numOuVar(pos[1] ?? kw.timeoutMs ?? kw.waitMs, 10000), apenasFilhas: String(kw.onlyChildren ?? 'true').toLowerCase() !== 'false', variavelDestino: varDest || undefined };
+                        }
+                        if (ultLow === 'watch' || ultLow === 'observar' || ultLow === 'on' || ultLow === 'bindevent' || ultLow === 'bind') {
+                            return {
+                                acao: 'TAB_WATCH',
+                                padraoUrl: '#_' + winIdD,
+                                condicao: String(kw.condicao || kw.condition || kw.when || (ultLow === 'on' || ultLow === 'bindevent' ? (pos[0] || 'loaded') : 'changed')),
+                                evento: String(kw.evento || kw.event || kw.onEvent || (ultLow === 'on' || ultLow === 'bindevent' ? (pos[1] || '') : '')).replace(/^%_?/, ''),
+                                variavel: String(kw.var || kw.variavel || (ultLow === 'bind' ? (pos[0] || '') : (ultLow === 'watch' || ultLow === 'observar' ? (pos[0] || '') : '')) || varDest || '').replace(/^(?:\$\$_?|\$_?|&_)/, ''),
+                                prop: String(kw.prop || (ultLow === 'bind' ? (pos[1] || 'url') : 'url')),
+                                objetoVerificar: limparRefObj(kw.target || kw.objeto || ''),
+                                textoProcurar: String(kw.text || kw.texto || ''),
+                                css: String(kw.css || kw.seletor || ''),
+                                xpath: String(kw.xpath || ''),
+                                tema: String(kw.tema || kw.theme || ''),
+                                timeoutMs: numOuVar(kw.timeoutMs ?? kw.waitMs, 30000),
+                                once: String(kw.once ?? 'false').toLowerCase() === 'true',
+                                apenasFilhas: String(kw.onlyChildren ?? 'true').toLowerCase() !== 'false',
+                                variavelDestino: varDest || undefined
+                            };
+                        }
                     }
                     /* Atalho direto para objeto DOM local: @Obj.click() / @Obj.fill("x") / @Obj.read() / @Obj.wait() / @Obj.exists() */
                     if (penult.startsWith('@') && segs.length >= 2) {
@@ -2491,9 +2509,19 @@
                         if (ultLow === 'pointerclick') return { acao: 'WEB_POINTER_CLICK', objeto: objIdD, variavelDestino: varDest || undefined };
                         if (ultLow === 'check' || ultLow === 'marcar') return { acao: 'CLICK_IF_UNCHECKED', objeto: objIdD, variavelResultado: varDest || undefined };
                         if (ultLow === 'fill' || ultLow === 'preencher' || ultLow === 'type') return { acao: 'POPULATE_TEXT', objeto: objIdD, texto: pos[0] !== undefined ? pos[0] : (kw.text ?? kw.texto ?? '') };
-                        if (ultLow === 'read' || ultLow === 'ler' || ultLow === 'text' || ultLow === 'value' || ultLow === 'exists' || ultLow === 'count' || ultLow === 'number') {
-                            const attrM = ultLow === 'read' || ultLow === 'ler' ? (pos[0] || kw.attr || 'Own Text') : (ultLow === 'text' ? 'Text' : ultLow);
-                            return { acao: 'GET_ELEMENT_DETAIL', objeto: objIdD, atributo: attrM, variavelDestino: varDest || undefined };
+                        if (ultLow === 'read' || ultLow === 'ler' || ultLow === 'text' || ultLow === 'value' || ultLow === 'attr' || ultLow === 'exists' || ultLow === 'count' || ultLow === 'number') {
+                            const attrM = (ultLow === 'read' || ultLow === 'ler' || ultLow === 'attr') ? (pos[0] || kw.attr || 'Own Text') : (ultLow === 'text' ? 'Text' : ultLow);
+                            return {
+                                acao: 'GET_ELEMENT_DETAIL',
+                                objeto: objIdD,
+                                atributo: attrM,
+                                aguardarMs: numOuVar(kw.waitMs ?? kw.timeoutMs ?? (ultLow === 'text' || ultLow === 'value' || ultLow === 'exists' || ultLow === 'count' || ultLow === 'number' ? pos[0] : pos[1]), 0),
+                                apenasVisiveis: String(kw.visible ?? kw.onlyVisible ?? 'false').toLowerCase() === 'true',
+                                estabilizacaoMs: numOuVar(kw.stableMs ?? kw.estabilizacaoMs, 0),
+                                regex: kw.regex || undefined,
+                                valorPadrao: kw.default ?? kw.padrao,
+                                variavelDestino: varDest || undefined
+                            };
                         }
                         if (ultLow === 'readall') return { acao: 'WEB_READ_ALL', objeto: objIdD, atributo: pos[0] || 'Own Text', variavelDestino: varDest || undefined };
                         if (ultLow === 'wait' || ultLow === 'aguardar' || ultLow === 'esperar') return { acao: 'WAIT_ELEMENT', objeto: objIdD, timeoutMs: Number(pos[0] || kw.timeoutMs) || 10000 };
@@ -2504,7 +2532,38 @@
                         if (ultLow === 'dispatch') return { acao: 'WEB_DISPATCH', objeto: objIdD, tipoEvento: pos[0] || 'input', opcoes: pos[1] || '{}', variavelDestino: varDest || undefined };
                         if (ultLow === 'rect' || ultLow === 'isvisible' || ultLow === 'isobscured') return { acao: 'WEB_RECT', modo: ultLow === 'isvisible' ? 'visivel' : (ultLow === 'isobscured' ? 'sobreposto' : 'rect'), objeto: objIdD, variavelDestino: varDest || undefined };
                         if (ultLow === 'dataset' || ultLow === 'setdataset') return { acao: 'WEB_DATASET', escrita: ultLow === 'setdataset', objeto: objIdD, chave: pos[0] || '', valor: pos[1] ?? '', variavelDestino: varDest || undefined };
-                        if (ultLow === 'watch') return { acao: 'DOM_WATCH_OBJECT', objeto: objIdD, variavel: String(kw.var || kw.variavel || pos[0] || '').replace(/^(?:\$\$_?|\$_?|&_)/, ''), propriedade: String(kw.prop || pos[1] || 'Text'), onRefresh: String(kw.onRefresh || ''), variavelDestino: varDest || undefined };
+                        if (ultLow === 'watch' || ultLow === 'onappear' || ultLow === 'ondisappear' || ultLow === 'on' || ultLow === 'bindevent' || ultLow === 'bind') {
+                            const condW = String(kw.condicao || kw.condition || kw.when || (ultLow === 'onappear' ? 'appear' : (ultLow === 'ondisappear' ? 'disappear' : ((ultLow === 'on' || ultLow === 'bindevent') ? (pos[0] || 'exists') : 'exists'))));
+                            const evtW = String(kw.evento || kw.event || kw.onEvent || ((ultLow === 'on' || ultLow === 'bindevent') ? (pos[1] || '') : '')).replace(/^%_?/, '');
+                            const varW = String(kw.var || kw.variavel || (ultLow === 'bind' || ultLow === 'watch' ? (pos[0] || '') : '') || varDest || '').replace(/^(?:\$\$_?|\$_?|&_)/, '');
+                            const propW = String(kw.prop || (ultLow === 'bind' || ultLow === 'watch' ? (pos[1] || 'Text') : 'Text'));
+                            return {
+                                acao: 'DOM_WATCH_OBJECT',
+                                objeto: objIdD,
+                                condicao: condW,
+                                evento: evtW,
+                                variavel: varW,
+                                propriedade: propW,
+                                css: String(kw.css || kw.seletor || ''),
+                                xpath: String(kw.xpath || ''),
+                                tema: String(kw.tema || kw.theme || ''),
+                                once: String(kw.once ?? 'false').toLowerCase() === 'true',
+                                onRefresh: String(kw.onRefresh || ''),
+                                variavelDestino: varDest || undefined
+                            };
+                        }
+                        if (ultLow === 'state' || ultLow === 'estado' || ultLow === 'isloading' || ultLow === 'hastheme' || ultLow === 'matchescss' || ultLow === 'matchesxpath') {
+                            return {
+                                acao: 'DOM_OBJECT_STATE',
+                                objeto: objIdD,
+                                modo: ultLow,
+                                css: String(kw.css || (ultLow === 'matchescss' ? (pos[0] || '') : '')),
+                                xpath: String(kw.xpath || (ultLow === 'matchesxpath' ? (pos[0] || '') : '')),
+                                tema: String(kw.tema || kw.theme || (ultLow === 'hastheme' ? (pos[0] || '') : '')),
+                                aguardarMs: numOuVar(kw.waitMs ?? kw.timeoutMs, 0),
+                                variavelDestino: varDest || undefined
+                            };
+                        }
                         if (ultLow === 'waitandsync') return { acao: 'DOM_WAIT_AND_SYNC', objeto: objIdD, variavel: String(pos[0] || kw.var || varDest || '').replace(/^(?:\$\$_?|\$_?|&_)/, ''), propriedade: String(pos[1] || kw.prop || 'Text'), timeoutMs: Number(pos[2] || kw.timeoutMs || 15000), variavelDestino: varDest || undefined };
                     }
 
@@ -2789,9 +2848,7 @@
                 }
 
                 const todasMatrizes = Object.assign({}, (ctx.matrizes && typeof ctx.matrizes === 'object') ? ctx.matrizes : {});
-                if (Array.isArray(ctx.tabelaMenuMovimentos) && ctx.tabelaMenuMovimentos.length > 0 && !todasMatrizes.tabelaMenuMovimentos) {
-                    todasMatrizes.tabelaMenuMovimentos = ctx.tabelaMenuMovimentos;
-                }
+
                 Object.keys(todasMatrizes).forEach((idMat) => {
                     const linhasMat = Array.isArray(todasMatrizes[idMat]) ? todasMatrizes[idMat] : [];
                     if (linhasMat.length === 0) return;

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/background.js
-- Hash: 08b5d5085eac1c68cfbab68900e3f6e5
-- Sign: 85b735a8a5969674f4c185bdedc1bebcc73e3dd95c555451459fdceeb996ffa4
+- Hash: 0f64255bd5c0b6e4501c1855812a3938
+- Sign: 009e6d5376d8b6b54511414361b1792f4590371ecd70a37063a468a9d3596c50
 - ============================================================================ */
 
 /*
@@ -1610,6 +1610,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         })().catch(() => sendResponse({ ok: false }));
         return true;
     }
+    /* Status publico datado+hora do Watchdog e do Health (ARQ-131) */
+    if (msg.acao === 'AUTOMATE_WATCHDOG_STATUS_PUBLICO') {
+        const wdtPub = typeof self.obterInstanciaWatchdogParaleloAutomate === 'function' ? self.obterInstanciaWatchdogParaleloAutomate() : self.JusGovInstanciaWatchdogParalelo;
+        sendResponse({ ok: true, statusPublico: (wdtPub && typeof wdtPub.obterStatusPublicoModulos === 'function') ? wdtPub.obterStatusPublicoModulos() : null });
+        return true;
+    }
+    if (msg.acao === 'AUTOMATE_HEALTH_STATUS_PUBLICO') {
+        const hcPub = typeof self.obterInstanciaHealthCentralAutomate === 'function' ? self.obterInstanciaHealthCentralAutomate() : self.JusGovInstanciaHealthCentral;
+        sendResponse({ ok: true, statusPublico: (hcPub && typeof hcPub.obterStatusPublicoErros === 'function') ? hcPub.obterStatusPublicoErros() : null });
+        return true;
+    }
     if (msg.acao === 'AUTOMATE_HEALTH_SONDAR_AGORA') {
         (async () => {
             const hc = obterInstanciaHealthCentral();
@@ -1637,6 +1648,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const solicitarRep = Boolean(msg.solicitarConfirmacaoRepasse || modoAviso === 'ativo' || modoAviso === 'ambos');
         const ack = obs.enviarComunicacao({
             origem: msg.origem || (sender && sender.tab ? `tab_${sender.tab.id}` : 'externo'),
+            owner: String(msg.owner || msg.origem || (sender && sender.tab ? `tab_${sender.tab.id}` : 'externo')).trim(),
             destino: msg.destino || '*',
             acao: msg.subacao || msg.tipo || 'evento',
             payload: msg.payload || {},
@@ -1655,6 +1667,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                     deduplicado: Boolean(ack.deduplicado),
                     eventoUid: ack.eventoUid,
                     eventHash: ack.eventHash,
+                    owner: ack.owner || '',
+                    dataMensagemIso: ack.dataMensagemIso || new Date().toISOString(),
                     ackRepasse: rep
                 });
             }).catch(() => sendResponse({ ok: Boolean(ack.ok), ackRecebimento: Boolean(ack.ackRecebimento), eventoUid: ack.eventoUid, ackRepasse: { ok: false } }));

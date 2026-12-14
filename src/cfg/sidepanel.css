@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Núcleo Base (Painel Lateral Nativo Chrome Side Panel)
 - Origem: src/cfg/sidepanel.css
-- Hash: 7c469917b66a5883c4f00b5ae21726cf
-- Sign: 827edfd7a29e3902fdebdc47b422770deab8e2ffa41e30dbca6da75eba859a9f
+- Hash: e17bcf4122c007e95d9c22b5d1b22b14
+- Sign: 30fbe7bafbaccfabfbe992bcbdaa8b24e865eaca54e0e9fed39b76d34bfe77b4
 - ============================================================================ */
 
 /*
@@ -70,6 +70,11 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 }
 .sp-stage.modo-monitor #paneDebug,
 .sp-stage.modo-monitor #spSplitter { display: none; }
+.sp-stage.modo-monitor #detSpMonitorVars { display: none !important; }
+.sp-stage.modo-monitor #paneMonitor { flex: 1 1 auto; height: 100%; display: flex; flex-direction: column; }
+.sp-stage.modo-monitor #spMonitorCorpo { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.sp-stage.modo-monitor #spMonitorCorpo .jg-mon-console,
+.sp-stage.modo-monitor #spMonitorCorpo pre { flex: 1 1 auto; max-height: none !important; }
 .sp-stage.modo-debug #paneMonitor,
 .sp-stage.modo-debug #spSplitter { display: none; }
 .sp-stage.modo-dividir #paneMonitor { flex: 0 0 var(--sp-split-pct, 12%); }
@@ -379,6 +384,9 @@ html[data-densidade="ultra_colado"] .sp-controls-dbg-all > .sp-btn {
     padding: 1.5px 4px;
     border-bottom: 1px solid rgba(30, 41, 59, 0.55);
 }
+.sp-var-row.sp-var-row-flat { grid-template-columns: 16px minmax(90px, 46%) minmax(0, 1fr); align-items: center; }
+.sp-var-scope-tag { font-size: 10px; line-height: 1; text-align: center; opacity: 0.85; }
+.sp-var-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-var-row:last-child { border-bottom: none; }
 .sp-var-row:hover { background: rgba(51, 65, 85, 0.35); }
 .sp-var-changed {
@@ -970,3 +978,24 @@ details.sp-card:not([open]) > summary .sp-summary-acoes-expandido {
     white-space: pre-wrap;
 }
 .sp-var-scope-tag { font-size: 9px; opacity: 0.82; margin-right: 3px; flex-shrink: 0; }
+
+/* === PAINEL ENGENHARIA AO VIVO (ADAPTAVEL A DENSIDADE U0/U/C/N) === */
+.sp-eng-overlay { position: fixed; inset: 0; z-index: 2147483647; background: rgba(2, 6, 23, 0.82); display: flex; align-items: flex-start; justify-content: center; padding: 6px; overflow: auto; }
+.sp-eng-box { width: 100%; max-width: 780px; background: #0b1120; color: #e2e8f0; border: 1px solid #1e293b; border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55); }
+.sp-eng-hdr { display: flex; align-items: center; justify-content: space-between; gap: 4px; border-bottom: 1px solid #1e293b; padding-bottom: 4px; }
+.sp-eng-tit { font-size: 11.5px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-eng-acs { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.sp-eng-vig { font-size: 10px; padding: 3px 6px; border-radius: 4px; background: #0f172a; border: 1px solid #334155; color: #cbd5e1; }
+.sp-eng-tbl { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+.sp-eng-tbl th, .sp-eng-tbl td { padding: 3px 5px; text-align: left; border-top: 1px solid #1e293b; vertical-align: top; }
+.sp-eng-tbl thead th { background: #1e293b; color: #94a3b8; border-top: none; font-weight: 600; }
+html[data-densidade^="compacto"] .sp-eng-box { padding: 4px; gap: 3px; }
+html[data-densidade^="compacto"] .sp-eng-tbl { font-size: 10px; }
+html[data-densidade^="compacto"] .sp-eng-tbl th, html[data-densidade^="compacto"] .sp-eng-tbl td { padding: 2px 4px; }
+html[data-densidade^="ultra"] .sp-eng-box { padding: 3px; gap: 2px; }
+html[data-densidade^="ultra"] .sp-eng-tit { font-size: 10.5px; }
+html[data-densidade^="ultra"] .sp-eng-vig { font-size: 9.5px; padding: 2px 4px; }
+html[data-densidade^="ultra"] .sp-eng-tbl { font-size: 9.5px; }
+html[data-densidade^="ultra"] .sp-eng-tbl th, html[data-densidade^="ultra"] .sp-eng-tbl td { padding: 1.5px 4px; }
+html[data-densidade$="_colado"] .sp-eng-box { padding: 2px; gap: 2px; }
+html[data-densidade$="_colado"] .sp-eng-tbl th, html[data-densidade$="_colado"] .sp-eng-tbl td { padding: 1px 3px; }

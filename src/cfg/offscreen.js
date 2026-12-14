@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Núcleo Base (Offscreen Unificado Modular)
 - Origem: src/cfg/offscreen.js
-- Hash: 99c551eaa890e411606b88326cda6118
-- Sign: 44202319fe4613fb2965a554460abacffbbd6b124625f5b0b0273da449d5105c
+- Hash: 97bec9b84ee15e119775ea2614d2c699
+- Sign: f27658c9a1422b074a09adf84f68f30cdaa7b854d79eba190b5e7ef0c435351f
 - ============================================================================ */
 
 /*
@@ -28,6 +28,20 @@
     }
 }(typeof self !== 'undefined' ? self : this, function (root) {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_offscreen', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_offscreen', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_offscreen', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_offscreen', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     const SCRIPTS_POR_MODULO = Object.freeze({
         pomodoro: [

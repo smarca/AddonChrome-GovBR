@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/popup.js
-- Hash: 3b4195d0fba7e40487d50f54fdb52471
-- Sign: eaaa72a9e7bfc1d1e42e84e409ded50213d2bbfa8db182cbd7723eaee297e803
+- Hash: 886a865230d3e04c9331f4a9765f2fda
+- Sign: bc1298b6b97dc5a79c94e6878922c73b60e6e8ef7dcbed446a0d82130feb2557
 - ============================================================================ */
 
 /*
@@ -80,6 +80,20 @@
  */
 
 'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_popup', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_popup', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_popup', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_popup', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
 (typeof window.JusGovAguardarMontagemUI === 'function' ? window.JusGovAguardarMontagemUI : (fn) => document.addEventListener('DOMContentLoaded', fn))(() => {
     if (typeof window !== 'undefined' && window.__JUSGOV_POPUP_CARREGADO__) {
@@ -146,7 +160,7 @@
         } catch (_) { }
         /* ADR-071 / ADR-075: Habilita o Side Panel em TODA a família (guia Pai + TODAS as Filhas + Studio) e abre mirando na guia Pai */
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-            chrome.runtime.sendMessage({
+            _comEnviarRuntime({
                 acao: 'AUTOMATE_ATIVAR_FAMILIA_SIDEPANEL',
                 tabId: tabIdAbaAtual,
                 contextoId: contextoId || '',
@@ -166,16 +180,16 @@
                         chrome.sidePanel.open({ tabId: tabIdAbaAtual })
                             .then(() => { setTimeout(() => window.close(), 60); })
                             .catch(() => {
-                                chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
+                                _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
                             });
                     } else {
-                        chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
+                        _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
                     }
                 });
             return;
         }
         if (typeof chrome !== 'undefined' && chrome.runtime) {
-            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
+            _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
         }
     }
     let idAbaAtual = 0;
@@ -275,7 +289,7 @@
                         return saida;
                     };
                     const rPacs = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function')
-                        ? await new Promise((res) => chrome.runtime.sendMessage({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (x) => res(chrome.runtime.lastError ? null : x)))
+                        ? await new Promise((res) => _comEnviarRuntime({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (x) => res(chrome.runtime.lastError ? null : x)))
                         : null;
                     const ctxsPac = [];
                     const vistos = new Set();
@@ -507,9 +521,9 @@
                         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
                             const tId = (tabs && tabs[0] && tabs[0].id) ? tabs[0].id : 0;
                             if (tId) {
-                                chrome.tabs.sendMessage(tId, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: ctx.id }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                                _comEnviarAba(tId, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: ctx.id }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                             }
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: ctx.id, tabId: tId }, () => {
+                            _comEnviarRuntime({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: ctx.id, tabId: tId }, () => {
                                 if (chrome.runtime) void chrome.runtime.lastError;
                                 setTimeout(consultarEstadoBarraAutomateAbaAtiva, 150);
                             });
@@ -573,9 +587,9 @@
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             const tabId = tabs && tabs[0] && tabs[0].id;
             if (!tabId) return;
-            chrome.tabs.sendMessage(tabId, payloadMsg, (resp) => {
+            _comEnviarAba(tabId, payloadMsg, (resp) => {
                 if (chrome.runtime && chrome.runtime.lastError && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({
+                    _comEnviarRuntime({
                         acao: 'AUTOMATE_GARANTIR_INJECAO_ABA',
                         tabId,
                         ativo: true,
@@ -583,7 +597,7 @@
                         expandirBarra: false
                     }, () => {
                         if (chrome.runtime) void chrome.runtime.lastError;
-                        chrome.tabs.sendMessage(tabId, payloadMsg, (r2) => { if (chrome.runtime) void chrome.runtime.lastError; if (typeof cb === 'function') cb(r2); });
+                        _comEnviarAba(tabId, payloadMsg, (r2) => { if (chrome.runtime) void chrome.runtime.lastError; if (typeof cb === 'function') cb(r2); });
                     });
                     return;
                 }
@@ -624,17 +638,17 @@
             }
             const buscarGlobais = () => new Promise((resG) => {
                 if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) { resG([]); return; }
-                chrome.runtime.sendMessage({ acao: 'AUTOMATE_TAREFA_GLOBAL_LISTAR' }, (rg) => {
+                _comEnviarRuntime({ acao: 'AUTOMATE_TAREFA_GLOBAL_LISTAR' }, (rg) => {
                     resG((!chrome.runtime.lastError && rg && Array.isArray(rg.tarefas)) ? rg.tarefas : []);
                 });
             });
             const buscarDormindo = () => new Promise((resD) => {
                 if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) { resD([]); return; }
-                chrome.runtime.sendMessage({ acao: 'AUTOMATE_LISTAR_ESTADO_MONITOR' }, (rm) => {
+                _comEnviarRuntime({ acao: 'AUTOMATE_LISTAR_ESTADO_MONITOR' }, (rm) => {
                     resD((!chrome.runtime.lastError && rm && Array.isArray(rm.dormindo)) ? rm.dormindo : []);
                 });
             });
-            chrome.tabs.sendMessage(tabId, { acao: 'AUTOMATE_OBTER_PAINEL_PAGINA' }, async (resp) => {
+            _comEnviarAba(tabId, { acao: 'AUTOMATE_OBTER_PAINEL_PAGINA' }, async (resp) => {
                 const todasGlobais = await buscarGlobais();
                 /* ADR-096 / BUG-174: Se o content script respondeu com ok:true, confia estritamente na lista executável dele (nunca exibe contexto quebrado ou incapaz de rodar no Minipopup!) */
                 const contentRespondeuOk = Boolean(!(chrome.runtime && chrome.runtime.lastError) && resp && resp.ok);
@@ -902,7 +916,7 @@
         if (!idNum || idNum === subOrigensConsultadasTabId) return;
         if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
         subOrigensConsultadasTabId = idNum;
-        chrome.runtime.sendMessage({ acao: 'OBTER_ORIGENS_ABA', tabId: idNum }, (resp) => {
+        _comEnviarRuntime({ acao: 'OBTER_ORIGENS_ABA', tabId: idNum }, (resp) => {
             if (chrome.runtime && chrome.runtime.lastError) return;
             if (!resp || !resp.ok || !Array.isArray(resp.origens)) return;
             capturaRedeOrigensAtiva = Boolean(resp.capturaRedeAtiva);
@@ -934,7 +948,7 @@ async function atualizarRelatorioTemasSelecionavelPopup() {
     if (!boxRel || !elClasses || !elObjetos || typeof abaAtivaId === 'undefined' || !abaAtivaId) return;
     try {
         const resp = await new Promise((resolve) => {
-            chrome.tabs.sendMessage(abaAtivaId, { acao: 'JUSGOV_RELATORIO_TEMAS_PAGINA' }, (r) => {
+            _comEnviarAba(abaAtivaId, { acao: 'JUSGOV_RELATORIO_TEMAS_PAGINA' }, (r) => {
                 if (chrome.runtime.lastError) return resolve(null);
                 resolve(r || null);
             });
@@ -955,7 +969,7 @@ async function atualizarRelatorioTemasSelecionavelPopup() {
         if (btnCiclar && !btnCiclar.dataset.jusgovBind) {
             btnCiclar.dataset.jusgovBind = '1';
             btnCiclar.addEventListener('click', () => {
-                chrome.tabs.sendMessage(abaAtivaId, { acao: 'JUSGOV_INSPETOR_CICLAR_TEMAS', classes, objetos }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                _comEnviarAba(abaAtivaId, { acao: 'JUSGOV_INSPETOR_CICLAR_TEMAS', classes, objetos }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             });
         }
     } catch (_) { }
@@ -1237,7 +1251,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
                 if (Array.isArray(cfg.listaPerfis) && cfg.listaPerfis.length > 0) {
                     renderizarSeletorPerfisPopup(cfg.listaPerfis, cfg.perfilAtivoId || 'padrao');
                 } else if (chrome.runtime && chrome.runtime.sendMessage) {
-                    chrome.runtime.sendMessage({ acao: 'OBTER_PERFIS' }, (resp) => {
+                    _comEnviarRuntime({ acao: 'OBTER_PERFIS' }, (resp) => {
                         if (chrome.runtime.lastError) return;
                         if (resp && resp.ok && Array.isArray(resp.listaPerfis)) {
                             renderizarSeletorPerfisPopup(resp.listaPerfis, resp.perfilAtivoId);
@@ -1289,7 +1303,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
 
     function salvarPreferenciaPopupDiferida(patch, callback) {
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-            chrome.runtime.sendMessage({ acao: 'AGENDAR_SYNC_NUVEM_DIFERIDO', payload: patch }, () => {
+            _comEnviarRuntime({ acao: 'AGENDAR_SYNC_NUVEM_DIFERIDO', payload: patch }, () => {
                 if (chrome.runtime) void chrome.runtime.lastError;
                 if (typeof callback === 'function') callback();
             });
@@ -1348,7 +1362,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
         aplicarIndicadorDiscreto(iconeStatusAmpuletas, ativoAmp, ativoAmp ? 'Operacional' : 'Inoperacional');
         salvarPreferenciaPopupDiferida({ ativoAmpuletas: ativoAmp }, () => {
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                chrome.runtime.sendMessage({ acao: 'estilosTemasAtualizados' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                _comEnviarRuntime({ acao: 'estilosTemasAtualizados' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             }
             atualizarCartaoEstilosTemasPopup(urlAbaAtual, true);
         });
@@ -1360,14 +1374,14 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
             const tabId = tabs && tabs[0] && tabs[0].id;
             if (!tabId) return;
-            chrome.tabs.sendMessage(tabId, {
+            _comEnviarAba(tabId, {
                 acao: 'atualizarEstadoModulo',
                 automatePjeAtivo: ativo,
                 restaurarBarra,
                 expandirBarra: Boolean(ativo && restaurarBarra)
             }, () => {
                 if (chrome.runtime && chrome.runtime.lastError && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({
+                    _comEnviarRuntime({
                         acao: 'AUTOMATE_GARANTIR_INJECAO_ABA',
                         tabId,
                         ativo,
@@ -1384,7 +1398,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
         if (!ativo) {
             atualizarIconeBotaoBarraAutomatePopup(false);
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                _comEnviarRuntime({ acao: 'AUTOMATE_ENCERRAR_SESSAO', escopo: 'todas' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             }
             if (typeof consultarEstadoBarraAutomateAbaAtiva === 'function') {
                 setTimeout(consultarEstadoBarraAutomateAbaAtiva, 150);
@@ -1537,7 +1551,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
             const novoPerfilId = selectPerfilPopup.value;
             if (!novoPerfilId || typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) return;
             selectPerfilPopup.disabled = true;
-            chrome.runtime.sendMessage({ acao: 'ALTERNAR_PERFIL', perfilId: novoPerfilId }, (resp) => {
+            _comEnviarRuntime({ acao: 'ALTERNAR_PERFIL', perfilId: novoPerfilId }, (resp) => {
                 selectPerfilPopup.disabled = false;
                 if (chrome.runtime.lastError) return;
                 if (resp && resp.ok) {
@@ -1563,9 +1577,23 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
     atualizarContadoresProdutividadePopup();
     if (rodapeProdutividadeOnline) {
         setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
             atualizarContadoresProdutividadePopup();
             if (ultimoTemContextosAutomatePopup || roboExpandiuManualPopup || (checkAutomatePje && checkAutomatePje.checked)) {
-                consultarEstadoBarraAutomateAbaAtiva();
+                /* Sincronizacao online do estado de pausa/execucao no Minipopup (ARQ-131) */
+    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+        let _timerSyncPausaPopup = 0;
+        chrome.runtime.onMessage.addListener((msg) => {
+            if (msg && msg.acao === 'AUTOMATE_ESTADO_PAUSA_ONLINE') {
+                if (_timerSyncPausaPopup) clearTimeout(_timerSyncPausaPopup);
+                _timerSyncPausaPopup = setTimeout(() => {
+                    _timerSyncPausaPopup = 0;
+                    consultarEstadoBarraAutomateAbaAtiva();
+                }, 120);
+            }
+        });
+    }
+    consultarEstadoBarraAutomateAbaAtiva();
             }
         }, 1000);
     }

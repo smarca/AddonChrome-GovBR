@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/pipeline-linguagem.js
-- Hash: 865e6bc205ae1d973ce4bf4fdf919cd2
-- Sign: 7f162f7bb964113093136d2173725afd231eeb2032bd63bb5b014b1182315188
+- Hash: ccde987185671192083e6af49ca52b9c
+- Sign: 2c3729327d241ef45fd90b93dc978f68bcf637191dde2554f2abc69471f3fc52
 - ============================================================================ */
 
 /*
@@ -2409,7 +2409,12 @@
                 const uni83 = pr83 && pr83.ast ? new modsAt.IrCls().construirUnidadeNormalizada(pr83.ast, { arquivo: 'sigilos83.marca', otimizar: false }) : null;
                 const m83 = new modsAt.HostCls({ modoExecucao: 'modo1_interpretado' });
                 const r83 = uni83 ? await m83.executarUnidade(uni83, { contextoId: 'at83', variaveisContexto: { base: 30 }, constantes: { BONUS: 12 } }) : { ok: false };
-                const ok83 = Boolean(pr83 && (!pr83.erros || pr83.erros.length === 0) && r83 && r83.ok && r83.resultado === 42);
+                const fmt83 = modsAt.NormCls && typeof modsAt.NormCls.formatarBlocoParaMarca === 'function'
+                    ? modsAt.NormCls.formatarBlocoParaMarca('while ($__t < &_MAX_TENTATIVAS_AUTOS && !$_Ok) max=3 {\n  $__ok = await tab.waitLoaded(#_Consulta, &_TIMEOUT_AUTOS_MS);\n}')
+                    : '';
+                const prFmt83 = fmt83 ? new modsAt.ParserCls().analisarCodigo(fmt83, { arquivo: 'fmt83.marca' }) : { erros: [] };
+                const okFmt83 = Boolean(fmt83 && !fmt83.includes('&$') && fmt83.includes('&_MAX_TENTATIVAS_AUTOS') && fmt83.includes('&_TIMEOUT_AUTOS_MS') && (!prFmt83.erros || prFmt83.erros.length === 0));
+                const ok83 = Boolean(pr83 && (!pr83.erros || pr83.erros.length === 0) && r83 && r83.ok && r83.resultado === 42 && okFmt83);
                 if (ok83) aprovados++;
                 resultados.push({ nome: 'ROOT-29 Runtime AST: Execução de $__res = $_base + &_BONUS retornando 42', ok: ok83, esperado: '42', obtido: ok83 ? '42 (OK)' : String(r83.resultado || r83.erro || (pr83 && pr83.erros && pr83.erros[0] && pr83.erros[0].mensagem)), opcodes: 2, passosVm: r83.passosExecutados || 0, erro: '' });
             }

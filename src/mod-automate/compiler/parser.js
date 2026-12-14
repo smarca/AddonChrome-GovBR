@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/parser.js
-- Hash: 253562557c8f66f0337631ae8b827e36
-- Sign: 64daa9987355312b08949c2fb296719286c828bb5d70d2298e4acfbdd714638a
+- Hash: 94b7e8ebc5b8aae3ac3b7b21a7a9e908
+- Sign: eb8c2fa41ad2b2f52cb8abad9b660601cdf62ae5f220d43842dc77a594ea32b3
 - ============================================================================ */
 
 /*
@@ -252,7 +252,7 @@
                     pos++;
                     return this._ast.expressaoUnaria('!', lerUnaria(), tk);
                 }
-                if ((tk.tipo === 'OPERATOR' && (tk.lexema === '!' || tk.lexema === '-' || tk.lexema === '+' || tk.lexema === '~' || tk.lexema === '^')) || (tk.tipo === 'KEYWORD' && (tk.lexema === 'typeof' || tk.lexema === 'new'))) {
+                if ((tk.tipo === 'OPERATOR' && (tk.lexema === '!' || tk.lexema === '-' || tk.lexema === '+' || tk.lexema === '++' || tk.lexema === '--' || tk.lexema === '~' || tk.lexema === '^')) || (tk.tipo === 'KEYWORD' && (tk.lexema === 'typeof' || tk.lexema === 'new'))) {
                     pos++;
                     return this._ast.expressaoUnaria(tk.lexema, lerUnaria(), tk);
                 }
@@ -276,7 +276,7 @@
 
             const lerExpressao = () => {
                 const lerMult = () => lerBinaria(lerUnaria, ['*', '/', '%', '**']);
-                const lerSoma = () => lerBinaria(lerMult, ['+', '-', '..']);
+                const lerSoma = () => lerBinaria(lerMult, ['+', '-', '&', '..']);
                 const lerRel = () => lerBinaria(lerSoma, ['<', '<=', '>', '>=']);
                 const lerIg = () => lerBinaria(lerRel, ['===', '!==', '==', '!=', '<>', '~=']);
                 const lerAnd = () => lerBinaria(lerIg, ['&&'], { and: '&&' });
@@ -671,7 +671,7 @@
                     const alvoNm = (esq && esq.tipoNo === 'Identificador') ? String(esq.nome || '').replace(/^\$/, '') : '_reativo';
                     return this._ast.formulaReativa(alvoNm, Array.from(depsSet), exprReativa, '', tk);
                 }
-                if (!ehFim() && atual().tipo === 'OPERATOR' && ['=', '+=', '-=', '*=', '/=', '??=', '||=', '&&='].includes(atual().lexema)) {
+                if (!ehFim() && atual().tipo === 'OPERATOR' && ['=', '+=', '-=', '&=', '*=', '/=', '%=', '**=', '^=', '??=', '||=', '&&='].includes(atual().lexema)) {
                     const opAtrib = tokens[pos++].lexema;
                     consumirSe('KEYWORD', 'await');
                     const teveCallDir = Boolean(consumirSe('KEYWORD', 'call'));

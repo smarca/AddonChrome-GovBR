@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação Web (IntelliSense Orientado a Esquema, Tab-Stops, Signature Help & Wizard 90 Cats)
 - Origem: src/mod-automate/automate-studio-intellisense.js
-- Hash: fbf240a687b2befdcba17a1a47f72d83
-- Sign: 122fb0c14b366329091c15861c0293046d9184854333042dcb40ac536b48ea62
+- Hash: 119edb600d7c42196660d845ff4ff045
+- Sign: 8ac88fc72a339e77a677f25544f961168752b36cbe146a6744670f51675869e3
 - ============================================================================ */
 
 /*
@@ -108,13 +108,19 @@
                     exemplo: it.exemplo || '',
                     status: it.status || '✅ Implementado',
                     permissaoChrome: Array.isArray(it.permissaoChrome) ? it.permissaoChrome.slice() : [],
-                    motivoStatus: it.motivoStatus || ''
+                    motivoStatus: it.motivoStatus || '',
+                    contratoTipo: it.contratoTipo || c.contratoTipo || '',
+                    pertenceLinguagemBase: (it.pertenceLinguagemBase !== false && c.pertenceLinguagemBase !== false),
+                    disponivelNoStudio: (it.disponivelNoStudio !== false && c.disponivelNoStudio !== false)
                 };
                 _indiceFuncoes.push(reg);
                 if (reg.enId) _mapaPorId.set(reg.enId.toLowerCase(), reg);
                 if (reg.ptId) _mapaPorId.set(reg.ptId.toLowerCase(), reg);
             });
         });
+        /* Registra mapa global de contratoTipo para PipeEngine (ROOT-28) */
+        const mapaContrato = (root.__JUSGOV_PIPE_CONTRATO_MAP__ && typeof root.__JUSGOV_PIPE_CONTRATO_MAP__ === 'object') ? root.__JUSGOV_PIPE_CONTRATO_MAP__ : (root.__JUSGOV_PIPE_CONTRATO_MAP__ = Object.create(null));
+        _indiceFuncoes.forEach((r) => { if (r.contratoTipo) { if (r.enId) mapaContrato[r.enId.toLowerCase()] = r.contratoTipo; if (r.ptId) mapaContrato[r.ptId.toLowerCase()] = r.contratoTipo; } });
         /* Registra também dicionário completo no PipeEngine se carregado */
         const PipeSync = (root && root.JusGovMarcaPipeEngine) || null;
         if (PipeSync && typeof PipeSync.registrarDicionarioCatalogo === 'function') {
@@ -1358,6 +1364,7 @@
                         const ranqueados = [];
                         for (let i = 0; i < _indiceFuncoes.length; i++) {
                             const f = _indiceFuncoes[i];
+                            if (f.disponivelNoStudio === false || !verificarPermissaoFuncaoManifest(f).habilitada) continue;
                             const nmAt = formatarNomeIdioma(f, idioma).toLowerCase();
                             const nmAlt = (String(idioma).toLowerCase().startsWith('en') ? f.ptId : f.enId).toLowerCase();
                             let score = 0;
@@ -1699,6 +1706,7 @@
                 while (colLista.firstChild) colLista.removeChild(colLista.firstChild);
                 const q = busca.trim().toLowerCase();
                 const filt = _indiceFuncoes.filter((f) => {
+                    if (f.disponivelNoStudio === false || !verificarPermissaoFuncaoManifest(f).habilitada) return false;
                     if (macroSel !== 'TODOS' && f.macroGrupo !== macroSel) return false;
                     if (!q) return true;
                     return f.enId.toLowerCase().includes(q) || f.ptId.toLowerCase().includes(q)
@@ -1862,3 +1870,9 @@
         });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));
+
+/* === METODOS CANONICOS @_Objeto e #_Guia (ROOT-28 / v26.1214.17) === */
+const METODOS_CANONICOS_OBJETO_GUIA = {
+    objeto: ['state', 'estado', 'isLoading', 'hasTheme', 'matchesCss', 'matchesXpath', 'on', 'bind', 'bindEvent', 'onAppear', 'onDisappear', 'watch', 'waitAndSync'],
+    guia: ['title', 'titulo', 'url', 'status', 'searchText', 'buscarTexto', 'readObject', 'lerObjeto', 'waitChanged', 'aguardarMudanca', 'watch', 'observar', 'on', 'bind', 'bindEvent']
+};

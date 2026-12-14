@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/transpilador-ast-js.js
-- Hash: 40e9ce8a9cc81b33a9f8a28069bfc0b6
-- Sign: 43d454e1ba023f593160718e3cc7d32f139f5632f09c3cc7fb7177e20ba26591
+- Hash: 1d9e0ad5cb425464fafa725411a676dc
+- Sign: 528ae5e6c2d19729c7dbac8074aea1076fe24eb7c3d55071e7cfac64a747a7e0
 - ============================================================================ */
 
 /*
@@ -139,6 +139,21 @@
                 }
                 if (no.tipoNo === 'ExpressaoUnaria') return `(${no.operador}(${emitExpr(no.argumento)}))`;
                 if (no.tipoNo === 'ExpressaoBinaria') {
+                    if (no.operador === '->') {
+                        const eP = emitExpr(no.esquerda);
+                        const alvoP = (no.direita && (no.direita.nome || no.direita.valor || no.direita.lexema)) ? String(no.direita.nome || no.direita.valor || no.direita.lexema).replace(/^(?:\$\$_?|\$__?|\$_?)/, '') : '';
+                        return alvoP ? `rt.setVar(${JSON.stringify(alvoP)}, ${eP})` : eP;
+                    }
+                    if (no.operador === '|>' || no.operador === '|') {
+                        const eP = emitExpr(no.esquerda);
+                        let fnP = '', argsP = [];
+                        if (no.direita && no.direita.tipoNo === 'Identificador') fnP = String(no.direita.nome || '').trim();
+                        else if (no.direita && no.direita.tipoNo === 'ChamadaFuncao' && no.direita.chamado) {
+                            fnP = String(no.direita.chamado.nome || '').trim();
+                            argsP = (no.direita.argumentos || []).map((ag) => emitExpr(ag));
+                        }
+                        if (fnP) return `rt.pipeExec(${eP}, ${JSON.stringify(fnP)}, [${argsP.join(', ')}])`;
+                    }
                     const e = emitExpr(no.esquerda), d = emitExpr(no.direita);
                     if (no.operador === '~') return `String(${e} ?? "").toLowerCase().includes(String(${d} ?? "").toLowerCase())`;
                     if (no.operador === '^') return `String(${e} ?? "").toLowerCase().startsWith(String(${d} ?? "").toLowerCase())`;
@@ -459,10 +474,30 @@
                     return (env) => typeof a(env);
                 }
                 if (no.tipoNo === 'ExpressaoBinaria') {
+                    if (no.operador === '->') {
+                        const eP = compE(no.esquerda);
+                        const alvoP = (no.direita && (no.direita.nome || no.direita.valor || no.direita.lexema)) ? String(no.direita.nome || no.direita.valor || no.direita.lexema).replace(/^(?:\$\$_?|\$__?|\$_?)/, '') : '';
+                        return (env) => { const vP = eP(env); if (alvoP && typeof env.setVar === 'function') env.setVar(alvoP, vP); return vP; };
+                    }
+                    if (no.operador === '|>' || no.operador === '|') {
+                        const eP = compE(no.esquerda);
+                        let fnP = '', argsC = [];
+                        if (no.direita && no.direita.tipoNo === 'Identificador') fnP = String(no.direita.nome || '').trim();
+                        else if (no.direita && no.direita.tipoNo === 'ChamadaFuncao' && no.direita.chamado) {
+                            fnP = String(no.direita.chamado.nome || '').trim();
+                            argsC = (no.direita.argumentos || []).map((ag) => compE(ag));
+                        }
+                        if (fnP) return (env) => {
+                            const vP = eP(env);
+                            const Pe = (typeof self !== 'undefined' && self.JusGovMarcaPipeEngine) || (typeof window !== 'undefined' && window.JusGovMarcaPipeEngine) || null;
+                            return (Pe && typeof Pe.executarEstagio === 'function') ? Pe.executarEstagio(vP, fnP, argsC.map((f) => f(env)), env) : vP;
+                        };
+                    }
                     const e = compE(no.esquerda), d = compE(no.direita), op = no.operador;
-                    if (op === '+') return (env) => { const x = e(env), y = d(env); return (typeof x === 'number' && typeof y === 'number') ? (x + y) : (String(x ?? '') + String(y ?? '')); };
+                    if (op === '&') return (env) => String(e(env) ?? '') + String(d(env) ?? '');
+                    if (op === '+') return (env) => { const x = e(env), y = d(env); if (Array.isArray(x)) return Array.isArray(y) ? x.concat(y) : x.concat([y]); return (typeof x === 'number' && typeof y === 'number') ? (x + y) : (String(x ?? '') + String(y ?? '')); };
                     if (op === '-') return (env) => { const x = e(env), y = d(env); return (typeof x === 'string' && y) ? x.split(String(y)).join('') : (Number(x) - Number(y)); };
-                    if (op === '*') return (env) => Number(e(env)) * Number(d(env));
+                    if (op === '*') return (env) => { const x = e(env), y = d(env); return (typeof x === 'string' && typeof y === 'number') ? x.repeat(Math.max(0, Math.trunc(y))) : (Number(x) * Number(y)); };
                     if (op === '/') return (env) => { const y = Number(d(env)); return y !== 0 ? Number(e(env)) / y : 0; };
                     if (op === '%') return (env) => { const y = Number(d(env)); return y !== 0 ? Number(e(env)) % y : 0; };
                     if (op === '===') return (env) => e(env) === d(env);
@@ -559,6 +594,9 @@
                         if (op === '=') return (env) => { env.slots[sl] = fv(env); };
                         if (op === '+=') return (env) => { const v = fv(env), c = env.slots[sl]; env.slots[sl] = (typeof c === 'string' || typeof v === 'string') ? (String(c ?? '') + String(v ?? '')) : (Number(c || 0) + Number(v || 0)); };
                         if (op === '-=') return (env) => { env.slots[sl] = Number(env.slots[sl] || 0) - Number(fv(env) || 0); };
+                    if (op === '&=') return (env) => { env.slots[sl] = String(env.slots[sl] ?? '') + String(fv(env) ?? ''); };
+                    if (op === '%=') return (env) => { env.slots[sl] = Number(env.slots[sl] || 0) % Number(fv(env) || 1); };
+                    if (op === '^=' || op === '**=') return (env) => { env.slots[sl] = Math.pow(Number(env.slots[sl] || 0), Number(fv(env) || 0)); };
                     }
                     const nm = achatar(no.alvo);
                     if (op === '=') return (env) => { env.set(nm, fv(env)); };
@@ -711,6 +749,36 @@
                     return async (env) => typeof (await fnA(env));
                 }
                 if (no.tipoNo === 'ExpressaoBinaria') {
+                    if (no.operador === '->') {
+                        const fnEP = compExpr(no.esquerda);
+                        const alvoP = (no.direita && (no.direita.nome || no.direita.valor || no.direita.lexema)) ? String(no.direita.nome || no.direita.valor || no.direita.lexema).replace(/^(?:\$\$_?|\$__?|\$_?)/, '') : '';
+                        return async (env) => { const vP = await fnEP(env); if (alvoP && typeof env.setVar === 'function') env.setVar(alvoP, vP); return vP; };
+                    }
+                    if (no.operador === '|>' || no.operador === '|') {
+                        const fnEP = compExpr(no.esquerda);
+                        let fnP = '', argsC = [];
+                        if (no.direita && no.direita.tipoNo === 'Identificador') fnP = String(no.direita.nome || '').trim();
+                        else if (no.direita && no.direita.tipoNo === 'ChamadaFuncao' && no.direita.chamado) {
+                            fnP = String(no.direita.chamado.nome || '').trim();
+                            argsC = (no.direita.argumentos || []).map((ag) => compExpr(ag));
+                        }
+                        if (fnP) return async (env) => {
+                            const vP = await fnEP(env);
+                            const valsA = [];
+                            for (let ia = 0; ia < argsC.length; ia++) valsA.push(await argsC[ia](env));
+                            const Pe = (typeof self !== 'undefined' && self.JusGovMarcaPipeEngine) || (typeof window !== 'undefined' && window.JusGovMarcaPipeEngine) || null;
+                            const Pa = (typeof self !== 'undefined' && self.JusGovMarcaPipeEngineAsync) || (typeof window !== 'undefined' && window.JusGovMarcaPipeEngineAsync) || null;
+                            if (Pe && typeof Pe.executarEstagio === 'function') {
+                                const rP = Pe.executarEstagio(vP, fnP, valsA, env);
+                                if (rP !== undefined) return rP;
+                            }
+                            if (Pa && typeof Pa.executarAsync === 'function') {
+                                const argS = valsA.map((x) => JSON.stringify(x)).join(', ');
+                                return await Pa.executarAsync(vP, valsA.length > 0 ? `${fnP}(${argS})` : fnP, env);
+                            }
+                            return vP;
+                        };
+                    }
                     const fnE = compExpr(no.esquerda), fnD = compExpr(no.direita), op = no.operador;
                     if (op === '+') return async (env) => { const a = await fnE(env), b = await fnD(env); return (typeof a === 'number' && typeof b === 'number') ? (a + b) : (String(a ?? '') + String(b ?? '')); };
                     if (op === '-') return async (env) => { const a = await fnE(env), b = await fnD(env); return (typeof a === 'string' && b) ? a.split(String(b)).join('') : (Number(a) - Number(b)); };
@@ -773,9 +841,23 @@
                     return (env) => env.get(nm);
                 }
                 if (no.tipoNo === 'ExpressaoBinaria') {
+                    if (no.operador === '|>' || no.operador === '|') {
+                        const eP = compExprSync(no.esquerda);
+                        let fnP = '', argsC = [];
+                        if (no.direita && no.direita.tipoNo === 'Identificador') fnP = String(no.direita.nome || '').trim();
+                        else if (no.direita && no.direita.tipoNo === 'ChamadaFuncao' && no.direita.chamado) {
+                            fnP = String(no.direita.chamado.nome || '').trim();
+                            argsC = (no.direita.argumentos || []).map((ag) => compExprSync(ag));
+                        }
+                        if (fnP) return (env) => {
+                            const vP = eP(env);
+                            const Pe = (typeof self !== 'undefined' && self.JusGovMarcaPipeEngine) || (typeof window !== 'undefined' && window.JusGovMarcaPipeEngine) || null;
+                            return (Pe && typeof Pe.executarEstagio === 'function') ? Pe.executarEstagio(vP, fnP, argsC.map((f) => f(env)), env) : vP;
+                        };
+                    }
                     const e = compExprSync(no.esquerda), d = compExprSync(no.direita), op = no.operador;
                     if (op === '+') return (env) => { const a = e(env), b = d(env); return (typeof a === 'number' && typeof b === 'number') ? (a + b) : (String(a ?? '') + String(b ?? '')); };
-                    if (op === '*') return (env) => Number(e(env)) * Number(d(env));
+                    if (op === '*') return (env) => { const x = e(env), y = d(env); return (typeof x === 'string' && typeof y === 'number') ? x.repeat(Math.max(0, Math.trunc(y))) : (Number(x) * Number(y)); };
                     if (op === '-') return (env) => Number(e(env)) - Number(d(env));
                     if (op === '/') return (env) => { const b = Number(d(env)); return b !== 0 ? Number(e(env)) / b : 0; };
                     if (op === '===') return (env) => e(env) === d(env);
@@ -818,6 +900,9 @@
                         if (op === '=') return async (env) => { env.slots[sl] = await fV(env); };
                         if (op === '+=') return async (env) => { const v = await fV(env), c = env.slots[sl]; env.slots[sl] = (typeof c === 'string' || typeof v === 'string') ? (String(c ?? '') + String(v ?? '')) : (Number(c || 0) + Number(v || 0)); };
                         if (op === '-=') return async (env) => { env.slots[sl] = Number(env.slots[sl] || 0) - Number(await fV(env) || 0); };
+                    if (op === '&=') return async (env) => { env.slots[sl] = String(env.slots[sl] ?? '') + String(await fV(env) ?? ''); };
+                    if (op === '%=') return async (env) => { env.slots[sl] = Number(env.slots[sl] || 0) % Number(await fV(env) || 1); };
+                    if (op === '^=' || op === '**=') return async (env) => { env.slots[sl] = Math.pow(Number(env.slots[sl] || 0), Number(await fV(env) || 0)); };
                     }
                     const nm = achatar(no.alvo);
                     if (op === '=') return async (env) => { env.set(nm, await fV(env)); };

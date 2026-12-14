@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/avaliador-jsts.js
-- Hash: c98dfe9aae46e5bc13d3ad0099aabb09
-- Sign: 0494e236fd91678aaf8d3972583f84e6576c00686be1c5d372269a75ec61ea6a
+- Hash: ef4c89a26077e9fceff746cfa2ec81d9
+- Sign: 7470333994cd8084a9f6f3cc09483d7bcd9c68768602aa173edba6a0acabba56
 - ============================================================================ */
 
 /*
@@ -205,7 +205,7 @@
                 }
 
                 const duo = src.slice(i, i + 2);
-                if (['?.', '??', '?:', '<>', '~=', '=>', '==', '!=', '<=', '>=', '&&', '||', '+=', '-=', '*=', '/=', '**', '++', '--'].includes(duo)) {
+                if (['?.', '??', '?:', '<>', '~=', '=>', '==', '!=', '<=', '>=', '&&', '||', '+=', '-=', '&=', '*=', '/=', '%=', '^=', '**=', '**', '++', '--'].includes(duo)) {
                     tokens.push({ tipo: 'OP', valor: duo });
                     i += 2;
                     prevTipo = 'OP';
@@ -220,7 +220,8 @@
                         const ch = src[i];
                         const okId = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch === '_' || ch === '$' || ch.charCodeAt(0) > 127;
                         if (okId) { id += ch; i++; continue; }
-                        if (ch === '-' && /[A-Za-z0-9_]/.test(src[i + 1] || '') && /[A-Za-z0-9_]/.test(id[id.length - 1] || '') && /^[$@#%]?(?:Var_|Obj_|Win_|Evt_|Cmd_|v_|c_|g_|t_|s_|al_|_)/i.test(id)) {
+                        /* Equalizacao ROOT-28/ROOT-29: alinha suporte a hifen interno para todos os sigilos incluindo &_ */
+                        if (ch === '-' && /[A-Za-z0-9_]/.test(src[i + 1] || '') && /[A-Za-z0-9_]/.test(id[id.length - 1] || '') && (/^[$@#%&]/.test(id) || /^(?:Var_|Obj_|Win_|Evt_|Cmd_|v_|c_|g_|t_|s_|al_|_)/i.test(id))) {
                             id += ch; i++; continue;
                         }
                         break;
@@ -657,8 +658,44 @@
                 return v;
             };
 
+            /* Suporte nativo a Pipe (|>, |) e redirecionamento (->) no avaliador de expressoes */
+            const lerPipe = (escopoExtra) => {
+                let v = lerNullish(escopoExtra);
+                const PipeSync = (typeof self !== 'undefined' && self.JusGovMarcaPipeEngine) || (typeof window !== 'undefined' && window.JusGovMarcaPipeEngine) || null;
+                while (atual().tipo === 'OP' && (atual().valor === '|>' || atual().valor === '|' || atual().valor === '->')) {
+                    const opP = atual().valor;
+                    if (opP === '->') {
+                        pos++;
+                        if (atual().tipo === 'IDENT') {
+                            const alvoNm = String(tokens[pos++].valor || '').replace(/^(?:\$\$_?|\$__?|\$_?)/, '');
+                            if (alvoNm && typeof env.definirVar === 'function') env.definirVar(alvoNm, v);
+                        }
+                        continue;
+                    }
+                    if (opP === '|' && !(atual(1).tipo === 'IDENT' && PipeSync && typeof PipeSync.ehOperacaoSuportada === 'function' && PipeSync.ehOperacaoSuportada(atual(1).valor))) {
+                        break;
+                    }
+                    pos++;
+                    if (atual().tipo === 'IDENT') {
+                        const fnNm = String(tokens[pos++].valor || '');
+                        const argsPipe = [];
+                        if (consumir('PUNCT', '(')) {
+                            while (atual().tipo !== 'EOF' && !(atual().tipo === 'PUNCT' && atual().valor === ')')) {
+                                argsPipe.push(lerNullish(escopoExtra));
+                                if (!consumir('PUNCT', ',')) break;
+                            }
+                            consumir('PUNCT', ')');
+                        }
+                        if (PipeSync && typeof PipeSync.executarEstagio === 'function') {
+                            v = PipeSync.executarEstagio(v, fnNm, argsPipe, env);
+                        }
+                    }
+                }
+                return v;
+            };
+
             const lerTernario = (escopoExtra) => {
-                const cond = lerNullish(escopoExtra);
+                const cond = lerPipe(escopoExtra);
                 if (consumir('OP', '?')) {
                     const entao = lerTernario(escopoExtra);
                     consumir('PUNCT', ':');
@@ -742,6 +779,7 @@
                     let novo = dir;
                     if (op === '+=') novo = ant + dir;
                     else if (op === '-=') novo = Number(ant) - Number(dir);
+                    else if (op === '**=') novo = Math.pow(Number(ant || 0), Number(dir || 0));
                     else if (op === '*=') novo = Number(ant) * Number(dir);
                     else if (op === '/=') novo = Number(dir) !== 0 ? Number(ant) / Number(dir) : 0;
                     else if (op === '??=') novo = (ant !== null && ant !== undefined) ? ant : dir;

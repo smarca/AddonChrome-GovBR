@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/mod-automate.js
-- Hash: 0e623887b69a160cc1f300168d7e7636
-- Sign: 1807b4eab7bd75131a2c9bd32393b7784925997b2a1f9aaaeba498f0b595321c
+- Hash: 4ce1f44621b95a27897e3c94163df4ba
+- Sign: e380044e4e247eed957e913fd0e968cf8a3b1893a730157cd34857f781e2ed12
 - ============================================================================ */
 
 /*
@@ -46,7 +46,6 @@
             estadoExecucao: {}
         },
         opcoesDialogoConfig: {},
-        listaMovimentosPadrao: [],
                 algoritmosEsperaIteracao: {},
         telas: {},
         repositorioObjetos: {},
@@ -421,7 +420,6 @@
                                 if (Array.isArray(vu.vinculosDom)) ctxV.variaveisVinculadasDom = vu.vinculosDom;
                                 if (vu.matrizes && typeof vu.matrizes === 'object') {
                                     ctxV.matrizes = Object.assign({}, ctxV.matrizes || {}, vu.matrizes);
-                                    if (Array.isArray(vu.matrizes.tabelaMenuMovimentos)) ctxV.tabelaMenuMovimentos = vu.matrizes.tabelaMenuMovimentos;
                                 }
                             });
                         }
@@ -1844,6 +1842,21 @@
                                     }
                                     if (!cmdHit) {
                                         cmdHit = cmdsR.find((c) => c && c.tipoRotina === 'primaria') || cmdsR[0] || null;
+                                    }
+                                    /* Play do Debug obedece a opcao de parametros iniciais (Perguntar vs Silente) */
+                                    if (!msg.pularDialogo && msg.rotinaId !== '__codigo__' && ctxFull) {
+                                        const pInitDbg = (ctxFull.parametrosInicializacao && typeof ctxFull.parametrosInicializacao === 'object') ? ctxFull.parametrosInicializacao : {};
+                                        const modoPadraoDbg = String(pInitDbg.modoPadrao || 'Perguntar').toLowerCase();
+                                        const temTelaDbg = Boolean(pInitDbg.dialogoInicialId || (ctxFull.telasDialogo && Object.keys(ctxFull.telasDialogo).length > 0) || ctxFull.temTelaConfiguracao);
+                                        if (modoPadraoDbg === 'perguntar' && temTelaDbg && typeof inst.abrirDialogoConfiguracao === 'function') {
+                                            const resCfgDbg = await inst.abrirDialogoConfiguracao(ctxFull.id || idCtxAlvo);
+                                            if (resCfgDbg && (resCfgDbg.cancelado || resCfgDbg.ButtonPressed === 'Cancel')) {
+                                                return { ok: false, cancelado: true, erro: 'Configuração inicial cancelada.' };
+                                            }
+                                        }
+                                    }
+                                    if (inst.motorFluxo && typeof inst.motorFluxo.marcarBaselinePosConfiguracao === 'function') {
+                                        inst.motorFluxo.marcarBaselinePosConfiguracao();
                                     }
                                     const ClsPMd = (typeof self !== 'undefined' && typeof self.JusGovAutomateParserMd === 'function') ? self.JusGovAutomateParserMd : null;
                                     const parserMd = (inst.motorFluxo && inst.motorFluxo._parserMd) || (ClsPMd ? new ClsPMd() : null);

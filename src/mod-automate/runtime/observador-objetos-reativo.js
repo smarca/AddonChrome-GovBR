@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/observador-objetos-reativo.js
-- Hash: 0cdc3c586500e0e854ef3485e91a32a6
-- Sign: 01a62d8dfa5949aab548eebd77fbd030fa611150f10fd0e1c41df1ffe01e8ad8
+- Hash: 61ac6057c274e547102ecde42f9bb045
+- Sign: 3b7a8a6b5754e4567d8483f33f7988b298d873b3e03f2a6a29304883c3340ce8
 - ============================================================================ */
 
 /*
@@ -74,6 +74,13 @@
                 propriedade: String(config.prop || config.propriedade || 'Text').trim(),
                 regex: String(config.regex || '').trim(),
                 signal: String(config.signal || '').trim(),
+                evento: String(config.evento || '').trim().replace(/^%_?/, ''),
+                condicao: String(config.condicao || 'exists').trim().toLowerCase(),
+                css: String(config.css || '').trim(),
+                xpath: String(config.xpath || '').trim(),
+                tema: String(config.tema || '').trim().toLowerCase(),
+                onEvento: typeof config.onEvento === 'function' ? config.onEvento : null,
+                ultimoEstadoCondicao: null,
                 onAppear: config.onAppear || null,
                 onRefresh: config.onRefresh || null,
                 onDisappear: config.onDisappear || null,
@@ -342,7 +349,12 @@
                     reg.noAtual = null;
                     if (typeof reg.limparNoFn === 'function') { try { reg.limparNoFn(); } catch (_) { } reg.limparNoFn = null; }
                     this._acionarHook(reg.onDisappear, reg.ultimoValor, null, reg);
+                    if (reg.condicao === 'disappear' || reg.condicao === 'notexists' || reg.condicao === 'absent') {
+                        if (reg.evento && reg.onEvento) { try { reg.onEvento(reg.evento, { objeto: reg.objeto, condicao: reg.condicao, valor: reg.ultimoValor }); } catch (_) { } }
+                        if (reg.once) this.pararObservacao(reg.id);
+                    }
                 }
+                reg.ultimoEstadoCondicao = (reg.condicao === 'disappear' || reg.condicao === 'notexists' || reg.condicao === 'absent');
                 return false;
             }
 
@@ -370,12 +382,41 @@
                 } else if (valorMudou || origem === 'refresh_manual') {
                     this._acionarHook(reg.onRefresh, valorAtual, el, reg);
                 }
-                if (reg.once && apareceuAgora) {
+                if (reg.evento && reg.onEvento) {
+                    const okCond = this._avaliarCondicaoAvancada(reg, el, true, apareceuAgora, valorMudou);
+                    if (okCond && (!reg.ultimoEstadoCondicao || reg.condicao === 'changed' || reg.condicao === 'change')) {
+                        try { reg.onEvento(reg.evento, { objeto: reg.objeto, condicao: reg.condicao, valor: valorAtual }); } catch (_) { }
+                        if (reg.once) this.pararObservacao(reg.id);
+                    }
+                    reg.ultimoEstadoCondicao = okCond;
+                }
+                if (reg.once && apareceuAgora && !reg.evento) {
                     this.pararObservacao(reg.id);
                 }
                 return true;
             }
             return false;
+        }
+
+        _avaliarCondicaoAvancada(reg, el, presente, apareceuAgora, valorMudou) {
+            const c = reg.condicao || 'exists';
+            if (c === 'disappear' || c === 'notexists' || c === 'absent') return !presente;
+            if (!presente || !el) return false;
+            if (reg.css) {
+                try { if (!(el.matches(reg.css) || el.querySelector(reg.css))) return false; } catch (_) { return false; }
+            }
+            if (reg.xpath) {
+                try { if (!document.evaluate(reg.xpath, el, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue) return false; } catch (_) { return false; }
+            }
+            if (reg.tema) {
+                const cl = (String(el.className || '') + ' ' + String(document.documentElement.className || '') + ' ' + String(document.documentElement.getAttribute('data-theme') || '')).toLowerCase();
+                if (!cl.includes(reg.tema)) return false;
+            }
+            if (c === 'appear') return apareceuAgora;
+            if (c === 'changed' || c === 'change') return apareceuAgora || valorMudou;
+            if (c === 'loading') return el.getAttribute('aria-busy') === 'true' || el.classList.contains('loading') || el.classList.contains('spinner') || document.readyState !== 'complete';
+            if (c === 'loaded') return el.getAttribute('aria-busy') !== 'true' && !el.classList.contains('loading') && document.readyState === 'complete';
+            return true;
         }
 
         notificarWatchdogParaleloUi(tipo = 'heartbeat', detalhes = {}) {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/interpretador-ast.js
-- Hash: bf1c35075de7046668745e22ff3f3dc5
-- Sign: ba7f1471b0b3cbabeda9f36045b90b346c3a34637c9808a08275ab78e0834f5d
+- Hash: 11a61920b08dc05cb1874474786fe9c9
+- Sign: d18811066e58eb87eb3d6f13974d0a7f318efea46530c2209e879cd274bacd6f
 - ============================================================================ */
 
 /*
@@ -1199,9 +1199,10 @@
                 if (no.tipoNo === 'ExpressaoBinaria') {
                     const a = avaliarPuro(no.esquerda), b = avaliarPuro(no.direita);
                     registrarEspecializacao(no, `${typeof a}${no.operador}${typeof b}`);
-                    if (no.operador === '+') return (typeof a === 'number' && typeof b === 'number') ? (a + b) : (String(a ?? '') + String(b ?? ''));
-                    if (no.operador === '-') return (typeof a === 'string' && b) ? a.split(String(b)).join('') : (Number(a) - Number(b));
-                    if (no.operador === '*') return Number(a) * Number(b);
+                    if (no.operador === '&') return String(a ?? '') + String(b ?? '');
+                        if (no.operador === '+') { if (Array.isArray(a)) return Array.isArray(b) ? a.concat(b) : a.concat([b]); if (a instanceof Date) return new Date(a.getTime() + Number(b || 0) * 86400000); return (typeof a === 'number' && typeof b === 'number') ? (a + b) : (String(a ?? '') + String(b ?? '')); }
+                    if (no.operador === '-') { if (Array.isArray(a)) { const rem = Array.isArray(b) ? b : [b]; return a.filter((x) => !rem.includes(x)); } if (a instanceof Date) return (b instanceof Date) ? (a.getTime() - b.getTime()) : new Date(a.getTime() - Number(b || 0) * 86400000); return (typeof a === 'string' && b) ? a.split(String(b)).join('') : (Number(a) - Number(b)); }
+                    if (no.operador === '*') return (typeof a === 'string' && typeof b === 'number') ? a.repeat(Math.max(0, Math.trunc(b))) : (Number(a) * Number(b));
                     if (no.operador === '/') return Number(b) !== 0 ? (Number(a) / Number(b)) : 0;
                     if (no.operador === '%') return Number(b) !== 0 ? (Number(a) % Number(b)) : 0;
                     if (no.operador === '===') return a === b;
@@ -1657,6 +1658,9 @@
                                         : objAlvo[propAlvo];
                                     if (no.operador === '+=') valM = (typeof curM === 'string' || typeof valM === 'string') ? (String(curM ?? '') + String(valM ?? '')) : (Number(curM || 0) + Number(valM || 0));
                                     else if (no.operador === '-=') valM = Number(curM || 0) - Number(valM || 0);
+                                else if (no.operador === '&=') valM = String(curM ?? '') + String(valM ?? '');
+                                else if (no.operador === '%=') valM = Number(curM || 0) % Number(valM || 1);
+                                else if (no.operador === '^=' || no.operador === '**=') valM = Math.pow(Number(curM || 0), Number(valM || 0));
                                     else if (no.operador === '*=') valM = Number(curM || 0) * Number(valM || 0);
                                     else if (no.operador === '/=') valM = Number(valM) !== 0 ? (Number(curM || 0) / Number(valM)) : 0;
                                 }
@@ -1681,6 +1685,9 @@
                             const cur = lerVarF(alvoNm, sl);
                             if (no.operador === '+=') val = (typeof cur === 'string' || typeof val === 'string') ? (String(cur ?? '') + String(val ?? '')) : (Number(cur || 0) + Number(val || 0));
                             else if (no.operador === '-=') val = Number(cur || 0) - Number(val || 0);
+                            else if (no.operador === '&=') val = String(cur ?? '') + String(val ?? '');
+                            else if (no.operador === '%=') val = Number(cur || 0) % Number(val || 1);
+                            else if (no.operador === '^=' || no.operador === '**=') val = Math.pow(Number(cur || 0), Number(val || 0));
                             else if (no.operador === '*=') val = Number(cur || 0) * Number(val || 0);
                             else if (no.operador === '/=') val = Number(val) !== 0 ? (Number(cur || 0) / Number(val)) : 0;
                         }
@@ -1738,10 +1745,12 @@
                                         throw new Error(`Função "${fnPipeNome}" desabilitada dinamicamente pelo manifest.json (requer permissão: ${gAst.faltantes.join(', ')}).`);
                                     }
                                 }
-                                const argStr = fnPipeArgs.map((x) => JSON.stringify(x)).join(', ');
-                                const exprStage = fnPipeArgs.length > 0 ? `${fnPipeNome}(${argStr})` : fnPipeNome;
-                                if (PipeSync && typeof PipeSync.executar === 'function') {
-                                    const rP = PipeSync.executar(valEnt, exprStage, {});
+                                if (PipeSync && typeof PipeSync.executarEstagio === 'function') {
+                                    const rP = PipeSync.executarEstagio(valEnt, fnPipeNome, fnPipeArgs, {});
+                                    if (rP !== undefined) return rP;
+                                } else if (PipeSync && typeof PipeSync.executar === 'function') {
+                                    const argStr = fnPipeArgs.map((x) => JSON.stringify(x)).join(', ');
+                                    const rP = PipeSync.executar(valEnt, fnPipeArgs.length > 0 ? `${fnPipeNome}(${argStr})` : fnPipeNome, {});
                                     if (rP !== undefined) return rP;
                                 }
                                 if (PipeAsync && typeof PipeAsync.executarAsync === 'function') {
@@ -1754,9 +1763,10 @@
                         if (no.operador === '||') { const a = await avaliarNo(no.esquerda); return a ? true : Boolean(await avaliarNo(no.direita)); }
                         const a = await avaliarNo(no.esquerda), b = await avaliarNo(no.direita);
                         registrarEspecializacao(no, `${typeof a}${no.operador}${typeof b}`);
-                        if (no.operador === '+') return (typeof a === 'number' && typeof b === 'number') ? (a + b) : (String(a ?? '') + String(b ?? ''));
-                        if (no.operador === '-') return (typeof a === 'string' && b) ? a.split(String(b)).join('') : (Number(a) - Number(b));
-                        if (no.operador === '*') return Number(a) * Number(b);
+                        if (no.operador === '&') return String(a ?? '') + String(b ?? '');
+                        if (no.operador === '+') { if (Array.isArray(a)) return Array.isArray(b) ? a.concat(b) : a.concat([b]); if (a instanceof Date) return new Date(a.getTime() + Number(b || 0) * 86400000); return (typeof a === 'number' && typeof b === 'number') ? (a + b) : (String(a ?? '') + String(b ?? '')); }
+                        if (no.operador === '-') { if (Array.isArray(a)) { const rem = Array.isArray(b) ? b : [b]; return a.filter((x) => !rem.includes(x)); } if (a instanceof Date) return (b instanceof Date) ? (a.getTime() - b.getTime()) : new Date(a.getTime() - Number(b || 0) * 86400000); return (typeof a === 'string' && b) ? a.split(String(b)).join('') : (Number(a) - Number(b)); }
+                        if (no.operador === '*') return (typeof a === 'string' && typeof b === 'number') ? a.repeat(Math.max(0, Math.trunc(b))) : (Number(a) * Number(b));
                         if (no.operador === '/') return Number(b) !== 0 ? (Number(a) / Number(b)) : 0;
                         if (no.operador === '%') return Number(b) !== 0 ? (Number(a) % Number(b)) : 0;
                         if (no.operador === '**') return Math.pow(Number(a), Number(b));

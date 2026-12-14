@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-dialogos.js
-- Hash: d026dc1d3eddd414c23720bc9ffd8567
-- Sign: 700b8ee51fe546248b6e53dc6e093f3320b55ee29b1e35dc6d1db1db88b2461b
+- Hash: 4c243e23542c9049023ada2d605388a8
+- Sign: 59d53d01937a1bb293fd07ec760c5b36832fb4accc29c181065c7220776034bc
 - ============================================================================ */
 
 /*
@@ -30,6 +30,20 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_dialogos_pagina', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_dialogos_pagina', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_dialogos_pagina', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_dialogos_pagina', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     const ID_CONTAINER_DIALOGO = 'jusgov-automate-dialog-overlay';
     let _cssExternoDialogoCache = '';
@@ -407,146 +421,12 @@
             });
         }
         async exibirDialogoConfiguracao(valoresAtuais = {}, opcoesSchema = {}) {
+            /* ROOT-21: Formulario hardcoded legado removido; delega 100% para o formulario declarativo generico */
             if (typeof this.manipuladorMock === 'function') {
                 const respMock = await this.manipuladorMock('DIALOGO_CFG', { valoresAtuais, opcoesSchema });
                 if (respMock) return respMock;
             }
-            const modosSelecao = (Array.isArray(opcoesSchema.modosSelecao) && opcoesSchema.modosSelecao.length > 0)
-                ? opcoesSchema.modosSelecao
-                : [
-                    { titulo: 'Manualmente (Silente)', valor: 'Silente' },
-                    { titulo: 'Manualmente (Movimentando)', valor: 'Manual' },
-                    { titulo: 'Automaticamente (Primeiro Visível)', valor: 'Visivel' },
-                    { titulo: 'Sequencial (a partir do item #)', valor: 'Sequencial' },
-                    { titulo: 'Sequencial (Loop Contínuo)', valor: 'Loop' }
-                ];
-            /* ADR-045 / ROOT-21: Listas específicas vêm exclusivamente do schema do .md/.json (zero hardcode de domínio) */
-            const listaTp1 = Array.isArray(opcoesSchema.etiquetasRemoverTp1) ? opcoesSchema.etiquetasRemoverTp1 : [];
-            const listaTp2 = Array.isArray(opcoesSchema.etiquetasRemoverTp2) ? opcoesSchema.etiquetasRemoverTp2 : [];
-            const listaTp3 = Array.isArray(opcoesSchema.etiquetasRemoverTp3) ? opcoesSchema.etiquetasRemoverTp3 : [];
-            const padraoTp1Str = listaTp1.map((x) => x.valor).join('|');
-            const padraoTp2Str = listaTp2.map((x) => x.valor).join('|');
-            const padraoTp3Str = listaTp3.map((x) => x.valor).join('|');
-            const lerCfg = (chV, chSemV, defVal) => {
-                if (valoresAtuais[chV] !== undefined) return valoresAtuais[chV];
-                if (chSemV && valoresAtuais[chSemV] !== undefined) return valoresAtuais[chSemV];
-                return defVal;
-            };
-            const nomeEtqEntrada = String(opcoesSchema.rotuloEntrada || valoresAtuais.rotuloEntrada || '').replace(/^-$|\$\{.*?\}/g, '').trim() || 'Entrada';
-            const nomeEtqSaida = String(opcoesSchema.rotuloSaida || valoresAtuais.rotuloSaida || '').replace(/^-$|\$\{.*?\}/g, '').trim() || 'Saída';
-            const padraoRetorno = {
-                Selecionar: String(lerCfg('Selecionar', 'Selecionar', 'Silente') || 'Silente'),
-                PrimeiroPlano: Boolean(lerCfg('PrimeiroPlano', 'PrimeiroPlano', true)),
-                EtqtListaRemoverTp0Txt: String(lerCfg('EtqtListaRemoverTp0Txt', 'EtqtListaRemoverTp0Txt', '')),
-                EtqtListaRemoverTp1Lista: String(lerCfg('EtqtListaRemoverTp1Lista', 'EtqtListaRemoverTp1Lista', padraoTp1Str)),
-                EtqtListaRemoverTp2Lista: String(lerCfg('EtqtListaRemoverTp2Lista', 'EtqtListaRemoverTp2Lista', padraoTp2Str)),
-                EtqtListaRemoverTp3Lista: String(lerCfg('EtqtListaRemoverTp3Lista', 'EtqtListaRemoverTp3Lista', padraoTp3Str)),
-                EtqtListaIncluir1: String(lerCfg('EtqtListaIncluir1', 'EtqtListaIncluir1', '')).replace(/^-$/, ''),
-                EtqtListaIncluir2: String(lerCfg('EtqtListaIncluir2', 'EtqtListaIncluir2', '')).replace(/^-$/, ''),
-                EtiquetaEntrada: Boolean(lerCfg('EtiquetaEntrada', 'EtiquetaEntrada', false)),
-                EtiquetaSaida: Boolean(lerCfg('EtiquetaSaida', 'EtiquetaSaida', true)),
-                EtiquetaControleExcludente: Boolean(lerCfg('EtiquetaControleExcludente', 'EtiquetaControleExcludente', false)),
-                MarcarLidosDocsAutos: Boolean(lerCfg('MarcarLidosDocsAutos', 'MarcarLidosDocsAutos', true)),
-                PrazosEmAbertoVerf: Boolean(lerCfg('PrazosEmAbertoVerf', 'PrazosEmAbertoVerf', false))
-            };
-            if (!this.documentoRaiz || !this.documentoRaiz.body) return { ButtonPressed: 'OK', valores: padraoRetorno };
-            return new Promise((resolve) => {
-                const ui = this._criarOverlayBase('Parâmetros da Automação');
-                if (!ui) { resolve({ ButtonPressed: 'OK', valores: padraoRetorno }); return; }
-                const docModal = (ui.overlay && ui.overlay.ownerDocument) || this._obterDocumentoRaizUi() || document;
-                ui.card.style.width = 'min(376px, 95vw)';
-                const criarSeparador = () => { const hr = docModal.createElement('div'); hr.className = 'jg-dlg-sep'; ui.corpo.appendChild(hr); };
-                const criarTituloSecao = (texto) => { const div = docModal.createElement('div'); div.className = 'jg-dlg-sec'; div.textContent = texto; ui.corpo.appendChild(div); return div; };
-                const criarCheckbox = (texto, marcadoInicial, containerAlvo = ui.corpo) => {
-                    const lbl = docModal.createElement('label'); lbl.className = 'jg-dlg-chk'; lbl.title = texto;
-                    const chk = docModal.createElement('input'); chk.type = 'checkbox'; chk.checked = Boolean(marcadoInicial);
-                    const sp = docModal.createElement('span'); sp.textContent = texto;
-                    lbl.append(chk, sp); containerAlvo.appendChild(lbl); return chk;
-                };
-                const itemEstaMarcado = (valorItem, strSalva) => {
-                    const s = String(strSalva || '');
-                    if (!s) return false;
-                    if (s.includes(valorItem)) return true;
-                    const partes = String(valorItem).split(/[|;]/).map((p) => p.trim().replace(/^\\\./, '.')).filter(Boolean);
-                    return partes.length > 0 && partes.every((pt) => s.includes(pt));
-                };
-                const rowModo = docModal.createElement('div');
-                rowModo.style.cssText = 'display:flex;flex-direction:column;gap:2px;';
-                const lblModo = docModal.createElement('div'); lblModo.className = 'jg-dlg-sec'; lblModo.textContent = 'Como selecionar o processo?';
-                const selSelecionar = docModal.createElement('select'); selSelecionar.className = 'jg-dlg-select';
-                modosSelecao.forEach((op) => {
-                    const opt = docModal.createElement('option'); opt.value = op.valor; opt.textContent = op.titulo;
-                    if (String(op.valor) === String(padraoRetorno.Selecionar)) opt.selected = true;
-                    selSelecionar.appendChild(opt);
-                });
-                rowModo.append(lblModo, selSelecionar); ui.corpo.appendChild(rowModo);
-                const chkPrimeiroPlano = criarCheckbox('Escolher movimentação na janela principal', padraoRetorno.PrimeiroPlano);
-                criarSeparador();
-                criarTituloSecao('Remover Etiquetas - Tp0 (sempre):');
-                const inpTp0 = docModal.createElement('input'); inpTp0.type = 'text'; inpTp0.className = 'jg-dlg-input'; inpTp0.value = padraoRetorno.EtqtListaRemoverTp0Txt;
-                ui.corpo.appendChild(inpTp0);
-                criarSeparador();
-                criarTituloSecao('Remover Etiquetas - Tp1:');
-                const gridTp1 = docModal.createElement('div'); gridTp1.className = 'jg-dlg-grid2'; ui.corpo.appendChild(gridTp1);
-                const checksTp1 = listaTp1.map((item) => ({ valor: item.valor, chk: criarCheckbox(item.titulo, itemEstaMarcado(item.valor, padraoRetorno.EtqtListaRemoverTp1Lista), gridTp1) }));
-                criarSeparador();
-                criarTituloSecao('Remover Etiquetas - Tp2 e Tp3:');
-                const gridTp23 = docModal.createElement('div'); gridTp23.className = 'jg-dlg-grid2'; ui.corpo.appendChild(gridTp23);
-                const checksTp2 = listaTp2.map((item) => ({ valor: item.valor, chk: criarCheckbox(item.titulo, itemEstaMarcado(item.valor, padraoRetorno.EtqtListaRemoverTp2Lista), gridTp23) }));
-                const checksTp3 = listaTp3.map((item) => ({ valor: item.valor, chk: criarCheckbox(item.titulo, itemEstaMarcado(item.valor, padraoRetorno.EtqtListaRemoverTp3Lista), gridTp23) }));
-                criarSeparador();
-                const rowInc = docModal.createElement('div'); rowInc.style.cssText = 'display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center;';
-                const chkIncluirInterrog = criarCheckbox('Incluir "?"', String(padraoRetorno.EtqtListaIncluir1 || '').includes('?'), rowInc);
-                const inpIncluir2 = docModal.createElement('input'); inpIncluir2.type = 'text'; inpIncluir2.className = 'jg-dlg-input'; inpIncluir2.placeholder = 'Outras etiquetas p/ incluir (sep. por ;)'; inpIncluir2.value = padraoRetorno.EtqtListaIncluir2;
-                rowInc.appendChild(inpIncluir2); ui.corpo.appendChild(rowInc);
-                criarSeparador();
-                criarTituloSecao('Marcas de Controle & Autos:');
-                const gridMarcas = docModal.createElement('div'); gridMarcas.className = 'jg-dlg-grid2'; ui.corpo.appendChild(gridMarcas);
-                const chkEntrada = criarCheckbox(`Entrada: ${nomeEtqEntrada}`, padraoRetorno.EtiquetaEntrada, gridMarcas);
-                const chkSaida = criarCheckbox(`Saída: ${nomeEtqSaida}`, padraoRetorno.EtiquetaSaida, gridMarcas);
-                const chkExcludentes = criarCheckbox('Entrada/Saída excludentes', padraoRetorno.EtiquetaControleExcludente, gridMarcas);
-                const chkVerificarPrazos = criarCheckbox('Verificar pendências antes de avançar', padraoRetorno.PrazosEmAbertoVerf, gridMarcas);
-                const chkMarcarLidos = criarCheckbox('Executar ação de limpeza ao fechar guia filha', padraoRetorno.MarcarLidosDocsAutos);
-                ui.rodape.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;';
-                const coletarValores = () => ({
-                    Selecionar: selSelecionar.value,
-                    PrimeiroPlano: chkPrimeiroPlano.checked,
-                    EtqtListaRemoverTp0Txt: inpTp0.value,
-                    EtqtListaRemoverTp1Lista: checksTp1.filter((x) => x.chk.checked).map((x) => x.valor).join('|'),
-                    EtqtListaRemoverTp2Lista: checksTp2.filter((x) => x.chk.checked).map((x) => x.valor).join('|'),
-                    EtqtListaRemoverTp3Lista: checksTp3.filter((x) => x.chk.checked).map((x) => x.valor).join('|'),
-                    EtqtListaIncluir1: chkIncluirInterrog.checked ? '?' : '',
-                    EtqtListaIncluir2: inpIncluir2.value,
-                    EtiquetaEntrada: chkEntrada.checked,
-                    EtiquetaSaida: chkSaida.checked,
-                    EtiquetaControleExcludente: chkExcludentes.checked,
-                    MarcarLidosDocsAutos: chkMarcarLidos.checked,
-                    PrazosEmAbertoVerf: chkVerificarPrazos.checked
-                });
-                const aoTeclaEsc = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); finalizar('Cancel'); } };
-                let encerrado = false;
-                const finalizar = (botao) => {
-                    if (encerrado) return;
-                    encerrado = true;
-                    docModal.removeEventListener('keydown', aoTeclaEsc);
-                    const valores = coletarValores();
-                    this.fecharDialogoAtivo();
-                    resolve({ ButtonPressed: botao, botao, valores });
-                };
-                docModal.addEventListener('keydown', aoTeclaEsc);
-                ui.btnFecharTopo.addEventListener('click', () => finalizar('Cancel'));
-                const btnAutomatizar = docModal.createElement('button');
-                btnAutomatizar.type = 'button'; btnAutomatizar.className = 'jg-dlg-btn jg-dlg-btn-primary';
-                btnAutomatizar.textContent = '▶ Automatizar';
-                btnAutomatizar.title = 'Salvar parâmetros e iniciar automação no modo selecionado acima';
-                btnAutomatizar.addEventListener('click', () => finalizar('OK'));
-                const btnSilente = docModal.createElement('button');
-                btnSilente.type = 'button'; btnSilente.className = 'jg-dlg-btn';
-                btnSilente.textContent = '⚡ Silente';
-                btnSilente.title = 'Salvar parâmetros e iniciar em modo Silente (abre autos e etiquetas ao clicar no processo)';
-                btnSilente.addEventListener('click', () => finalizar('Silente'));
-                ui.rodape.append(btnAutomatizar, btnSilente);
-            });
+            return this.exibirFormularioDeclarativoCompacto(opcoesSchema || {}, valoresAtuais || {});
         }
         async exibirFormularioDeclarativoCompacto(defTela = {}, valoresAtuais = {}) {
             if (this.manipuladorMock) {

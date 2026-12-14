@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/options.js
-- Hash: 7c1f763d95ac2f49386853641b3bef6a
-- Sign: b19e75430fb49e7043bb5b11421417eae4e42a09c2ae6c251257636183d9997b
+- Hash: 0edabbef2b1a8325290daa320f15a75a
+- Sign: d783483767e4a03b56ddaba4866b06b8b49f4014a5682e68c294e04d7bb58838
 - ============================================================================ */
 
 /*
@@ -80,6 +80,20 @@
  */
 
 'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_options', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_options', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_options', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_options', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
 /* Passo 1.1: Padroes resolvidos dinamicamente de src/cfg/perfis.json e src/cfg/regras-sistema.json via JusGovCfgDefaults */
 const obterPadroesFabricaTurbo = () => (typeof JusGovCfgDefaults !== 'undefined' && Array.isArray(JusGovCfgDefaults.PADROES_DEFAULT_TURBO))
@@ -288,7 +302,6 @@ const obterPromptF1GeminiPadrao = () => {
     const optAutomateModoMotorVm = document.getElementById('optAutomateModoMotorVm');
     const optAutomateIdiomaCodigo = document.getElementById('optAutomateIdiomaCodigo');
     const optAutomateAutoCuraAtiva = document.getElementById('optAutomateAutoCuraAtiva');
-    const optAutomateApenasSidePanel = document.getElementById('optAutomateApenasSidePanel');
     const btnAbrirSidePanelAutomate = document.getElementById('btnAbrirSidePanelAutomate');
     if ((optAutomateEscopoPadrao || optAutomatePartidaPadrao || optAutomateModoMotorVm || optAutomateAutoCuraAtiva) && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
         chrome.storage.local.get(['jusgovAutomatePrefsPadrao'], (dLoc) => {
@@ -301,7 +314,6 @@ const obterPromptF1GeminiPadrao = () => {
                 }
             if (optAutomateIdiomaCodigo && pr.idiomaCodigo) optAutomateIdiomaCodigo.value = pr.idiomaCodigo === 'en_US' ? 'en_US' : 'pt_BR';
             if (optAutomateAutoCuraAtiva) optAutomateAutoCuraAtiva.checked = pr.autoCuraAtiva !== false;
-            if (optAutomateApenasSidePanel) optAutomateApenasSidePanel.checked = Boolean(pr.usarApenasSidePanel);
         });
         const salvarPrefsAutoPad = () => {
             chrome.storage.local.set({
@@ -310,8 +322,7 @@ const obterPromptF1GeminiPadrao = () => {
                     modoPartida: optAutomatePartidaPadrao ? optAutomatePartidaPadrao.value : 'manual_guia',
                     modoMotorVm: optAutomateModoMotorVm ? optAutomateModoMotorVm.value : 'modo2_hibrido',
                     idiomaCodigo: optAutomateIdiomaCodigo ? optAutomateIdiomaCodigo.value : 'pt_BR',
-                    autoCuraAtiva: optAutomateAutoCuraAtiva ? optAutomateAutoCuraAtiva.checked : true,
-                    usarApenasSidePanel: optAutomateApenasSidePanel ? optAutomateApenasSidePanel.checked : false
+                    autoCuraAtiva: optAutomateAutoCuraAtiva ? optAutomateAutoCuraAtiva.checked : true
                 }
             });
         };
@@ -320,18 +331,17 @@ const obterPromptF1GeminiPadrao = () => {
         if (optAutomateModoMotorVm) optAutomateModoMotorVm.addEventListener('change', salvarPrefsAutoPad);
         if (optAutomateIdiomaCodigo) optAutomateIdiomaCodigo.addEventListener('change', salvarPrefsAutoPad);
         if (optAutomateAutoCuraAtiva) optAutomateAutoCuraAtiva.addEventListener('change', salvarPrefsAutoPad);
-        if (optAutomateApenasSidePanel) optAutomateApenasSidePanel.addEventListener('change', salvarPrefsAutoPad);
         if (btnAbrirSidePanelAutomate) {
             let winIdOpcoesCache = null;
             try { if (chrome.windows && chrome.windows.getCurrent) chrome.windows.getCurrent((w) => { if (w && w.id) winIdOpcoesCache = w.id; }); } catch (_) { }
             btnAbrirSidePanelAutomate.addEventListener('click', () => {
                 if (typeof chrome !== 'undefined' && chrome.sidePanel && typeof chrome.sidePanel.open === 'function' && winIdOpcoesCache) {
                     chrome.sidePanel.open({ windowId: winIdOpcoesCache }).catch(() => {
-                        chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', windowId: winIdOpcoesCache }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                        _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', windowId: winIdOpcoesCache }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                     });
                     return;
                 }
-                chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', windowId: winIdOpcoesCache }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', windowId: winIdOpcoesCache }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             });
         }
     }
@@ -354,7 +364,7 @@ const obterPromptF1GeminiPadrao = () => {
     const atualizarMonitorAutomacoesOpcoes = () => {
         if (!listaAutomacoesAtivasOpcoes || !listaAutomacoesDormindoOpcoes) return;
         if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) return;
-        chrome.runtime.sendMessage({ acao: 'AUTOMATE_LISTAR_ESTADO_MONITOR' }, (resp) => {
+        _comEnviarRuntime({ acao: 'AUTOMATE_LISTAR_ESTADO_MONITOR' }, (resp) => {
             if (chrome.runtime && chrome.runtime.lastError) return;
             const ativas = (resp && Array.isArray(resp.executando)) ? resp.executando : [];
             const dormindo = (resp && Array.isArray(resp.dormindo)) ? resp.dormindo : [];
@@ -410,7 +420,7 @@ const obterPromptF1GeminiPadrao = () => {
                     btnIr.textContent = 'Ir';
                     btnIr.title = 'Focar guia-mãe desta automação';
                     btnIr.addEventListener('click', () => {
-                        chrome.runtime.sendMessage({ acao: 'AUTOMATE_FOCAR_TAB_E_CONSOLE', tabId: it.tabOrigemId, windowId: it.windowId, abrirConsole: false });
+                        _comEnviarRuntime({ acao: 'AUTOMATE_FOCAR_TAB_E_CONSOLE', tabId: it.tabOrigemId, windowId: it.windowId, abrirConsole: false });
                     });
                     const btnParar = document.createElement('button');
                     btnParar.type = 'button';
@@ -418,7 +428,7 @@ const obterPromptF1GeminiPadrao = () => {
                     btnParar.textContent = '■';
                     btnParar.title = 'Encerrar esta sessão e suas guias filhas';
                     btnParar.addEventListener('click', () => {
-                        chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: it.contextoId, tabId: it.tabOrigemId }, () => setTimeout(atualizarMonitorAutomacoesOpcoes, 180));
+                        _comEnviarRuntime({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: it.contextoId, tabId: it.tabOrigemId }, () => setTimeout(atualizarMonitorAutomacoesOpcoes, 180));
                     });
                     acoes.append(btnIr, btnParar);
                     card.append(info, acoes);
@@ -455,7 +465,7 @@ const obterPromptF1GeminiPadrao = () => {
     if (btnExportarCsvResultadosAutomate) {
         btnExportarCsvResultadosAutomate.addEventListener('click', () => {
             if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) return;
-            chrome.runtime.sendMessage({ acao: 'AUTOMATE_MONITOR_EXPORTAR_CSV' }, (r) => {
+            _comEnviarRuntime({ acao: 'AUTOMATE_MONITOR_EXPORTAR_CSV' }, (r) => {
                 if (chrome.runtime && chrome.runtime.lastError) return;
                 const csv = (r && r.csv) ? r.csv : 'timestamp;traceId;contextoId;rotina;alvo;sucesso;duracaoMs;codigoErro;autoCuraUsada';
                 const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
@@ -1453,7 +1463,7 @@ const obterPromptF1GeminiPadrao = () => {
                 : '';
         };
         if (chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage({ acao: 'OBTER_STATUS_TRABALHO' }, (resp) => {
+            _comEnviarRuntime({ acao: 'OBTER_STATUS_TRABALHO' }, (resp) => {
                 if (!chrome.runtime.lastError && resp && resp.ok && resp.estado) {
                     renderizarEstado(resp.estado, resp.config || null, resp.nuvemMeta || null, resp.agoraServidor || null);
                     return;
@@ -2275,7 +2285,7 @@ const obterPromptF1GeminiPadrao = () => {
             chrome.storage.sync.remove('flashBorderAtivo').catch(() => { });
             salvandoConfigLocalAgora = true;
             if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                chrome.runtime.sendMessage({ acao: 'AGENDAR_SYNC_NUVEM_DIFERIDO', payload }, () => {
+                _comEnviarRuntime({ acao: 'AGENDAR_SYNC_NUVEM_DIFERIDO', payload }, () => {
                     setTimeout(() => { salvandoConfigLocalAgora = false; }, 120);
                     atualizarStatusProdutividadeUI();
                     exibirToast('Configurações salvas!');
@@ -2420,9 +2430,9 @@ const obterPromptF1GeminiPadrao = () => {
         const sent = optSentidoOrdenacaoGuias ? optSentidoOrdenacaoGuias.value : 'esq_dir';
         try {
             if (optAgruparGuiasAutomatico && !optAgruparGuiasAutomatico.checked) {
-                chrome.runtime.sendMessage({ acao: 'desagruparGuiasAgora' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                _comEnviarRuntime({ acao: 'desagruparGuiasAgora' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             } else if (crit && crit !== 'nenhum') {
-                chrome.runtime.sendMessage({ acao: 'ordenarGuiasAgora', criterio: crit, sentido: sent, ordenarFixadas: false }, () => { });
+                _comEnviarRuntime({ acao: 'ordenarGuiasAgora', criterio: crit, sentido: sent, ordenarFixadas: false }, () => { });
             }
         } catch (_) { }
     });
@@ -2432,14 +2442,14 @@ const obterPromptF1GeminiPadrao = () => {
         const crit = optCriterioOrdenacaoGuias ? optCriterioOrdenacaoGuias.value : 'nenhum';
         if (crit === 'nenhum') {
             try {
-                chrome.runtime.sendMessage({ acao: 'restaurarOrdemGuiasPadrao' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                _comEnviarRuntime({ acao: 'restaurarOrdemGuiasPadrao' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             } catch (_) { }
             return;
         }
         if (crit && crit !== 'nenhum') {
             const sent = optSentidoOrdenacaoGuias ? optSentidoOrdenacaoGuias.value : 'esq_dir';
             try {
-                chrome.runtime.sendMessage({
+                _comEnviarRuntime({
                     acao: 'ordenarGuiasAgora',
                     criterio: crit,
                     sentido: sent,
@@ -2473,7 +2483,7 @@ const obterPromptF1GeminiPadrao = () => {
             const crit = optCriterioOrdenacaoGuias.value;
             const sent = optSentidoOrdenacaoGuias ? optSentidoOrdenacaoGuias.value : 'esq_dir';
             try {
-                chrome.runtime.sendMessage({
+                _comEnviarRuntime({
                     acao: 'ordenarGuiasAgora',
                     criterio: crit,
                     sentido: sent,
@@ -2511,14 +2521,14 @@ const obterPromptF1GeminiPadrao = () => {
     adicionarOuvinteSeguro(btnAbrirAparenciaChrome, 'click', (ev) => {
         if (ev) ev.stopPropagation();
         try {
-            chrome.runtime.sendMessage({ acao: 'abrirPaginaAparenciaChrome' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            _comEnviarRuntime({ acao: 'abrirPaginaAparenciaChrome' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
         } catch (_) { }
     });
 
     adicionarOuvinteSeguro(btnAbrirLimparDadosChrome, 'click', (ev) => {
         if (ev) ev.stopPropagation();
         try {
-            chrome.runtime.sendMessage({ acao: 'abrirPaginaLimparDadosChrome' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            _comEnviarRuntime({ acao: 'abrirPaginaLimparDadosChrome' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
         } catch (_) { }
     });
 
@@ -2570,7 +2580,7 @@ const obterPromptF1GeminiPadrao = () => {
     /* Acoes rapidas da Categoria 5 (Gerenciamento de Guias e Janelas) */
     adicionarOuvinteSeguro(btnFecharDuplicadasAgora, 'click', () => {
         try {
-            chrome.runtime.sendMessage({ acao: 'fecharGuiasDuplicadasAgora' }, (res) => {
+            _comEnviarRuntime({ acao: 'fecharGuiasDuplicadasAgora' }, (res) => {
                 if (chrome.runtime && chrome.runtime.lastError) return;
                 const total = res ? res.totalFechadas || 0 : 0;
                 if (feedbackFecharDuplicadas) {
@@ -2593,7 +2603,7 @@ const obterPromptF1GeminiPadrao = () => {
             if (optFecharHierarquiaEmCascata) optFecharHierarquiaEmCascata.checked = false;
             atualizarVisibilidadeSubOpcoesOrdenacaoGuias();
             salvarConfiguracoes();
-            chrome.runtime.sendMessage({ acao: 'restaurarOrdemGuiasPadrao' }, () => {
+            _comEnviarRuntime({ acao: 'restaurarOrdemGuiasPadrao' }, () => {
                 if (feedbackAcoesGuias) {
                     feedbackAcoesGuias.textContent = 'Ordenação desativada e guias desagrupadas!';
                     feedbackAcoesGuias.style.display = 'inline';
@@ -2605,7 +2615,7 @@ const obterPromptF1GeminiPadrao = () => {
 
     adicionarOuvinteSeguro(btnDescartarGuiasInativasAgora, 'click', () => {
         try {
-            chrome.runtime.sendMessage({ acao: 'descartarGuiasInativasAgora' }, (res) => {
+            _comEnviarRuntime({ acao: 'descartarGuiasInativasAgora' }, (res) => {
                 const total = res ? res.totalDescartadas || 0 : 0;
                 if (feedbackDescarteGuias) {
                     feedbackDescarteGuias.textContent = (total > 0)
@@ -2712,7 +2722,7 @@ const obterPromptF1GeminiPadrao = () => {
     adicionarOuvinteSeguro(btnExecutarLimpezaCacheAgora, 'click', () => {
         if (lblStatusLimpezaCache) lblStatusLimpezaCache.textContent = 'Executando limpeza de cache e cookies...';
         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage({ acao: 'EXECUTAR_AUTO_LIMPEZA_AGORA' }, (resp) => {
+            _comEnviarRuntime({ acao: 'EXECUTAR_AUTO_LIMPEZA_AGORA' }, (resp) => {
                 if (chrome.runtime.lastError || !resp || !resp.ok) {
                     if (lblStatusLimpezaCache) lblStatusLimpezaCache.textContent = 'Não foi possível executar a limpeza agora.';
                 } else {
@@ -2751,7 +2761,7 @@ const obterPromptF1GeminiPadrao = () => {
         const ehMicro = (estVal === 'micro');
         const nivel = (estVal === 'normal') ? 1 : ((estVal === 'expandido') ? 2 : 0);
         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage({
+            _comEnviarRuntime({
                 acao: 'ATUALIZAR_ESTADO_BARRA_POMODORO',
                 minimizadoMicro: ehMicro,
                 ...(ehMicro ? {} : { minimizadoDescansoAdiadoTs: 0 }),
@@ -2766,7 +2776,7 @@ const obterPromptF1GeminiPadrao = () => {
     });
     adicionarOuvinteSeguro(btnResetarContadoresTrabalho, 'click', () => {
         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-            chrome.runtime.sendMessage({ acao: 'RESETAR_CONTADORES_TRABALHO' }, (resp) => {
+            _comEnviarRuntime({ acao: 'RESETAR_CONTADORES_TRABALHO' }, (resp) => {
                 if (!chrome.runtime.lastError && resp && resp.ok) {
                     atualizarStatusProdutividadeUI();
                 }
@@ -2908,7 +2918,7 @@ const obterPromptF1GeminiPadrao = () => {
                 carregarConfiguracoesDoStorage();
                             recarregarStudioAutomateEmbed();
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'forcarSincronizacaoNuvem' }).catch(() => { });
+                    _comEnviarRuntime({ acao: 'forcarSincronizacaoNuvem' }).catch(() => { });
                 }
                 const nomeAtivado = (res.perfil && res.perfil.nome) || novoId;
                 if (window.top && window.top.__JUSGOV_MOTOR_SELECAO_API__ && typeof window.top.__JUSGOV_MOTOR_SELECAO_API__.projetarMiniTipGlobalNoTop === 'function') {
@@ -2939,7 +2949,7 @@ const obterPromptF1GeminiPadrao = () => {
             carregarConfiguracoesDoStorage();
                             recarregarStudioAutomateEmbed();
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                chrome.runtime.sendMessage({ acao: 'forcarSincronizacaoNuvem' }).catch(() => { });
+                _comEnviarRuntime({ acao: 'forcarSincronizacaoNuvem' }).catch(() => { });
             }
             exibirToast(`Perfil "${atual.nome}" excluído.`);
         } else {
@@ -2978,7 +2988,7 @@ const obterPromptF1GeminiPadrao = () => {
                 carregarConfiguracoesDoStorage();
                             recarregarStudioAutomateEmbed();
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'forcarSincronizacaoNuvem' }).catch(() => { });
+                    _comEnviarRuntime({ acao: 'forcarSincronizacaoNuvem' }).catch(() => { });
                 }
                 exibirToast(`Perfil "${res.perfil.nome}" criado e ativado!`);
             } else {
@@ -3014,7 +3024,7 @@ const obterPromptF1GeminiPadrao = () => {
                 carregarConfiguracoesDoStorage();
                             recarregarStudioAutomateEmbed();
                 if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'forcarSincronizacaoNuvem' }, () => { if (chrome.runtime) void chrome.runtime.lastError;
+                    _comEnviarRuntime({ acao: 'forcarSincronizacaoNuvem' }, () => { if (chrome.runtime) void chrome.runtime.lastError;
                         atualizarStatusProdutividadeUI();
                     });
                 }
@@ -3045,7 +3055,7 @@ const obterPromptF1GeminiPadrao = () => {
                 carregarConfiguracoesDoStorage();
                             recarregarStudioAutomateEmbed();
                 if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'forcarSincronizacaoNuvem' }, () => { if (chrome.runtime) void chrome.runtime.lastError;
+                    _comEnviarRuntime({ acao: 'forcarSincronizacaoNuvem' }, () => { if (chrome.runtime) void chrome.runtime.lastError;
                         atualizarStatusProdutividadeUI();
                     });
                 }
@@ -3078,7 +3088,7 @@ const obterPromptF1GeminiPadrao = () => {
         /* ADR-074: Executa o mesmo Stop-All + Clean-All de sessão do reload em modo Beta antes de zerar tudo na Lixeira */
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
             await new Promise((resClean) => {
-                chrome.runtime.sendMessage({ acao: 'JUSGOV_STOP_E_CLEAN_TOTAL_SESSAO', motivo: 'lixeira_fabrica', limparCacheConfig: true }, () => {
+                _comEnviarRuntime({ acao: 'JUSGOV_STOP_E_CLEAN_TOTAL_SESSAO', motivo: 'lixeira_fabrica', limparCacheConfig: true }, () => {
                     if (chrome.runtime) void chrome.runtime.lastError;
                     resClean();
                 });
@@ -3092,9 +3102,9 @@ const obterPromptF1GeminiPadrao = () => {
                 carregarConfiguracoesDoStorage();
                 recarregarStudioAutomateEmbed();
                 if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'estilosTemasAtualizados' }).catch(() => { });
-                    chrome.runtime.sendMessage({ acao: 'regrasMapeamentoAtualizadas', regrasMapeamentoElementos: res.regrasMapeamentoElementos || [] }).catch(() => { });
-                    chrome.runtime.sendMessage({ acao: 'forcarSincronizacaoNuvem' }, () => { if (chrome.runtime) void chrome.runtime.lastError;
+                    _comEnviarRuntime({ acao: 'estilosTemasAtualizados' }).catch(() => { });
+                    _comEnviarRuntime({ acao: 'regrasMapeamentoAtualizadas', regrasMapeamentoElementos: res.regrasMapeamentoElementos || [] }).catch(() => { });
+                    _comEnviarRuntime({ acao: 'forcarSincronizacaoNuvem' }, () => { if (chrome.runtime) void chrome.runtime.lastError;
                         atualizarStatusProdutividadeUI();
                     });
                 }
@@ -3265,7 +3275,7 @@ const obterPromptF1GeminiPadrao = () => {
                             carregarConfiguracoesDoStorage();
                             recarregarStudioAutomateEmbed();
                             if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                                chrome.runtime.sendMessage({ acao: 'forcarSincronizacaoNuvem' }).catch(() => { });
+                                _comEnviarRuntime({ acao: 'forcarSincronizacaoNuvem' }).catch(() => { });
                             }
                             const descartadas = Number(resImp.totalChavesDescartadas || 0);
                             const msgBase = resImp.backupTotal

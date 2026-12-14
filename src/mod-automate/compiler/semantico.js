@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/semantico.js
-- Hash: 1f443ef559be049cf925c40a41ea72fb
-- Sign: f434fe0d8fdd0c10e2c4d8c95e8cf1d63a43d1f47354130b5cb062d8a27a5c66
+- Hash: 60cb144e4109b973a787596a36c4058e
+- Sign: 9021d626b1216764c4b3c43d7c073c71c518ca4f34db8624e340cad6dd5a3a12
 - ============================================================================ */
 
 /*
@@ -201,6 +201,22 @@
                 return 'auto';
             }
             if (no.tipoNo === 'ExpressaoBinaria') {
+                if (no.operador === '->') return this._inferirTipoExpressao(no.esquerda, escopo);
+                if (no.operador === '|>' || no.operador === '|') {
+                    const Pe = (typeof self !== 'undefined' && self.JusGovMarcaPipeEngine) || (typeof window !== 'undefined' && window.JusGovMarcaPipeEngine) || null;
+                    const fnP = (no.direita && (no.direita.nome || (no.direita.chamado && no.direita.chamado.nome))) || '';
+                    if (Pe && fnP && typeof Pe.obterContratoDominio === 'function') {
+                        const dom = (Pe.obterContratoDominio(fnP) || {}).contratoTipo;
+                        if (dom === 'String' || dom === 'String Advanced' || dom === 'Specialized' || dom === 'Specialized Extended' || dom === 'Security & IDs' || dom === 'Web Text & Markdown' || dom === 'Context Text & Document Cleanup') return 'string';
+                        if (dom === 'Number' || dom === 'Math & Stats' || dom === 'Financial & Actuarial') return 'number';
+                        if (dom === 'Boolean') return 'boolean';
+                        if (dom === 'Array' || dom === 'Array Functional' || dom === 'Batch Financial & Date Parsers') return 'list';
+                        if (dom === 'Dictionary' || dom === 'Objects & CSV/Table') return 'record';
+                        if (dom === 'DateTime' || dom === 'DateTime Advanced') return 'date';
+                        if (dom === 'DOM Advanced' || dom === 'Browser Actions' || dom === 'Events, DOM Observers & Network Hooks' || dom === 'Human-in-the-Loop & UI Prompts' || dom === 'Smart DOM & Visual Locators') return 'objeto';
+                    }
+                    return 'any';
+                }
                 const op = String(no.operador || '');
                 if (['===', '!==', '==', '!=', '<', '<=', '>', '>=', '&&', '||'].includes(op)) return 'boolean';
                 if (['-', '*', '/', '%', '**'].includes(op)) return 'number';
@@ -358,7 +374,7 @@
                     }
                     const tipoDeclarado = mapaTipos.get(nomeLow) || 'auto';
                     const tipoValor = this._inferirTipoExpressaoAst(no.valor, mapaTipos, assinaturas);
-                    if (['+=', '-=', '*=', '/='].includes(no.operador) && tipoDeclarado === 'boolean') {
+                    if (['+=', '-=', '*=', '/=', '&=', '**=', '^=', '%='].includes(no.operador) && tipoDeclarado === 'boolean') {
                         erros.push({
                             severidade: 'erro', fase: 'tipagem', codigo: 'SEM_OPERACAO_TIPO_INVALIDA',
                             mensagem: `Operador "${no.operador}" não pode ser aplicado à variável booleana "$${nomeBase}".`,

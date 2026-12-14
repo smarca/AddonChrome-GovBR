@@ -682,3 +682,9 @@ Armazena as constantes imutáveis declaradas na seção `## Constantes Imutaveis
 ```
 - **Nível de Método / Procedimento (`comandosInternos[].contrato`):** String opcional de cláusulas separadas por `;` (ex.: `"timeoutMs<=30000; maxPassos<=80; exigirRetorno=true"`), serializada como `- contrato:` no `.md` e verificada nos 4 Portões (**Salvar**, **Exportar**, **Importar**, **Executar**).
 - **Catálogo de Contratos de Campos (`automate-studio-catalogo.json` -> `contratosPadraoCampos`) e Catálogo de Funções (`compiler/catalogo-funcoes-pipe.json` v2.2):** Fonte única de verdade para os 17 domínios de campo do Studio e as cláusulas contratuais (`clausulaContrato`, `in`, `out`, `args`, `minArgs`, `maxArgs`) das 592 funções/procedimentos das 90 categorias.
+
+---
+
+## Adendo Schema `.json` (v26.1214.12)
+- Variaveis e parametros de entrada aceitam `"tipo": "objeto"` (ou `"object"`).
+- O catalogo `catalogo-funcoes-pipe.json` expoe `contratoTipo`, `pertenceLinguagemBase` e `disponivelNoStudio` por categoria e por funcao para filtragem automatica no Studio e validacao de permissoes no `manifest.json`.

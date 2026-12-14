@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Central de Saúde Online — Ativo/Passivo & Watchdog do Watchdog)
 - Origem: src/mod-automate/automate-health-central.js
-- Hash: b1b9dea27fbc98f64d1436b8bec9b265
-- Sign: cbeb48d4596f1d98dc79065c713eafe35dbf5e648d66c76edb8562a12e2ee412
+- Hash: 1ab50c61b5d32a36f027a419fb5be140
+- Sign: 732679cecc4f71ed580dc8f845a8e3b98b053d6145c0966d1b47e6547890c261
 - ============================================================================ */
 
 /*
@@ -513,6 +513,124 @@
             return Array.from(this._modulos.values()).map((r) => Object.assign({}, r));
         }
 
+        _formatarDataHoraLocal(ts) {
+            const n = Number(ts || 0);
+            if (!Number.isFinite(n) || n <= 0) return '';
+            const d = new Date(n);
+            const p2 = (v) => String(v).padStart(2, '0');
+            return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+        }
+
+        /* Status publico datado+hora do Health sobre erros atuais e historicos (ARQ-131) */
+        _garantirEstadoTriade() {
+            if (!this._triade) {
+                this._triade = {
+                    self: 'health',
+                    prioridade: 1,
+                    modo: 'ativo+passivo',
+                    pares: {
+                        watchdog: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' },
+                        comunicador: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' }
+                    }
+                };
+            }
+            return this._triade;
+        }
+
+        receberSinalTriade(origem, payload = {}) {
+            const tr = this._garantirEstadoTriade();
+            const k = String(origem || '').toLowerCase();
+            if (tr.pares[k]) {
+                tr.pares[k].ultimoPassivoTs = Date.now();
+                tr.pares[k].ok = payload.ok !== false;
+                tr.pares[k].ultimoTipo = String(payload.tipo || 'sinal');
+            }
+            return { ok: true, self: 'health', prioridade: 1 };
+        }
+
+        executarSondaAtivaTriade(forcar = false) {
+            const JANELA_PASSIVA_OK_MS = 15000;
+            const tr = this._garantirEstadoTriade();
+            const g = typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window);
+            const agora = Date.now();
+            const wdt = g.JusGovInstanciaWatchdogParalelo;
+            if (!forcar && tr.pares.watchdog.ok && (agora - tr.pares.watchdog.ultimoPassivoTs) < JANELA_PASSIVA_OK_MS) {
+                tr.sondasPoupadas = (tr.sondasPoupadas || 0) + 1;
+            } else
+            if (wdt && typeof wdt.receberSinalTriade === 'function') {
+                wdt.receberSinalTriade('health', { tipo: 'ping_ativo', prioridade: 1, ok: true });
+                tr.pares.watchdog.ultimoAtivoTs = agora;
+                tr.pares.watchdog.ok = true;
+            } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                chrome.runtime.sendMessage({ acao: 'AUTOMATE_WATCHDOG_STATUS_PUBLICO', origemTriade: 'health' }, (r) => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
+                    tr.pares.watchdog.ultimoAtivoTs = Date.now();
+                    tr.pares.watchdog.ok = Boolean(r);
+                });
+            }
+            const com = g.JusGovComunicacaoUi;
+            if (com && typeof com.receberSinalTriade === 'function') {
+                com.receberSinalTriade('health', { tipo: 'ping_ativo', prioridade: 1, ok: true });
+                tr.pares.comunicador.ultimoAtivoTs = agora;
+                tr.pares.comunicador.ok = true;
+            }
+            return this.obterStatusTriade();
+        }
+
+        obterStatusTriade() {
+            return this._garantirEstadoTriade();
+        }
+
+        obterStatusPublicoErros() {
+            const agora = Date.now();
+            if (this._cacheStatusPubErr && (agora - (this._cacheStatusPubErrTs || 0)) < 2000) return this._cacheStatusPubErr;
+            const lista = this.obterInventarioModulos();
+            let totalErrosAtivos = 0;
+            let totalErrosHistoricos = 0;
+            let ultimoErroTs = 0;
+            let ultimoErroResumo = '';
+            const modulosComErro = [];
+            lista.forEach((m) => {
+                const bugs = Number(m.totalBugsProprios || 0);
+                const funcs = Number(m.totalErrosFuncionais || 0);
+                const erroAtivo = !m.funcional || Boolean(m.ultimoErroMsg && bugs > 0);
+                if (erroAtivo) totalErrosAtivos++;
+                totalErrosHistoricos += bugs + funcs;
+                const tsM = Number(m.ultimoErroTs || m.ultimaSondaTs || 0);
+                if ((bugs > 0 || funcs > 0 || !m.funcional) && tsM >= ultimoErroTs) {
+                    ultimoErroTs = tsM || agora;
+                    ultimoErroResumo = String(m.ultimoErroMsg || m.id || 'erro');
+                }
+                if (bugs > 0 || funcs > 0 || !m.funcional) {
+                    modulosComErro.push({
+                        id: m.id,
+                        totalBugsProprios: bugs,
+                        totalErrosFuncionais: funcs,
+                        ultimoErroMsg: String(m.ultimoErroMsg || ''),
+                        ultimoErroFmt: this._formatarDataHoraLocal(tsM),
+                        ultimoErroIso: tsM > 0 ? new Date(tsM).toISOString() : ''
+                    });
+                }
+            });
+            this._cacheStatusPubErrTs = agora;
+            this._cacheStatusPubErr = {
+                haErrosAtivos: totalErrosAtivos > 0,
+                triade: this.obterStatusTriade(),
+                houveErros: totalErrosHistoricos > 0 || Number(this._totalRelatosPassivos || 0) > 0,
+                totalErrosAtivos,
+                totalErrosHistoricos,
+                ultimoErroTs,
+                ultimoErroIso: ultimoErroTs > 0 ? new Date(ultimoErroTs).toISOString() : '',
+                ultimoErroFmt: this._formatarDataHoraLocal(ultimoErroTs),
+                ultimoErroResumo,
+                verificadoEmTs: agora,
+                verificadoEmIso: new Date(agora).toISOString(),
+                verificadoEmFmt: this._formatarDataHoraLocal(agora),
+                modulosComErro
+            };
+            return this._cacheStatusPubErr;
+        }
+
         obterResumo() {
             const lista = this.obterInventarioModulos();
             const totalFuncionais = lista.filter((m) => m.funcional).length;
@@ -527,7 +645,9 @@
                 totalCiclosAtivos: this._totalCiclosAtivos,
                 totalRelatosPassivos: this._totalRelatosPassivos,
                 totalRecuperacoesWatchdog: this._totalRecuperacoesWatchdog,
-                ultimoCicloTs: this._ultimoCicloTs
+                ultimoCicloTs: this._ultimoCicloTs,
+                verificadoEmFmt: this._formatarDataHoraLocal(Date.now()),
+                statusPublicoErros: this.obterStatusPublicoErros()
             };
         }
     }

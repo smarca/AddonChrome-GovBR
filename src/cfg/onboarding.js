@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/onboarding.js
-- Hash: 05bff31a5162854aa83eca426bd05ddd
-- Sign: f6467ea0b1d6aad7a344761e0526a66a47209fc89de53837b86a5fa1d7c3f235
+- Hash: 08f9105eee5d16b31fb637eb49a77305
+- Sign: 336521c7d905ada9fd03f70799a0d7a52a742c9adbdc4d0fa6dab99756a70b0d
 - ============================================================================ */
 
 /*
@@ -17,6 +17,20 @@
 /* Inicialização do módulo onboarding.js */
 (function () {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_onboarding', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_onboarding', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_onboarding', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_onboarding', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     const DESCRICOES_PERFIS = {
         trabalho: {
@@ -79,7 +93,7 @@
             }
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 await new Promise((resolve) => {
-                    chrome.runtime.sendMessage({ acao: 'ALTERNAR_PERFIL', perfilId: perfil.id, exibirMiniTip: false }, () => resolve());
+                    _comEnviarRuntime({ acao: 'ALTERNAR_PERFIL', perfilId: perfil.id, exibirMiniTip: false }, () => resolve());
                 });
             }
         } catch (_) { }
@@ -118,7 +132,7 @@
         try {
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 const resp = await new Promise((resolve) => {
-                    chrome.runtime.sendMessage({ acao: 'OBTER_PERFIS' }, (r) => resolve(r || null));
+                    _comEnviarRuntime({ acao: 'OBTER_PERFIS' }, (r) => resolve(r || null));
                 });
                 if (resp && resp.ok && Array.isArray(resp.listaPerfis)) {
                     const filtrados = resp.listaPerfis.filter(p => p && p.predefinido === true && p.id !== 'padrao');

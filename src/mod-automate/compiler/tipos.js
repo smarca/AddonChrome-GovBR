@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/tipos.js
-- Hash: ac82f417f08de08395d1e72825af34a6
-- Sign: 3079169e0b28be98dae6cccdfd36fd078f1e7235bcee3b02c07270a94957098b
+- Hash: afd18efab782f51dd8a58553161c0e71
+- Sign: 80be3c1324d67f1ba38c07fdb529c6ae9f3c3f59beb6f038e1367659b16c5993
 - ============================================================================ */
 
 /*
@@ -29,7 +29,7 @@
 
     /* ADR-097: Paridade 1:1 com definicao-linguagem-marca.json#tiposCanonicos e compiler/semantico.js (14 tipos canônicos) */
     const TIPOS_VALIDOS = Object.freeze([
-        'auto', 'any', 'void', 'string', 'number', 'boolean', 'date', 'list', 'record', 'table', 'tabRef', 'error', 'signal', 'stream'
+        'auto', 'any', 'objeto', 'object', 'void', 'string', 'number', 'boolean', 'date', 'list', 'record', 'table', 'tabRef', 'error', 'signal', 'stream'
     ]);
 
     const RX_DATA_BR = /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/;
@@ -81,6 +81,10 @@
             const tp = String(tipoAlvo || 'auto').trim();
             if (!this.ehTipoValido(tp)) {
                 return { ok: false, tipo: 'error', valor: null, erro: `Tipo desconhecido "${tp}".` };
+            }
+            /* Tipo universal objeto/object aceita qualquer valor preservando propriedades e metodos */
+            if (tp === 'objeto' || tp === 'object' || tp === 'any') {
+                return { ok: true, tipo: tp === 'any' ? 'any' : 'objeto', valor };
             }
             if (tp === 'auto') {
                 return { ok: true, tipo: this.inferirTipo(valor), valor };

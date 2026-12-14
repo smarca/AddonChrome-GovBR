@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/barramento-protocolo.js
-- Hash: 6302eaaefb2eb8b56c5a5990dbae5cee
-- Sign: 1cdc4e24e1e76fc19e2a2b92db33e5750a05e6a1384ff486286c22b7852ffe6d
+- Hash: 8706910df0f7347405b2c9aadc1beaa4
+- Sign: 401f2883e530e561fb1c0a59a70addd84a9902741b442a144ff5182dab636fc1
 - ============================================================================ */
 
 /*
@@ -136,7 +136,7 @@
         }
 
         _emitInterno(event, payload = {}, meta = { source: 'local' }) {
-            const packet = { kind: 'EVENT', event: String(event || ''), payload, timestamp: Date.now() };
+            const packet = { kind: 'EVENT', event: String(event || ''), payload, owner: String((meta && meta.owner) || (payload && payload.owner) || (meta && meta.origem) || 'barramento').trim(), eventoUid: (meta && meta.eventoUid) || '', eventHash: (meta && meta.eventHash) || '', timestamp: Date.now(), dataMensagemIso: new Date().toISOString() };
             this._historicoEventos.push(packet);
             if (this._historicoEventos.length > this._limiteHistorico) this._historicoEventos.shift();
 
@@ -553,7 +553,7 @@
                 const acaoNorm = String(acao || 'evento').trim();
                 const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
                 if (monObs && typeof monObs.enviarComPrioridade === 'function') {
-                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, owner: String((opts && opts.owner) || MOD_ID).trim(), destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
                 }
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                     return new Promise((resolve) => {
@@ -589,3 +589,261 @@
         });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));
+
+/* === FACHADA UNICA DE COMUNICACAO DAS UIs (ENG-15 / Direto-First Ultra-Baixa CPU + IPC Melhorado + DLQ) === */
+(function (root) {
+    if (!root || (root.JusGovComunicacaoUi && typeof root.JusGovComunicacaoUi.obterMetricas === 'function' && root.JusGovComunicacaoUi._cpuOptV2)) return;
+    let _seqComUi = 0;
+    let _isoSegCache = -1;
+    let _isoStrCache = '';
+    const _ultimas = [];
+    const _handlers = new Map();
+    const _dedupMap = new Map();
+    const _dlq = [];
+    const _stats = { totalMemoria: 0, totalIpc: 0, totalDedup: 0, totalFalhas: 0, clonesRapidos: 0, latenciaTotalMs: 0, latenciaAmostras: 0, porOwner: {} };
+
+    const _obterIsoRapido = (agora) => {
+        const seg = Math.floor(agora / 1000);
+        if (seg !== _isoSegCache) {
+            _isoSegCache = seg;
+            _isoStrCache = new Date(agora).toISOString();
+        }
+        return _isoStrCache;
+    };
+
+    const _hashLeve = (txt) => {
+        let h = 2166136261;
+        const s = String(txt || '');
+        for (let i = 0; i < s.length; i++) {
+            h ^= s.charCodeAt(i);
+            h = (h * 16777619) >>> 0;
+        }
+        return h.toString(36);
+    };
+
+    const _clonarSeguro = (obj) => {
+        if (obj === null || typeof obj !== 'object') return obj;
+        if (!Array.isArray(obj)) {
+            const rasa = {};
+            let temAninhado = false;
+            const chaves = Object.keys(obj);
+            for (let i = 0; i < chaves.length; i++) {
+                const k = chaves[i];
+                const v = obj[k];
+                if (v !== null && typeof v === 'object') { temAninhado = true; break; }
+                rasa[k] = v;
+            }
+            if (!temAninhado) { _stats.clonesRapidos++; return rasa; }
+        }
+        try { if (typeof structuredClone === 'function') return structuredClone(obj); } catch (_) { }
+        try { return JSON.parse(JSON.stringify(obj)); } catch (_) { return obj; }
+    };
+
+    const _triadeCom = {
+        self: 'comunicador',
+        prioridade: 2,
+        modo: 'ativo+passivo+ocioso_cpu_opt',
+        ultimoPulsoOciosoTs: 0,
+        ultimaAtividadeTs: 0,
+        totalPulsosOciosos: 0,
+        pulsosPoupados: 0,
+        backoffMs: 15000,
+        pares: {
+            health: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' },
+            watchdog: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' }
+        }
+    };
+
+    const _registrarDlq = (owner, acao, eventoUid, erro) => {
+        _stats.totalFalhas++;
+        _triadeCom.backoffMs = 15000;
+        _dlq.push({
+            owner: String(owner || 'ui'),
+            acao: String(acao || 'msg'),
+            eventoUid: String(eventoUid || ''),
+            dataMensagemIso: _obterIsoRapido(Date.now()),
+            erro: String((erro && erro.message) || erro || 'falha_comunicacao')
+        });
+        if (_dlq.length > 50) _dlq.shift();
+    };
+
+    const _contarOwner = (owner) => {
+        const ow = String(owner || 'ui');
+        _stats.porOwner[ow] = (_stats.porOwner[ow] || 0) + 1;
+    };
+
+    const envelopar = (owner, msg) => {
+        if (!msg || typeof msg !== 'object') return msg;
+        const agora = Date.now();
+        _triadeCom.ultimaAtividadeTs = agora;
+        const uid = msg.eventoUid ? String(msg.eventoUid) : (`com_${agora.toString(36)}_${++_seqComUi}`);
+        const ow = String(msg.owner || owner || 'ui').trim();
+        const acaoStr = String(msg.acao || msg.tipo || 'msg');
+        const eHash = msg.eventHash ? String(msg.eventHash) : _hashLeve(`${ow}|${acaoStr}|${uid}`);
+        const env = Object.assign({}, msg, {
+            owner: ow,
+            eventoUid: uid,
+            eventHash: eHash,
+            prioridade: msg.prioridade || 'normal',
+            dataMensagemTs: msg.dataMensagemTs || agora,
+            dataMensagemIso: msg.dataMensagemIso || _obterIsoRapido(agora),
+            viaComunicacao: true
+        });
+        _contarOwner(ow);
+        _ultimas.push({ owner: ow, acao: acaoStr, eventoUid: uid, ts: agora });
+        if (_ultimas.length > 50) _ultimas.shift();
+        return env;
+    };
+
+    const registrarHandler = (acao, fn, opcoes = {}) => {
+        const k = String(acao || '').trim();
+        if (!k || typeof fn !== 'function') return false;
+        if (!_handlers.has(k)) _handlers.set(k, []);
+        _handlers.get(k).push({ fn, owner: String((opcoes && opcoes.owner) || 'local') });
+        return true;
+    };
+
+    const removerHandler = (acao, fn) => {
+        const k = String(acao || '').trim();
+        const arr = _handlers.get(k);
+        if (!arr) return false;
+        const idx = arr.findIndex((h) => h.fn === fn);
+        if (idx >= 0) arr.splice(idx, 1);
+        return idx >= 0;
+    };
+
+    const despacharLocal = (env, cb) => {
+        const lista = env && env.acao ? _handlers.get(String(env.acao)) : null;
+        if (!lista || lista.length === 0) return { atendido: false };
+        const t0 = Date.now();
+        try {
+            const payloadIsolado = _clonarSeguro(env);
+            const resp = lista[0].fn(payloadIsolado, { owner: env.owner, eventoUid: env.eventoUid, transporte: 'memoria' });
+            _stats.totalMemoria++;
+            _stats.latenciaTotalMs += Math.max(0, Date.now() - t0);
+            _stats.latenciaAmostras++;
+            if (typeof cb === 'function') {
+                if (resp && typeof resp.then === 'function') resp.then((r) => cb(r)).catch((e) => { _registrarDlq(env.owner, env.acao, env.eventoUid, e); cb({ ok: false }); });
+                else cb(resp);
+            }
+            return { atendido: true, resultado: (typeof cb === 'function') ? undefined : Promise.resolve(resp) };
+        } catch (e) {
+            _registrarDlq(env.owner, env.acao, env.eventoUid, e);
+            if (typeof cb === 'function') { cb({ ok: false, erro: String((e && e.message) || e) }); return { atendido: true }; }
+            return { atendido: true, resultado: Promise.reject(e) };
+        }
+    };
+
+    const receberSinalTriade = (origem, payload = {}) => {
+        const k = String(origem || '').toLowerCase();
+        if (_triadeCom.pares[k]) {
+            _triadeCom.pares[k].ultimoPassivoTs = Date.now();
+            _triadeCom.pares[k].ok = payload.ok !== false;
+            _triadeCom.pares[k].ultimoTipo = String(payload.tipo || 'sinal');
+        }
+        return { ok: true, self: 'comunicador', prioridade: 2 };
+    };
+
+    const enviarPulsoOciosoTudoCerto = (deadline = null) => {
+        if (typeof document !== 'undefined' && document.hidden) { _triadeCom.pulsosPoupados++; return _triadeCom; }
+        if (deadline && typeof deadline.timeRemaining === 'function' && deadline.timeRemaining() < 4) { _triadeCom.pulsosPoupados++; return _triadeCom; }
+        const agora = Date.now();
+        if (_triadeCom.totalPulsosOciosos > 0 && (agora - _triadeCom.ultimaAtividadeTs) < 10000) {
+            _triadeCom.pulsosPoupados++;
+            _triadeCom.backoffMs = Math.min(120000, _triadeCom.backoffMs * 2);
+            return _triadeCom;
+        }
+        _triadeCom.ultimoPulsoOciosoTs = agora;
+        _triadeCom.totalPulsosOciosos++;
+        _triadeCom.backoffMs = Math.min(120000, _triadeCom.backoffMs * 2);
+        const hc = root.JusGovInstanciaHealthCentral;
+        if (hc && typeof hc.receberSinalTriade === 'function') {
+            hc.receberSinalTriade('comunicador', { tipo: 'tudo_certo', prioridade: 2, owner: 'comunicador', ok: true });
+            _triadeCom.pares.health.ultimoAtivoTs = agora;
+            _triadeCom.pares.health.ok = true;
+        }
+        const wd = root.JusGovInstanciaWatchdogParalelo;
+        if (wd && typeof wd.receberSinalTriade === 'function') {
+            wd.receberSinalTriade('comunicador', { tipo: 'tudo_certo', prioridade: 2, owner: 'comunicador', ok: true });
+            _triadeCom.pares.watchdog.ultimoAtivoTs = agora;
+            _triadeCom.pares.watchdog.ok = true;
+        }
+        return _triadeCom;
+    };
+
+    if (typeof root.requestIdleCallback === 'function') {
+        try { root.requestIdleCallback((dl) => enviarPulsoOciosoTudoCerto(dl), { timeout: 5000 }); } catch (_) { }
+    } else if (typeof setTimeout === 'function') {
+        try { setTimeout(() => enviarPulsoOciosoTudoCerto(null), 15000); } catch (_) { }
+    }
+
+    root.JusGovComunicacaoUi = {
+        _cpuOptV2: true,
+        envelopar,
+        registrarHandler,
+        removerHandler,
+        receberSinalTriade,
+        enviarPulsoOciosoTudoCerto,
+        obterStatusTriade() { return _triadeCom; },
+        ultimasMensagens: _ultimas,
+        obterMetricas() {
+            const media = _stats.latenciaAmostras > 0 ? Math.round((_stats.latenciaTotalMs / _stats.latenciaAmostras) * 100) / 100 : 0;
+            return {
+                totalMemoria: _stats.totalMemoria,
+                totalIpc: _stats.totalIpc,
+                totalDedup: _stats.totalDedup,
+                totalFalhas: _stats.totalFalhas,
+                clonesRapidos: _stats.clonesRapidos,
+                pulsosPoupados: _triadeCom.pulsosPoupados,
+                dlqCount: _dlq.length,
+                latenciaMediaMs: media,
+                porOwner: Object.assign({}, _stats.porOwner),
+                dlq: _dlq.slice(-10)
+            };
+        },
+        enviarRuntime(owner, msg, cb) {
+            const env = envelopar(owner, msg);
+            if (env && env.dedup) {
+                const agora = Date.now();
+                if (_dedupMap.size > 64) {
+                    _dedupMap.forEach((ts, k) => { if ((agora - ts) > 1000) _dedupMap.delete(k); });
+                }
+                const chD = `${env.eventoUid}|${env.eventHash}`;
+                const ant = _dedupMap.get(chD);
+                if (ant && (agora - ant) < 250) {
+                    _stats.totalDedup++;
+                    if (typeof cb === 'function') { cb({ ok: true, deduplicado: true }); return undefined; }
+                    return Promise.resolve({ ok: true, deduplicado: true });
+                }
+                _dedupMap.set(chD, agora);
+            }
+            const local = despacharLocal(env, cb);
+            if (local.atendido) return local.resultado;
+            if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return undefined;
+            _stats.totalIpc++;
+            const t0 = Date.now();
+            if (typeof cb === 'function') {
+                return chrome.runtime.sendMessage(env, (r) => {
+                    _stats.latenciaTotalMs += Math.max(0, Date.now() - t0);
+                    _stats.latenciaAmostras++;
+                    if (chrome.runtime && chrome.runtime.lastError) _registrarDlq(env.owner, env.acao, env.eventoUid, chrome.runtime.lastError.message);
+                    cb(r);
+                });
+            }
+            const p = chrome.runtime.sendMessage(env);
+            if (p && typeof p.then === 'function') {
+                p.then(() => { _stats.latenciaTotalMs += Math.max(0, Date.now() - t0); _stats.latenciaAmostras++; })
+                 .catch((e) => _registrarDlq(env.owner, env.acao, env.eventoUid, e));
+            }
+            return p;
+        },
+        enviarAba(owner, tabId, msg, arg3, arg4) {
+            const env = envelopar(owner, msg);
+            if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.sendMessage !== 'function') return undefined;
+            _stats.totalIpc++;
+            if (arg4 !== undefined) return chrome.tabs.sendMessage(tabId, env, arg3, arg4);
+            if (arg3 !== undefined) return chrome.tabs.sendMessage(tabId, env, arg3);
+            return chrome.tabs.sendMessage(tabId, env);
+        }
+    };
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

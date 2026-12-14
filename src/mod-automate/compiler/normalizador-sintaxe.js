@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/normalizador-sintaxe.js
-- Hash: 0b6a993c1040462a10516da2eaa1de9f
-- Sign: 0b393b0c91ee6f3e383c1ab6fc407d51c2747f8a31d937898cd4f202cee46c68
+- Hash: 9fb56e3770d51142bbee021d1a63ed4c
+- Sign: cc39729abccc1e9c5639625dd7388e523ca38fa1a4c5294eb127c1496daa6df1
 - ============================================================================ */
 
 /*
@@ -79,10 +79,11 @@
         /* ADR-087 / ROOT-27: Aceita sempre ${Var}, ${$Var}, @{Obj}, #{Jan}, %{Evt} na entrada e converte para o padrão canônico sem {} (preservando backtick JS) */
         static removerChavesSigilos(texto, preservarBackticks = true) {
             const s = String(texto ?? '');
-            if (!s || (s.indexOf('${') === -1 && s.indexOf('@{') === -1 && s.indexOf('#{') === -1 && s.indexOf('%{') === -1)) {
+            /* Equalizacao ROOT-27/ROOT-29: inclui &{ para remover chaves de constantes &_ */
+            if (!s || (s.indexOf('${') === -1 && s.indexOf('@{') === -1 && s.indexOf('#{') === -1 && s.indexOf('%{') === -1 && s.indexOf('&{') === -1)) {
                 return s;
             }
-            const limparSeg = (seg) => seg.replace(/([$@#%])\{\s*\1?([A-Za-z_][A-Za-z0-9_.\-ºª]*)\s*\}/g, '$1$2');
+            const limparSeg = (seg) => seg.replace(/([$@#%&])\{\s*\1?([A-Za-z_][A-Za-z0-9_.\-ºª]*)\s*\}/g, '$1$2');
             if (!preservarBackticks || s.indexOf('`') === -1) return limparSeg(s);
             let out = '', buf = '', emBt = false, esc = false;
             for (let i = 0; i < s.length; i++) {
@@ -254,8 +255,46 @@
             return linhas;
         }
 
+        /* Divide multiplas instrucoes separadas por ; fora de strings/parenteses/chaves/colchetes */
+        static dividirInstrucoesPorPontoVirgula(linha) {
+            const s = String(linha || '');
+            if (!s.includes(';')) return [s];
+            const trim = s.trim();
+            if (!trim || trim.startsWith('//') || trim.startsWith('/*') || trim.startsWith('*')) return [s];
+            const recuo = (s.match(/^\s*/) || [''])[0];
+            const partes = [];
+            let buf = '', aspa = null, esc = false, pPar = 0, pCh = 0, pCol = 0;
+            for (let i = 0; i < s.length; i++) {
+                const c = s[i];
+                if (aspa) {
+                    buf += c;
+                    if (esc) { esc = false; continue; }
+                    if (c === '\\') { esc = true; continue; }
+                    if (c === aspa) aspa = null;
+                    continue;
+                }
+                if (c === '"' || c === "'" || c === '`') { aspa = c; buf += c; continue; }
+                if (c === '/' && s[i + 1] === '/') { buf += s.slice(i); break; }
+                if (c === '(') pPar++; else if (c === ')' && pPar > 0) pPar--;
+                else if (c === '{') pCh++; else if (c === '}' && pCh > 0) pCh--;
+                else if (c === '[') pCol++; else if (c === ']' && pCol > 0) pCol--;
+                if (c === ';' && pPar === 0 && pCh === 0 && pCol === 0) {
+                    const seg = buf.trim();
+                    if (seg) partes.push(recuo + seg);
+                    buf = '';
+                    continue;
+                }
+                buf += c;
+            }
+            const resto = buf.trim();
+            if (resto) partes.push(recuo + resto);
+            return partes.length > 0 ? partes : [s];
+        }
+
         static normalizarLinhasParaCompilador(linhas, dicaFence = '') {
-            let arr = Array.isArray(linhas) ? linhas.slice() : String(linhas || '').split(/\r?\n/);
+            let arrRaw = Array.isArray(linhas) ? linhas.slice() : String(linhas || '').split(/\r?\n/);
+            let arr = [];
+            for (let li = 0; li < arrRaw.length; li++) { arr.push(...this.dividirInstrucoesPorPontoVirgula(arrRaw[li])); }
             const dialeto = this.detectarDialeto(arr.join('\n'), dicaFence);
 
             if (dialeto === 'python') arr = this._traduzirPythonParaLinhasJs(arr);
@@ -429,7 +468,8 @@
                     if (ehControleOuPalavra.has(id) || namespacesOO.has(id)) return m;
                     const prevChar = off > 0 ? full[off - 1] : '';
                     const nextChar = full[off + id.length] || '';
-                    if (prevChar === '.' || prevChar === '$' || prevChar === '@' || prevChar === '#' || prevChar === '%' || nextChar === '(' || nextChar === ':') return m;
+                    /* Equalizacao ROOT-28/ROOT-29: preserva constantes &_ impedindo insercao indevida de $ (&$_) */
+                    if (prevChar === '.' || prevChar === '$' || prevChar === '@' || prevChar === '#' || prevChar === '%' || prevChar === '&' || nextChar === '(' || nextChar === ':') return m;
                     if (nextChar === '=' && full[off + id.length + 1] !== '=') {
                         const antes = full.slice(0, off);
                         if ((antes.match(/\(/g) || []).length > (antes.match(/\)/g) || []).length) return m;

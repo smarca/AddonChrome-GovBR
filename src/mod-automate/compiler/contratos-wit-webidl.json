@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/contratos-wit-webidl.json
-- Hash: fcbb1e53b293eb42378769ea9dc2ebd9
-- Sign: 303f19254a48ef715e320f74db220919a5e7a540d0adcba233ec988d52883648
+- Hash: a13fc4cb2ee05b506493560ef2ce7870
+- Sign: 54a4a02de2137e8c9a7ee7d7a5ac4b78366d32cef60a47f5f25c69cbb164b5ab
 - ============================================================================ */
 {
   "formato": "MARCA_WIT_WEBIDL_DEV",
@@ -228,7 +228,17 @@
           ],
           "retorno": "string"
         },
-        "dom.waitAndSync": {
+        "dom.state": { "interface": "dom-bridge", "modulo": "dom", "retorno": "record", "acao": "DOM_OBJECT_STATE" },
+    "dom.bind": { "interface": "dom-bridge", "modulo": "dom", "retorno": "string", "acao": "DOM_WATCH_OBJECT" },
+    "dom.on": { "interface": "dom-bridge", "modulo": "dom", "retorno": "string", "acao": "DOM_WATCH_OBJECT" },
+    "tab.prop": { "interface": "tabs-bridge", "modulo": "abas", "retorno": "string", "acao": "TAB_PROP" },
+    "tab.searchText": { "interface": "tabs-bridge", "modulo": "abas", "retorno": "record", "acao": "TAB_SEARCH_TEXT" },
+    "tab.readObject": { "interface": "tabs-bridge", "modulo": "abas", "retorno": "string", "acao": "TAB_READ" },
+    "tab.waitChanged": { "interface": "tabs-bridge", "modulo": "abas", "retorno": "record", "acao": "TAB_WAIT_CHANGED" },
+    "tab.watch": { "interface": "tabs-bridge", "modulo": "abas", "retorno": "bool", "acao": "TAB_WATCH" },
+    "tab.bind": { "interface": "tabs-bridge", "modulo": "abas", "retorno": "bool", "acao": "TAB_WATCH" },
+    "tab.on": { "interface": "tabs-bridge", "modulo": "abas", "retorno": "bool", "acao": "TAB_WATCH" },
+    "dom.waitAndSync": {
           "params": [
             {
               "nome": "alvo",

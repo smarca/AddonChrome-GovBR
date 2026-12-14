@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/ponte-wit-webidl.js
-- Hash: b1c7193ec7e8d2a21ff353f18a8361b6
-- Sign: 7db23eadd4ebeddd17bc9ae6b6667ef87774dcd46d732db87f61a6e206a50630
+- Hash: 2b7d20d8fc4cec624b20f59f746d5323
+- Sign: 65961d7fd308c1f3ca302da7a5caec0da1199df8cc8a39301950e12d55592c6c
 - ============================================================================ */
 
 /*
@@ -260,7 +260,7 @@
             this.registrarFuncaoWit('web.clickFirstVisible', 'dom-bridge', 'dom', async ([o]) => await delegarPasso({ acao: 'WEB_CLICK_FIRST_VISIBLE', objeto: limparObj(o) }), 'bool');
             this.registrarFuncaoWit('web.readFirstVisible', 'dom-bridge', 'dom', async ([o, a]) => await delegarPasso({ acao: 'WEB_READ_FIRST_VISIBLE', objeto: limparObj(o), atributo: a || 'Text' }), 'string');
             this.registrarFuncaoWit('web.fill', 'dom-bridge', 'dom', async ([o, t]) => await delegarPasso({ acao: 'POPULATE_TEXT', objeto: limparObj(o), texto: String(t ?? '') }), 'bool');
-            this.registrarFuncaoWit('web.read', 'dom-bridge', 'dom', async ([o, a]) => await delegarPasso({ acao: 'GET_ELEMENT_DETAIL', objeto: limparObj(o), atributo: a || 'Text' }), 'string');
+            this.registrarFuncaoWit('web.read', 'dom-bridge', 'dom', async ([o, a, waitMs, vis, est]) => await delegarPasso({ acao: 'GET_ELEMENT_DETAIL', objeto: limparObj(o), atributo: a || 'Text', aguardarMs: Number(waitMs) || 0, apenasVisiveis: Boolean(vis), estabilizacaoMs: Number(est) || 0 }), 'string');
             this.registrarFuncaoWit('web.readAll', 'dom-bridge', 'dom', async ([o, a]) => await delegarPasso({ acao: 'WEB_READ_ALL', objeto: limparObj(o), atributo: a || 'Text' }), 'list');
             this.registrarFuncaoWit('web.check', 'dom-bridge', 'dom', async ([o]) => await delegarPasso({ acao: 'CLICK_IF_UNCHECKED', objeto: limparObj(o) }), 'bool');
             this.registrarFuncaoWit('web.contains', 'dom-bridge', 'dom', async ([t, o]) => await delegarPasso({ acao: 'IF_WEB_CONTAINS', texto: String(t || ''), objeto: o ? limparObj(o) : '' }), 'bool');
@@ -272,6 +272,9 @@
             this.registrarFuncaoWit('dom.watchObject', 'dom-bridge', 'dom', async ([o, v, p]) => await delegarPasso({ acao: 'DOM_WATCH_OBJECT', objeto: limparObj(o), variavel: String(v || ''), propriedade: p || 'Text' }), 'string');
             this.registrarFuncaoWit('dom.waitAndSync', 'dom-bridge', 'dom', async ([o, v, p, to]) => await delegarPasso({ acao: 'DOM_WAIT_AND_SYNC', objeto: limparObj(o), variavel: String(v || ''), propriedade: p || 'Text', timeoutMs: Number(to) || 15000 }), 'string');
             this.registrarFuncaoWit('dom.refreshBindings', 'dom-bridge', 'dom', async ([o]) => await delegarPasso({ acao: 'DOM_REFRESH_BINDINGS', objeto: o ? limparObj(o) : '' }), 'u32');
+            this.registrarFuncaoWit('dom.state', 'dom-bridge', 'dom', async ([o, css, xp, tm, w]) => await delegarPasso({ acao: 'DOM_OBJECT_STATE', objeto: limparObj(o), css: String(css || ''), xpath: String(xp || ''), tema: String(tm || ''), aguardarMs: Number(w) || 0 }), 'record');
+            this.registrarFuncaoWit('dom.bind', 'dom-bridge', 'dom', async ([o, v, ev, cond, p]) => await delegarPasso({ acao: 'DOM_WATCH_OBJECT', objeto: limparObj(o), variavel: String(v || ''), evento: String(ev || ''), condicao: String(cond || 'exists'), propriedade: String(p || 'Text') }), 'string');
+            this.registrarFuncaoWit('dom.on', 'dom-bridge', 'dom', async ([o, ev, cond, v]) => await delegarPasso({ acao: 'DOM_WATCH_OBJECT', objeto: limparObj(o), evento: String(ev || ''), condicao: String(cond || 'exists'), variavel: String(v || '') }), 'string');
 
             this.registrarFuncaoWit('tab.exists', 'tabs-bridge', 'abas', async ([u]) => await delegarPasso({ acao: 'TAB_EXISTS', padraoUrl: String(u || '') }), 'bool');
             this.registrarFuncaoWit('tab.state', 'tabs-bridge', 'abas', async ([u, o, rx, fr, fc]) => await delegarPasso({ acao: 'TAB_STATE', padraoUrl: String(u || ''), objetoVerificar: o ? limparObj(o) : '', regexExtrair: String(rx || ''), frameSeletor: String(fr || ''), apenasFilhas: fc !== false }), 'record');
@@ -294,6 +297,16 @@
             this.registrarFuncaoWit('tab.open', 'tabs-bridge', 'abas', async ([u, a, w]) => await delegarPasso({ acao: 'TAB_OPEN', url: String(u || ''), ativa: Boolean(a), aguardarCargaMs: Number(w) || 0 }), 'u32');
             this.registrarFuncaoWit('tab.focus', 'tabs-bridge', 'abas', async ([u]) => await delegarPasso({ acao: 'TAB_FOCUS', padraoUrl: String(u || ''), modo: 'url' }), 'bool');
             this.registrarFuncaoWit('tab.switchPrevious', 'tabs-bridge', 'abas', async () => await delegarPasso({ acao: 'TAB_FOCUS', modo: 'anterior' }), 'bool');
+            this.registrarFuncaoWit('tab.title', 'tabs-bridge', 'abas', async ([u, w, fc]) => await delegarPasso({ acao: 'TAB_PROP', prop: 'title', padraoUrl: String(u || ''), aguardarMs: Number(w) || 0, apenasFilhas: fc !== false }), 'string');
+            this.registrarFuncaoWit('tab.url', 'tabs-bridge', 'abas', async ([u, w, fc]) => await delegarPasso({ acao: 'TAB_PROP', prop: 'url', padraoUrl: String(u || ''), aguardarMs: Number(w) || 0, apenasFilhas: fc !== false }), 'string');
+            this.registrarFuncaoWit('tab.status', 'tabs-bridge', 'abas', async ([u, w, fc]) => await delegarPasso({ acao: 'TAB_PROP', prop: 'status', padraoUrl: String(u || ''), aguardarMs: Number(w) || 0, apenasFilhas: fc !== false }), 'string');
+            this.registrarFuncaoWit('tab.searchText', 'tabs-bridge', 'abas', async ([u, txt, rx, fr, w, fc]) => await delegarPasso({ acao: 'TAB_SEARCH_TEXT', padraoUrl: String(u || ''), textoProcurar: String(txt || ''), regexExtrair: String(rx || ''), frameSeletor: String(fr || ''), aguardarMs: Number(w) || 0, apenasFilhas: fc !== false }), 'record');
+            this.registrarFuncaoWit('tab.prop', 'tabs-bridge', 'abas', async ([u, prop, w, fc]) => await delegarPasso({ acao: 'TAB_PROP', padraoUrl: String(u || ''), prop: String(prop || 'url'), aguardarMs: Number(w) || 0, apenasFilhas: fc !== false }), 'string');
+            this.registrarFuncaoWit('tab.readObject', 'tabs-bridge', 'abas', async ([u, obj, attr, w, fc]) => await delegarPasso({ acao: 'TAB_READ', padraoUrl: String(u || ''), objetoVerificar: limparObj(obj), atributo: String(attr || 'Text'), aguardarMs: Number(w) || 0, apenasFilhas: fc !== false }), 'string');
+            this.registrarFuncaoWit('tab.waitChanged', 'tabs-bridge', 'abas', async ([u, prop, to, fc]) => await delegarPasso({ acao: 'TAB_WAIT_CHANGED', padraoUrl: String(u || ''), prop: String(prop || 'any'), timeoutMs: Number(to) || 10000, apenasFilhas: fc !== false }), 'record');
+            this.registrarFuncaoWit('tab.watch', 'tabs-bridge', 'abas', async ([u, v, prop, obj, txt, to, fc]) => await delegarPasso({ acao: 'TAB_WATCH', padraoUrl: String(u || ''), variavel: String(v || ''), prop: String(prop || 'url'), objetoVerificar: obj ? limparObj(obj) : '', textoProcurar: String(txt || ''), timeoutMs: Number(to) || 30000, apenasFilhas: fc !== false }), 'bool');
+            this.registrarFuncaoWit('tab.bind', 'tabs-bridge', 'abas', async ([u, v, ev, cond, prop, to]) => await delegarPasso({ acao: 'TAB_WATCH', padraoUrl: String(u || ''), variavel: String(v || ''), evento: String(ev || ''), condicao: String(cond || 'loaded'), prop: String(prop || 'url'), timeoutMs: Number(to) || 30000 }), 'bool');
+            this.registrarFuncaoWit('tab.on', 'tabs-bridge', 'abas', async ([u, ev, cond, v, to]) => await delegarPasso({ acao: 'TAB_WATCH', padraoUrl: String(u || ''), evento: String(ev || ''), condicao: String(cond || 'loaded'), variavel: String(v || ''), timeoutMs: Number(to) || 30000 }), 'bool');
             this.registrarFuncaoWit('tab.waitFocus', 'tabs-bridge', 'abas', async ([to]) => await delegarPasso({ acao: 'TAB_WAIT_FOCUS', timeoutMs: Number(to) || 60000 }), 'bool');
             this.registrarFuncaoWit('tab.waitClose', 'tabs-bridge', 'abas', async ([u, to]) => await delegarPasso({ acao: 'TAB_WAIT_CLOSE', padraoUrl: String(u || ''), timeoutMs: Number(to) || 30000 }), 'bool');
             this.registrarFuncaoWit('waitForWindow', 'tabs-bridge', 'abas', async ([f, to]) => await delegarPasso({ acao: 'AGUARDAR_ABERTURA_JANELA', filtro: String(f || ''), timeoutMs: Number(to) || 15000 }), 'bool');

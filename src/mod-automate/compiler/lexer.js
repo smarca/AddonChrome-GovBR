@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/compiler/lexer.js
-- Hash: f23f059bd40d9496cc5a8063024fc8f8
-- Sign: 525234811c5f4a7e226b98ab59d728adc651fd24c9591806cf037d92f8db2474
+- Hash: 6594badfb43cc0888b5a731748bea5cf
+- Sign: 0ada8b2940b28902ead951ec4be8e311373649ac522ffef1bba7575ea4e30caa
 - ============================================================================ */
 
 /*
@@ -374,7 +374,7 @@ const lerEscape = () => {
 
                 /* Operadores estritos JS OO de 3 caracteres (=== e !==) */
                 const tri = ch + espiar(1) + espiar(2);
-                if (tri === '===' || tri === '!==' || tri === '...' || tri === '??=' || tri === '||=' || tri === '&&=') {
+                if (tri === '===' || tri === '!==' || tri === '...' || tri === '??=' || tri === '||=' || tri === '&&=' || tri === '**=') {
                     const lnIni = linha, colIni = coluna, offIni = i;
                     avancar(); avancar(); avancar();
                     tokens.push({ tipo: 'OPERATOR', lexema: tri, valor: tri, linha: lnIni, coluna: colIni, offset: offIni });

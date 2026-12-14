@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Watchdog Paralelo de Processos Críticos)
 - Origem: src/mod-automate/automate-watchdog-paralelo.js
-- Hash: e483e80785b0d8b42039f0c7ddd4d4de
-- Sign: dba4268eb76af558945a6e359945f714231260f7c80bf05838fbb1bb2a8799c8
+- Hash: 1f65f6a87df04a7867093e030bd8079a
+- Sign: 6f871b2b771ea12b0d3a8a91549d4cea431468fc47c0b2d44e9d9ad8da3b70b7
 - ============================================================================ */
 
 /*
@@ -359,6 +359,7 @@
          * Executa varredura multi-paralela em lotes (`Promise.allSettled`) de todos os processos críticos.
          */
         async executarCicloParalelo(opcoes = {}) {
+            if (!opcoes.forcar && this._ultimoRelatorioCiclo && (Date.now() - (this._ultimoCicloTs || 0)) < 5000) return this._ultimoRelatorioCiclo;
             if (this._cicloEmAndamento) return this.obterResumo();
             this._cicloEmAndamento = true;
             try {
@@ -432,6 +433,7 @@
 
                 this._persistirSeguro();
                 const resumo = this.obterResumo();
+                this._ultimoRelatorioCiclo = resumo;
                 try {
                     if (this._observer && typeof this._observer.publicar === 'function') {
                         this._observer.publicar('watchdog', { tipo: 'ciclo_paralelo', resumoParalelo: resumo });
@@ -453,6 +455,113 @@
             } catch (_) {
                 return false;
             }
+        }
+
+        _formatarDataHoraLocal(ts) {
+            const n = Number(ts || 0);
+            if (!Number.isFinite(n) || n <= 0) return '';
+            const d = new Date(n);
+            const p2 = (v) => String(v).padStart(2, '0');
+            return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+        }
+
+        /* Status publico datado+hora do Watchdog sobre modulos ativos/inativos (ARQ-131) */
+        _garantirEstadoTriade() {
+            if (!this._triade) {
+                this._triade = {
+                    self: 'watchdog',
+                    prioridade: 1,
+                    modo: 'ativo+passivo',
+                    pares: {
+                        health: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' },
+                        comunicador: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' }
+                    }
+                };
+            }
+            return this._triade;
+        }
+
+        receberSinalTriade(origem, payload = {}) {
+            const tr = this._garantirEstadoTriade();
+            const k = String(origem || '').toLowerCase();
+            if (tr.pares[k]) {
+                tr.pares[k].ultimoPassivoTs = Date.now();
+                tr.pares[k].ok = payload.ok !== false;
+                tr.pares[k].ultimoTipo = String(payload.tipo || 'sinal');
+            }
+            return { ok: true, self: 'watchdog', prioridade: 1 };
+        }
+
+        executarSondaAtivaTriade(forcar = false) {
+            const JANELA_PASSIVA_OK_MS = 15000;
+            const tr = this._garantirEstadoTriade();
+            const g = typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window);
+            const agora = Date.now();
+            const hc = g.JusGovInstanciaHealthCentral;
+            if (!forcar && tr.pares.health.ok && (agora - tr.pares.health.ultimoPassivoTs) < JANELA_PASSIVA_OK_MS) {
+                tr.sondasPoupadas = (tr.sondasPoupadas || 0) + 1;
+            } else
+            if (hc && typeof hc.receberSinalTriade === 'function') {
+                hc.receberSinalTriade('watchdog', { tipo: 'ping_ativo', prioridade: 1, ok: true });
+                tr.pares.health.ultimoAtivoTs = agora;
+                tr.pares.health.ok = true;
+            } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                chrome.runtime.sendMessage({ acao: 'AUTOMATE_HEALTH_STATUS_PUBLICO', origemTriade: 'watchdog' }, (r) => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
+                    tr.pares.health.ultimoAtivoTs = Date.now();
+                    tr.pares.health.ok = Boolean(r);
+                });
+            }
+            const com = g.JusGovComunicacaoUi;
+            if (com && typeof com.receberSinalTriade === 'function') {
+                com.receberSinalTriade('watchdog', { tipo: 'ping_ativo', prioridade: 1, ok: true });
+                tr.pares.comunicador.ultimoAtivoTs = agora;
+                tr.pares.comunicador.ok = true;
+            }
+            return this.obterStatusTriade();
+        }
+
+        obterStatusTriade() {
+            return this._garantirEstadoTriade();
+        }
+
+        obterStatusPublicoModulos() {
+            const agora = Date.now();
+            if (this._cacheStatusPubMod && (agora - (this._cacheStatusPubModTs || 0)) < 2000) return this._cacheStatusPubMod;
+            const modulos = [];
+            let ativos = 0;
+            let inativos = 0;
+            this._processos.forEach((r) => {
+                const ativo = r.status === 'ativo' || r.status === 'saudavel' || r.status === 'recuperado';
+                if (ativo) ativos++; else inativos++;
+                const verTs = Number(r.ultimoHeartbeatTs || agora);
+                const mudTs = Number(r.ultimaMudancaTs || r.ultimoHeartbeatTs || agora);
+                modulos.push({
+                    id: r.id,
+                    nome: r.nome,
+                    categoria: r.categoria,
+                    ativo,
+                    estado: r.status,
+                    ultimaVerificacaoTs: verTs,
+                    ultimaVerificacaoIso: new Date(verTs).toISOString(),
+                    ultimaVerificacaoFmt: this._formatarDataHoraLocal(verTs),
+                    ultimaMudancaTs: mudTs,
+                    ultimaMudancaIso: new Date(mudTs).toISOString(),
+                    ultimaMudancaFmt: this._formatarDataHoraLocal(mudTs)
+                });
+            });
+            this._cacheStatusPubModTs = agora;
+            this._cacheStatusPubMod = {
+                atualizadoEmTs: agora,
+                triade: this.obterStatusTriade(),
+                atualizadoEmIso: new Date(agora).toISOString(),
+                atualizadoEmFmt: this._formatarDataHoraLocal(agora),
+                totalModulos: modulos.length,
+                ativos,
+                inativos,
+                modulos
+            };
+            return this._cacheStatusPubMod;
         }
 
         obterResumo() {
@@ -482,6 +591,8 @@
                 processos,
                 fechamentosIndevidos: this._fechamentosIndevidos.slice(-30),
                 totalFechamentosIndevidos: this._fechamentosIndevidos.length,
+                atualizadoEmFmt: this._formatarDataHoraLocal(agora),
+                statusPublicoModulos: this.obterStatusPublicoModulos(),
                 observadorInterface: _sanitizarSeguro(this._estadoInterface)
             };
         }

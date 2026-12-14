@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio-pipeline.js
-- Hash: 1069d8cf1796dc6355acdd3723187ab9
-- Sign: 0f8fba4e10f52b3d4d6e31e6af25397e3729895efd1628f54cf3ac96b99e75f5
+- Hash: 4e91dde32c8d9559c7b0e8ff51f1ba1e
+- Sign: 9938b989346e2b271f3e52cd8ab336eba5f5248f64666bf1f3d70d9ffef6ddd3
 - ============================================================================ */
 
 /*
@@ -31,6 +31,20 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_studio_pipeline', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio_pipeline', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_studio_pipeline', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio_pipeline', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     function dom(tag, estilos, texto) {
         const e = document.createElement(tag);
@@ -131,7 +145,7 @@
             }
             return new Promise((resolve) => {
                 try {
-                    chrome.tabs.sendMessage(tabAlvoId, payload, (r) => {
+                    _comEnviarAba(tabAlvoId, payload, (r) => {
                         if (chrome.runtime && chrome.runtime.lastError) {
                             this._debugRemoto.status = '⛔ Content Script não respondeu na aba ativa (recarregue a página).';
                             resolve({ ok: false });
@@ -155,7 +169,7 @@
             if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
             const resp = await new Promise((resolve) => {
                 try {
-                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_PIPELINE_OBTER_ESTADO', contextoId: ctxId || '' }, (r) => {
+                    _comEnviarRuntime({ acao: 'AUTOMATE_PIPELINE_OBTER_ESTADO', contextoId: ctxId || '' }, (r) => {
                         if (chrome.runtime && chrome.runtime.lastError) { resolve(null); return; }
                         resolve(r || null);
                     });
@@ -321,7 +335,7 @@
             const atualizarSaudeSw = async (acaoIpc = 'AUTOMATE_MONITOR_OBTER_SAUDE', extra = {}) => {
                 if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
                 const resp = await new Promise((res) => {
-                    chrome.runtime.sendMessage(Object.assign({ acao: acaoIpc }, extra), (r) => {
+                    _comEnviarRuntime(Object.assign({ acao: acaoIpc }, extra), (r) => {
                         if (chrome.runtime) void chrome.runtime.lastError;
                         res(r || null);
                     });

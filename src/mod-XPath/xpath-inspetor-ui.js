@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Inspetor XPath e Estilos
 - Origem: src/mod-XPath/xpath-inspetor-ui.js
-- Hash: ddeaee60b2118e1d51efc81aaa8a9b91
-- Sign: 5c99e007d1c68fc70e83794175c1277c3ee2aa26e5f79ecfa11ae56a6a18c8f1
+- Hash: 5444c8aa250da6ff5343ebc6036ff612
+- Sign: ed4f52b7b56cf1657b5dd31445a6d5cb691e826b22374cc7c5f4af82ba44fd21
 - ============================================================================ */
 
 /*
@@ -27,6 +27,20 @@
     }
 }(typeof self !== 'undefined' ? self : this, function (raiz) {
     'use strict';
+const _comEnviarRuntime = (msg, cb) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_xpath_inspetor', msg, cb);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_xpath_inspetor', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
+};
+const _comEnviarAba = (tabId, msg, a3, a4) => {
+    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
+    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_xpath_inspetor', tabId, msg, a3, a4);
+    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_xpath_inspetor', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
+    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
+    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
+    return chrome.tabs.sendMessage(tabId, env);
+};
 
     const Base = (raiz && typeof raiz.JusGovBaseModulo === 'function')
         ? raiz.JusGovBaseModulo
