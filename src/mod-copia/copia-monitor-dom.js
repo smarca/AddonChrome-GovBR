@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-copia/copia-monitor-dom.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Cópia e Seleção Inteligente
+- Origem: src/mod-copia/copia-monitor-dom.js
+- Hash: 9b50efe4454df112167c52273422120e
+- Sign: bea69be766d907f531f7d4363da8f383a2a0f3bb7cbf5039cbb06111c3e84e11
+- ============================================================================ */
+
+/*
  * CLASSE: MonitoramentoDomCopia
  *
  * @MAPA-IA:
@@ -16,7 +21,7 @@
  * Submódulo exclusivo para monitoramento contínuo e paralelo do DOM, subframes same-origin,
  * surgimento de diálogos/modais críticos e transições SPA / dirty-state em formulários,
  * mantendo o motor de seleção/cópia desacoplado de observadores concorrentes.
- * ========================================================================== */
+ */
 
 (function () {
     'use strict';
@@ -438,3 +443,121 @@
     Object.freeze(MonitoramentoDomCopia.prototype);
     window.JusGovMonitoramentoDomCopia = Object.freeze(MonitoramentoDomCopia);
 })();
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "copia_monitor_dom";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-copia/copia-monitor-dom.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

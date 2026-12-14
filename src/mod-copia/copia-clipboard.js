@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-copia/copia-clipboard.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Cópia e Seleção Inteligente
+- Origem: src/mod-copia/copia-clipboard.js
+- Hash: 0a6acee45f98012918906a89868e2f8c
+- Sign: ddb3d5ea93fcfc8da08384140d1e5b83bc05c0c479afc78bc645e0e1c2cad1df
+- ============================================================================ */
+
+/*
  * MÓDULO: Grupo 1 - CÓPIA INTELIGENTE & FORENSE (Clipboard Interno & Proxy de Colagem)
  *
  * @MAPA-IA:
@@ -24,7 +29,7 @@
  *    de gravar no clipboard do sistema operacional via ClipboardItem / writeText / textarea.
  * 3) SEPARAÇÃO DE COLAGEM (ARQ-08): Toda a lógica de inserção DOM, emulação de teclas e
  *    execução de colagem reside exclusivamente em copia-colar.js (JusGovModuloColagem).
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -37,6 +42,7 @@
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
+    /* Classe principal do módulo: GerenciadorClipboardInterno */
     class GerenciadorClipboardInterno {
         #colagem = null;
         #deps = {
@@ -57,6 +63,7 @@
             this.configurarDependencias(opcoes);
         }
 
+        /* Método: configurar Dependencias */
         configurarDependencias(opcoes = {}) {
             if (!opcoes || typeof opcoes !== 'object') return;
             if (opcoes.gerenciadorColagem && typeof opcoes.gerenciadorColagem.executarColagemBotaoDireito === 'function') {
@@ -75,6 +82,7 @@
             }
         }
 
+        /* Método privado: obter Modulo Colagem */
         #obterModuloColagem() {
             if (this.#colagem) return this.#colagem;
             let ClasseColagem = null;
@@ -101,6 +109,7 @@
             };
         }
 
+        /* Método privado: converter Nivel Para Indice */
         #converterNivelParaIndice(nivelRaw, temHtmlFormatado) {
             if (!temHtmlFormatado) return 0;
             const norm = String(this.#deps.normalizarNivelFiltro(nivelRaw || 'basico') || 'basico').toLowerCase();
@@ -111,11 +120,13 @@
             return 1;
         }
 
+        /* Método privado: converter Indice Para Nivel */
         #converterIndiceParaNivel(idx) {
             const mapa = ['texto_puro', 'basico', 'intermediario', 'avancado', 'estendido'];
             return mapa[Math.max(0, Math.min(4, Number(idx) || 0))];
         }
 
+        /* Método privado: normalizar Item Para Slot */
         #normalizarItemParaSlot(novoPayload) {
             const txt = typeof novoPayload.texto === 'string' ? novoPayload.texto : '';
             const htmlBruto = typeof novoPayload.html === 'string' ? novoPayload.html : '';
@@ -170,6 +181,7 @@
             };
         }
 
+        /* Método: registrar Ultima Selecao */
         registrarUltimaSelecao(novoItem, itemAnteriorOpcional, historicoOpcional = null) {
             if (!novoItem || (!novoItem.texto && !novoItem.html)) return;
             try {
@@ -200,6 +212,7 @@
             } catch (_) { }
         }
 
+        /* Método: salvar Clipboard Interno Com Backup */
         salvarClipboardInternoComBackup(novoPayload) {
             try {
                 if (!novoPayload || typeof novoPayload !== 'object') return false;
@@ -280,6 +293,7 @@
             }
         }
 
+        /* Método privado: converter Data Url Para Blob */
         #converterDataUrlParaBlob(dataUrl, mimePadrao) {
             try {
                 if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return null;
@@ -297,6 +311,7 @@
             }
         }
 
+        /* Método: gravar Na Area De Transferencia */
         async gravarNaAreaDeTransferencia(textoFinal, rangeDOMOpcional = null, opcoesGravacao = {}) {
             if (!textoFinal || typeof textoFinal !== 'string') return false;
             const preservarHistorico = Boolean(opcoesGravacao && opcoesGravacao.preservarHistorico);
@@ -388,76 +403,80 @@
                     if (formatosExtras.rtf) extrasTexto['text/rtf'] = formatosExtras.rtf;
                     if (formatosExtras.svgMarkup) extrasTexto['image/svg+xml'] = formatosExtras.svgMarkup;
 
+                    /* ADR-109 / BUG-183: Camada 1 (Zero Permissions-Policy Violation) — copy event clipboardData + execCommand('copy') */
+                    const temImagensBinarias = Boolean(mapaFormatos && mapaFormatos.imagens && (mapaFormatos.imagens.dataUrlPng || mapaFormatos.imagens.dataUrlJpeg));
+                    if (!temImagensBinarias) {
+                        try {
+                            let copiouViaEvento = false;
+                            const manipuladorCopy = (ev) => {
+                                if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+                                if (ev && typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+                                if (ev && ev.clipboardData) {
+                                    ev.clipboardData.setData('text/html', htmlParaClipboard);
+                                    ev.clipboardData.setData('text/plain', textoPlanoMultilinha);
+                                    Object.keys(extrasTexto).forEach((mime) => {
+                                        try { if (extrasTexto[mime]) ev.clipboardData.setData(mime, extrasTexto[mime]); } catch (_) { }
+                                    });
+                                    ev.preventDefault();
+                                    copiouViaEvento = true;
+                                }
+                            };
+                            if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = true;
+                            try {
+                                window.addEventListener('copy', manipuladorCopy, { capture: true, once: true });
+                                const sucessoCopy = document.execCommand('copy');
+                                if (sucessoCopy || copiouViaEvento) return true;
+                            } finally {
+                                if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = false;
+                                window.removeEventListener('copy', manipuladorCopy, { capture: true });
+                            }
+                        } catch (_) { }
+
+                        /* Camada 2 (Zero Policy Violation): Offscreen Document CLIPBOARD da extensão */
+                        try {
+                            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                                const rOff = await new Promise((res) => {
+                                    chrome.runtime.sendMessage({ acao: 'COPIAR_CLIPBOARD_OFFSCREEN', html: htmlParaClipboard, texto: textoPlanoMultilinha, extras: extrasTexto }, (resp) => {
+                                        if (chrome.runtime) void chrome.runtime.lastError;
+                                        res(resp || { ok: false });
+                                    });
+                                });
+                                if (rOff && rOff.ok) return true;
+                            }
+                        } catch (_) { }
+                    }
+
+                    /* Camada 3 (Failback Final / Imagens Binárias): Async Clipboard API somente se política não bloquear */
                     try {
                         const temFocoParaClip = (typeof document.hasFocus === 'function') ? document.hasFocus() : true;
-                        if (temFocoParaClip && typeof ClipboardItem !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.write === 'function') {
-                            const blobsNucleo = {
-                                'text/html': new Blob([htmlParaClipboard], { type: 'text/html' }),
-                                'text/plain': new Blob([textoPlanoMultilinha], { type: 'text/plain' })
-                            };
+                        const clipPolOk = (() => {
+                            try {
+                                if (document && document.featurePolicy && typeof document.featurePolicy.allowsFeature === 'function' && !document.featurePolicy.allowsFeature('clipboard-write')) return false;
+                                if (document && document.permissionsPolicy && typeof document.permissionsPolicy.allowsFeature === 'function' && !document.permissionsPolicy.allowsFeature('clipboard-write')) return false;
+                            } catch (_) { return false; }
+                            return true;
+                        })();
+                        if (temFocoParaClip && clipPolOk && typeof ClipboardItem !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.write === 'function') {
+                            const blobsNucleo = { 'text/html': new Blob([htmlParaClipboard], { type: 'text/html' }), 'text/plain': new Blob([textoPlanoMultilinha], { type: 'text/plain' }) };
                             const blobsExtras = { ...blobsNucleo };
                             const suportaTipo = (t) => (typeof ClipboardItem.supports === 'function') ? Boolean(ClipboardItem.supports(t)) : false;
-
                             Object.keys(extrasTexto).forEach((mime) => {
                                 const val = extrasTexto[mime];
                                 if (!val) return;
-                                if (suportaTipo(mime)) {
-                                    blobsExtras[mime] = new Blob([val], { type: mime });
-                                } else if (suportaTipo(`web ${mime}`)) {
-                                    blobsExtras[`web ${mime}`] = new Blob([val], { type: mime });
-                                }
+                                if (suportaTipo(mime)) blobsExtras[mime] = new Blob([val], { type: mime });
+                                else if (suportaTipo(`web ${mime}`)) blobsExtras[`web ${mime}`] = new Blob([val], { type: mime });
                             });
-
-                            if (mapaFormatos && mapaFormatos.imagens) {
+                            if (temImagensBinarias) {
                                 const blobPng = this.#converterDataUrlParaBlob(mapaFormatos.imagens.dataUrlPng, 'image/png');
-                                if (blobPng && (typeof ClipboardItem.supports !== 'function' || suportaTipo('image/png'))) {
-                                    blobsExtras['image/png'] = blobPng;
-                                }
+                                if (blobPng && (typeof ClipboardItem.supports !== 'function' || suportaTipo('image/png'))) blobsExtras['image/png'] = blobPng;
                                 const blobJpg = this.#converterDataUrlParaBlob(mapaFormatos.imagens.dataUrlJpeg, 'image/jpeg');
                                 if (blobJpg) {
-                                    if (suportaTipo('image/jpeg')) {
-                                        blobsExtras['image/jpeg'] = blobJpg;
-                                    } else if (suportaTipo('web image/jpeg')) {
-                                        blobsExtras['web image/jpeg'] = blobJpg;
-                                    }
+                                    if (suportaTipo('image/jpeg')) blobsExtras['image/jpeg'] = blobJpg;
+                                    else if (suportaTipo('web image/jpeg')) blobsExtras['web image/jpeg'] = blobJpg;
                                 }
                             }
-
-                            try {
-                                await navigator.clipboard.write([new ClipboardItem(blobsExtras)]);
-                                return true;
-                            } catch (_) {
-                                await navigator.clipboard.write([new ClipboardItem(blobsNucleo)]);
-                                return true;
-                            }
-                        }
-                    } catch (_) { }
-
-                    try {
-                        let copiouViaEvento = false;
-                        const manipuladorCopy = (ev) => {
-                            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-                            if (ev && typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
-                            if (ev && ev.clipboardData) {
-                                ev.clipboardData.setData('text/html', htmlParaClipboard);
-                                ev.clipboardData.setData('text/plain', textoPlanoMultilinha);
-                                Object.keys(extrasTexto).forEach((mime) => {
-                                    try {
-                                        if (extrasTexto[mime]) ev.clipboardData.setData(mime, extrasTexto[mime]);
-                                    } catch (_) { }
-                                });
-                                ev.preventDefault();
-                                copiouViaEvento = true;
-                            }
-                        };
-                        if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = true;
-                        try {
-                            window.addEventListener('copy', manipuladorCopy, { capture: true, once: true });
-                            const sucessoCopy = document.execCommand('copy');
-                            if (sucessoCopy || copiouViaEvento) return true;
-                        } finally {
-                            if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = false;
-                            window.removeEventListener('copy', manipuladorCopy, { capture: true });
+                            try { await navigator.clipboard.write([new ClipboardItem(blobsExtras)]); return true; }
+                            catch (_) { await navigator.clipboard.write([new ClipboardItem(blobsNucleo)]); return true; }
                         }
                     } catch (_) { }
                 }
@@ -481,34 +500,73 @@
             const salvouInternoTexto = this.salvarClipboardInternoComBackup({ texto: textoPuroFinal, html: '', formatado: false, nivelCopia: 'texto_puro', preservarHistorico });
             if (!salvouInternoTexto) return false;
 
+            /* ADR-109 / BUG-183: Camada 1 (Zero Permissions-Policy Violation) — textarea offscreen + execCommand('copy') preservando seleção/foco */
             let gravouSistema = false;
             try {
-                const temFocoParaTexto = (typeof document.hasFocus === 'function') ? document.hasFocus() : true;
-                if (temFocoParaTexto && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-                    await navigator.clipboard.writeText(textoPuroFinal);
-                    gravouSistema = true;
+                const focoAnt = document.activeElement;
+                const selAnt = (typeof window !== 'undefined' && window.getSelection) ? window.getSelection() : null;
+                const rangeAnt = (selAnt && selAnt.rangeCount > 0) ? selAnt.getRangeAt(0).cloneRange() : null;
+                const areaTemp = document.createElement('textarea');
+                areaTemp.setAttribute('data-jusgov-ignore', 'true');
+                areaTemp.setAttribute('readonly', 'readonly');
+                areaTemp.value = textoPuroFinal;
+                areaTemp.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
+                document.body.appendChild(areaTemp);
+                if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = true;
+                try {
+                    areaTemp.select();
+                    gravouSistema = Boolean(document.execCommand('copy'));
+                } finally {
+                    if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = false;
+                    document.body.removeChild(areaTemp);
+                    try {
+                        if (rangeAnt && selAnt) { selAnt.removeAllRanges(); selAnt.addRange(rangeAnt); }
+                        if (focoAnt && typeof focoAnt.focus === 'function' && focoAnt.isConnected) focoAnt.focus({ preventScroll: true });
+                    } catch (_) { }
                 }
             } catch (_) { }
 
+            /* Camada 2 (Zero Policy Violation): Offscreen Document CLIPBOARD da extensão */
             if (!gravouSistema) {
                 try {
-                    const areaTemp = document.createElement('textarea');
-                    areaTemp.setAttribute('data-jusgov-ignore', 'true');
-                    areaTemp.value = textoPuroFinal;
-                    areaTemp.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
-                    document.body.appendChild(areaTemp);
-                    areaTemp.select();
-                    gravouSistema = Boolean(document.execCommand('copy'));
-                    document.body.removeChild(areaTemp);
+                    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                        const rOffT = await new Promise((res) => {
+                            chrome.runtime.sendMessage({ acao: 'COPIAR_CLIPBOARD_OFFSCREEN', texto: textoPuroFinal, html: '' }, (resp) => {
+                                if (chrome.runtime) void chrome.runtime.lastError;
+                                res(resp || { ok: false });
+                            });
+                        });
+                        if (rOffT && rOffT.ok) gravouSistema = true;
+                    }
+                } catch (_) { }
+            }
+
+            /* Camada 3 (Failback Final): Async Clipboard API somente se Camadas 1 e 2 falharem e política não bloquear */
+            if (!gravouSistema) {
+                try {
+                    const temFocoParaTexto = (typeof document.hasFocus === 'function') ? document.hasFocus() : true;
+                    const clipTxtPolOk = (() => {
+                        try {
+                            if (document && document.featurePolicy && typeof document.featurePolicy.allowsFeature === 'function' && !document.featurePolicy.allowsFeature('clipboard-write')) return false;
+                            if (document && document.permissionsPolicy && typeof document.permissionsPolicy.allowsFeature === 'function' && !document.permissionsPolicy.allowsFeature('clipboard-write')) return false;
+                        } catch (_) { return false; }
+                        return true;
+                    })();
+                    if (temFocoParaTexto && clipTxtPolOk && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                        await navigator.clipboard.writeText(textoPuroFinal);
+                        gravouSistema = true;
+                    }
                 } catch (_) { }
             }
             return true;
         }
 
+        /* Método: emular Teclas Colar */
         emularTeclasColar(alvo, texto, html) {
             return this.#obterModuloColagem().emularTeclasColar(alvo, texto, html);
         }
 
+        /* Método: emular Teclas Win V */
         emularTeclasWinV(alvo) {
             return this.#obterModuloColagem().emularTeclasWinV(alvo);
         }
@@ -528,3 +586,121 @@
 
     return Object.freeze(GerenciadorClipboardInterno);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "copia_clipboard";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-copia/copia-clipboard.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

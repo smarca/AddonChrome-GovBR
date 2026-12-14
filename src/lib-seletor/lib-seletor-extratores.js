@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/lib-seletor/lib-seletor-extratores.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Biblioteca de Seletores DOM/XPath
+- Origem: src/lib-seletor/lib-seletor-extratores.js
+- Hash: 4453ec2872b593283bd2e9b1faa0dcde
+- Sign: 25801ecaf96e32c68789e97afe367062ab7fcdf5a39cad924a415cb840b5390f
+- ============================================================================ */
+
+/*
  * MÓDULO: MOD-XPATH - Extratores Recursivos de XPath/CSS, Trilha DOM e Sugestões
  *
  * @MAPA-IA:
@@ -10,7 +15,7 @@
  * - Classe Exportada: XPathExtratores (self.JusGovXPathExtratores) extends BaseModulo
  * - Métodos Públicos: _obterTagSegura, _obterFrameAncestral, extrairCaminhoXPathAbsolutoLocal, extrairCaminhoXPathNormal, extrairCaminhoXPathAbsoluto, extrairCaminhoXPathRelativo, _dividirXPathPorIframes, avaliarXPathCrossFrame, avaliarCssCrossFrame, _escaparIdentCss, _obterClassesOrdenadasCss, extrairSeletorCssSimplificado, isRegraMuitoCurta, extrairSeletorCssSimples, extrairSeletorCss2, construirTrilhaElementos, formatarTagDetalhada, contarCorrespondenciasRegra, _escaparXPathLiteral, gerarSugestoesSeletor, static instalarEm(proto)
  * - Regras / Seções: ENG-00 (POO: Herança extends BaseModulo, SRP), ARQ-10 (Seção 6.259)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -1050,6 +1055,43 @@
                         add(`Tag + [${attr}]`, `${tagNome}[${attr}="${esc}"]`);
                     }
                 });
+                /* ADR-016: Sugestões CSS Modernas (atributos parciais ^=, $=, *=, :is(), :has(), dataset e Shadow DOM >>>) */
+                if (idValido && idValido.includes('_')) {
+                    const partesId = idValido.split('_').filter(Boolean);
+                    if (partesId.length >= 2) {
+                        add(`ID prefixo ([id^="${partesId[0]}_"])`, `${tagNome}[id^="${partesId[0]}_"]`);
+                        add(`ID sufixo ([id$="_${partesId[partesId.length - 1]}"])`, `${tagNome}[id$="_${partesId[partesId.length - 1]}"]`);
+                    }
+                }
+                if (classesLimpiasParaCss.length >= 2) {
+                    add(`Pseudoclasse :is()`, `${tagNome}:is(.${this._escaparIdentCss(classesLimpiasParaCss[0])}, .${this._escaparIdentCss(classesLimpiasParaCss[1])})`);
+                }
+                if (baseEl && baseEl.dataset) {
+                    const dsKeys = Object.keys(baseEl.dataset).slice(0, 2);
+                    dsKeys.forEach((dk) => {
+                        const attrKebab = 'data-' + dk.replace(/([A-Z])/g, '-$1').toLowerCase();
+                        const vDs = String(baseEl.dataset[dk] || '').slice(0, 40).replace(/"/g, '\"');
+                        if (vDs) add(`Dataset ([${attrKebab}])`, `${tagNome}[${attrKebab}="${vDs}"]`);
+                    });
+                }
+                if (baseEl && typeof baseEl.querySelector === 'function') {
+                    const filhoDest = baseEl.querySelector('button[class], a[class], input[id], span[class]');
+                    if (filhoDest) {
+                        const fTag = String(filhoDest.tagName || '').toLowerCase();
+                        const fCls = (typeof filhoDest.className === 'string' && filhoDest.className.trim()) ? '.' + this._escaparIdentCss(filhoDest.className.trim().split(/\s+/)[0]) : '';
+                        if (fCls && classesLimpiasParaCss.length > 0) {
+                            add(`Seletor de pai :has()`, `${tagNome}.${this._escaparIdentCss(classesLimpiasParaCss[0])}:has(${fTag}${fCls})`);
+                        }
+                    }
+                }
+                if (baseEl && typeof baseEl.getRootNode === 'function') {
+                    const rn = baseEl.getRootNode();
+                    if (rn && rn.host && rn.host.tagName) {
+                        const hostTag = String(rn.host.tagName).toLowerCase() + (rn.host.id ? ('#' + this._escaparIdentCss(rn.host.id)) : '');
+                        const innerSel = idCss || (classesLimpiasParaCss.length > 0 ? `${tagNome}.${this._escaparIdentCss(classesLimpiasParaCss[0])}` : tagNome);
+                        add(`Shadow DOM (>>>)`, `${hostTag} >>> ${innerSel}`, true);
+                    }
+                }
                 if (tagNome && contarOcorrenciasSeletor(tagNome) > 0) {
                     add(`Tag (<${tagNome}>)`, tagNome, true);
                 }
@@ -1097,7 +1139,18 @@
                     const litTxt = this._escaparXPathLiteral(textoCurto);
                     add(`Texto ou @value ("${textoCurto.slice(0, 20)}")`, `//*[normalize-space(text())=${litTxt} or @value=${litTxt}]`);
                     add(`Texto exato ("${textoCurto.slice(0, 20)}")`, `//${tagNome}[normalize-space(.)=${litTxt}]`);
-                    add(`Contém texto ("${textoCurto.slice(0, 20)}")`, `//${tagNome}[contains(normalize-space(.), ${litTxt})]`);
+                    add(`Contém texto ("${textoCurto.slice(0, 20)}")`, `//${tagNome}[contains(normalize-space(), ${litTxt})]`);
+                }
+                /* ADR-016: XPath de hierarquia reversa em linha de tabela (ancestor::tr) */
+                const trPai = baseEl && baseEl.closest ? baseEl.closest('tr') : null;
+                if (trPai) {
+                    const rotuloCel = trPai.querySelector('td span, td a, th');
+                    const txtRot = rotuloCel ? String(rotuloCel.textContent || '').replace(/\s+/g, ' ').trim() : '';
+                    if (txtRot.length >= 2 && txtRot.length <= 36) {
+                        const litRot = this._escaparXPathLiteral(txtRot);
+                        const tagRot = String(rotuloCel.tagName || 'span').toLowerCase();
+                        add(`Hierarquia reversa (ancestor::tr)`, `//${tagRot}[contains(normalize-space(), ${litRot})]/ancestor::tr//${tagNome}`);
+                    }
                 }
                 if (classesEl.length > 0) {
                     const litCls = this._escaparXPathLiteral(` ${classesEl[0]} `);
@@ -1179,3 +1232,121 @@
     Object.freeze(XPathExtratores.prototype);
     return Object.freeze(XPathExtratores);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "lib_seletor_extratores";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/lib-seletor/lib-seletor-extratores.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

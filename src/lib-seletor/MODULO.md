@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Biblioteca de Seletores DOM/XPath
+- Origem: src/lib-seletor/MODULO.md
+- Hash: 306410333a0e0f4beb5e7a497f2a43b7
+- Sign: be7a045bb6a0f124ea8a36155715a9bcff360db42a42f6aaf8bafb2ace29eeef
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/lib-seletor
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.

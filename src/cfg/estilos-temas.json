@@ -1,3 +1,12 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/estilos-temas.json
+- Hash: e6d3065a24ada664669406a0574b9a2b
+- Sign: 6f32f71577cbfa2373e9534b1170b4f7308d41a121d4459aa7fac2f53733f184
+- ============================================================================ */
+
 {
   "versaoEsquema": 1,
   "descricao": "Catálogo declarativo de estilos reutilizáveis e temas de estilos personalizados por URL/domínio",
@@ -21,87 +30,98 @@
       "nome": "Bloqueio Total (Ocultar Elemento)",
       "categoria": "ocultacao",
       "descricao": "Oculta integralmente o elemento da tela e impede qualquer interceptação de cliques ou foco.",
-      "declaracoesCss": "display: none !important; visibility: hidden !important; pointer-events: none !important; opacity: 0 !important; z-index: -99999 !important;"
+      "declaracoesCss": "display: none !important; visibility: hidden !important; pointer-events: none !important; opacity: 0 !important; z-index: -99999 !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_minimizar_modal",
       "nome": "Minimizar Modal / Não-Invasivo",
       "categoria": "nao_invasivo",
       "descricao": "Evita que janelas modais, cortinas AJAX ou ampulhetas sejam invasivas ou travem cliques, preservando ciclos internos da página.",
-      "declaracoesCss": "pointer-events: none !important; cursor: auto !important; opacity: 0.01 !important; background: transparent !important; backdrop-filter: none !important; box-shadow: none !important; z-index: -99999 !important;"
+      "declaracoesCss": "pointer-events: none !important; cursor: auto !important; opacity: 0.01 !important; background: transparent !important; backdrop-filter: none !important; box-shadow: none !important; z-index: -99999 !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_aguarde_discreto_canto",
       "nome": "Indicador de Espera Discreto no Canto (Sem Bloquear)",
       "categoria": "nao_invasivo",
       "descricao": "Remove a máscara bloqueante e exibe o indicador de requisição pendente reduzido e translúcido no canto superior direito, permitindo continuar usando a página normalmente.",
-      "declaracoesCss": "position: fixed !important; top: 8px !important; right: 12px !important; left: auto !important; bottom: auto !important; width: auto !important; height: auto !important; max-width: 160px !important; max-height: 34px !important; opacity: 0.52 !important; transform: scale(0.58) !important; transform-origin: top right !important; background: transparent !important; backdrop-filter: none !important; box-shadow: none !important; pointer-events: none !important; z-index: 2147482000 !important;"
+      "declaracoesCss": "position: fixed !important; top: 8px !important; right: 12px !important; left: auto !important; bottom: auto !important; width: auto !important; height: auto !important; max-width: 160px !important; max-height: 34px !important; opacity: 0.52 !important; transform: scale(0.58) !important; transform-origin: top right !important; background: transparent !important; backdrop-filter: none !important; box-shadow: none !important; pointer-events: none !important; z-index: 2147482000 !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_compactar_aviso",
       "nome": "Compactar Aviso Fixo (Sem Máscara Modal)",
       "categoria": "nao_invasivo",
       "descricao": "Reduz faixas fixas ou diálogos invasivos a uma barra discreta sem bloquear a navegação.",
-      "declaracoesCss": "position: static !important; inset: auto !important; max-height: 28px !important; overflow: hidden !important; opacity: 0.65 !important; backdrop-filter: none !important; box-shadow: none !important; z-index: 1 !important;"
+      "declaracoesCss": "position: static !important; inset: auto !important; max-height: 28px !important; overflow: hidden !important; opacity: 0.65 !important; backdrop-filter: none !important; box-shadow: none !important; z-index: 1 !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_ocultar_toast_informativo",
       "nome": "Silenciar Notificação Informativa (Zero Reflow)",
       "categoria": "ocultacao",
       "descricao": "Suprime notificações flutuantes de sucesso/informação (como avisos repetitivos de etiquetas) evitando repintura pesada e sobreposição.",
-      "declaracoesCss": "display: none !important; visibility: hidden !important; pointer-events: none !important; opacity: 0 !important; contain: strict !important;"
+      "declaracoesCss": "display: none !important; visibility: hidden !important; pointer-events: none !important; opacity: 0 !important; contain: strict !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_wrapper_permeavel",
       "nome": "Container de Avisos Permeável ao Clique",
       "categoria": "nao_invasivo",
       "descricao": "Impede que o container invisível de notificações bloqueie cliques na área inferior direita da tela.",
-      "declaracoesCss": "pointer-events: none !important;"
+      "declaracoesCss": "pointer-events: none !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_preservar_toast_alerta",
       "nome": "Preservar Notificações de Erro e Alerta",
       "categoria": "protecao",
       "descricao": "Mantém visíveis e clicáveis as notificações críticas de erro, falha ou alerta.",
-      "declaracoesCss": "display: flex !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;"
+      "declaracoesCss": "display: flex !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_sem_animacoes_ajax",
       "nome": "Zerar Animações e Transições AJAX",
       "categoria": "fluidez",
       "descricao": "Remove atrasos artificiais de animações, fades, spinners SVG e transições visuais.",
-      "declaracoesCss": "transition: none !important; transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important;"
+      "declaracoesCss": "transition: none !important; transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_destravar_cursor_rolagem",
       "nome": "Destravar Cursor de Espera e Rolagem",
       "categoria": "fluidez",
       "descricao": "Restaura o ponteiro padrão do mouse e libera a rolagem vertical da página.",
-      "declaracoesCss": "cursor: auto !important; overflow-y: auto !important; pointer-events: auto !important;"
+      "declaracoesCss": "cursor: auto !important; overflow-y: auto !important; pointer-events: auto !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_preservar_progresso_lote",
       "nome": "Preservar Operação em Lote / Progressbar",
       "categoria": "protecao",
       "descricao": "Garante visibilidade e interação normais em barras de progresso e assinadores em lote.",
-      "declaracoesCss": "opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2147483000 !important;"
+      "declaracoesCss": "opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2147483000 !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
       "id": "est_destaque_suave",
       "nome": "Destaque Visual Suave",
       "categoria": "realce",
       "descricao": "Aplica contorno e fundo suaves para destacar áreas relevantes da página.",
-      "declaracoesCss": "outline: 2px solid rgba(56, 189, 248, 0.75) !important; outline-offset: 2px !important; background-color: rgba(56, 189, 248, 0.06) !important;"
+      "declaracoesCss": "outline: 2px solid rgba(56, 189, 248, 0.75) !important; outline-offset: 2px !important; background-color: rgba(56, 189, 248, 0.06) !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     }
   ],
   "temasPadrao": [
     {
       "id": "tema_fluidez_judiciario",
       "nome": "Fluidez e Anti-Ampulhetas (PJe, Eproc, PDPJ, Projudi, SAJ, Creta e SEEU)",
-      "descricao": "Neutraliza ampulhetas, cortinas AJAX bloqueantes e roubo de foco nos sistemas judiciários, exibindo esperas pendentes de forma discreta no canto superior sem travar cliques e preservando barras de progresso em lote.",
+      "descricao": "Tema hierárquico multinível dos sistemas judiciários sem URL raiz fixa; associar o pai carrega todos os subgrupos filhos.",
       "ativo": true,
-      "somenteLeituraEstrutura": false,
-      "urlsAplicaveis": [
+      "urlsAplicaveis": [],
+      "urlsJudiciariasAssociadas": [
         "//*.jus.br/*",
         "//pje*.jus.br/*",
         "//frontend.prd.cnj.cloud/*",
@@ -118,157 +138,310 @@
         "//*.trf5.jus.br/creta*",
         "//*.trf5.jus.br/jef*"
       ],
-      "regras": [
+      "regras": [],
+      "subgrupos": [
         {
-          "id": "reg_tema_pje_status",
-          "tipoSeletor": "CSS",
-          "expressao": "[id$=\":status.start\"], [id$=\":status.stop\"], [id*=\"mploading\" i], [class*=\"mploading\" i], #modalStatus, #modalStatusContainer, #modalStatusDiv, #modalStatusCDiv, #modalStatusCursorDiv, .rich-modalpanel.ajax-loader, .ajax-loader > .rich-mpnl-mask-div-opaque, #mpLoadingMovimentarContainer, #mpLoadingMovimentarDiv, #popup-overlay",
-          "estiloId": "est_minimizar_modal",
-          "urlsEspecificas": ["//*.jus.br/pje*", "//pje*.jus.br/*", "//frontend.prd.cnj.cloud/*", "//sso.cloud.pje.jus.br/*"],
-          "observacao": "PJe: Cortinas RichFaces (#modalStatus, .ajax-loader, mploading) e #popup-overlay permeáveis sem travar cliques",
-          "ativo": true
+          "id": "sub_tema_jud_comum",
+          "nome": "Comum a Todos os Sistemas Judiciários",
+          "descricao": "Regras compartilhadas com segurança entre portais judiciários.",
+          "ativo": true,
+          "urlsAplicaveis": [
+            "//*.jus.br/*",
+            "//pje*.jus.br/*",
+            "//frontend.prd.cnj.cloud/*",
+            "//sso.cloud.pje.jus.br/*",
+            "//eproc*.jus.br/*",
+            "//*.pdpj.jus.br/*",
+            "//*.stf.jus.br/*",
+            "//*.stj.jus.br/*",
+            "//prevjud*",
+            "//seeu.pje.jus.br/*",
+            "//projudi*.jus.br/*",
+            "//esaj*.jus.br/*",
+            "//saj*.jus.br/*",
+            "//*.trf5.jus.br/creta*",
+            "//*.trf5.jus.br/jef*"
+          ],
+          "regras": [
+            {
+              "id": "reg_tema_jud_modal_oculto",
+              "nome": "Ocultar cabeçalhos e modais residuais (*modal*)",
+              "tipoSeletor": "CSS",
+              "expressao": "div#title.modal-header, [id*=\"modal\" i].modal-header, .modal-backdrop.in:empty",
+              "estiloId": "est_bloqueio_total",
+              "ativo": true,
+              "descricao": "Oculta elementos de modal residual (id/classe *modal*, como div#title.modal-header) que obstruem a tela."
+            }
+          ]
         },
         {
-          "id": "reg_tema_pje_foco_richfaces",
-          "tipoSeletor": "CSS",
-          "expressao": "#modalStatusFirstHref, #modalStatusLastHref, #modalStatus .rich-mpnl-button",
-          "estiloId": "est_bloqueio_total",
-          "urlsEspecificas": ["//*.jus.br/pje*", "//pje*.jus.br/*", "//frontend.prd.cnj.cloud/*"],
-          "observacao": "PJe: Impede roubo de foco por âncoras ocultas do RichFaces durante requisições AJAX",
-          "ativo": true
+          "id": "sub_tema_pje",
+          "nome": "PJe (Processo Judicial Eletrônico)",
+          "descricao": "Fluidez, anti-ampulheta, loaderWrapper pós-carga e silenciamento de etiquetas do PJe.",
+          "ativo": true,
+          "urlsAplicaveis": [
+            "//*.jus.br/pje*",
+            "//pje*.jus.br/*",
+            "//frontend.prd.cnj.cloud/*",
+            "//sso.cloud.pje.jus.br/*"
+          ],
+          "regras": [
+            {
+              "id": "reg_tema_pje_status",
+              "tipoSeletor": "CSS",
+              "expressao": "[id$=\":status.start\"], [id$=\":status.stop\"], [id*=\"mploading\" i], [class*=\"mploading\" i], #modalStatus, #modalStatusContainer, #modalStatusDiv, #modalStatusCDiv, #modalStatusCursorDiv, .rich-modalpanel.ajax-loader, .ajax-loader > .rich-mpnl-mask-div-opaque, #mpLoadingMovimentarContainer, #mpLoadingMovimentarDiv, #popup-overlay",
+              "estiloId": "est_minimizar_modal",
+              "urlsEspecificas": [
+                "//*.jus.br/pje*",
+                "//pje*.jus.br/*",
+                "//frontend.prd.cnj.cloud/*",
+                "//sso.cloud.pje.jus.br/*"
+              ],
+              "observacao": "PJe: Cortinas RichFaces (#modalStatus, .ajax-loader, mploading) e #popup-overlay permeáveis sem travar cliques",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_pje_foco_richfaces",
+              "tipoSeletor": "CSS",
+              "expressao": "#modalStatusFirstHref, #modalStatusLastHref, #modalStatus .rich-mpnl-button",
+              "estiloId": "est_bloqueio_total",
+              "urlsEspecificas": [
+                "//*.jus.br/pje*",
+                "//pje*.jus.br/*",
+                "//frontend.prd.cnj.cloud/*"
+              ],
+              "observacao": "PJe: Impede roubo de foco por âncoras ocultas do RichFaces durante requisições AJAX",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_pje_aguarde_discreto",
+              "tipoSeletor": "CSS",
+              "expressao": "pdpj-loading, ngx-spinner, .ngx-spinner-overlay, #divProcessosTarefa mat-progress-spinner, #conteudoTarefa mat-progress-spinner",
+              "estiloId": "est_aguarde_discreto_canto",
+              "urlsEspecificas": [
+                "//*.jus.br/pje*",
+                "//pje*.jus.br/*",
+                "//frontend.prd.cnj.cloud/*"
+              ],
+              "observacao": "PJe 2.x: Exibe indicador de requisição pendente reduzido no canto superior direito sem bloquear a tela",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_pje_loader_pos_carga",
+              "nome": "PJe: Ocultar loaderWrapper obrigatoriamente após carregamento",
+              "tipoSeletor": "CSS",
+              "expressao": "div.loaderWrapper.ng-star-inserted, #divProcessosTarefa > spinner > div.loaderWrapper, #conteudoTarefa > spinner > div.loaderWrapper",
+              "estiloId": "est_bloqueio_total",
+              "ocultarAposCargaMs": 2200,
+              "ativo": true,
+              "descricao": "Garante que spinners .loaderWrapper do PJe/Angular sejam ocultados após o carregamento da página."
+            }
+          ],
+          "subgrupos": [
+            {
+              "id": "tema_silenciar_notificacoes_pje",
+              "nome": "Silenciar Avisos de Etiquetas e Notificações Informativas (PJe)",
+              "descricao": "Suprime avisos informativos/sucesso de etiquetas sem reflow.",
+              "ativo": true,
+              "urlsAplicaveis": [
+                "//*.jus.br/pje*",
+                "//pje*.jus.br/*",
+                "//frontend.prd.cnj.cloud/*",
+                "//*.pdpj.jus.br/*"
+              ],
+              "regras": [
+                {
+                  "id": "reg_notif_pje_ocultar_sucesso_info",
+                  "tipoSeletor": "CSS",
+                  "expressao": ".simple-notification.success, .simple-notification.info, .toast.active:not(.error):not(.danger):not(.warn), .ui-growl-item-container:has(.ui-growl-image-info)",
+                  "estiloId": "est_ocultar_toast_informativo",
+                  "urlsEspecificas": [],
+                  "observacao": "Suprime notificações verdes/azuis de sucesso e informação (ex.: etiquetas adicionadas/retiradas)",
+                  "ativo": true
+                },
+                {
+                  "id": "reg_notif_pje_wrapper_permeavel",
+                  "tipoSeletor": "CSS",
+                  "expressao": ".simple-notification-wrapper",
+                  "estiloId": "est_wrapper_permeavel",
+                  "urlsEspecificas": [],
+                  "observacao": "Libera cliques sob o container de notificações no canto inferior direito",
+                  "ativo": true
+                },
+                {
+                  "id": "reg_notif_pje_preservar_erros",
+                  "tipoSeletor": "CSS",
+                  "expressao": ".simple-notification.error, .simple-notification.warn, .simple-notification.alert",
+                  "estiloId": "est_preservar_toast_alerta",
+                  "urlsEspecificas": [],
+                  "observacao": "Preserva integralmente avisos vermelhos/amarelos de erro ou alerta",
+                  "ativo": true
+                }
+              ]
+            }
+          ]
         },
         {
-          "id": "reg_tema_pje_aguarde_discreto",
-          "tipoSeletor": "CSS",
-          "expressao": "pdpj-loading, ngx-spinner, .ngx-spinner-overlay, #divProcessosTarefa mat-progress-spinner, #conteudoTarefa mat-progress-spinner",
-          "estiloId": "est_aguarde_discreto_canto",
-          "urlsEspecificas": ["//*.jus.br/pje*", "//pje*.jus.br/*", "//frontend.prd.cnj.cloud/*"],
-          "observacao": "PJe 2.x: Exibe indicador de requisição pendente reduzido no canto superior direito sem bloquear a tela",
-          "ativo": true
+          "id": "sub_tema_eproc",
+          "nome": "Eproc",
+          "descricao": "Cortinas e bloqueios do Eproc.",
+          "ativo": true,
+          "urlsAplicaveis": [
+            "//eproc*.jus.br/*"
+          ],
+          "regras": [
+            {
+              "id": "reg_tema_eproc_cortinas",
+              "tipoSeletor": "CSS",
+              "expressao": "#divInfraAviso:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), #divInfraAvisoFundo:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), .infraAviso:not([class*=\"Progresso\" i]):not([class*=\"Lote\" i]), .infraAvisoFundo:not([class*=\"Progresso\" i]):not([class*=\"Lote\" i]), #divCarregando, .divCarregando, #divInfraCarregando",
+              "estiloId": "est_minimizar_modal",
+              "urlsEspecificas": [
+                "//eproc*.jus.br/*",
+                "//*.jus.br/eproc*"
+              ],
+              "observacao": "Eproc: Cortinas InfraPHP e divCarregando minimizadas sem travar tela",
+              "ativo": true
+            }
+          ]
         },
         {
-          "id": "reg_tema_eproc_cortinas",
-          "tipoSeletor": "CSS",
-          "expressao": "#divInfraAviso:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), #divInfraAvisoFundo:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), .infraAviso:not([class*=\"Progresso\" i]):not([class*=\"Lote\" i]), .infraAvisoFundo:not([class*=\"Progresso\" i]):not([class*=\"Lote\" i]), #divCarregando, .divCarregando, #divInfraCarregando",
-          "estiloId": "est_minimizar_modal",
-          "urlsEspecificas": ["//eproc*.jus.br/*", "//*.jus.br/eproc*"],
-          "observacao": "Eproc: Cortinas InfraPHP e divCarregando minimizadas sem travar tela",
-          "ativo": true
+          "id": "sub_tema_pdpj_stf_stj",
+          "nome": "PDPJ, STF, STJ e PrevJud",
+          "descricao": "Spinners do ecossistema PDPJ/CNJ, STF, STJ e PrevJud.",
+          "ativo": true,
+          "urlsAplicaveis": [
+            "//*.pdpj.jus.br/*",
+            "//*.stf.jus.br/*",
+            "//*.stj.jus.br/*",
+            "//prevjud*"
+          ],
+          "regras": [
+            {
+              "id": "reg_tema_pdpj_spinners",
+              "tipoSeletor": "CSS",
+              "expressao": "pdpj-loading, pdpj-spinner, stf-loading, stj-loading, ngx-spinner, .ngx-spinner-overlay, .br-loading-mask, .br-scrim.is-loading, .spinner-border-overlay, .cdk-overlay-backdrop.loading-backdrop, .cdk-overlay-backdrop.cdk-overlay-dark-backdrop:empty",
+              "estiloId": "est_bloqueio_total",
+              "urlsEspecificas": [
+                "//*.pdpj.jus.br/*",
+                "//*.stf.jus.br/*",
+                "//*.stj.jus.br/*",
+                "//prevjud*",
+                "//pje*.jus.br/*",
+                "//frontend.prd.cnj.cloud/*"
+              ],
+              "observacao": "PDPJ/PJe Cloud/STF/STJ: Ocultação de backdrops vazios Angular CDK e máscaras de bloqueio",
+              "ativo": true
+            }
+          ]
         },
         {
-          "id": "reg_tema_pdpj_spinners",
-          "tipoSeletor": "CSS",
-          "expressao": "pdpj-loading, pdpj-spinner, stf-loading, stj-loading, ngx-spinner, .ngx-spinner-overlay, .br-loading-mask, .br-scrim.is-loading, .spinner-border-overlay, .cdk-overlay-backdrop.loading-backdrop, .cdk-overlay-backdrop.cdk-overlay-dark-backdrop:empty",
-          "estiloId": "est_bloqueio_total",
-          "urlsEspecificas": ["//*.pdpj.jus.br/*", "//*.stf.jus.br/*", "//*.stj.jus.br/*", "//prevjud*", "//pje*.jus.br/*", "//frontend.prd.cnj.cloud/*"],
-          "observacao": "PDPJ/PJe Cloud/STF/STJ: Ocultação de backdrops vazios Angular CDK e máscaras de bloqueio",
-          "ativo": true
+          "id": "sub_tema_sisbajud",
+          "nome": "SisbaJud (CNJ)",
+          "descricao": "Spinner de carregamento do SisbaJud (cadastrado inativo por padrão por ser não invasivo e útil quando em processamento).",
+          "ativo": false,
+          "urlsAplicaveis": [
+            "//sisbajud.cnj.jus.br/*",
+            "//sisbajud*.jus.br/*"
+          ],
+          "regras": [
+            {
+              "id": "reg_tema_sisbajud_spinner",
+              "tipoSeletor": "CSS",
+              "expressao": "sisbajud-spinner > div.loading-container.visible, sisbajud-spinner > div.loading-container.visible > div.spinner-container > div.la-timer > div",
+              "estiloId": "est_minimizar_modal",
+              "urlsEspecificas": [
+                "//sisbajud.cnj.jus.br/*",
+                "//sisbajud*.jus.br/*"
+              ],
+              "observacao": "SisbaJud: Cadastrado inativo por padrão (não invasivo, só aparece quando realmente precisa); ative em 1 clique somente se travar a tela",
+              "ativo": false
+            }
+          ]
         },
         {
-          "id": "reg_tema_seeu_projudi",
-          "tipoSeletor": "CSS",
-          "expressao": "#disabledZone:not(:has(.progressBar, .progress, [role=\"progressbar\"])), #messageZone:not(:has(.progressBar, .progress, [role=\"progressbar\"])), #divAguarde:not([id*=\"Lote\" i]), #mascaraAguarde:not([id*=\"Lote\" i]), #fundoAguarde:not([id*=\"Lote\" i]), #overlayAguarde:not([id*=\"Lote\" i]), .painelAguarde:not([class*=\"Lote\" i]), .mascaraAguarde:not([class*=\"Lote\" i]), #divLoading, #loadingMask, #seeuAguarde:not([id*=\"Lote\" i]), .seeu-loading:not([class*=\"Lote\" i]), .processando-overlay:not([class*=\"Lote\" i])",
-          "estiloId": "est_minimizar_modal",
-          "urlsEspecificas": ["//seeu.pje.jus.br/*", "//projudi*.jus.br/*", "//*.jus.br/projudi*"],
-          "observacao": "SEEU/Projudi: Cortinas DWR disabledZone e aguarde não-invasivas",
-          "ativo": true
+          "id": "sub_tema_seeu_projudi",
+          "nome": "SEEU e Projudi",
+          "descricao": "Modais e bloqueios de SEEU e Projudi.",
+          "ativo": true,
+          "urlsAplicaveis": [
+            "//seeu.pje.jus.br/*",
+            "//projudi*.jus.br/*"
+          ],
+          "regras": [
+            {
+              "id": "reg_tema_seeu_projudi",
+              "tipoSeletor": "CSS",
+              "expressao": "#disabledZone:not(:has(.progressBar, .progress, [role=\"progressbar\"])), #messageZone:not(:has(.progressBar, .progress, [role=\"progressbar\"])), #divAguarde:not([id*=\"Lote\" i]), #mascaraAguarde:not([id*=\"Lote\" i]), #fundoAguarde:not([id*=\"Lote\" i]), #overlayAguarde:not([id*=\"Lote\" i]), .painelAguarde:not([class*=\"Lote\" i]), .mascaraAguarde:not([class*=\"Lote\" i]), #divLoading, #loadingMask, #seeuAguarde:not([id*=\"Lote\" i]), .seeu-loading:not([class*=\"Lote\" i]), .processando-overlay:not([class*=\"Lote\" i])",
+              "estiloId": "est_minimizar_modal",
+              "urlsEspecificas": [
+                "//seeu.pje.jus.br/*",
+                "//projudi*.jus.br/*",
+                "//*.jus.br/projudi*"
+              ],
+              "observacao": "SEEU/Projudi: Cortinas DWR disabledZone e aguarde não-invasivas",
+              "ativo": true
+            }
+          ]
         },
         {
-          "id": "reg_tema_saj_kendo",
-          "tipoSeletor": "CSS",
-          "expressao": "#bloqueioTela:not([id*=\"Assinatura\" i]):not([id*=\"Lote\" i]), .bloqueioTela:not([class*=\"Assinatura\" i]):not([class*=\"Lote\" i]), .esajAguarde, .saj-loading:not([class*=\"lote\" i]), .saj-overlay:not([class*=\"lote\" i]), .spw-loading, .spw-overlay, .k-loading-mask, .k-loading-image, .k-loading-color, .loadmask, .loadmask-msg",
-          "estiloId": "est_bloqueio_total",
-          "urlsEspecificas": ["//esaj*.jus.br/*", "//*.jus.br/esaj*", "//saj*.jus.br/*"],
-          "observacao": "SAJ/e-SAJ: Bloqueio total de máscaras Kendo UI e bloqueioTela",
-          "ativo": true
+          "id": "sub_tema_saj",
+          "nome": "SAJ / e-SAJ",
+          "descricao": "Spinners Kendo e cortinas do SAJ.",
+          "ativo": true,
+          "urlsAplicaveis": [
+            "//esaj*.jus.br/*",
+            "//saj*.jus.br/*"
+          ],
+          "regras": [
+            {
+              "id": "reg_tema_saj_kendo",
+              "tipoSeletor": "CSS",
+              "expressao": "#bloqueioTela:not([id*=\"Assinatura\" i]):not([id*=\"Lote\" i]), .bloqueioTela:not([class*=\"Assinatura\" i]):not([class*=\"Lote\" i]), .esajAguarde, .saj-loading:not([class*=\"lote\" i]), .saj-overlay:not([class*=\"lote\" i]), .spw-loading, .spw-overlay, .k-loading-mask, .k-loading-image, .k-loading-color, .loadmask, .loadmask-msg",
+              "estiloId": "est_bloqueio_total",
+              "urlsEspecificas": [
+                "//esaj*.jus.br/*",
+                "//*.jus.br/esaj*",
+                "//saj*.jus.br/*"
+              ],
+              "observacao": "SAJ/e-SAJ: Bloqueio total de máscaras Kendo UI e bloqueioTela",
+              "ativo": true
+            }
+          ]
         },
         {
-          "id": "reg_tema_creta_aguarde",
-          "tipoSeletor": "CSS",
-          "expressao": "#div_aguarde:not([id*=\"lote\" i]), #tela_bloqueio:not([id*=\"lote\" i]), #carregando_dados:not([id*=\"lote\" i]), .creta-loading:not([class*=\"lote\" i]), .creta-overlay:not([class*=\"lote\" i])",
-          "estiloId": "est_bloqueio_total",
-          "urlsEspecificas": ["//*.trf5.jus.br/creta*", "//*.trf5.jus.br/jef*"],
-          "observacao": "Creta JEF: Bloqueio total de div_aguarde e tela_bloqueio",
-          "ativo": true
-        },
-        {
-          "id": "reg_tema_jud_sem_atraso",
-          "tipoSeletor": "CSS",
-          "expressao": ".fade, .modal, .modal-backdrop, .cdk-overlay-backdrop, .rich-mpnl-mask-div, .ui-widget-overlay, .simple-notification, .toast, mat-progress-spinner, mat-progress-spinner circle",
-          "estiloId": "est_sem_animacoes_ajax",
-          "urlsEspecificas": [],
-          "observacao": "Sistemas Judiciários: Zera atrasos de transição e animações SVG contínuas em modais, spinners e toasts",
-          "ativo": true
-        },
-        {
-          "id": "reg_tema_jud_cursor",
-          "tipoSeletor": "CSS",
-          "expressao": "html[style*=\"wait\"], body[style*=\"wait\"], body, html, .main-panel, #divPainelUsuarioContent",
-          "estiloId": "est_destravar_cursor_rolagem",
-          "urlsEspecificas": [],
-          "observacao": "Sistemas Judiciários: Destrava cursor wait órfão em html/body e painéis principais",
-          "ativo": true
-        },
-        {
-          "id": "reg_tema_jud_lote_protegido",
-          "tipoSeletor": "CSS",
-          "expressao": "#mpProgressoContainer:not([style*=\"display: none\"]), #mpProgresso:not([style*=\"display: none\"]), pje-assinatura-lote, #divAvisoAssinatura:not([style*=\"display: none\"]), #divInfraAreaProcessamento:not([style*=\"display: none\"])",
-          "estiloId": "est_preservar_progresso_lote",
-          "urlsEspecificas": [],
-          "observacao": "Sistemas Judiciários: Preserva barras de progresso e assinadores em lote",
-          "ativo": true
-        }
-      ]
-    },
-    {
-      "id": "tema_silenciar_notificacoes_pje",
-      "nome": "Silenciar Avisos de Etiquetas e Notificações Informativas (PJe)",
-      "descricao": "Oculta avisos repetitivos de sucesso e informação (como etiqueta vinculada ou retirada) evitando lentidão e sobreposição, mantendo alertas de erro ou atenção sempre visíveis.",
-      "ativo": true,
-      "somenteLeituraEstrutura": false,
-      "urlsAplicaveis": [
-        "//*.jus.br/pje*",
-        "//pje*.jus.br/*",
-        "//frontend.prd.cnj.cloud/*",
-        "//*.pdpj.jus.br/*"
-      ],
-      "regras": [
-        {
-          "id": "reg_notif_pje_ocultar_sucesso_info",
-          "tipoSeletor": "CSS",
-          "expressao": ".simple-notification.success, .simple-notification.info, .toast.active:not(.error):not(.danger):not(.warn), .ui-growl-item-container:has(.ui-growl-image-info)",
-          "estiloId": "est_ocultar_toast_informativo",
-          "urlsEspecificas": [],
-          "observacao": "Suprime notificações verdes/azuis de sucesso e informação (ex.: etiquetas adicionadas/retiradas)",
-          "ativo": true
-        },
-        {
-          "id": "reg_notif_pje_wrapper_permeavel",
-          "tipoSeletor": "CSS",
-          "expressao": ".simple-notification-wrapper",
-          "estiloId": "est_wrapper_permeavel",
-          "urlsEspecificas": [],
-          "observacao": "Libera cliques sob o container de notificações no canto inferior direito",
-          "ativo": true
-        },
-        {
-          "id": "reg_notif_pje_preservar_erros",
-          "tipoSeletor": "CSS",
-          "expressao": ".simple-notification.error, .simple-notification.warn, .simple-notification.alert",
-          "estiloId": "est_preservar_toast_alerta",
-          "urlsEspecificas": [],
-          "observacao": "Preserva integralmente avisos vermelhos/amarelos de erro ou alerta",
-          "ativo": true
+          "id": "sub_tema_creta",
+          "nome": "Creta / JEF (TRF5)",
+          "descricao": "Overlays de espera do Creta/JEF.",
+          "ativo": true,
+          "urlsAplicaveis": [
+            "//*.trf5.jus.br/creta*",
+            "//*.trf5.jus.br/jef*"
+          ],
+          "regras": [
+            {
+              "id": "reg_tema_creta_aguarde",
+              "tipoSeletor": "CSS",
+              "expressao": "#div_aguarde:not([id*=\"lote\" i]), #tela_bloqueio:not([id*=\"lote\" i]), #carregando_dados:not([id*=\"lote\" i]), .creta-loading:not([class*=\"lote\" i]), .creta-overlay:not([class*=\"lote\" i])",
+              "estiloId": "est_bloqueio_total",
+              "urlsEspecificas": [
+                "//*.trf5.jus.br/creta*",
+                "//*.trf5.jus.br/jef*"
+              ],
+              "observacao": "Creta JEF: Bloqueio total de div_aguarde e tela_bloqueio",
+              "ativo": true
+            }
+          ]
         }
       ]
     },
     {
       "id": "tema_cortinas_web_nao_invasivas",
       "nome": "Cortinas de Carregamento Não-Invasivas (Web Geral)",
-      "descricao": "Minimiza overlays transitórios genéricos (BlockUI, SweetAlert2 loading e modal-backdrop vazio) sem travar cliques na página.",
+      "descricao": "Regras genéricas seguras para Web Geral (inclui sem atraso, cursor wait e proteção de lotes).",
       "ativo": true,
-      "somenteLeituraEstrutura": false,
-      "urlsAplicaveis": ["*"],
+      "urlsAplicaveis": [
+        "*"
+      ],
       "regras": [
         {
           "id": "reg_tema_web_blockui",
@@ -278,7 +451,57 @@
           "urlsEspecificas": [],
           "observacao": "Web Geral: Minimiza cortinas de carregamento sem barra de progresso",
           "ativo": true
+        },
+        {
+          "id": "reg_tema_jud_sem_atraso",
+          "tipoSeletor": "CSS",
+          "expressao": ".fade, .modal, .modal-backdrop, .cdk-overlay-backdrop, .rich-mpnl-mask-div, .ui-widget-overlay, .simple-notification, .toast, mat-progress-spinner, mat-progress-spinner circle",
+          "estiloId": "est_sem_animacoes_ajax",
+          "urlsEspecificas": [],
+          "observacao": "Sistemas Judiciários: Zera atrasos de transição e animações SVG contínuas em modais, spinners e toasts",
+          "ativo": true,
+          "migradoParaWebGeral": true
+        },
+        {
+          "id": "reg_tema_jud_cursor",
+          "tipoSeletor": "CSS",
+          "expressao": "html[style*=\"wait\"], body[style*=\"wait\"], body, html, .main-panel, #divPainelUsuarioContent",
+          "estiloId": "est_destravar_cursor_rolagem",
+          "urlsEspecificas": [],
+          "observacao": "Sistemas Judiciários: Destrava cursor wait órfão em html/body e painéis principais",
+          "ativo": true,
+          "migradoParaWebGeral": true
+        },
+        {
+          "id": "reg_tema_jud_lote_protegido",
+          "tipoSeletor": "CSS",
+          "expressao": "#mpProgressoContainer:not([style*=\"display: none\"]), #mpProgresso:not([style*=\"display: none\"]), pje-assinatura-lote, #divAvisoAssinatura:not([style*=\"display: none\"]), #divInfraAreaProcessamento:not([style*=\"display: none\"])",
+          "estiloId": "est_preservar_progresso_lote",
+          "urlsEspecificas": [],
+          "observacao": "Sistemas Judiciários: Preserva barras de progresso e assinadores em lote",
+          "ativo": true,
+          "migradoParaWebGeral": true
         }
+      ]
+    }
+  ],
+  "gruposEstilosPadrao": [
+    {
+      "id": "grp_est_bloqueio_modal",
+      "nome": "Bloqueio Total e Minimizar Modal Não-Invasivo",
+      "descricao": "Agrupamento hierárquico dos 11 estilos-base de fluidez, bloqueio de cortinas e modais não-invasivos.",
+      "itensIds": [
+        "est_bloqueio_total",
+        "est_minimizar_modal",
+        "est_aguarde_discreto_canto",
+        "est_compactar_aviso",
+        "est_ocultar_toast_informativo",
+        "est_wrapper_permeavel",
+        "est_preservar_toast_alerta",
+        "est_sem_animacoes_ajax",
+        "est_destravar_cursor_rolagem",
+        "est_preservar_progresso_lote",
+        "est_destaque_suave"
       ]
     }
   ]

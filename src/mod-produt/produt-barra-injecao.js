@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-produt/produt-barra-injecao.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Produtividade e Pomodoro
+- Origem: src/mod-produt/produt-barra-injecao.js
+- Hash: ca1697267182071ae95c08f97cd4f15a
+- Sign: 812511d9ebcc48692cdba0708b78ae8f93063ff42646f7403403b92cc3f0ed3e
+- ============================================================================ */
+
+/*
  * MÓDULO: Produtividade - Função Injetável Autocontida do Minipopup Pomodoro
  *
  * @MAPA-IA:
@@ -10,7 +15,7 @@
  * - Classe Exportada: ProdutBarraInjecao (self.JusGovProdutBarraInjecao) extends BaseModulo
  * - Métodos Públicos: obterFuncaoInjecaoBarraPomodoro(), static get NULL_OBJECT
  * - Regras / Seções: ENG-00 (POO: Herança extends BaseModulo, SRP, Null Object), ARQ-10 (Seção 6.259), FEAT-106 (Seção 6.287)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -2644,4 +2649,141 @@
 
     Object.freeze(ProdutBarraInjecao.prototype);
     return Object.freeze(ProdutBarraInjecao);
+
+    /* Frente 6: Deteccao global unificada de teclado e mouse em todo o navegador (abas, popups e tela de bloqueio) */
+    if (typeof window !== 'undefined' && !window.__JUSGOV_ATIVIDADE_GLOBAL_REGISTRADA__) {
+        window.__JUSGOV_ATIVIDADE_GLOBAL_REGISTRADA__ = true;
+        let _ultEnvioAtividadeGlobalTs = 0;
+        const _reportarAtividadeGlobal = (tipoEv) => {
+            const agora = Date.now();
+            if ((agora - _ultEnvioAtividadeGlobalTs) < 4000) return;
+            _ultEnvioAtividadeGlobalTs = agora;
+            try {
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    chrome.runtime.sendMessage({ acao: 'JUSGOV_ATIVIDADE_GLOBAL_NAVEGADOR', origem: tipoEv, ts: agora }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                }
+            } catch (_) { }
+        };
+        ['keydown', 'mousedown', 'pointerdown', 'mousemove', 'wheel'].forEach((evNome) => {
+            try { window.addEventListener(evNome, () => _reportarAtividadeGlobal(evNome), { capture: true, passive: true }); } catch (_) { }
+        });
+    }
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "produt_barra_injecao";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-produt/produt-barra-injecao.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

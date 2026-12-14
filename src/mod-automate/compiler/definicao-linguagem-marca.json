@@ -1,0 +1,3735 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/compiler/definicao-linguagem-marca.json
+- Hash: 85451a06fff52cacfd578e8c5fa5c876
+- Sign: 64ddc6ce182aa561e5401c051dfef6daa0e686f65acd8fe2efe5f62923909b1d
+- ============================================================================ */
+{
+  "id": "marca",
+  "nome": "Marca (English Typed Multi-Paradigm Pseudo-Language)",
+  "versao": "0.0.0-dev",
+  "idiomaPalavrasChave": "en",
+  "fenceCanonica": "marca",
+  "fencesAceitas": [
+    "marca",
+    "jg",
+    "rpa",
+    "javascript",
+    "js",
+    "typescript",
+    "ts",
+    "python",
+    "py",
+    "vbscript",
+    "vbs",
+    "vba",
+    "c",
+    "cpp",
+    "c++",
+    "pascal",
+    "pas",
+    "pascal_oo",
+    "delphi",
+    "csharp",
+    "cs",
+    "c#",
+    "java",
+    "power_automate",
+    "pad",
+    "robin",
+    "css",
+    "md",
+    "markdown",
+    "json",
+    "code",
+    "power_fx",
+    "powerfx",
+    "fx"
+  ],
+  "sigilos": {
+    "variavel": "$_",
+    "variavelLocal": "$__",
+    "constante": "&_",
+    "variavelGlobal": "$$_",
+    "objeto": "@_",
+    "janela": "#_",
+    "evento": "%_",
+    "dialogo": "@@_",
+    "tabela": "##_",
+    "rotinaSufixo": "()"
+  },
+  "propriedadesNativas": [
+    "page.url",
+    "page.title"
+  ],
+  "tiposCanonicos": [
+    "auto",
+    "any",
+    "void",
+    "string",
+    "number",
+    "boolean",
+    "date",
+    "list",
+    "record",
+    "table",
+    "tabRef",
+    "error",
+    "signal",
+    "stream"
+  ],
+  "palavrasChave": [
+    "if",
+    "else",
+    "switch",
+    "case",
+    "default",
+    "while",
+    "do",
+    "for",
+    "in",
+    "of",
+    "loop",
+    "try",
+    "catch",
+    "finally",
+    "retry",
+    "onFail",
+    "parallel",
+    "branch",
+    "with",
+    "lock",
+    "scope",
+    "spawn",
+    "on",
+    "fallback",
+    "failback",
+    "or",
+    "return",
+    "break",
+    "continue",
+    "throw",
+    "stop",
+    "exit",
+    "off",
+    "let",
+    "var",
+    "const",
+    "async",
+    "await",
+    "call",
+    "class",
+    "extends",
+    "implements",
+    "interface",
+    "type",
+    "struct",
+    "enum",
+    "match",
+    "region",
+    "block",
+    "group",
+    "code",
+    "typeof",
+    "as",
+    "new",
+    "this",
+    "true",
+    "false",
+    "null",
+    "void",
+    "constructor",
+    "super",
+    "function"
+  ],
+  "subLinguagensSuportadas": [
+    {
+      "id": "marca",
+      "rotulo": "Marca (Canônica / Inglês)",
+      "aliases": [
+        "marca",
+        "jg",
+        "rpa"
+      ]
+    },
+    {
+      "id": "python",
+      "rotulo": "Python",
+      "aliases": [
+        "py",
+        "python"
+      ]
+    },
+    {
+      "id": "javascript",
+      "rotulo": "JavaScript",
+      "aliases": [
+        "js",
+        "javascript",
+        "javascript_oo",
+        "jsoo"
+      ]
+    },
+    {
+      "id": "typescript",
+      "rotulo": "TypeScript",
+      "aliases": [
+        "ts",
+        "typescript"
+      ]
+    },
+    {
+      "id": "vbscript",
+      "rotulo": "VBScript / VBA",
+      "aliases": [
+        "vbs",
+        "vbscript",
+        "vb",
+        "vba"
+      ]
+    },
+    {
+      "id": "c",
+      "rotulo": "C (ANSI C)",
+      "aliases": [
+        "c"
+      ]
+    },
+    {
+      "id": "cpp",
+      "rotulo": "C++",
+      "aliases": [
+        "cpp",
+        "c++",
+        "cxx"
+      ]
+    },
+    {
+      "id": "pascal",
+      "rotulo": "Pascal",
+      "aliases": [
+        "pascal",
+        "pas"
+      ]
+    },
+    {
+      "id": "pascal_oo",
+      "rotulo": "Pascal OO / Delphi",
+      "aliases": [
+        "pascal_oo",
+        "object_pascal",
+        "delphi"
+      ]
+    },
+    {
+      "id": "csharp",
+      "rotulo": "C#",
+      "aliases": [
+        "cs",
+        "csharp",
+        "c#"
+      ]
+    },
+    {
+      "id": "java",
+      "rotulo": "Java",
+      "aliases": [
+        "java"
+      ]
+    },
+    {
+      "id": "power_automate",
+      "rotulo": "Power Automate (PAD/Robin)",
+      "aliases": [
+        "power_automate",
+        "pad",
+        "robin"
+      ]
+    },
+    {
+      "id": "css",
+      "rotulo": "CSS (Seletores / Estilos)",
+      "aliases": [
+        "css"
+      ]
+    },
+    {
+      "id": "md",
+      "rotulo": "Markdown (.md)",
+      "aliases": [
+        "md",
+        "markdown"
+      ]
+    },
+    {
+      "id": "json",
+      "rotulo": "JSON (Dados / Passos)",
+      "aliases": [
+        "json"
+      ]
+    },
+    {
+      "id": "power_fx",
+      "rotulo": "Power Fx (Fórmulas Declarativas Reativas)",
+      "aliases": [
+        "power_fx",
+        "powerfx",
+        "fx"
+      ]
+    }
+  ],
+  "aliasesNativosCanonicos": {
+    "aguardarElementos": "waitForElements",
+    "aguardarCarregamentoPagina": "waitForPageLoad",
+    "aguardarAberturaJanela": "waitForWindow",
+    "estabilizacaoMs": "stabilizeMs",
+    "apenasVisiveis": "visibleOnly"
+  },
+  "assinaturasStdLib": {
+    "wait": {
+      "args": [
+        "number"
+      ],
+      "retorno": "void"
+    },
+    "waitms": {
+      "args": [
+        "number"
+      ],
+      "retorno": "void"
+    },
+    "sleep": {
+      "args": [
+        "number"
+      ],
+      "retorno": "void"
+    },
+    "status": {
+      "args": [
+        "string"
+      ],
+      "retorno": "void"
+    },
+    "stop": {
+      "args": [
+        "string"
+      ],
+      "retorno": "void"
+    },
+    "checkstop": {
+      "args": [],
+      "retorno": "void"
+    },
+    "isblank": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "isblankorerror": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "isempty": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "contains": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "startswith": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "endswith": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "tonumber": {
+      "args": [
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "toint": {
+      "args": [
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "tostring": {
+      "args": [
+        "any"
+      ],
+      "retorno": "string"
+    },
+    "toboolean": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "concat": {
+      "args": [
+        "any"
+      ],
+      "variadic": true,
+      "retorno": "string"
+    },
+    "coalesce": {
+      "args": [
+        "any"
+      ],
+      "variadic": true,
+      "retorno": "auto"
+    },
+    "slice": {
+      "args": [
+        "any",
+        "number"
+      ],
+      "retorno": "auto"
+    },
+    "str.trim": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "str.upper": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "str.lower": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "str.split": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "list"
+    },
+    "str.join": {
+      "args": [
+        "list",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "str.replace": {
+      "args": [
+        "string",
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "str.left": {
+      "args": [
+        "string",
+        "number"
+      ],
+      "retorno": "string"
+    },
+    "str.right": {
+      "args": [
+        "string",
+        "number"
+      ],
+      "retorno": "string"
+    },
+    "str.slice": {
+      "args": [
+        "string",
+        "number"
+      ],
+      "retorno": "string"
+    },
+    "str.indexof": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "number"
+    },
+    "str.startswith": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "str.endswith": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "math.max": {
+      "args": [
+        "number"
+      ],
+      "variadic": true,
+      "retorno": "number"
+    },
+    "math.min": {
+      "args": [
+        "number"
+      ],
+      "variadic": true,
+      "retorno": "number"
+    },
+    "math.mod": {
+      "args": [
+        "number",
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "math.int": {
+      "args": [
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "math.abs": {
+      "args": [
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "math.round": {
+      "args": [
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "date.today": {
+      "args": [],
+      "retorno": "date"
+    },
+    "date.now": {
+      "args": [],
+      "retorno": "date"
+    },
+    "date.parse": {
+      "args": [
+        "string"
+      ],
+      "retorno": "date"
+    },
+    "date.diff": {
+      "args": [
+        "date",
+        "date",
+        "string"
+      ],
+      "retorno": "number"
+    },
+    "date.compare": {
+      "args": [
+        "date",
+        "date"
+      ],
+      "retorno": "number"
+    },
+    "regex.parse": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "regex.replace": {
+      "args": [
+        "string",
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "regex.match": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "regex.matchall": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "list"
+    },
+    "regex.escape": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "web.exists": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.notexists": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.contains": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "web.click": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.pointerclick": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.clickfirstvisible": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.readfirstvisible": {
+      "args": [
+        "any"
+      ],
+      "retorno": "string"
+    },
+    "web.read": {
+      "args": [
+        "any"
+      ],
+      "retorno": "string"
+    },
+    "web.text": {
+      "args": [
+        "any"
+      ],
+      "retorno": "string"
+    },
+    "web.readall": {
+      "args": [
+        "any"
+      ],
+      "retorno": "list"
+    },
+    "web.inframe": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "record"
+    },
+    "web.ensureopen": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.ensureclosed": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.clickmatching": {
+      "args": [
+        "any",
+        "string"
+      ],
+      "retorno": "number"
+    },
+    "tab.read": {
+      "args": [
+        "string",
+        "any"
+      ],
+      "retorno": "string"
+    },
+    "tab.readall": {
+      "args": [
+        "string",
+        "any"
+      ],
+      "retorno": "list"
+    },
+    "tab.exists": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "tab.open": {
+      "args": [
+        "string"
+      ],
+      "retorno": "number"
+    },
+    "tab.focus": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "tab.switchprevious": {
+      "args": [],
+      "retorno": "boolean"
+    },
+    "tab.waitfocus": {
+      "args": [
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "tab.waitclose": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "window.exists": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "dialog.form": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "dialog.message": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "dialog.input": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "dialog.select": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "global.get": {
+      "args": [
+        "any"
+      ],
+      "retorno": "auto"
+    },
+    "global.set": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "dom.waitandsync": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "string"
+    },
+    "dom.refreshbindings": {
+      "args": [
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "waitforelements": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "waitforpageload": {
+      "args": [],
+      "retorno": "boolean"
+    },
+    "waitforwindow": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "aguardarelementos": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "aguardarcarregamentopagina": {
+      "args": [],
+      "retorno": "boolean"
+    },
+    "aguardaraberturajanela": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.domstable": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.netidle": {
+      "args": [
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.throttle": {
+      "args": [
+        "string",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.debounce": {
+      "args": [
+        "string",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.signal": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.waitsignal": {
+      "args": [
+        "string"
+      ],
+      "retorno": "auto"
+    },
+    "sync.barrier": {
+      "args": [
+        "string",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.latch": {
+      "args": [
+        "string",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.countdown": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.awaitlatch": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.queuepush": {
+      "args": [
+        "string",
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "sync.queuepop": {
+      "args": [
+        "string"
+      ],
+      "retorno": "auto"
+    },
+    "sync.queuesize": {
+      "args": [
+        "string"
+      ],
+      "retorno": "number"
+    },
+    "sync.setstate": {
+      "args": [
+        "string",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.waitstate": {
+      "args": [
+        "string",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "sync.netwait": {
+      "args": [
+        "string"
+      ],
+      "retorno": "record"
+    },
+    "net.wait": {
+      "args": [
+        "string"
+      ],
+      "retorno": "record"
+    },
+    "sync.routewait": {
+      "args": [
+        "string"
+      ],
+      "retorno": "record"
+    },
+    "route.wait": {
+      "args": [
+        "string"
+      ],
+      "retorno": "record"
+    },
+    "sync.inviewport": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "dom.waitvisible": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    }
+  },
+  "regrasValidacaoPreExecucao": {
+    "exigirTipagemCompativel": true,
+    "bloquearEscritaDomReadOnly": true,
+    "bloquearEvalCsp": true,
+    "permitirAdaptabilidadeImportacao": true
+  },
+  "funcoesNativas": {
+    "const.set": {
+      "args": [
+        "string",
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "const.get": {
+      "args": [
+        "string"
+      ],
+      "retorno": "any"
+    },
+    "const.has": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "const.all": {
+      "args": [],
+      "retorno": "record"
+    },
+    "var.local": {
+      "args": [
+        "string",
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "var.destroy": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "unset": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "destroy": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "var.exists": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "var.uuid": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "env.get": {
+      "args": [
+        "string"
+      ],
+      "retorno": "any"
+    },
+    "env.set": {
+      "args": [
+        "string",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "env.has": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "env.all": {
+      "args": [],
+      "retorno": "record"
+    },
+    "crypto.md5": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.sha1": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.sha256": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.sha384": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.sha512": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.hmacsha256": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.aesencrypt": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.aesdecrypt": {
+      "args": [
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.uuid": {
+      "args": [],
+      "retorno": "string"
+    },
+    "crypto.base64encode": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "crypto.base64decode": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "date.now": {
+      "args": [],
+      "retorno": "number"
+    },
+    "date.localiso": {
+      "args": [],
+      "retorno": "string"
+    },
+    "date.timezone": {
+      "args": [],
+      "retorno": "string"
+    },
+    "date.tzoffset": {
+      "args": [],
+      "retorno": "string"
+    },
+    "date.br": {
+      "args": [],
+      "retorno": "string"
+    },
+    "date.timebr": {
+      "args": [],
+      "retorno": "string"
+    },
+    "date.format": {
+      "args": [
+        "any",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "date.parse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "date.adddays": {
+      "args": [
+        "any",
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "date.addweeks": {
+      "args": [
+        "any",
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "date.addmonths": {
+      "args": [
+        "any",
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "date.addyears": {
+      "args": [
+        "any",
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "date.diffdays": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "date.diffweeks": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "date.diffmonths": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "mask.extractdates": {
+      "args": [
+        "string"
+      ],
+      "retorno": "list"
+    },
+    "mask.extracttimes": {
+      "args": [
+        "string"
+      ],
+      "retorno": "list"
+    },
+    "mask.extractcpfcnpj": {
+      "args": [
+        "string"
+      ],
+      "retorno": "list"
+    },
+    "mask.extractprocessocnj": {
+      "args": [
+        "string"
+      ],
+      "retorno": "list"
+    },
+    "mask.onlydigits": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "mask.onlyletters": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "bool.and": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "bool.or": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "bool.xor": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "bool.not": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "bool.isempty": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "str.words": {
+      "args": [
+        "string"
+      ],
+      "retorno": "list"
+    },
+    "str.between": {
+      "args": [
+        "string",
+        "string",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "str.removeaccents": {
+      "args": [
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "math.add": {
+      "args": [
+        "number",
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "math.percent": {
+      "args": [
+        "number",
+        "number"
+      ],
+      "retorno": "number"
+    },
+    "math.parsebr": {
+      "args": [
+        "string"
+      ],
+      "retorno": "number"
+    },
+    "tab.state": {
+      "args": [
+        "any"
+      ],
+      "retorno": "record"
+    },
+    "window.state": {
+      "args": [
+        "any"
+      ],
+      "retorno": "record"
+    },
+    "tab.waitloaded": {
+      "args": [
+        "any",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "tab.waitready": {
+      "args": [
+        "any",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "window.waitloaded": {
+      "args": [
+        "any",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "tab.isblank": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "window.isblank": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "tab.hasobject": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "window.hasobject": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "tab.waitobject": {
+      "args": [
+        "any",
+        "any",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "window.waitobject": {
+      "args": [
+        "any",
+        "any",
+        "number"
+      ],
+      "retorno": "boolean"
+    },
+    "tab.verify": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "record"
+    },
+    "window.verify": {
+      "args": [
+        "any",
+        "any"
+      ],
+      "retorno": "record"
+    },
+    "tab.close": {
+      "args": [
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "window.close": {
+      "args": [
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "web.smartclick": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.smartfill": {
+      "args": [
+        "any",
+        "string"
+      ],
+      "retorno": "boolean"
+    },
+    "web.smartselect": {
+      "args": [
+        "any",
+        "string"
+      ],
+      "retorno": "string"
+    },
+    "web.locate": {
+      "args": [
+        "any"
+      ],
+      "retorno": "record"
+    },
+    "web.waitready": {
+      "args": [],
+      "retorno": "boolean"
+    },
+    "concat": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "array.first": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "array.includes": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "array.join": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "array.last": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "array.len": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "array.reverse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "array.slice": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "array.unique": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "base64.decode": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "base64.encode": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.all": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.any": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.eq": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.from": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.ifelse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.isarray": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.isfalse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.isfalsy": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.isnullish": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.isnumber": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.isobject": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.isstring": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.istrue": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.istruthy": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.nand": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.neq": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.none": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "bool.nor": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "checkstop": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "clipboard.clear": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "clipboard.get": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "clipboard.set": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "coalesce": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "contains": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "crypto.hexdecode": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "crypto.hexencode": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "crypto.hmac": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "crypto.randomhex": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "crypto.randomint": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.addhours": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.addminutes": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.addms": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.addseconds": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.compare": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.datetimebr": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.day": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.diff": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.diffhours": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.diffminutes": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.diffms": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.diffseconds": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.diffyears": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.endofday": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.hour": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.isafter": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.isbefore": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.iso": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.issameday": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.isweekend": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.minute": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.month": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.offset": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.second": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.startofday": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.subdays": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.submonths": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.subweeks": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.subyears": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.timestamp": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.today": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.weekday": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.weekofyear": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "date.year": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dialog.date": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dialog.form": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dialog.input": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dialog.message": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dialog.select": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.isseen": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.markseen": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.metaget": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.metaset": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.refreshbindings": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.unwatchall": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.unwatchobject": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.waitandsync": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.waitvisible": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "dom.watchobject": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "endswith": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "error.last": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "event.emit": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "event.trigger": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "event.wait": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "exit": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fn.": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fn.filter": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fn.map": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fn.reduce": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fn.sortby": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fn.unique": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fsm.define": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fsm.state": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "fsm.transition": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "global.get": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "global.set": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "isblank": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "json.parse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "json.stringify": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "left": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.add": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.clear": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.common": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.create": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.filter": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.merge": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.remove": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.reverse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.shuffle": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.sort": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.subtract": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "list.unique": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "lock.acquire": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "lock.delegate": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "lock.release": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "lock.revoke": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.extractcep": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.extractcnpj": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.extractcpf": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.extractcurrency": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.extractemail": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.formatcnpj": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.formatcpf": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.isvalidcnpj": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.isvalidcpf": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.match": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "mask.onlyalphanum": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.abs": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.acos": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.asin": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.atan": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.atan2": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.avg": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.cbrt": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.ceil": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.clamp": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.cos": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.degtorad": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.div": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.e": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.exp": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.floor": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.hypot": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.int": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.iseven": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.isfinite": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.isnan": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.isodd": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.log": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.log10": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.log2": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.max": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.median": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.min": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.mod": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.mul": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.percentof": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.pi": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.pow": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.radtodeg": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.random": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.round": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.sign": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.sin": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.sqrt": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.sub": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.sum": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.tan": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.tofixed": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "math.trunc": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "md5": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "msgbox": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "net.afteraction": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "net.wait": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "obj.entries": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "obj.has": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "obj.keys": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "obj.values": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "regex.escape": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "regex.match": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "regex.matchall": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "regex.parse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "regex.replace": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "regex.test": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "replace": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "right": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "route.wait": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "schema.validate": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "scope.cancel": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sha1": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sha256": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sha512": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "signal.create": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "signal.get": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "signal.set": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "slice": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "startswith": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "status": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "stop": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.camelcase": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.capitalize": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.charat": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.collapsespaces": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.containsignorecase": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.countoccurrences": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.endswith": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.equalsignorecase": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.includes": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.indexof": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.isblank": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.join": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.kebabcase": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.lastindexof": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.left": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.len": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.linecount": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.lines": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.lower": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.normalize": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.onlyalphanum": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.onlydigits": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.onlyletters": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.padend": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.padstart": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.regexmatch": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.regextest": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.repeat": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.replace": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.replaceall": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.reverse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.right": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.slice": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.slug": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.snakecase": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.split": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.startswith": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.substring": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.template": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.titlecase": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.trim": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.truncate": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.upper": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "str.wordcount": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "subscreen.exists": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "subscreen.read": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "subtela.read": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.awaitlatch": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.barrier": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.countdown": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.debounce": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.domstable": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.inviewport": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.latch": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.netidle": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.netwait": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.queuepop": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.queuepush": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.queuesize": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.routewait": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.setstate": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.signal": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.throttle": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.waitsignal": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "sync.waitstate": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.action": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.check": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.exists": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.focus": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.open": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.read": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.readall": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.switchprevious": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.waitclose": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tab.waitfocus": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "table.add": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "table.lookup": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "time.now": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tonumber": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "tostring": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "trim": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "url.decode": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "url.encode": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "url.parse": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "uuid": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "wait": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "waitforelements": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "waitforpageload": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "waitforwindow": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.check": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.click": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.clickdownload": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.clickfirstvisible": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.clickmatching": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.clicktext": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.contains": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.dataset": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.dispatch": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.ensureclosed": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.ensureopen": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.exists": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.fill": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.hover": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.inframe": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.isobscured": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.isvisible": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.navigate": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.notexists": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.pointerclick": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.read": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.readall": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.readfirstvisible": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.rect": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.sendkeys": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.setdataset": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.shadow": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.shadowall": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.wait": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.waitchange": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.waitcontent": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "web.waitgone": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "window.exists": {
+      "args": [
+        "any"
+      ],
+      "retorno": "any"
+    },
+    "waitms": {
+      "args": [
+        "number"
+      ],
+      "retorno": "void"
+    },
+    "sleep": {
+      "args": [
+        "number"
+      ],
+      "retorno": "void"
+    },
+    "isblankorerror": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "isempty": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "toint": {
+      "args": [
+        "any"
+      ],
+      "retorno": "number"
+    },
+    "toboolean": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "web.text": {
+      "args": [
+        "any"
+      ],
+      "retorno": "string"
+    },
+    "aguardarelementos": {
+      "args": [
+        "any"
+      ],
+      "retorno": "boolean"
+    },
+    "aguardarcarregamentopagina": {
+      "args": [],
+      "retorno": "boolean"
+    },
+    "aguardaraberturajanela": {
+      "args": [
+        "string"
+      ],
+      "retorno": "boolean"
+    }
+  },
+  "catalogoAjuda": [
+    {
+      "id": "if_else",
+      "categoria": "Fluxo & Controle",
+      "rotulo": "if / else",
+      "assinatura": "if (condicao) { ... } else { ... }",
+      "resumo": "Executa um bloco conforme condição booleana.",
+      "detalhe": "Avalia a condição (suporta operadores ===, !==, <, >, &&, ||, !, @Obj.exists). Se verdadeira executa o bloco principal; caso contrário executa o ramo else.",
+      "exemplo": "if (@_Obj_Botao.exists && !bool.isEmpty($_v_Texto)) {\n  await web.smartClick(@_Obj_Botao);\n} else {\n  status(\"Aguardando\");\n}",
+      "snippet": "if ($_v_Condicao) {\n  \n} else {\n  \n}\n"
+    },
+    {
+      "id": "while_loop",
+      "categoria": "Fluxo & Controle",
+      "rotulo": "while",
+      "assinatura": "while (condicao) max=N { ... }",
+      "resumo": "Repete enquanto a condição for verdadeira, com trava anti-loop.",
+      "detalhe": "Executa repetidamente até a condição falhar, atingir break ou atingir o limite de segurança max=N. Suporta continue e return.",
+      "exemplo": "let i = 0;\nwhile (i < 5) max=20 {\n  i += 1;\n}",
+      "snippet": "while ($_v_Cond) max=20 {\n  \n}\n"
+    },
+    {
+      "id": "for_loop",
+      "categoria": "Fluxo & Controle",
+      "rotulo": "for",
+      "assinatura": "for (let i = 0; i < n; i++) { ... }",
+      "resumo": "Laço contado clássico ou for..of com escopo isolado por iteração.",
+      "detalhe": "Suporta for (init; test; update) e for (const item of lista). Variáveis declaradas com let/const no cabeçalho são destruídas automaticamente ao sair do laço.",
+      "exemplo": "for (let i = 1; i <= 3; i++) {\n  status(\"Item \" + i);\n}",
+      "snippet": "for (let i = 0; i < 5; i++) {\n  \n}\n"
+    },
+    {
+      "id": "func_call",
+      "categoria": "Fluxo & Controle",
+      "rotulo": "function / chamada",
+      "assinatura": "function nome(a, b = 1) { return ...; }",
+      "resumo": "Declara função assíncrona com locais isoladas por UUID e chama com await.",
+      "detalhe": "Cada execução cria um escopo local dinâmico isolado por UUID. Sub-funções chamadas enxergam as locais da chamadora; ao sair da função, todas as locais são destruídas.",
+      "exemplo": "function somar(a, b = 0) {\n  return math.add(a, b);\n}\nconst r = await somar(10, 5);",
+      "snippet": "function minhaFuncao(param) {\n  return param;\n}\nconst $_res = await minhaFuncao(\"ok\");\n"
+    },
+    {
+      "id": "parallel_seq",
+      "categoria": "Fluxo & Controle",
+      "rotulo": "parallel / sequencial",
+      "assinatura": "parallel(mode=\"allSettled\") { branch { ... } branch { ... } }",
+      "resumo": "Executa ramos concorrentes com locais isoladas vs. execução sequencial.",
+      "detalhe": "Instruções normais rodam em sequência (uma após a outra com await). Dentro de parallel { branch {} }, os ramos executam concorrentemente com UUIDs locais independentes para evitar colisão de variáveis como x, y ou i.",
+      "exemplo": "parallel(mode=\"allSettled\", timeoutMs=10000) {\n  branch { const x = await tarefaA(); }\n  branch { const x = await tarefaB(); }\n}",
+      "snippet": "parallel(mode=\"allSettled\", timeoutMs=15000) {\n  branch {\n    \n  }\n  branch {\n    \n  }\n}\n"
+    },
+    {
+      "id": "try_catch",
+      "categoria": "Fluxo & Controle",
+      "rotulo": "try / catch / finally",
+      "assinatura": "try { ... } catch (err) { ... } finally { ... }",
+      "resumo": "Captura exceções sem derrubar a automação e garante limpeza no finally.",
+      "detalhe": "O bloco catch recebe o objeto de erro estruturado (message, type, codigo). O bloco finally sempre executa, mesmo com return, break ou throw.",
+      "exemplo": "try {\n  await web.smartClick(\"Autos\");\n} catch (e) {\n  status(\"Falha: \" + e.message);\n}",
+      "snippet": "try {\n  \n} catch (e) {\n  status(e.message);\n}\n"
+    },
+    {
+      "id": "stop_app",
+      "categoria": "Fluxo & Controle",
+      "rotulo": "stop() / exit()",
+      "assinatura": "stop(mensagemOpcional)",
+      "resumo": "Encerra imediatamente a automação (inclusive em modo contínuo).",
+      "detalhe": "Interrompe a execução atual e sinaliza encerramento limpo ao Monitor e ao Depurador, liberando todos os escopos locais UUID.",
+      "exemplo": "if (bool.isEmpty($_v_Processo)) {\n  stop(\"Nenhum processo pendente.\");\n}",
+      "snippet": "stop(\"Automação concluída.\");\n"
+    },
+    {
+      "id": "fallback_chain",
+      "categoria": "Fluxo & Controle",
+      "rotulo": "fallback { } or { }",
+      "assinatura": "fallback { ... } or { ... }",
+      "resumo": "Tenta estratégias alternativas automaticamente em caso de erro ou vazio.",
+      "detalhe": "Executa cada ramo em ordem até obter um resultado válido (não nulo, não falso e não vazio). Ideal para portais com variações de layout.",
+      "exemplo": "fallback {\n  await web.smartClick({ idSuffix: \":btnOk\" });\n} or {\n  await web.smartClick(\"Confirmar\");\n}",
+      "snippet": "fallback {\n  \n} or {\n  \n}\n"
+    },
+    {
+      "id": "const_decl",
+      "categoria": "Variáveis, Constantes & Ambiente",
+      "rotulo": "const / const.set()",
+      "assinatura": "const NOME = valor; | const.set(\"NOME\", valor)",
+      "resumo": "Declara constante imutável (reatribuição lança TypeError).",
+      "detalhe": "Constantes ficam no grupo 💎 Constantes do Depurador, não podem ser sobrescritas nem destruídas por var.destroy(). Suporta const.get(), const.has() e const.all().",
+      "exemplo": "const.set(\"LIMITE_DIAS\", 30);\nconst taxa = const.get(\"LIMITE_DIAS\");",
+      "snippet": "const.set(\"C_LIMITE\", 10);\n"
+    },
+    {
+      "id": "var_local_uuid",
+      "categoria": "Variáveis, Constantes & Ambiente",
+      "rotulo": "var.local() / let",
+      "assinatura": "var.local(\"x\", 10) | let x = 10;",
+      "resumo": "Cria variável local isolada por UUID, visível só na função e sub-chamadas.",
+      "detalhe": "Cada chamada recebe UUID único; sub-funções veem e atualizam a local da chamadora, processos concorrentes ficam isolados e a variável é destruída ao sair da função.",
+      "exemplo": "var.local(\"contador\", 1);\nconst idInterno = var.uuid(\"contador\");",
+      "snippet": "var.local(\"tmp\", 0);\n"
+    },
+    {
+      "id": "var_destroy",
+      "categoria": "Variáveis, Constantes & Ambiente",
+      "rotulo": "var.destroy() / unset()",
+      "assinatura": "var.destroy(\"nome\") | unset(\"nome\")",
+      "resumo": "Destrói explicitamente uma variável mutável da memória do runtime.",
+      "detalhe": "Remove a variável dos escopos local UUID, léxico, contexto, global e reativo. Retorna true se existia e foi removida (constantes e chaves de sistema em env.* são protegidas).",
+      "exemplo": "var.destroy(\"v_Temporaria\");\nconst existe = var.exists(\"v_Temporaria\");",
+      "snippet": "var.destroy(\"v_Temp\");\n"
+    },
+    {
+      "id": "env_get",
+      "categoria": "Variáveis, Constantes & Ambiente",
+      "rotulo": "env.get() / $env.*",
+      "assinatura": "env.get(\"chave\", padrao) | $env.hostname",
+      "resumo": "Lê variáveis de ambiente auto-mapeadas (timezone, url, extVersion, dateBr).",
+      "detalhe": "Expostas no grupo 🌿 Ambiente junto às globais. Chaves de sistema (timezone, tzOffset, isoLocal, dateBr, timeBr, url, hostname, extVersion, contextId) são somente leitura; chaves customizadas podem ser gravadas com env.set().",
+      "exemplo": "const tz = env.get(\"timezone\");\nconst host = $_env.hostname;",
+      "snippet": "const $_tz = env.get(\"timezone\");\n"
+    },
+    {
+      "id": "crypto_md5",
+      "categoria": "Criptografia",
+      "rotulo": "crypto.md5()",
+      "assinatura": "crypto.md5(texto)",
+      "resumo": "Calcula hash MD5 (32 chars hex, RFC 1321 puro em JS).",
+      "detalhe": "Compatível com UTF-8 e acentos, 100% síncrono e CSP-safe. Útil para assinaturas rápidas de conteúdo e deduplicação de textos.",
+      "exemplo": "const h = crypto.md5(\"abc\"); // 900150983cd24fb0d6963f7d28e17f72",
+      "snippet": "const $_hashMd5 = crypto.md5($_v_Texto);\n"
+    },
+    {
+      "id": "crypto_sha256",
+      "categoria": "Criptografia",
+      "rotulo": "crypto.sha256()",
+      "assinatura": "await crypto.sha256(texto)",
+      "resumo": "Calcula hash criptográfico SHA-256 via Web Crypto API nativa.",
+      "detalhe": "Também disponíveis: crypto.sha1(), crypto.sha384(), crypto.sha512() e crypto.hmacSha256(chave, texto).",
+      "exemplo": "const sha = await crypto.sha256(\"documento\");",
+      "snippet": "const $_hashSha = await crypto.sha256($_v_Texto);\n"
+    },
+    {
+      "id": "crypto_aes",
+      "categoria": "Criptografia",
+      "rotulo": "crypto.aesEncrypt/Decrypt",
+      "assinatura": "await crypto.aesEncrypt(texto, senha)",
+      "resumo": "Cifra e decifra texto com AES-GCM 256-bit + PBKDF2 (100k iterações).",
+      "detalhe": "Gera salt (16B) e IV (12B) aleatórios via Web Crypto e empacota em Base64 pronto para armazenamento ou transporte seguro.",
+      "exemplo": "const cif = await crypto.aesEncrypt(\"segredo\", \"minhaSenha\");\nconst plain = await crypto.aesDecrypt(cif, \"minhaSenha\");",
+      "snippet": "const $_cifrado = await crypto.aesEncrypt($_v_Dados, \"senha\");\n"
+    },
+    {
+      "id": "crypto_b64_uuid",
+      "categoria": "Criptografia",
+      "rotulo": "base64 / uuid / random",
+      "assinatura": "crypto.uuid() | crypto.base64Encode(s) | crypto.randomHex(16)",
+      "resumo": "Gera UUID v4 criptográfico, Base64 UTF-8, Hex e inteiros aleatórios.",
+      "detalhe": "Inclui crypto.base64Encode/Decode, crypto.hexEncode/Decode, crypto.uuid(), crypto.randomHex(bytes) e crypto.randomInt(min, max).",
+      "exemplo": "const id = crypto.uuid();\nconst b64 = crypto.base64Encode(\"Olá\");",
+      "snippet": "const $_uid = crypto.uuid();\n"
+    },
+    {
+      "id": "date_now_tz",
+      "categoria": "Data, Hora & Máscaras",
+      "rotulo": "date.localIso / br / tz",
+      "assinatura": "date.localIso() | date.br() | date.timeBr() | date.timezone()",
+      "resumo": "Retorna data/hora atual respeitando o Timezone real do sistema.",
+      "detalhe": "Usa o fuso local do SO (ex.: America/Fortaleza, -03:00), evitando desvios de UTC. Suporta date.format(ts, \"DD/MM/YYYY HH:mm:ss\"), date.now() e date.tzOffset().",
+      "exemplo": "const hoje = date.br();\nconst agoraIso = date.localIso();\nconst fuso = date.timezone();",
+      "snippet": "const $_agora = date.format(date.now(), \"DD/MM/YYYY HH:mm:ss\");\n"
+    },
+    {
+      "id": "date_math",
+      "categoria": "Data, Hora & Máscaras",
+      "rotulo": "date.add* / sub* / diff*",
+      "assinatura": "date.addDays(ts, n) | date.addMonths(ts, n) | date.diffDays(a, b)",
+      "resumo": "Soma, subtrai e calcula diferença em dias, semanas, meses, anos e horas.",
+      "detalhe": "Funções completas: addMs, addSeconds, addMinutes, addHours, addDays, addWeeks, addMonths, addYears, subDays, subWeeks, subMonths, subYears, diffMs/Seconds/Minutes/Hours/Days/Weeks/Months/Years, startOfDay, endOfDay, isWeekend e date.parse(\"13/12/2026\").",
+      "exemplo": "const prazo = date.addDays(date.parse(\"01/12/2026\"), 15);\nconst dias = date.diffDays(date.now(), prazo);",
+      "snippet": "const $_prazo = date.br(date.addDays(date.now(), 15));\n"
+    },
+    {
+      "id": "mask_extract",
+      "categoria": "Data, Hora & Máscaras",
+      "rotulo": "mask.extract* (CPF/Data/CNJ)",
+      "assinatura": "mask.extractDates(txt) | mask.extractCpfCnpj(txt) | mask.extractProcessoCnj(txt)",
+      "resumo": "Localiza e extrai máscaras em texto livre (datas, horas, CPF/CNPJ, CNJ, CEP, moeda).",
+      "detalhe": "Inclui mask.extractDates, extractTimes, extractCpf, extractCnpj, extractCpfCnpj, extractProcessoCnj, extractEmail, extractCep, extractCurrency, isValidCpf, isValidCnpj, formatCpf, formatCnpj, onlyDigits, onlyLetters e onlyAlphaNum.",
+      "exemplo": "const datas = mask.extractDates(\"Intimação em 13/12/2026 às 14:30\");\nconst cpfs = mask.extractCpfCnpj($_v_Texto);",
+      "snippet": "const $_datas = mask.extractDates($_v_Texto);\n"
+    },
+    {
+      "id": "bool_ops",
+      "categoria": "Booleanas & Tipos",
+      "rotulo": "bool.and / or / xor / not",
+      "assinatura": "bool.and(a, b) | bool.or(a, b) | bool.xor(a, b) | bool.not(a)",
+      "resumo": "Operações lógicas completas (and, or, xor, nand, nor, all, any, none).",
+      "detalhe": "Também inclui verificadores de tipo e estado: bool.isEmpty, bool.isNullish, bool.isTruthy, bool.isFalsy, bool.isNumber, bool.isString, bool.isArray, bool.isObject e bool.ifElse(cond, sim, nao).",
+      "exemplo": "const ok = bool.all([true, !bool.isEmpty($_v_Nome), bool.isNumber($_v_Qtd)]);",
+      "snippet": "const $_ok = bool.and(!bool.isEmpty($_v_A), bool.isTruthy($_v_B));\n"
+    },
+    {
+      "id": "str_text",
+      "categoria": "Strings & Palavras",
+      "rotulo": "str.* (palavras / texto)",
+      "assinatura": "str.words(s) | str.between(s, a, b) | str.removeAccents(s) | str.replaceAll(s, de, para)",
+      "resumo": "Manipulação completa de palavras, linhas, acentos, caixa e recortes.",
+      "detalhe": "Disponíveis: trim, upper, lower, len, words, wordCount, lines, lineCount, split, replace, replaceAll, includes, containsIgnoreCase, equalsIgnoreCase, startsWith, endsWith, slice, substring, between, countOccurrences, capitalize, titleCase, slug, collapseSpaces, removeAccents, onlyDigits, onlyLetters, truncate, repeat, reverse, padStart, padEnd, template e regex.match/test/replace.",
+      "exemplo": "const limpo = str.collapseSpaces(str.removeAccents($_v_Bruto));\nconst num = str.onlyDigits($_v_Cpf);",
+      "snippet": "const $_limpo = str.collapseSpaces(str.trim($_v_Texto));\n"
+    },
+    {
+      "id": "math_calc",
+      "categoria": "Matemática",
+      "rotulo": "math.* (calculadora / JS)",
+      "assinatura": "math.add(a, b) | math.round(x, 2) | math.percent(parte, total) | math.parseBr(txt)",
+      "resumo": "Operações de calculadora, estatística básica, trigonometria e moeda BR.",
+      "detalhe": "Disponíveis: add, sub, mul, div, mod, percent, percentOf, abs, round, floor, ceil, trunc/int, sign, min, max, sum, avg, median, pow, sqrt, cbrt, hypot, log, log10, log2, exp, sin, cos, tan, degToRad, radToDeg, pi, e, random, clamp, isEven, isOdd, toFixed e parseBr(\"1.234,56\" -> 1234.56).",
+      "exemplo": "const v = math.parseBr(\"R$ 1.250,40\");\nconst comJuros = math.round(math.mul(v, 1.05), 2);",
+      "snippet": "const $_val = math.round(math.parseBr($_v_Valor), 2);\n"
+    },
+    {
+      "id": "web_resilient",
+      "categoria": "Web, DOM & Guias",
+      "rotulo": "web.smartClick / smartFill / waitReady",
+      "assinatura": "await web.smartClick({ text, idSuffix, withinFrame, strictUnique, busySelectors })",
+      "resumo": "Ações web resilientes agnósticas (espera AJAX/overlays configuráveis + localizador 7 níveis multi-iframe).",
+      "detalhe": "Ignora prefixos dinâmicos de ID, atravessa iframes aninhados e Shadow DOM, descarta elementos ocultos e aguarda estabilização AJAX (usando `busySelectors` do `.md`). Inclui web.smartClick, web.smartFill, web.smartSelect, web.locate e web.waitReady.",
+      "exemplo": "await web.smartClick({ text: \"Confirmar\", withinFrame: \"framePrincipal\", strictUnique: true });\nawait web.smartFill({ nearLabel: \"Identificador\" }, $_v_Codigo);",
+      "snippet": "await web.smartClick({ text: \"Confirmar\", strictUnique: true });\n"
+    },
+    {
+      "id": "web_dom_basic",
+      "categoria": "Web, DOM & Guias",
+      "rotulo": "web.click / read / wait",
+      "assinatura": "await web.click(@Obj) | await web.read(@Obj) | await wait(300)",
+      "resumo": "Primitivas declarativas da Ponte WIT para objetos mapeados @Obj.",
+      "detalhe": "Opera sobre os @Objetos do contexto com auto-cura, emissão de DOM.actionTrace e observação reativa (dom.watchObject, sync.netIdle, sync.domStable, tab.read).",
+      "exemplo": "const $_txt = await web.read(@_Obj_Titulo);\nawait wait(300);",
+      "snippet": "const $_txt = await web.read(@_Obj);\n"
+    },
+    {
+      "id": "tab_window_state_verify",
+      "categoria": "Web, DOM & Guias",
+      "rotulo": "tab.verify / state / waitLoaded",
+      "assinatura": "await tab.verify(#Win, @Obj, expected=$v, frame=\"iframe#frame-conteudo\", waitMs=8000) | tab.state(#Win, frame=\"...\") | tab.waitLoaded(#Win) | tab.isBlank(#Win) | tab.hasObject(#Win, @Obj) | tab.close(#Win)",
+      "resumo": "Valida se uma guia (#Win ou URL) abriu, terminou de carregar, não está em branco, contém @Objeto e corresponde ao processo esperado.",
+      "detalhe": "Retorna { ok, opened, loaded, readyState, frameMatched, frameUrl, isBlank, blankReason, hasDocument, hasObject, extractedText, matched, mismatch, reason, tabId }. Aceita frame=\"iframe#id\" (ou trecho de URL/name) para inspecionar subframes same-origin e cross-origin de guias externas.",
+      "exemplo": "$_v_Verif = await tab.verify(#_Win_Detalhe, @_Obj_Cabecalho, expected=$_v_Esperado, frame=\"iframe#_frame-conteudo\", waitMs=8000, onlyChildren=true);\nif ($_v_Verif.isBlank || $_v_Verif.mismatch) {\n  await tab.close(#_Win_Detalhe, onlyChildren=true);\n}",
+      "snippet": "$_v_Est = await tab.verify(#_Win_Detalhe, @_Obj_Cabecalho, expected=$_v_Esperado, waitMs=8000, onlyChildren=true);\n"
+    }
+  ]
+}

@@ -29,7 +29,7 @@ Na **exportacao** pelo Studio (`exportarJson`), o arquivo `.md` recebe automatic
  * Addon: JusGovBR
  * Escopo: contexto_unico
  * Data: 02/12/2026 21:45:00
- * Hash: 0123456789abcdef0123456789abcdef
+ * Hash: b7fce3d6a8f8e7131ef9040aaa66f777
  * ============================================================================ */
 ```
 
@@ -243,7 +243,7 @@ Permite embutir qualquer matriz/tabela consultavel via `table.<idMatriz>.lookup(
 
 ---
 
-### 4.8 Comandos / Metodos (`H2` + Metadados + Bloco ```` ```jg ````)
+### 4.8 Comandos / Metodos (`H2` + Metadados + Bloco ```` ```marca ````)
 
 Cabecalho aceito pelo regex do compilador:
 ```markdown
@@ -268,9 +268,9 @@ Cabecalho aceito pelo regex do compilador:
 | `quandoTextoPagina` / `quandoNaoTextoPagina` | Filtro de texto na pagina |
 | `quandoTituloPagina` / `quandoFrame` | Filtro de titulo ou iframe |
 
-#### Corpo de Codigo (```` ```jg ````)
-- Fences aceitos pelo compilador: ```` ```jg ````, ```` ```js ````, ```` ```rpa ```` (legado), ou ```` ``` ```` simples dentro de um metodo.
-- **Padrao canonico de serializacao:** ```` ```jg ```` (mantido ate conclusao da migracao `UX-35` para ```` ```marca ````).
+#### Corpo de Codigo (```` ```marca ````)
+- Fences aceitos pelo compilador: ```` ```marca ````, ```` ```js ````, ```` ```rpa ```` (legado), ou ```` ``` ```` simples dentro de um metodo.
+- **Padrao canonico de serializacao:** ```` ```marca ```` (mantido ate conclusao da migracao `UX-35` para ```` ```marca ````).
 - Caso uma acao nao tenha sintaxe abreviada dedicada no serializador, ele emite a linha de fallback `<ACAO_MAIUSCULA> <JSON_DO_PASSO>`, que e reimportada fielmente.
 
 ---
@@ -345,7 +345,7 @@ Cabecalho aceito pelo regex do compilador:
 - ativo: true
 - concorrencia: sequencial
 
-```jg
+```marca
 // Aguarda carregamento e le estado da subtela
 web.waitGone(obj.Obj_Spinner, 12000)
 subscreen.read("Win_Detalhe")
@@ -378,5 +378,107 @@ Suportado nativamente na importacao e exportacao `.md` (round-trip completo):
 
 - **Metadados adicionais de metodo suportados:** `- parametrosEntrada:`, `- retornoSaida:`, `- tipoRotina:`, `- descricao:`.
 - **Coluna opcional `Prioridade` em `## Objetos DOM`:** O compilador detecta automaticamente `| ID | Prioridade | Subtela | Tipo | Seletor | Descricao |` ou `| ID | Subtela | Tipo | Seletor | Descricao |`.
-- **Fences aceitos:** ```` ```marca ````, ```` ```jg ````, ```` ```js ````, ```` ```rpa ````.
+- **Fences aceitos:** ```` ```marca ````, ```` ```marca ````, ```` ```js ````, ```` ```rpa ````.
 - **Identificadores com hifen `-`:** Nomes como `Var_Selecionado-Processo` e `Obj_Nome-Tarefa` sao tokenizados como identificador unico quando o hifen esta colado a letras/digitos/underscore (enquanto `a - b` com espacos continua sendo subtracao).
+---
+
+## Atualização de Formato `.md` — Padrão Oficial JavaScript OO (`v26.1212.45` / `ADR-015`)
+- Os blocos de algoritmo gerados pelo Studio e salvos em pacotes `.md` passam a utilizar a cerca ```` ```javascript ```` com metadado `- linguagemPadrao: javascript_oo`, empregando sintaxe **JavaScript OO** (`this.<var>`, `await this.<metodo>()`, `===`, `!==`, `const`/`let`, `;`).
+- Blocos legados ou importados com cercas ```` ```marca ````, ```` ```marca ````, ```` ```pascal ````, ```` ```cpp ````, ```` ```c++ ````, ```` ```vbscript ````, ```` ```vbs ```` ou ```` ```rpa ```` continuam 100% aceitos na importação via `compiler/normalizador-sintaxe.js` e são reemitidos automaticamente no padrão JavaScript OO ao salvar.
+---
+
+## Importação Parcial, Tradutores Multi-Linguagem e Diff Nativo (`v26.1212.49` / `ADR-018`)
+- **Padrão de Importação/Compilação:** **Merge Parcial** (sem apagar o restante do contexto) com botão explícito **Sobrescrever Tudo**; suporte nativo a `.diff`/`.patch`, Unified Diff (`@@`), ```` ```diff ```` e Diff sintético (`-/+`).
+- **Tradutores:** cercas e arquivos `.js`, `.ts`, `.py`, `.cpp`, `.java`, `.cs`, `.vbs`, `.pas` traduzidos automaticamente para JavaScript OO estendido.
+
+---
+
+## Adendo de Formato Markdown Estruturado (`v26.1212.79-beta` — `ADR-042` a `ADR-046`)
+- **Sigilos Canônicos em Tabelas, Metadados e Seletores:** Utilizar `$Var` e `$page.url` em `Executar1xPor`, `- executarUmaVezPor:`, seletores CSS/XPath (`:eq($v_Idx)`, `[title*="$_Etiqueta" i]`) e chamadas de código (`button=$_Bnt`, `items=$v_Lista`, `ifVar=$v_Flag`, `for ($x of $lista)`, `global.set($g_X, ...)`). A forma `${...}` permanece aceita apenas por compatibilidade legada.
+- **Campo `multiselect` em `## Telas e Dialogos Compactos`:** Coluna `Tipo` aceita `multiselect` com opções separadas por vírgula no formato `Rotulo => Valor` (escapando `|` internos como `\|`).
+- **Subtelas `iframe` Cross-Origin:** Declarar a origem do iframe em `- urlsBase:` e `- dominiosAutoAtivacao:`, criar subtela com `Tipo = iframe` e vincular a ela objetos, estados e métodos que executam dentro daquele frame.
+- **Imutabilidade de Vínculos DOM:** Variáveis em `## Vinculos de Variaveis DOM` (`Var_*`) são estritamente somente leitura; declarar variáveis de trabalho graváveis em `## Propriedades e Estado Inicial` (`v_*`) ou `- variaveisLocais:` (`$_*`).
+- **Linguagem Padrão e Fence Oficial (`ADR-050`):** `- linguagemPadrao: marca` e blocos ```` ```marca ```` em inglês canônico (`waitForElements`, `waitForPageLoad`, `waitForWindow`, `stabilizeMs`, `visibleOnly`), mantendo leitura flexível na importação para todas as 15 sub-linguagens via `intermediador-linguagem.js` e definições externas `.json`/`.md`.
+
+---
+
+## Adendo de Evolução do Formato Markdown (`.md`) (`v26.1212.131-beta` — `ADR-086` a `ADR-094` / `ROOT-21` & `ROOT-27`)
+
+### 1. Nova Seção Oficial: `## Constantes Imutaveis` (`ADR-088` / `ADR-090`)
+Opcionalmente declarada logo antes de `## Propriedades e Estado Inicial`. Cada linha declara uma constante imutável do contexto (`ctx.constantesContexto`), injetada automaticamente no runtime (Motor de Fluxo e Interpretador AST) no grupo `💎 Constantes` e editável na sub-aba `💎 Constantes` do Studio:
+
+```markdown
+## Constantes Imutaveis
+
+| Nome | Tipo | Valor | Descricao |
+| :--- | :--- | :--- | :--- |
+| C_REGEX_CNJ | string | (\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}) | Padrao CNJ oficial |
+| C_TIMEOUT_AUTOS_MS | number | 10000 | Timeout padrao de carga de autos digitais |
+| C_MAX_TENTATIVAS_AUTOS | number | 2 | Limite de tentativas seguras de abertura |
+| C_BUSY_SELECTORS | string | [id$=":status.start"]\|[id*="mpnlLoading"]\|.loading\|.spinner | Seletores de carregamento especificos deste portal |
+```
+
+### 2. Padrão Obrigatório de Sigilos Sem `{}` (`ROOT-27` — `ADR-087`)
+- **Entrada/Importação:** O parser `.md` aceita sempre `${Var}`, `${$Var}`, `@{Obj}`, `#{Jan}` e `%{Evt}` em qualquer bloco de código, tabela ou metadado.
+- **Persistência/Serialização:** Ao importar e ao exportar `.md`, todas as chaves `{}` são removidas automaticamente (`$Var`, `@Obj`, `#Jan`, `%Evt`), preservando `${...}` apenas dentro de *template literals* JS com crase.
+- **Escapes Regex em Blocos ```` ```marca ````:** Em literais de string dentro de blocos de código, usar barra dupla (`"(\\d{7}-\\d{2}\\.\\d{4}\\.\\d\\.\\d{2}\\.\\d{4})"`). Nas colunas de tabela Markdown (ex.: `## Constantes Imutaveis` ou `### Estados Declarativos`), usar barra simples (`(\d{7}-...)`) e escapar o caractere pipe como `\|`.
+
+### 3. Novas Assinaturas Suportadas em Blocos ```` ```marca ```` e Round-Trip Limpo (`ADR-088` a `ADR-094`)
+- **Estados de guia/janela (`#Win`) e subframes específicos (`frame="iframe#..."`):**
+  * `$_Verif = await tab.verify(#Win_Detalhe, @Obj_Titulo, expected=$v_Alvo, regex="...", frame="iframe#conteudo", waitMs=$waitMs, onlyChildren=true) fallback null;`
+  * `$_Car = await tab.waitLoaded(#Win_Detalhe, $C_TIMEOUT_AUTOS_MS, requireNonBlank=true, frame="", onlyChildren=true) fallback false;`
+  * `$_Tem = await tab.waitObject(#Win_Detalhe, @Obj_Titulo, 6000, frame="", onlyChildren=true) fallback false;`
+  * `$_St = await tab.state(#Win_Detalhe, @Obj_Titulo, frame="iframe#conteudo");` / `await tab.isBlank(#Win_Detalhe);` / `await tab.hasObject(#Win_Detalhe, @Obj_Titulo);` / `await tab.close(#Win_Detalhe, onlyChildren=true);`
+  * Equivalentes pontuados em `#Win`: `#Win_Detalhe.state()`, `#Win_Detalhe.verify(...)`, `#Win_Detalhe.waitLoaded(...)`, `#Win_Detalhe.isBlank()`, `#Win_Detalhe.hasObject(@Obj)`, `#Win_Detalhe.waitObject(@Obj, 6000)`, `#Win_Detalhe.close()`.
+- **Primitivas Web Resilientes Agnósticas (`ROOT-21` — seletores do portal no `.md` via `$C_BUSY_SELECTORS`):**
+  * `await web.waitReady(6000, busySelectors=$C_BUSY_SELECTORS) fallback null;`
+  * `await web.smartClick("Confirmar", frame="iframe#principal", strictUnique=true, busySelectors=$C_BUSY_SELECTORS);`
+  * `await web.smartFill("Campo", $v_Texto, frame="iframe#principal");` / `await web.smartSelect("Combo", "Opcao");` / `$_Loc = await web.locate("Confirmar");`
+- **Diálogo de Seleção com Botões e Ação de Fechamento Configuráveis (`ADR-089`):**
+  * `$v_Sel = await dialog.select("Titulo", "Mensagem", items=$v_Lista, fixed="...", buttons="⚙ Configurar:Configurar|↺ Reiniciar:Reiniciar|Executar:OK", onClose="Configurar", button=$_Bnt);`
+- **Constantes, Destruição de Variáveis, Listas e Eventos:**
+  * `const.set("NOME", valor);`, `var.destroy("v_Temp");`, `list.clear($L);`, `list.reverse($L);`, `list.shuffle($L);`, `$C = list.common($A, $B);`, `$D = list.subtract($A, $B);`, `event.emit("evt", payload);`, `await event.wait("evt", 15000);`, `scope.cancel("*");`, `await net.afterAction("*/api/*", @Obj, 5000);`, `await web.clickDownload(@Obj);`, `$err = error.last();`.
+- **Preservação de Variáveis em Timeouts (`ADR-094`):** Parâmetros numéricos de espera (`waitMs=$waitMs`, `timeoutMs=$C_TIMEOUT_AUTOS_MS`) são preservados como referências `$Var` no parser e na serialização `.md`, sendo resolvidos dinamicamente em tempo de execução.
+
+---
+
+## Adendo de Sigilos Canônicos `<símbolo>_<UID>` (`ROOT-29`) e UID-First (`ROOT-30`) — `v26.1212.139-beta` (`ADR-102` / `ADR-103`)
+- **Nomenclatura limpa em tabelas Markdown:** Declarar nomes puros (UIDs) sem prefixos `Obj_`, `Win_`, `Var_`, `Evt_`, `Cmd_`, `v_`, `c_`, `g_` ou `C_` nas tabelas `## Constantes Imutaveis`, `## Propriedades e Estado Inicial`, `## Subtelas, Subframes & Estados`, `## Objetos DOM` e `## Eventos`.
+- **Referências em blocos ```` ```marca ```` e metadados:** Utilizar sempre `<símbolo>_<UID>`: `$_Var` (contexto/vínculo DOM), `$__Local` (variável local), `&_CONST` (constante imutável), `$$_Global` (global compartilhada), `@_Objeto` (objeto DOM), `#_Tela` (janela/subtela), `%_Evento` (evento), `@@_Dialogo` (diálogo), `##_Tabela` (tabela/matriz) e `uid()` (`main()`, `movimentarMenuEncaminhar()`).
+- **Exemplo atualizado de bloco `## Constantes Imutaveis` e chamada:**
+```markdown
+## Constantes Imutaveis
+
+| Nome | Tipo | Valor | Descricao |
+| :--- | :--- | :--- | :--- |
+| REGEX_CNJ | string | (\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}) | Padrao oficial |
+| TIMEOUT_MS | number | 10000 | Timeout padrao de carga |
+| BUSY_SELECTORS | string | .loading\|.spinner\|[aria-busy="true"] | Seletores de carregamento |
+```
+```marca
+await web.waitReady(2500, busySelectors=&_BUSY_SELECTORS) fallback null;
+$__Verif = await tab.verify(#_Consulta-Processo, @_Autos, expected=$_Selecionado-Processo, regex=&_REGEX_CNJ, waitMs=&_TIMEOUT_MS, onlyChildren=true) fallback null;
+```
+- **Retrocompatibilidade garantida na importação:** Formas antigas sem `_` (`$Var`, `@Obj`, `#Win`, `%Evt`, `$C_CONST`, `$$Glob`) e com `{}` (`${Var}`, `@{Obj}`, `#{Win}`, `%{Evt}`, `&{CONST}`) continuam aceitas na leitura e são normalizadas automaticamente para `<símbolo>_<UID>`.
+---
+
+## Adendo de Cláusulas de Contrato Universal de Parâmetros e Funções Pipe (90 Categorias) — `v26.1212.149-beta` (`ADR-115` / `UX-101`)
+- **Persistência em `.md` de Cláusulas Contratuais no Contexto (`## Contratos de Parametros`):**
+  * Permite gravar no próprio `.md` do contexto regras contratuais imutáveis de estabilidade e segurança (`ROOT-00`, limites de `timeoutMs`, `maxPassos`, obrigatoriedade de retorno e validadores de seletores/regex/pipes), preservadas em round-trip completo por `compilarMarkdownParaDados()` e `serializarDadosParaMarkdown()`.
+```markdown
+## Contratos de Parametros
+
+| Escopo | Alvo | Clausula | Severidade | Descricao |
+| :--- | :--- | :--- | :--- | :--- |
+| contexto | global | root00=estrito; timeoutMs<=600000; exigirSeletoresValidos=true | erro | Blindagem padrao MV3 e estabilidade |
+| metodo | Cmd_CalcularPrazo | maxPassos<=80; timeoutMs<=30000; exigirRetorno=true | erro | Limite operacional da rotina |
+```
+- **Persistência em `.md` no Nível de Método / Procedimento (`- contrato:`):**
+  * Junto a `- parametrosEntrada:` e `- retornoSaida:`, cada `## Metodo Primario:` ou `## Metodo Interno:` aceita a diretiva `- contrato:` com cláusulas separadas por `;`:
+```markdown
+## Metodo Primario: Cmd_CalcularPrazo - Calcular prazo processual
+- parametrosEntrada: dataPub:date!, dias:int!=15, modo:enum(cpc/cpp)?="cpc"
+- retornoSaida: date
+- contrato: timeoutMs<=30000; maxPassos<=80; root00=estrito
+```
+- **Integração com o Catálogo Mestre (`21_ESPECIFICACAO_FUNCOES_PIPE_COMPLETA.md`):** As 592 funções e procedimentos das 90 categorias (bilíngues `en_US` ⇄ `pt_BR`, com ajuda sempre em `pt_BR`) têm suas cláusulas formais (`in -> out`, aridade `[min..max]`, tipos, `enum` e política `ROOT-00`) catalogadas em `21_ESPECIFICACAO_FUNCOES_PIPE_COMPLETA.md` e `compiler/catalogo-funcoes-pipe.json`, auditadas nos 4 Portões (**Salvar**, **Exportar**, **Importar**, **Executar**).

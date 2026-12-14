@@ -562,3 +562,123 @@ Qualquer objeto em `passos[]` aceita estes metadados opcionais universais:
   ]
 }
 ```
+
+---
+
+## Adendo de Schema JSON & Novas Ações Declarativas (`v26.1212.79-beta` — `ADR-042` a `ADR-046`)
+- **Novas Ações Oficiais em `passos[]` (`ACOES_MOTOR_CONHECIDAS`):**
+  * `TAB_READ_ALL`: `{ acao: "TAB_READ_ALL", padraoUrl, objetoVerificar, regexExtrair, aguardarCargaMs, variavelDestino }`
+  * `TAB_OPEN`: `{ acao: "TAB_OPEN", url, ativa, aguardarCargaMs, variavelDestino }`
+  * `TAB_FOCUS`: `{ acao: "TAB_FOCUS", padraoUrl, titulo, modo: "url"|"anterior", variavelDestino }`
+  * `TAB_WAIT_FOCUS`: `{ acao: "TAB_WAIT_FOCUS", timeoutMs, variavelDestino }`
+  * `TAB_WAIT_CLOSE`: `{ acao: "TAB_WAIT_CLOSE", padraoUrl, timeoutMs, variavelDestino }`
+  * `WEB_CLICK_FIRST_VISIBLE`: `{ acao: "WEB_CLICK_FIRST_VISIBLE", objeto, variavelResultado }`
+  * `WEB_READ_FIRST_VISIBLE`: `{ acao: "WEB_READ_FIRST_VISIBLE", objeto, atributo, variavelDestino }`
+  * `TABLE_ADD`: `{ acao: "TABLE_ADD", tabela, registro, dadosJson }`
+- **Novos Campos em `telasDialogo[].campos[]`:** `tipo: "multiselect"` suportando `opcoes: ["Rotulo => Valor", ...]` e `separador: "|"`.
+- **Resolução de Variáveis e Escopos:** Todas as ações internas respeitam precedência de `variaveisLocais` (`_definirVariavelNoEscopo` / `_obterVariavelNoEscopo`), interpolação nativa `$Var` / `$page.url` / `$page.title` e avaliação de expressões puras (`Concat`, `coalesce`, `str.*`, `math.*`, `date.*`, `regex.*`) em argumentos textuais.
+- **Novas Ações de Sincronização Web (`ADR-051`):** `SYNC_DOM_STABLE`, `SYNC_IN_VIEWPORT`, `SYNC_NET_IDLE`, `SYNC_NET_WAIT`, `SYNC_ROUTE_WAIT`, `SYNC_RATE_LIMIT`, `SYNC_SIGNAL`, `SYNC_WAIT_SIGNAL`, `SYNC_BARRIER`, `SYNC_LATCH`, `SYNC_QUEUE` e `SYNC_WAIT_STATE`.
+
+---
+
+## Adendo de Schema JSON Completo (`v26.1212.131-beta` — `ADR-086` a `ADR-094` — 162 Ações Sincronizadas)
+
+### 1. Novo Bloco no Objeto `contextos[]`: `constantesContexto` (`ADR-088` / `ADR-090`)
+Armazena as constantes imutáveis declaradas na seção `## Constantes Imutaveis` ou na sub-aba `💎 Constantes` do Studio:
+
+```json
+"constantesContexto": {
+  "C_TIMEOUT_AUTOS_MS": {
+    "nome": "C_TIMEOUT_AUTOS_MS",
+    "tipo": "number",
+    "valor": 10000,
+    "descricao": "Timeout padrao de carga de autos digitais"
+  },
+  "C_BUSY_SELECTORS": {
+    "nome": "C_BUSY_SELECTORS",
+    "tipo": "string",
+    "valor": "[id$=\":status.start\"]|.loading|.spinner",
+    "descricao": "Seletores de carregamento especificos deste portal"
+  }
+}
+```
+
+### 2. Novos Campos em `DIALOG_SELECT_LIST` (`ADR-089`)
+```json
+{
+  "acao": "DIALOG_SELECT_LIST",
+  "titulo": "Movimentar Processo",
+  "mensagem": "1 : $Var_Selecionado-Processo",
+  "itensVar": "v_Lista_Movimentos",
+  "opcoesFixas": ">>> Próximo Processo >>>|...",
+  "botoes": "⚙ Configurar:Configurar|↺ Reiniciar:Reiniciar|Executar:OK",
+  "acaoFechar": "Configurar",
+  "itemDestino": "v_Movimento_Selecionado",
+  "botaoDestino": "_BntDlg"
+}
+```
+
+### 3. Schemas JSON das Novas Ações Declarativas (`passos[]` — Paridade 162/162 com Motor, Auditor e Studio)
+- **Estados de Guia/Janela (`#Win`) e Subframes (`ADR-088` / `ADR-089` / `ADR-094`):**
+  * `TAB_STATE`: `{ "acao": "TAB_STATE", "padraoUrl": "#Win_Consulta-Processo", "objetoVerificar": "Obj_Autos", "regexExtrair": "", "frameSeletor": "iframe#frame-tarefa", "apenasFilhas": true, "variavelDestino": "_Est" }`
+  * `TAB_WAIT_LOADED`: `{ "acao": "TAB_WAIT_LOADED", "padraoUrl": "#Win_Consulta-Processo", "timeoutMs": 12000 | "$C_TIMEOUT_AUTOS_MS", "exigirNaoBranco": true, "frameSeletor": "", "apenasFilhas": true, "variavelDestino": "_Carregou" }`
+  * `TAB_IS_BLANK`: `{ "acao": "TAB_IS_BLANK", "padraoUrl": "#Win_Consulta-Processo", "frameSeletor": "", "apenasFilhas": true, "variavelDestino": "_EmBranco" }`
+  * `TAB_HAS_OBJECT`: `{ "acao": "TAB_HAS_OBJECT", "padraoUrl": "#Win_Consulta-Processo", "objetoVerificar": "Obj_Autos", "frameSeletor": "", "apenasFilhas": true, "variavelDestino": "_TemObj" }`
+  * `TAB_WAIT_OBJECT`: `{ "acao": "TAB_WAIT_OBJECT", "padraoUrl": "#Win_Consulta-Processo", "objetoVerificar": "Obj_Autos", "timeoutMs": 6000 | "$waitMs", "frameSeletor": "", "apenasFilhas": true, "variavelDestino": "_TemObj" }`
+  * `TAB_VERIFY`: `{ "acao": "TAB_VERIFY", "padraoUrl": "#Win_Consulta-Processo", "objetoVerificar": "Obj_Autos", "textoEsperado": "$_Proc_Abrir", "regexExtrair": "(\\d{7}-\\d{2}\\.\\d{4}\\.\\d\\.\\d{2}\\.\\d{4})", "frameSeletor": "", "aguardarCargaMs": 4000 | "$waitMs", "exigirNaoBranco": true, "apenasFilhas": true, "variavelDestino": "_VerifAutos" }`
+  * `TAB_CLOSE`: `{ "acao": "TAB_CLOSE", "padraoUrl": "#Win_Consulta-Processo", "apenasFilhas": true, "variavelDestino": "_Fechadas" }`
+- **Primitivas Web Resilientes Agnósticas (`ROOT-21` / `ADR-091`):**
+  * `WEB_SMART_CLICK`: `{ "acao": "WEB_SMART_CLICK", "objeto": "Confirmar", "withinFrame": "", "busySelectors": "$C_BUSY_SELECTORS", "strictUnique": true, "timeoutMs": 15000, "variavelResultado": "_Ok" }`
+  * `WEB_SMART_FILL`: `{ "acao": "WEB_SMART_FILL", "objeto": "Campo", "texto": "$v_Valor", "withinFrame": "", "busySelectors": "$C_BUSY_SELECTORS", "timeoutMs": 15000, "variavelResultado": "_Ok" }`
+  * `WEB_SMART_SELECT`: `{ "acao": "WEB_SMART_SELECT", "objeto": "Combo", "opcao": "Opcao", "withinFrame": "", "busySelectors": "$C_BUSY_SELECTORS", "timeoutMs": 15000, "variavelDestino": "_Sel" }`
+  * `WEB_LOCATE`: `{ "acao": "WEB_LOCATE", "objeto": "Confirmar", "withinFrame": "", "busySelectors": "$C_BUSY_SELECTORS", "strictUnique": false, "timeoutMs": 15000, "variavelDestino": "_Match" }`
+  * `WEB_WAIT_READY`: `{ "acao": "WEB_WAIT_READY", "timeoutMs": 6000 | "$C_TIMEOUT_AUTOS_MS", "busySelectors": "$C_BUSY_SELECTORS", "variavelDestino": "_Pronto" }`
+- **Constantes, Memória, Listas, Eventos e Controle (`ADR-086` / `ADR-090` / `ADR-094`):**
+  * `CONST_SET`: `{ "acao": "CONST_SET", "variavel": "C_LIMITE", "valor": 10 }`
+  * `VAR_DESTROY`: `{ "acao": "VAR_DESTROY", "variavel": "v_Temp", "variavelDestino": "_Removida" }`
+  * `LIST_CLEAR` / `LIST_REVERSE` / `LIST_SHUFFLE`: `{ "acao": "LIST_CLEAR", "variavel": "v_Lista" }`
+  * `LIST_COMMON` / `LIST_SUBTRACT`: `{ "acao": "LIST_COMMON", "listaA": "v_A", "listaB": "v_B", "variavelDestino": "v_Res" }`
+  * `EVENT_EMIT`: `{ "acao": "EVENT_EMIT", "evento": "meu_evento", "payload": {} }`
+  * `EVENT_WAIT`: `{ "acao": "EVENT_WAIT", "evento": "meu_evento", "timeoutMs": 15000, "variavelResultado": "_Ev" }`
+  * `SCOPE_CANCEL`: `{ "acao": "SCOPE_CANCEL", "padrao": "*" }`
+  * `NET_AFTER_ACTION`: `{ "acao": "NET_AFTER_ACTION", "urlMatch": "*/api/*", "objeto": "Obj_Salvar", "timeoutMs": 5000, "variavelResultado": "_Ok" }`
+  * `CLICK_DOWNLOAD`: `{ "acao": "CLICK_DOWNLOAD", "objeto": "Obj_Download", "texto": "" }`
+  * `GET_LAST_ERROR`: `{ "acao": "GET_LAST_ERROR", "variavelDestino": "_UltimoErro" }`
+  * `WEB_CLICK_TEXT`: `{ "acao": "WEB_CLICK_TEXT", "objeto": "Obj_Menu", "texto": "Item", "modo": "cascata", "variavelResultado": "_Ok" }`
+
+### 4. Regra de Paridade e Catálogo Único (`ADR-090` / `ADR-094`)
+- Todas as **162 ações executáveis** de `src/mod-automate/automate-motor-fluxo.js` estão sincronizadas 1:1 com `ACOES_MOTOR_CONHECIDAS` (`compiler/auditor-parser-profundo.js`), `automate-studio-catalogo.json`, `CATALOGO_ACOES` (`automate-studio.js`), `ponte-wit-webidl.js` e `compiler/definicao-linguagem-marca.json` (`funcoesNativas` + `catalogoAjuda`).
+- Referências de sigilos em valores JSON seguem `ROOT-27` (padrão limpo `$Var`, `@Obj`, `#Win`, `%Evt` sem `{}`; valores com `${}`/`@{}`/`#{}`/`%{}` continuam aceitos na importação e são normalizados automaticamente).
+
+---
+
+## Adendo de Sigilos Canônicos `<símbolo>_<UID>` (`ROOT-29`) e UID-First (`ROOT-30`) no Schema JSON — `v26.1212.139-beta` (`ADR-102` / `ADR-103`)
+- **Identificadores puros (UIDs) nas chaves JSON:** `constantesContexto`, `repositorioObjetos`, `subtelas[].id`, `eventos[].id`, `comandosInternos[].id` e `telasDialogo` armazenam UIDs limpos sem prefixos textuais redundantes (`Obj_`, `Win_`, `Var_`, `Evt_`, `C_`, `v_`, `g_`).
+- **Referências de sigilo nos campos de passos (`passos[]`):**
+  * Variável de contexto / vínculo DOM: `"$_Selecionado-Processo"`
+  * Variável local de rotina: `"$__Proc_Abrir"`
+  * Constante imutável: `"&_REGEX_CNJ"`, `"&_TIMEOUT_MS"`, `"&_BUSY_SELECTORS"` (aceito em `regexExtrair`, `timeoutMs`, `aguardarCargaMs`, `busySelectors` e expressões)
+  * Variável global compartilhada: `"$$_ProcessoAtivoGlobal"`
+  * Alvo de subtela/janela (`padraoUrl`): `"#_Consulta-Processo"` (o motor também resolve o UID puro contra `ctx.subtelas`)
+  * Objeto DOM (`objeto` / `objetoVerificar`): `"BntAutos"` ou `"@_BntAutos"`
+  * Evento (`evento`): `"Painel_Abertura"` ou `"%_Painel_Abertura"`
+  * Diálogo (`telaId`): `"cfg_inicial"` ou `"@@_cfg_inicial"`
+  * Tabela (`tabela`): `"tabelaRegras"` ou `"##_tabelaRegras"`
+- **Comentário como facilitador (`ROOT-30`):** Propriedades `descricao` e `nome` servem como descrição amigável em tooltips na UI do Studio, enquanto `id` (UID) é usado em todas as invocações (`CALL_SUBFLOW`, `CALL_EVENT`, `TAB_VERIFY`, etc.).
+---
+
+## Adendo de Cláusulas de Contrato Universal de Parâmetros no Schema JSON — `v26.1212.149-beta` (`ADR-115` / `UX-101`)
+- **Nível de Contexto (`ctx.contratosParametros[]`):** Array opcional de cláusulas persistidas com paridade 1:1 em relação à tabela `## Contratos de Parametros` do formato `.md`:
+```json
+"contratosParametros": [
+  {
+    "escopo": "contexto",
+    "alvo": "global",
+    "clausula": "root00=estrito; timeoutMs<=600000; exigirSeletoresValidos=true",
+    "severidade": "erro",
+    "descricao": "Blindagem padrão MV3 e estabilidade"
+  }
+]
+```
+- **Nível de Método / Procedimento (`comandosInternos[].contrato`):** String opcional de cláusulas separadas por `;` (ex.: `"timeoutMs<=30000; maxPassos<=80; exigirRetorno=true"`), serializada como `- contrato:` no `.md` e verificada nos 4 Portões (**Salvar**, **Exportar**, **Importar**, **Executar**).
+- **Catálogo de Contratos de Campos (`automate-studio-catalogo.json` -> `contratosPadraoCampos`) e Catálogo de Funções (`compiler/catalogo-funcoes-pipe.json` v2.2):** Fonte única de verdade para os 17 domínios de campo do Studio e as cláusulas contratuais (`clausulaContrato`, `in`, `out`, `args`, `minArgs`, `maxArgs`) das 592 funções/procedimentos das 90 categorias.

@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-XPath/mod-xpath.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Inspetor XPath e Estilos
+- Origem: src/mod-XPath/mod-xpath.js
+- Hash: f6eadbf7f119554d858bb317c3d08d07
+- Sign: 58b561031583ef0ac727e93deb693a966662037ac0a5658ff32d033d2ea78b01
+- ============================================================================ */
+
+/*
  * MÓDULO: MOD-XPATH - Fachada Global de Mapeamento Manual Avançado (XPath / CSS)
  *
  * @MAPA-IA:
@@ -25,7 +30,7 @@
  *    `tratarMouseMoveGlobal(e)` (sem barreira de `verificarUrlPermitida()`), já no
  *    `mousedown`, usando o último elemento válido inspecionado caso o clique atinja
  *    o próprio cartão `#jusgov-inspetor-tempo-real`.
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -146,6 +151,15 @@
                         return true;
                     }
                 }
+                /* Oculta imediatamente o overlay fixado ao pressionar qualquer nova tecla que nao seja modificadora pura nem PrintScreen */
+                const k = String(e.key || '');
+                const ehSoMod = (k === 'Control' || k === 'Alt' || k === 'Shift' || k === 'Meta' || k === 'PrintScreen');
+                if (!ehSoMod && !ehCtrlAltShift && (this.#regrasEInspetor.temPainelInspetorVisivel() || this._ancoraInspetorCongelado)) {
+                    this._ancoraInspetorCongelado = null;
+                    try { if (typeof window !== 'undefined') window.__JUSGOV_INSPETOR_ANCORA__ = null; } catch (_) { }
+                    this.#regrasEInspetor.ocultarInspetorTempoReal();
+                    this.#regrasEInspetor.notificarOutrosFramesOcultarInspetor();
+                }
             } catch (_) { }
             return false;
         }
@@ -164,24 +178,10 @@
                     }
                     return true;
                 }
-                const visLocal = this.#regrasEInspetor.temPainelInspetorVisivel();
-                const ancGlobal = (typeof window !== 'undefined' && window.__JUSGOV_INSPETOR_ANCORA__) ? window.__JUSGOV_INSPETOR_ANCORA__ : null;
-                const anc = this._ancoraInspetorCongelado || ancGlobal;
-                if (visLocal) {
-                    if (anc && Math.abs(x - anc.x) <= 12 && Math.abs(y - anc.y) <= 12) {
-                        return false;
-                    }
-                    this._ancoraInspetorCongelado = null;
-                    try { if (typeof window !== 'undefined') window.__JUSGOV_INSPETOR_ANCORA__ = null; } catch (_) { }
-                    this.#regrasEInspetor.ocultarInspetorTempoReal();
-                    this.#regrasEInspetor.notificarOutrosFramesOcultarInspetor();
-                } else if (this._ancoraInspetorCongelado) {
-                    const ancSub = this._ancoraInspetorCongelado;
-                    if (Math.abs(x - ancSub.x) <= 12 && Math.abs(y - ancSub.y) <= 12) {
-                        return false;
-                    }
-                    this._ancoraInspetorCongelado = null;
-                    this.#regrasEInspetor.notificarOutrosFramesOcultarInspetor();
+                /* Frente 4: Ao soltar Ctrl+Alt+Shift o overlay permanece fixo (viabilizando PrintScreen),
+                 * ocultando apenas mediante novo clique de mouse ou pressionamento de nova tecla. */
+                if (this.#regrasEInspetor.temPainelInspetorVisivel() || this._ancoraInspetorCongelado) {
+                    return false;
                 }
             } catch (_) { }
             return false;
@@ -190,7 +190,16 @@
         tratarMouseDownGlobal(e, deps = {}) {
             if (!e) return false;
             const ehAtalhoBotaoDireito = Boolean(e.button === 2 && e.ctrlKey && e.altKey && e.shiftKey);
-            if (!ehAtalhoBotaoDireito) return false;
+            if (!ehAtalhoBotaoDireito) {
+                /* Frente 4: Qualquer novo clique fecha o overlay congelado do inspetor */
+                if (this.#regrasEInspetor.temPainelInspetorVisivel() || this._ancoraInspetorCongelado) {
+                    this._ancoraInspetorCongelado = null;
+                    try { if (typeof window !== 'undefined') window.__JUSGOV_INSPETOR_ANCORA__ = null; } catch (_) { }
+                    this.#regrasEInspetor.ocultarInspetorTempoReal();
+                    this.#regrasEInspetor.notificarOutrosFramesOcultarInspetor();
+                }
+                return false;
+            }
             try {
                 const bruto = e.target && e.target.nodeType === 3 ? e.target.parentElement : e.target;
                 if (bruto && typeof bruto.closest === 'function' && bruto.closest('#jusgov-modal-mapeamento-regra .jusgov-dmg-card')) {
@@ -358,6 +367,26 @@
             if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.onMessage || typeof window === 'undefined' || window.__JUSGOV_XPATH_CAPTURA_LISTENER__) return;
             window.__JUSGOV_XPATH_CAPTURA_LISTENER__ = true;
             chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+                if (msg && msg.acao === 'JUSGOV_INSPETOR_CICLAR_TEMAS') {
+                    /* Frente 3: Reaproveita o minipopup do inspetor para destacar objetos afetados pelos temas */
+                    try {
+                        const objs = Array.isArray(msg.objetos) ? msg.objetos : [];
+                        const idx = (this._idxCicloTema || 0) % Math.max(1, objs.length);
+                        this._idxCicloTema = idx + 1;
+                        const item = objs[idx];
+                        if (item && item.seletorAplicado) {
+                            const no = document.querySelector(item.seletorAplicado);
+                            if (no) {
+                                const rect = no.getBoundingClientRect();
+                                const cx = Math.max(20, Math.round(rect.left + rect.width / 2));
+                                const cy = Math.max(20, Math.round(rect.top + rect.height / 2));
+                                this.#regrasEInspetor.atualizarInspetorTempoReal(cx, cy, no);
+                            }
+                        }
+                        if (typeof sendResponse === 'function') sendResponse({ ok: true, indice: idx });
+                    } catch (_) { }
+                    return true;
+                }
                 if (msg && msg.acao === 'JUSGOV_INICIAR_CAPTURA_OBJETO') {
                     const ok = this.ativarModoCapturaObjeto(msg);
                     if (typeof sendResponse === 'function') sendResponse({ ok });
@@ -425,3 +454,121 @@
     Object.freeze(ModuloXPath.prototype);
     return Object.freeze(ModuloXPath);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "mod_xpath";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-XPath/mod-xpath.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

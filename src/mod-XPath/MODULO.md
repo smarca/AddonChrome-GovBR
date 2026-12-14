@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Inspetor XPath e Estilos
+- Origem: src/mod-XPath/MODULO.md
+- Hash: ce04b505e69b16f58cd0f708c030bf24
+- Sign: e09685f0be86ece0bfafae27507bb8a5da00259e52fe5971aa564d7ee79e0e44
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/mod-XPath
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.

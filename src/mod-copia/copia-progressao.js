@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-copia/copia-progressao.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Cópia e Seleção Inteligente
+- Origem: src/mod-copia/copia-progressao.js
+- Hash: 185c04869e5cf4ee8b2e31906f73ee4b
+- Sign: 3d17bdf2ac622d3947ae7ae9578c985436f6f9486e9bdd614a740334e4bcaccf
+- ============================================================================ */
+
+/*
  * CLASSE: ProgressaoAtalhosSelecao
  *
  * @MAPA-IA:
@@ -17,7 +22,7 @@
  * ciclo progressivo/regressivo sobre a mesma seleção, sub-segmentação intra-bloco,
  * seleção contínua por modificadores, motor elástico de arraste (Ctrl), seleção
  * de linhas/colunas de tabelas e proteção leve para seleções extensas/multipágina.
- * ========================================================================== */
+ */
 
 (function () {
     'use strict';
@@ -26,6 +31,7 @@
         return;
     }
 
+    /* Classe principal do módulo: ProgressaoAtalhosSelecao */
     class ProgressaoAtalhosSelecao {
         #deps;
         #estadoCicloSelecao;
@@ -39,10 +45,12 @@
             this.#rangeAncoraArrastoElastico = null;
         }
 
+        /* Método: obter Estado Ciclo */
         obterEstadoCiclo() {
             return this.#estadoCicloSelecao;
         }
 
+        /* Método: definir Estado Ciclo */
         definirEstadoCiclo(novoEstado = {}) {
             if (novoEstado && typeof novoEstado === 'object') {
                 if (typeof novoEstado.direcao === 'number') this.#estadoCicloSelecao.direcao = novoEstado.direcao;
@@ -51,26 +59,32 @@
             return this.#estadoCicloSelecao;
         }
 
+        /* Método: resetar Estado Ciclo */
         resetarEstadoCiclo() {
             this.#estadoCicloSelecao = { direcao: 1, textoAtual: '' };
         }
 
+        /* Método: definir Ultimo Bloco Composto Ativo */
         definirUltimoBlocoCompostoAtivo(bloco) {
             this.#ultimoBlocoCompostoAtivo = bloco || null;
         }
 
+        /* Método: obter Ultimo Bloco Composto Ativo */
         obterUltimoBlocoCompostoAtivo() {
             return this.#ultimoBlocoCompostoAtivo;
         }
 
+        /* Método: definir Range Ancora Elastico */
         definirRangeAncoraElastico(range) {
             this.#rangeAncoraArrastoElastico = range || null;
         }
 
+        /* Método: obter Range Ancora Elastico */
         obterRangeAncoraElastico() {
             return this.#rangeAncoraArrastoElastico;
         }
 
+        /* Método: resolver Limites Bloco Ativo Na Janela */
         resolverLimitesBlocoAtivoNaJanela(mapa, idxCursor, blocoAtivo = null, textoCicloAtual = '') {
             if (!mapa || typeof mapa.texto !== 'string' || typeof idxCursor !== 'number') return null;
             const texto = mapa.texto;
@@ -103,6 +117,7 @@
             return null;
         }
 
+        /* Método: resolver Sub Segmento No Bloco Composto */
         resolverSubSegmentoNoBlocoComposto(texto, idxCursor, blocoInicio, blocoFim) {
             if (!texto || typeof idxCursor !== 'number' || blocoInicio >= blocoFim) return null;
             const idx = Math.max(blocoInicio, Math.min(blocoFim - 1, idxCursor));
@@ -120,6 +135,7 @@
             };
         }
 
+        /* Método: is Ponto Dentro Do Range */
         isPontoDentroDoRange(ponto, range) {
             if (!ponto || !ponto.no || !range) return false;
             try {
@@ -135,12 +151,14 @@
             }
         }
 
+        /* Método: construir Degraus Ciclo Selecao (ADR-038: coleta TODOS os degraus distintos para progressão em muitas etapas) */
         construirDegrausCicloSelecao(mapa, idxCursor) {
             if (!mapa || typeof mapa.texto !== 'string') return [];
             const { texto } = mapa;
             const degraus = [];
             const extrairTexto = this.#deps.extrairTextoPuroSanitizado || ((r) => (r ? r.toString() : ''));
             const criarRange = this.#deps.criarRangeDOMAPartirDeIndices;
+            if (typeof criarRange !== 'function') return [];
 
             const adicionarDegrau = (rangeCandidato) => {
                 if (!rangeCandidato) return;
@@ -149,37 +167,110 @@
                 if (degraus.some(d => d.texto === txt)) return;
                 degraus.push({ range: rangeCandidato, texto: txt });
             };
+            const adicionarIndices = (res) => {
+                if (!res || typeof res.inicio !== 'number' || typeof res.fim !== 'number' || res.fim <= res.inicio) return;
+                adicionarDegrau(criarRange(mapa, res.inicio, res.fim));
+            };
 
-            if (typeof this.#deps.expandirUnidadeAtomicaEstagio1 === 'function' && criarRange) {
-                const resAtomico = this.#deps.expandirUnidadeAtomicaEstagio1(texto, idxCursor);
-                if (resAtomico) adicionarDegrau(criarRange(mapa, resAtomico.inicio, resAtomico.fim));
+            /* 1) Padrão composto verificável + eventual sub-segmento interno (ex.: parte de CPF/Data) */
+            let resPadraoComp = null;
+            if (typeof this.#deps.tentarExpandirPadraoComposto === 'function') {
+                resPadraoComp = this.#deps.tentarExpandirPadraoComposto(texto, idxCursor, true, true);
+                if (resPadraoComp) {
+                    const subSeg = this.resolverSubSegmentoNoBlocoComposto(texto, idxCursor, resPadraoComp.inicio, resPadraoComp.fim);
+                    if (subSeg && subSeg.ehSubSegmento) adicionarIndices(subSeg);
+                    adicionarIndices(resPadraoComp);
+                }
             }
 
-            if (criarRange) {
-                const resComposto =
-                    (this.#deps.tentarExpandirPadraoComposto && this.#deps.tentarExpandirPadraoComposto(texto, idxCursor, true, true)) ||
-                    (this.#deps.tentarExpandirBlocoMaiusculasComQuebraSuave && this.#deps.tentarExpandirBlocoMaiusculasComQuebraSuave(texto, idxCursor)) ||
-                    (this.#deps.tentarExpandirBlocoFormatadoDestaque && this.#deps.tentarExpandirBlocoFormatadoDestaque(mapa, idxCursor)) ||
-                    (this.#deps.tentarExpandirDelimitadoresSimetricos && this.#deps.tentarExpandirDelimitadoresSimetricos(texto, idxCursor, true));
-                if (resComposto) adicionarDegrau(criarRange(mapa, resComposto.inicio, resComposto.fim));
+            /* 2) Unidade atômica / palavra (Estágio 1) */
+            if (typeof this.#deps.expandirUnidadeAtomicaEstagio1 === 'function') {
+                adicionarIndices(this.#deps.expandirUnidadeAtomicaEstagio1(texto, idxCursor));
             }
 
-            if (criarRange) {
-                const resFrase =
-                    (this.#deps.expandirSentencaCompletaAtePonto && this.#deps.expandirSentencaCompletaAtePonto(texto, idxCursor)) ||
-                    (this.#deps.expandirFraseAtePontuacaoEstagio3 && this.#deps.expandirFraseAtePontuacaoEstagio3(texto, idxCursor));
-                if (resFrase) adicionarDegrau(criarRange(mapa, resFrase.inicio, resFrase.fim));
+            /* 3) Todos os blocos intermediários distintos (maiúsculas, negrito/itálico/destaque, delimitadores simétricos) */
+            if (typeof this.#deps.tentarExpandirBlocoMaiusculasComQuebraSuave === 'function') {
+                adicionarIndices(this.#deps.tentarExpandirBlocoMaiusculasComQuebraSuave(texto, idxCursor));
+            }
+            if (typeof this.#deps.tentarExpandirBlocoFormatadoDestaque === 'function') {
+                adicionarIndices(this.#deps.tentarExpandirBlocoFormatadoDestaque(mapa, idxCursor));
+            }
+            if (typeof this.#deps.tentarExpandirDelimitadoresSimetricos === 'function') {
+                adicionarIndices(this.#deps.tentarExpandirDelimitadoresSimetricos(texto, idxCursor, true));
             }
 
-            if (criarRange) {
-                const resParagrafo =
-                    (this.#deps.delimitarParagrafoLocalizado && this.#deps.delimitarParagrafoLocalizado(mapa.texto, idxCursor, true)) ||
-                    (this.#deps.resolverSelecaoTriploClique && this.#deps.resolverSelecaoTriploClique(mapa, idxCursor));
-                if (resParagrafo) adicionarDegrau(criarRange(mapa, resParagrafo.inicio, resParagrafo.fim));
+            /* 4) Frase até pontuação (vírgula/ponto-e-vírgula) e Sentença completa até ponto final */
+            if (typeof this.#deps.expandirFraseAtePontuacaoEstagio3 === 'function') {
+                adicionarIndices(this.#deps.expandirFraseAtePontuacaoEstagio3(texto, idxCursor));
+            }
+            if (typeof this.#deps.expandirSentencaCompletaAtePonto === 'function') {
+                adicionarIndices(this.#deps.expandirSentencaCompletaAtePonto(texto, idxCursor));
+            }
+
+            /* 5) Parágrafo localizado (teto estrito) */
+            if (typeof this.#deps.delimitarParagrafoLocalizado === 'function') {
+                adicionarIndices(this.#deps.delimitarParagrafoLocalizado(mapa.texto, idxCursor, true));
+            }
+            if (typeof this.#deps.resolverSelecaoTriploClique === 'function') {
+                adicionarIndices(this.#deps.resolverSelecaoTriploClique(mapa, idxCursor));
             }
 
             degraus.sort((a, b) => a.texto.length - b.texto.length);
             return degraus;
+        }
+
+        /* ADR-038 (Regra Invariante Anti-Estagnação Cíclica):
+         * Ao tentar selecionar em seguida sobre o mesmo ponto/seleção, NUNCA deve ficar na mesma seleção:
+         * sempre expande até o teto e contrai de volta em ciclo contínuo. */
+        resolverProximoDegrauCiclico(mapa, idxCursor, textoAtivoAtual = '') {
+            const degraus = this.construirDegrausCicloSelecao(mapa, idxCursor);
+            if (degraus.length === 0) return null;
+            const atualNorm = String(textoAtivoAtual || this.#estadoCicloSelecao.textoAtual || '').trim();
+            if (degraus.length === 1) {
+                return (atualNorm && degraus[0].texto === atualNorm) ? null : { degrau: degraus[0], degraus, idxAnterior: -1, idxNovo: 0, direcao: 1 };
+            }
+
+            let idxAtual = degraus.findIndex(d => d.texto === atualNorm);
+            if (idxAtual === -1 && atualNorm) {
+                /* Localiza o degrau mais próximo em comprimento quando o texto ativo está entre dois degraus */
+                let melhorIdx = 0;
+                let menorDif = Infinity;
+                for (let i = 0; i < degraus.length; i++) {
+                    if (degraus[i].texto.includes(atualNorm) || atualNorm.includes(degraus[i].texto)) {
+                        const dif = Math.abs(degraus[i].texto.length - atualNorm.length);
+                        if (dif < menorDif) { menorDif = dif; melhorIdx = i; }
+                    }
+                }
+                idxAtual = melhorIdx;
+            }
+            if (idxAtual === -1) idxAtual = 0;
+
+            let dir = this.#estadoCicloSelecao.direcao === -1 ? -1 : 1;
+            if (idxAtual >= degraus.length - 1) dir = -1;
+            else if (idxAtual <= 0) dir = 1;
+
+            let proxIdx = Math.max(0, Math.min(degraus.length - 1, idxAtual + dir));
+            /* Invariante estrita: jamais retorna um degrau idêntico ao texto ativo atual */
+            if (degraus[proxIdx].texto === atualNorm) {
+                const candAlt = (proxIdx + 1) < degraus.length ? (proxIdx + 1) : Math.max(0, proxIdx - 1);
+                if (candAlt !== proxIdx && degraus[candAlt].texto !== atualNorm) {
+                    dir = candAlt > proxIdx ? 1 : -1;
+                    proxIdx = candAlt;
+                }
+            }
+
+            if (proxIdx >= degraus.length - 1) this.#estadoCicloSelecao.direcao = -1;
+            else if (proxIdx <= 0) this.#estadoCicloSelecao.direcao = 1;
+            else this.#estadoCicloSelecao.direcao = dir;
+
+            this.#estadoCicloSelecao.textoAtual = degraus[proxIdx].texto;
+            return {
+                degrau: degraus[proxIdx],
+                degraus,
+                idxAnterior: idxAtual,
+                idxNovo: proxIdx,
+                direcao: this.#estadoCicloSelecao.direcao
+            };
         }
 
         isSelecaoExtensaOuMultipage(rangeAlvo, textoRef = '') {
@@ -437,3 +528,121 @@
     Object.freeze(ProgressaoAtalhosSelecao.prototype);
     window.JusGovProgressaoAtalhosSelecao = Object.freeze(ProgressaoAtalhosSelecao);
 })();
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "copia_progressao";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-copia/copia-progressao.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

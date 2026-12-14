@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-automate/automate-espera.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-espera.js
+- Hash: abe3d9b93d8c3684ddead8e0dddce959
+- Sign: d7b29a0ceadb15baffa2de8bb92405e92bc884c1350abdfdc6dbb4aa64f9e400
+- ============================================================================ */
+
+/*
  * @MAPA-IA:
  * - Arquivo: src/mod-automate/automate-espera.js
  *
@@ -15,7 +20,7 @@
  *   aguardar spinner/ampulheta sumir), polling assincrono com AbortSignal, politicas de retry (fixo ou
  *   exponencial) e iteracao controlada para os subfluxos do PJe e para o futuro Pseudo-Editor.
  * - Isolamento: 100% independente; pode ser removido sem quebrar nenhum outro modulo.
- * ========================================================================== */
+ */
 
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) {
@@ -213,22 +218,32 @@
             const limpadores = [];
             const anexar = (alvo) => {
                 if (!alvo || typeof MutationObserver !== 'function') return;
-                const docRef = alvo.nodeType === 9 ? alvo : (alvo.ownerDocument || null);
-                const noAlvo = alvo.nodeType === 1 ? alvo : (docRef && (docRef.body || docRef.documentElement));
+                const ehShadowRoot = alvo.nodeType === 11;
+                const docRef = ehShadowRoot ? alvo : (alvo.nodeType === 9 ? alvo : (alvo.ownerDocument || null));
+                const noAlvo = ehShadowRoot ? alvo : (alvo.nodeType === 1 ? alvo : (docRef && (docRef.body || docRef.documentElement)));
                 if (!noAlvo || (docRef && docsObs.has(docRef))) return;
                 if (docRef) docsObs.add(docRef);
                 const obs = new MutationObserver(() => {
-                    varrerFrames(docRef || noAlvo);
+                    varrerFramesEShadows(docRef || noAlvo);
                     aoMutar();
                 });
                 try {
                     obs.observe(noAlvo, { childList: true, subtree: true, attributes: true, characterData: true });
                     limpadores.push(() => { try { obs.disconnect(); } catch (_) { } });
                 } catch (_) { }
-                varrerFrames(docRef || noAlvo);
+                varrerFramesEShadows(docRef || noAlvo);
             };
-            const varrerFrames = (raiz) => {
+            const varrerFramesEShadows = (raiz) => {
                 if (!raiz || typeof raiz.querySelectorAll !== 'function') return;
+                /* ADR-016: Anexa MutationObserver automaticamente dentro de todos os #shadow-root abertos */
+                try {
+                    const nos = raiz.querySelectorAll('*');
+                    for (let s = 0; s < nos.length; s++) {
+                        if (nos[s] && nos[s].shadowRoot && !docsObs.has(nos[s].shadowRoot)) {
+                            anexar(nos[s].shadowRoot);
+                        }
+                    }
+                } catch (_) { }
                 let frs = [];
                 try { frs = Array.from(raiz.querySelectorAll('iframe, frame')); } catch (_) { }
                 frs.forEach((fr) => {
@@ -541,50 +556,42 @@
                 };
             });
 
-            const origFetch = (typeof window !== 'undefined' && typeof window.fetch === 'function') ? window.fetch : null;
-            const origXhrOpen = (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype) ? XMLHttpRequest.prototype.open : null;
-            const origXhrSend = (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype) ? XMLHttpRequest.prototype.send : null;
-
-            const restaurar = () => {
-                try { if (origFetch && window.fetch !== origFetch) window.fetch = origFetch; } catch (_) { }
-                try { if (origXhrOpen && XMLHttpRequest.prototype.open !== origXhrOpen) XMLHttpRequest.prototype.open = origXhrOpen; } catch (_) { }
-                try { if (origXhrSend && XMLHttpRequest.prototype.send !== origXhrSend) XMLHttpRequest.prototype.send = origXhrSend; } catch (_) { }
+            /* ADR-056: Escuta o sensor MAIN world (__JUSGOV_OBS_MAIN_V1__) + fallback PerformanceObserver (elimina monkey-patch ineficaz em ISOLATED world) */
+            let perfObs = null;
+            const onMsgMain = (ev) => {
+                if (!ev || (typeof window !== 'undefined' && ev.source !== window)) return;
+                const m = ev.data;
+                const tokEsp = (typeof window !== 'undefined' && window.__JUSGOV_ISOLATED_OBS_TOKEN__) || '';
+                if (!m || m.canal !== '__JUSGOV_OBS_MAIN_V1__' || m.origem !== 'MAIN_WORLD' || (tokEsp && m.token !== tokEsp)) return;
+                if (m.tipo === 'net:response' || m.tipo === 'net:end') {
+                    const u = String((m.dados && m.dados.url) || '');
+                    if (rxUrl.test(u) && resolverRede) resolverRede(true);
+                }
             };
-
+            const limpar = () => {
+                try { if (typeof window !== 'undefined') window.removeEventListener('message', onMsgMain); } catch (_) { }
+                try { if (perfObs) perfObs.disconnect(); } catch (_) { }
+            };
             try {
-                if (origFetch) {
-                    window.fetch = function (...args) {
-                        const urlReq = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url ? args[0].url : '');
-                        const p = origFetch.apply(this, args);
-                        if (rxUrl.test(String(urlReq))) {
-                            p.finally(() => { if (resolverRede) resolverRede(true); });
-                        }
-                        return p;
-                    };
+                if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+                    window.addEventListener('message', onMsgMain);
                 }
-                if (origXhrOpen && origXhrSend) {
-                    XMLHttpRequest.prototype.open = function (m, url, ...rest) {
-                        this.__jgUrlReq = String(url || '');
-                        return origXhrOpen.apply(this, [m, url, ...rest]);
-                    };
-                    XMLHttpRequest.prototype.send = function (...args) {
-                        if (rxUrl.test(String(this.__jgUrlReq || ''))) {
-                            this.addEventListener('loadend', () => { if (resolverRede) resolverRede(true); }, { once: true });
-                        }
-                        return origXhrSend.apply(this, args);
-                    };
+                if (typeof PerformanceObserver === 'function') {
+                    try {
+                        perfObs = new PerformanceObserver((list) => {
+                            const ents = list.getEntries ? list.getEntries() : [];
+                            if (ents.some((e) => rxUrl.test(String(e.name || ''))) && resolverRede) resolverRede(true);
+                        });
+                        perfObs.observe({ entryTypes: ['resource'] });
+                    } catch (_) { }
                 }
-
-                if (typeof acaoFn === 'function') {
-                    await acaoFn();
-                }
-
+                if (typeof acaoFn === 'function') await acaoFn();
                 const timer = setTimeout(() => { if (resolverRede) resolverRede(false); }, Math.max(200, Number(timeoutMs) || 5000));
                 const ok = await promessaRede;
                 clearTimeout(timer);
                 return ok;
             } finally {
-                restaurar();
+                limpar();
             }
         }
 
@@ -652,7 +659,134 @@
             };
         }
 
-        aguardarEvento(nome, filtro = null, timeoutMs = 15000) {
+        /**
+         * Frente 7: Espera orientada a eventos por um ou mais elementos (MutationObserver + estabilizacao),
+         * substituindo pausas cegas e prevenindo abertura de guias em branco antes do botao estabilizar.
+         * @param {string|Array<string|Object>} listaSeletoresOuObjetos
+         * @param {Object} [opcoes]
+         */
+        async aguardarElementos(listaSeletoresOuObjetos, opcoes = {}) {
+            const lista = Array.isArray(listaSeletoresOuObjetos) ? listaSeletoresOuObjetos : [listaSeletoresOuObjetos];
+            const seletores = lista.filter(Boolean);
+            const modoTodos = Boolean(opcoes.todos);
+            const timeoutMs = Number(opcoes.timeoutMs || 15000);
+            const estabilizacaoMs = Math.max(0, Number(opcoes.estabilizacaoMs ?? 250));
+            const doc = opcoes.doc || (typeof document !== 'undefined' ? document : null);
+            if (!doc || seletores.length === 0) return { ok: false, elementos: [] };
+
+            const consultar = () => {
+                const encontrados = [];
+                for (const item of seletores) {
+                    const sel = typeof item === 'string' ? item : (item && (item.css || item.seletor || item.xpath || ''));
+                    if (!sel) continue;
+                    let el = null;
+                    const WebDomEsp = (typeof self !== 'undefined' && self.JusGovWebDomModerno) || (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
+                    try {
+                        if (WebDomEsp && typeof WebDomEsp.consultarProfundo === 'function') {
+                            const listaProf = WebDomEsp.consultarProfundo(sel, doc, { incluirShadow: true, incluirIframes: true });
+                            el = listaProf[0] || null;
+                        } else if (sel.startsWith('/') || sel.startsWith('(')) {
+                            el = doc.evaluate(sel, doc, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+                        } else {
+                            el = doc.querySelector(sel);
+                        }
+                    } catch (_) { el = null; }
+                    /* Failback P2: se seletor direto não achou, delega ao lib-seletor (Auto-Cura Semântica + XPath textual) */
+                    if (!el && this.seletores && typeof this.seletores.localizarElemento === 'function') {
+                        try { el = this.seletores.localizarElemento(typeof item === 'string' ? item : (item.id || sel)); } catch (_) { el = null; }
+                    }
+                    if (el && el.isConnected) {
+                        const infoRect = WebDomEsp ? WebDomEsp.obterDomRect(el) : { visivel: (typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect().width > 0 : true), sobreposto: false };
+                        const okVis = !opcoes.apenasVisiveis || infoRect.visivel;
+                        const okSob = !opcoes.naoSobreposto || !infoRect.sobreposto;
+                        if (okVis && okSob) {
+                            encontrados.push(el);
+                        }
+                    }
+                }
+                const satisfez = modoTodos ? (encontrados.length >= seletores.length) : (encontrados.length > 0);
+                return satisfez ? encontrados : null;
+            };
+
+            const res = await this.aguardarMutacaoDomReativa(consultar, { timeoutMs, noObservar: doc.documentElement || doc.body });
+            if (res && estabilizacaoMs > 0) {
+                await this.aguardarMs(estabilizacaoMs);
+                const recheck = consultar();
+                return { ok: Boolean(recheck), elementos: recheck || res };
+            }
+            return { ok: Boolean(res), elementos: res || [] };
+        }
+
+        /**
+         * Frente 7: Espera orientada a eventos pela abertura de nova guia/janela filha associada a automacao.
+         * @param {string|RegExp|Object} [filtroUrlOuTitulo]
+         * @param {Object} [opcoes]
+         */
+        async aguardarAberturaJanela(filtroUrlOuTitulo = '', opcoes = {}) {
+            const timeoutMs = Number(opcoes.timeoutMs || 15000);
+            const filtro = (evDados) => {
+                if (!filtroUrlOuTitulo) return true;
+                const url = String((evDados && evDados.url) || '');
+                const titulo = String((evDados && evDados.title) || '');
+                if (filtroUrlOuTitulo instanceof RegExp) return filtroUrlOuTitulo.test(url) || filtroUrlOuTitulo.test(titulo);
+                const alvo = String(filtroUrlOuTitulo).toLowerCase();
+                return url.toLowerCase().includes(alvo) || titulo.toLowerCase().includes(alvo);
+            };
+            /* ADR-024: Failback em aguardarAberturaJanela — P1 evento 'janela_aberta' -> P2 checagem de guia aberta via chrome.runtime */
+            const resEv = await this.aguardarEvento('janela_aberta', filtro, timeoutMs);
+            if (resEv) return resEv;
+            if (typeof filtroUrlOuTitulo === 'string' && filtroUrlOuTitulo && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                return await new Promise((resolve) => {
+                    try {
+                        chrome.runtime.sendMessage({ acao: 'AUTOMATE_VERIFICAR_EXISTENCIA_GUIA', padraoUrl: filtroUrlOuTitulo }, (r) => {
+                            if (chrome.runtime && chrome.runtime.lastError) { resolve(null); return; }
+                            resolve((r && r.existe && Array.isArray(r.tabs) && r.tabs[0]) ? r.tabs[0] : null);
+                        });
+                    } catch (_) { resolve(null); }
+                });
+            }
+            return null;
+        }
+
+        /**
+         * Frente 7: Espera orientada a eventos pelo carregamento completo da pagina (readyState === 'complete')
+         * combinado com ausencia de loaders ativos (.loaderWrapper) e estabilizacao de DOM.
+         * @param {Object} [opcoes]
+         */
+        async aguardarCarregamentoPagina(opcoes = {}) {
+            const timeoutMs = Number(opcoes.timeoutMs || 20000);
+            const doc = opcoes.doc || (typeof document !== 'undefined' ? document : null);
+            const win = opcoes.win || (typeof window !== 'undefined' ? window : null);
+            if (!doc) return { ok: true };
+
+            if (doc.readyState !== 'complete' && win) {
+                await new Promise((resolve) => {
+                    let encerrado = false;
+                    const concluir = () => { if (!encerrado) { encerrado = true; resolve(); } };
+                    const timer = setTimeout(concluir, timeoutMs);
+                    win.addEventListener('load', () => { clearTimeout(timer); concluir(); }, { once: true });
+                });
+            }
+            /* Aguarda ausencia de loaders bloqueantes visiveis via MutationObserver */
+            await this.aguardarMutacaoDomReativa(() => {
+                try {
+                    const loaders = doc.querySelectorAll('.loaderWrapper:not(.jusgov-loader-oculto-pos-carga)');
+                    for (const ld of loaders) {
+                        const st = win && win.getComputedStyle ? win.getComputedStyle(ld) : null;
+                        if (st && st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity || 1) > 0.05) {
+                            return false;
+                        }
+                    }
+                } catch (_) { }
+                return true;
+            }, { timeoutMs: Math.min(timeoutMs, 8000), noObservar: doc.documentElement || doc.body });
+
+            const estab = Math.max(0, Number(opcoes.estabilizacaoMs ?? 200));
+            if (estab > 0) await this.aguardarMs(estab);
+            return { ok: true, readyState: doc.readyState };
+        }
+
+                aguardarEvento(nome, filtro = null, timeoutMs = 15000) {
             return new Promise((resolve) => {
                 const k = String(nome || '');
                 const casa = (p) => {
@@ -709,3 +843,121 @@
 
     return JusGovAutomateEspera;
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "automate_espera";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-automate/automate-espera.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

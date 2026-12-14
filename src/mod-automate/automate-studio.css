@@ -1,0 +1,422 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-studio.css
+- Hash: 4cbd44a9a5f3be05acac6e584a32bc61
+- Sign: 0538ea91176e639455d92da1c4019e98df86f55adbbbd7bf778b0ec3ce5a48e9
+- ============================================================================ */
+
+@charset "UTF-8";
+/*
+ * @MAPA-IA:
+ * - Arquivo: src/mod-automate/automate-studio.css
+ * - Responsabilidade: Folha de estilos externa dedicada do Studio de Automação por Contextos
+ *   (extraída do <style> inline de automate-studio.html — ADR-028 / ARQ-49).
+ */
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--fundo-pagina);
+    color: var(--texto-principal);
+    font-size: var(--jg-font-base);
+}
+body.modo-embed {
+    height: auto;
+    min-height: 100vh;
+    background: transparent;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+.studio-topo-ampliado {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 6px 12px;
+    background: var(--fundo-cabecalho);
+    color: var(--texto-cabecalho);
+    border-bottom: 1px solid var(--borda-padrao);
+}
+body.modo-embed .studio-topo-ampliado {
+    display: none !important;
+}
+.studio-marca {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.studio-marca h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--texto-cabecalho);
+    letter-spacing: 0.2px;
+}
+.studio-controles-topo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    font-size: 12px;
+}
+.studio-toggle-lbl {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    background: var(--fundo-subcartao);
+    border: 1px solid var(--borda-padrao);
+    color: var(--texto-principal);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 11.5px;
+}
+.studio-palco-raiz {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px 10px 12px;
+    max-width: 100%;
+}
+#containerAutomateComandosObjetos {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+body.modo-embed .studio-palco-raiz {
+    padding: 0;
+}
+/* Reuso 100% nativo do tema do navegador (claro/escuro) no Studio compacto (ROOT-17) */
+#containerAutomateComandosObjetos {
+    color-scheme: inherit;
+    background: var(--fundo-pagina);
+    color: var(--texto-principal);
+}
+/* ADR-017: Compactacao global do Studio, tabelas com larguras uniformes e modos ciclicos Sintese / Analitico / Detalhado */
+.studio-topo-ampliado {
+    padding: 3px 10px !important;
+    gap: 6px !important;
+    min-height: 30px;
+}
+.studio-marca h1 {
+    font-size: 13px !important;
+}
+.studio-palco-raiz {
+    padding: 4px 6px 6px 6px !important;
+}
+/* ADR-104 / BUG-179: table-layout: auto para que a 1ª e demais colunas se adequem ao conteúdo sem esmagar colunas */
+#containerAutomateComandosObjetos table {
+    width: 100%;
+    table-layout: auto;
+}
+#containerAutomateComandosObjetos th,
+#containerAutomateComandosObjetos td {
+    padding: 4px 7px;
+    vertical-align: middle;
+}
+#containerAutomateComandosObjetos.jg-visao-sintese .jg-detalhe-analitico,
+#containerAutomateComandosObjetos.jg-visao-sintese .jg-detalhe-completo {
+    display: none !important;
+}
+#containerAutomateComandosObjetos.jg-visao-analitico .jg-detalhe-completo {
+    display: none !important;
+}
+.jg-btn-switch-ciclico {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.25;
+    cursor: pointer;
+    white-space: nowrap;
+    user-select: none;
+    transition: filter 0.12s, background 0.12s;
+}
+.jg-btn-switch-ciclico:hover {
+    filter: brightness(1.12);
+}
+/* ADR-027: Polish Studio — focus rings, micro-interações e scrollbars discretas */
+#containerAutomateComandosObjetos button {
+    transition: filter 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+#containerAutomateComandosObjetos button:hover:not(:disabled) {
+    filter: brightness(1.08);
+}
+#containerAutomateComandosObjetos input:focus,
+#containerAutomateComandosObjetos select:focus,
+#containerAutomateComandosObjetos textarea:focus {
+    outline: none;
+    border-color: #38bdf8 !important;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+}
+#containerAutomateComandosObjetos * {
+    scrollbar-width: thin;
+    scrollbar-color: #334155 transparent;
+}
+
+/* ADR-084: Margem de Breakpoints Clicáveis no Editor de Código do Studio + Destaque Ao Vivo no Fluxograma */
+.studio-code-editor-wrap {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    background: #020617;
+    overflow: hidden;
+}
+.studio-code-gutter {
+    flex: 0 0 46px;
+    width: 46px;
+    padding: 10px 0;
+    background: #0b1120;
+    border-right: 1px solid #1e293b;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 11px;
+    line-height: 17.4px;
+    color: #64748b;
+}
+.studio-bp-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 3px;
+    height: 17.4px;
+    padding: 0 5px 0 3px;
+    cursor: pointer;
+    box-sizing: border-box;
+}
+.studio-bp-row:hover {
+    background: rgba(56, 189, 248, 0.14);
+    color: #e2e8f0;
+}
+.studio-bp-row.has-bp {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+    font-weight: 700;
+}
+.studio-bp-row.is-paused {
+    background: rgba(245, 158, 11, 0.30);
+    color: #fde68a;
+    font-weight: 800;
+    box-shadow: inset 2px 0 0 #f59e0b;
+}
+.studio-bp-dot {
+    font-size: 9px;
+    line-height: 1;
+    width: 10px;
+    text-align: center;
+    flex-shrink: 0;
+}
+.studio-code-textarea-live {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: none !important;
+    border-radius: 0 !important;
+    line-height: 17.4px !important;
+    white-space: pre !important;
+    overflow: auto;
+}
+.studio-fluxo-bp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 4px;
+    border-radius: 3px;
+    border: 1px solid #334155;
+    background: #020617;
+    color: #94a3b8;
+    font-family: Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.studio-fluxo-bp-chip:hover {
+    border-color: #f87171;
+    color: #fecaca;
+}
+.studio-fluxo-bp-chip.has-bp {
+    background: rgba(220, 38, 38, 0.25);
+    border-color: #ef4444;
+    color: #fca5a5;
+}
+.studio-no-dbg-pausado {
+    border-color: #f59e0b !important;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.65), 0 0 18px rgba(245, 158, 11, 0.38) !important;
+    background: rgba(120, 53, 15, 0.34) !important;
+    position: relative;
+}
+.studio-badge-dbg-pausado {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: #020617;
+    font-family: "Bahnschrift Condensed", "Arial Narrow", Consolas, sans-serif;
+    font-size: 9.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    flex-shrink: 0;
+}
+
+/* ADR-085 (1a + 1b): Destaque Pausado na Visão Condensada + Popover Rápido de Variáveis no Nó Pausado */
+.studio-algo-row-pausado {
+    background: rgba(245, 158, 11, 0.24) !important;
+    border-left: 3px solid #f59e0b !important;
+    box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45);
+}
+.studio-vars-popover-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+.studio-vars-popover-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 5px;
+    border-radius: 999px;
+    border: 1px solid #38bdf8;
+    background: #082f49;
+    color: #bae6fd;
+    font-family: "Bahnschrift Condensed", "Arial Narrow", Consolas, sans-serif;
+    font-size: 9.5px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.studio-vars-popover-btn:hover {
+    background: #0369a1;
+    color: #ffffff;
+}
+.studio-vars-popover-card {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 99999;
+    min-width: 230px;
+    max-width: 340px;
+    max-height: 200px;
+    overflow-y: auto;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #020617;
+    border: 1px solid #38bdf8;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.72);
+    font-family: "Bahnschrift Condensed", "Arial Narrow", Consolas, sans-serif;
+    font-size: 10.5px;
+    color: #e2e8f0;
+    display: none;
+    flex-direction: column;
+    gap: 3px;
+}
+.studio-vars-popover-wrap:hover .studio-vars-popover-card,
+.studio-vars-popover-wrap.is-open .studio-vars-popover-card {
+    display: flex;
+}
+.studio-vars-pop-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 2px;
+}
+.studio-vars-pop-k {
+    color: #a3e635;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.studio-vars-pop-v {
+    color: #fde68a;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 200px;
+}
+
+/* ADR-086 (1b): Barra Categorizada de Snippets + Painel Expansível de Ajuda (Fonte Única definicao-linguagem-marca.json) */
+.studio-help-panel {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    padding: 7px 9px;
+    background: #070d19;
+    border: 1px solid #0284c7;
+    border-radius: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+    font-size: 11px;
+}
+.studio-help-panel.is-open {
+    display: flex;
+}
+.studio-help-item {
+    border: 1px solid #1e293b;
+    border-radius: 5px;
+    background: #0f172a;
+    padding: 4px 7px;
+}
+.studio-help-item > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    list-style: none;
+    color: #e2e8f0;
+}
+.studio-help-sig {
+    font-family: Consolas, monospace;
+    color: #38bdf8;
+    font-weight: 700;
+    font-size: 10.5px;
+}
+.studio-help-resumo {
+    color: #cbd5e1;
+    font-size: 10.5px;
+    flex: 1;
+}
+.studio-help-detalhe {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px dashed #334155;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #94a3b8;
+    font-size: 10.5px;
+}
+.studio-help-ex {
+    margin: 0;
+    padding: 5px 7px;
+    background: #020617;
+    border: 1px solid #1e293b;
+    border-radius: 4px;
+    color: #a7f3d0;
+    font-family: Consolas, monospace;
+    font-size: 10.5px;
+    white-space: pre-wrap;
+}

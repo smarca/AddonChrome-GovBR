@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/options.html
+- Hash: 75d62dd5e639299c82fbc9dcc342ab55
+- Sign: 27b57356e9b57c3f5c2384e923e087722564f5687bba309a7538342452ae4b00
+- ============================================================================ -->
+
 <!DOCTYPE html>
 <html lang="pt-BR">
 
@@ -26,7 +35,7 @@
     <!-- Passo 1.1: Banner Cabecalho de Identificacao do Ecossistema -->
     <header>
         <div class="cabecalho-interno">
-            <div class="marca-bloco">
+            <div class="marca-bloco" id="tituloHomeOpcoes" style="cursor: pointer;" title="Voltar à aba principal (em modo Auto, restaura visualização padrão)">
                 <div class="logo-jg" style="background: transparent; border: none; padding: 0;">
                     <svg id="iconeHeaderOptionsSvg" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg"
                         style="width: 48px; height: 48px;">
@@ -50,11 +59,18 @@
     <!-- Passo 1.2: Barra de Navegacao das 3 Abas Principais -->
     <nav class="barra-abas">
         <div class="abas-interno">
-            <button type="button" class="btn-aba ativa" data-aba="abaConfiguracoes">1. Configurações e
-                Listas de Sites</button>
-            <button type="button" class="btn-aba" data-aba="abaAjuda">2. Central de Ajuda</button>
-            <button type="button" class="btn-aba" data-aba="abaLaboratorio">3. Testes</button>
-            <button type="button" class="btn-aba" data-aba="abaBeta">4. Beta</button>
+            <div class="abas-botoes-grupo">
+                <button type="button" class="btn-aba ativa" data-aba="abaConfiguracoes">1. Configurações</button>
+                <button type="button" class="btn-aba" data-aba="abaAjuda">2. Ajuda</button>
+                <button type="button" class="btn-aba" data-aba="abaLaboratorio">3. Testes</button>
+                <button type="button" class="btn-aba" data-aba="abaBeta">4. Beta</button>
+            </div>
+            <!-- ARQ-37 / ADR-017: Switches cíclicos compactos + Soberania de Autoaprendizado UI -->
+            <div id="barraControlesCompactosOpcoes" class="opcoes-switches-barra">
+                <button type="button" id="btnCiclarNivelOpcoes" class="jg-opcoes-switch-btn" title="Alternar nível de detalhe: Detalhado → Síntese → Analítico (padrão expandido)">🔬 Detalhe</button>
+                <button type="button" id="btnAlternarExpandirCartoesOpcoes" class="jg-opcoes-switch-btn" title="Expandir ou colapsar todos os blocos desta aba em 1 clique (padrão expandido)">⊟ Colapsar</button>
+                <button type="button" id="btnAutoAprendizadoOpcoes" class="jg-opcoes-switch-btn" title="Autoaprendizado UI — Clique: Auto/Fixo | Botão Direito: Limpar todo o aprendizado e restaurar visualização padrão">🧠 Auto</button>
+            </div>
         </div>
     </nav>
 
@@ -180,6 +196,7 @@
     <!-- Passo 4.1: Scripts do motor carregados na ordem deterministica exata para habilitar o Sandbox e a Auditoria -->
     <script src="cfg-defaults.js"></script>
     <script src="../lib/lib-base-modulo.js"></script>
+    <script data-modulo-id="cfg" data-modulo-src="../lib/lib-registro-modulos.js"></script>
     <script src="../lib/lib-montador-ui.js"></script>
     <script src="../lib-constantes/lib-constantes-catalogo.js"></script>
     <script src="../lib-constantes/lib-constantes.js"></script>
@@ -194,7 +211,9 @@
     <script src="../lib/lib-escopo-url.js"></script>
     <script src="../lib/lib-injecao.js"></script>
     <script src="../lib/lib-ui-tela.js"></script>
+    <script src="../lib/lib-ui-autoaprendizado.js"></script>
     <script src="../lib/lib-ui-ancorado.js"></script>
+    <script src="../lib/lib-sessao-temp.js"></script>
     <script src="../lib-config/lib-config-helpers.js"></script>
     <script src="../lib-config/lib-config-perfis.js"></script>
     <script src="../lib-config/lib-config-exportacao.js"></script>
@@ -258,11 +277,50 @@
     <script src="../lib-seletor/lib-seletor.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-espera.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-dialogos.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/nucleo-failback-ci.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/avaliador-jsts.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/diff-patcher.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/normalizador-sintaxe.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/web-dom-moderno.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/observador-objetos-reativo.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/automatos-statechart.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/signals-reativos.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/paradigmas-reativo-funcional.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/lexer.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/ast.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/parser.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/semantico.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/tipos.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/ffi-bindings.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/linker-loader.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/frontend-powerfx.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/otimizador.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/parser-js-estree.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/parser-pascal-canonico.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/adaptador-estree.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/ir-ast-normalizada.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/transpilador-ast-js.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/observabilidade-otel.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/replay-debugger.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/self-healing-locators.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/stdlib-crypto-ambiente.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/web-resilient-engine.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/barramento-protocolo.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/interpretador-ast.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/ponte-wit-webidl.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/coordenador-paralelo-mestre-escravo.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/sincronizacao-web.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/auditor-parser-profundo.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/analisador-cfg-ssa.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/orquestrador-isolates.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/intermediador-linguagem.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-linguagem.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-parser-md.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-fluxo-tarefas.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-fluxo-movimentos.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-motor-fluxo.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-contextos.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-monitor-painel-ui.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-barra-pje.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/mod-automate.js"></script>
     <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-selecionar.js"></script>
@@ -271,9 +329,8 @@
     <script src="mod-debug/debug-verificadores.js"></script>
     <script src="mod-debug/debug-mascaras.js"></script>
     <script src="mod-debug/debug-selecao.js"></script>
-    <script src="mod-debug/debug-interface.js"></script>
-    <script src="mod-debug/debug-modulos.js"></script>
     <script src="mod-debug/debug-fuzzing.js"></script>
+    <script src="mod-debug/debug-integridade.js"></script>
     <script src="mod-debug/mod-debug.js"></script>
     <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/options-estilos-temas.js"></script>
     <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/options-mapeamento.js"></script>

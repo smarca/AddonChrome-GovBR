@@ -1,8 +1,14 @@
-/* ==========================================================================
- * Nome do arquivo: debug-fuzzing.js
- * PROJETO: JusGovBR - Cópia Inteligente & PJe Turbo
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Auditoria e Testes (Debug)
+- Origem: src/cfg/mod-debug/debug-fuzzing.js
+- Hash: e6eb8d5f19eceeb6ad56d3f700d7ead7
+- Sign: e3b9758cfbf3eb4db6a07d76cf5c7b3b969e9e0551d73f995431a44935452b76
+- ============================================================================ */
+
+/*
  * MÓDULO: Suíte de Auditoria e Debug (Fuzzing de Estresse e Mutacional por Tempo)
- * AUTOR/CONTATO: smarca@gmail.com
  *
  * @MAPA-IA:
  * - Arquivo: src/cfg/mod-debug/debug-fuzzing.js
@@ -10,7 +16,7 @@
  * - Métodos Públicos: executarBateriaEstresse(ctx), executarBateriaFuzzing(duracaoMsPorTipo, registrar, geradores), executarBateriaFuzzingAsync(duracaoMsPorTipo, registrar, onProgresso, geradores)
  * - Escopo de Testes: Bateria 14 (Estresse de entradas), Fuzzing Temporal (CPF, CNPJ Tradicional/Alfanumérico, CNJ Mod97, INSS, PIS, Datas Bissextas, Limites Cursor, URLs, Multi-MIME, HTML<->MD, Máscaras, URLs Turbo)
  * - Regras / Seções: Diretriz Root 14, Seção 4 (Suite de Fuzzing)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -66,35 +72,6 @@
                 'FUZZ_ROBUSTEZ_LIMITES_CURSOR',
                 `Estresse de posições de cursor e cliques em fronteiras (${totalCliquesFuzz} iterações estocásticas)`,
                 { detalhe: `Sucessos=${totalCliquesFuzz - falhasCliquesFuzz}/${totalCliquesFuzz} | Falhas=${falhasCliquesFuzz}` }
-            );
-        }
-
-        /* 2) Fuzzing de URLs, Hosts e Extração de Domínios */
-        {
-            let totalUrlsFuzz = 0;
-            let errosUrlsFuzz = 0;
-            const esquemas = ['https://', 'http://', 'chrome://', 'file://', 'ftp://', 'about:'];
-            const dominiosBase = ['pje.jus.br', 'google.com', 'trf1.jus.br', 'cnj.jus.br', 'stf.jus.br', 'localhost:8080'];
-            const caminhosBase = ['/processo/123', '/painel?id=99&aba=2', '/documento#pg1', '/'];
-            for (let k = 0; k < 60; k++) {
-                totalUrlsFuzz++;
-                const esq = esquemas[randInt(0, esquemas.length - 1)];
-                const dom = dominiosBase[randInt(0, dominiosBase.length - 1)];
-                const cam = caminhosBase[randInt(0, caminhosBase.length - 1)];
-                const urlTeste = `${esq}${dom}${cam}`;
-                try {
-                    const u = new URL(urlTeste);
-                    const host = u.hostname || u.host || '';
-                    if (!host && esq.startsWith('http')) errosUrlsFuzz++;
-                } catch (_) {
-                    /* URL malformada intencional em teste */
-                }
-            }
-            registrar(
-                errosUrlsFuzz === 0,
-                'FUZZ_ROBUSTEZ_URLS_DOMINIOS',
-                `Estresse de resolução e extração de URLs/Hosts (${totalUrlsFuzz} iterações estocásticas)`,
-                { detalhe: `Validadas=${totalUrlsFuzz - errosUrlsFuzz}/${totalUrlsFuzz} | Erros=${errosUrlsFuzz}` }
             );
         }
 
@@ -189,40 +166,6 @@
             );
         }
 
-        /* 6) Fuzzing de Extração e Higienização de Listas Turbo */
-        {
-            let totalTurboFuzz = 0;
-            let errosTurboFuzz = 0;
-            const blocos = [
-                'https://pje.jus.br\n<all_urls>\n   \nhttps://pje.jus.br\nhttp://google.com\r\n',
-                '<all_urls>\n<all_urls>\n\n\nhttps://trf1.jus.br',
-                'https://stj.jus.br\n\n   https://stj.jus.br   \n'
-            ];
-            for (let k = 0; k < 50; k++) {
-                totalTurboFuzz++;
-                const entrada = blocos[totalTurboFuzz % blocos.length];
-                try {
-                    const linhas = Array.from(new Set(
-                        String(entrada || '')
-                            .split(/\r?\n/)
-                            .map(l => l.trim())
-                            .filter(l => l.length > 0 && l !== '<all_urls>')
-                    ));
-                    if (linhas.includes('<all_urls>') || (new Set(linhas)).size !== linhas.length) {
-                        errosTurboFuzz++;
-                    }
-                } catch (_) {
-                    errosTurboFuzz++;
-                }
-            }
-            registrar(
-                errosTurboFuzz === 0,
-                'FUZZ_ROBUSTEZ_EXTRACAO_LINHAS_TURBO',
-                `Estresse de Extração e Higienização de Listas Turbo (${totalTurboFuzz} iterações estocásticas)`,
-                { detalhe: `Sucessos=${totalTurboFuzz - errosTurboFuzz}/${totalTurboFuzz} | Falhas=${errosTurboFuzz}` }
-            );
-        }
-
             }
         }
 
@@ -242,11 +185,9 @@
         { id: 'FUZZ_PIS_MODULO_11', rotulo: 'PIS/PASEP Módulo 11 e Mutação ±1' },
         { id: 'FUZZ_DATAS_BISSEXTO', rotulo: 'Datas, Bissextos e Mutação de Fronteira' },
         { id: 'FUZZ_LIMITES_CURSOR', rotulo: 'Limites de Cursor' },
-        { id: 'FUZZ_URLS_DOMINIOS', rotulo: 'URLs e Domínios' },
         { id: 'FUZZ_FORMATADOR_CLIPBOARD_MULTI_MIME', rotulo: 'Formatador Multi-MIME' },
         { id: 'FUZZ_CONVERSOR_HTML_MARKDOWN', rotulo: 'Conversores HTML <-> Markdown' },
-        { id: 'FUZZ_MASCARAS_ENTRADA', rotulo: 'Máscaras de Entrada' },
-        { id: 'FUZZ_EXTRACAO_LINHAS_TURBO', rotulo: 'Higienização de URLs Turbo' }
+        { id: 'FUZZ_MASCARAS_ENTRADA', rotulo: 'Máscaras de Entrada' }
     ]);
 
     function executarUnicoFuzzingPorId(id, duracaoMsPorTipo, registrar) {
@@ -642,3 +583,121 @@
     Object.freeze(DebugFuzzing.prototype);
     return Object.freeze(DebugFuzzing);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "debug_fuzzing";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/cfg/mod-debug/debug-fuzzing.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

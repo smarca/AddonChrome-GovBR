@@ -1,16 +1,20 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-studio.html
+- Hash: 012978fe315d606924ce6cb070eec3b2
+- Sign: 0885f55d98fc7adf57cf49b4e1deafe11b4cccd2ecf9b204615f8d72fdfc0416
+- ============================================================================ -->
+
 <!--
- * ==============================================================================
- * ARQUIVO: src/mod-automate/automate-studio.html
- * PROJETO: JusGovBR - Cópia Inteligente & PJe Turbo
- * AUTOR/CONTATO: smarca@gmail.com
- *
  * @MAPA-IA:
  * - Arquivo: src/mod-automate/automate-studio.html
  * - Scripts: automate-studio-visual.js, automate-studio.js
  * - Responsabilidade: Studio Dedicado de Automação por Contextos (Aba Ampliada
  *   Independente e Modo Embutido via iframe em options.html#abaBeta).
- * ==============================================================================
 -->
+
 <!DOCTYPE html>
 <html lang="pt-BR" data-densidade="compacto" data-jusgov-ignore="true">
 <head>
@@ -18,99 +22,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>JusGovBR - Studio de Automação por Contextos</title>
     <link rel="stylesheet" href="../cfg/global.css">
-    <style>
-        *, *::before, *::after { box-sizing: border-box; }
-        html, body {
-            margin: 0;
-            padding: 0;
-            height: 100vh;
-            height: 100dvh;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background: var(--fundo-pagina);
-            color: var(--texto-principal);
-            font-size: var(--jg-font-base);
-        }
-        body.modo-embed {
-            height: auto;
-            min-height: 100vh;
-            background: transparent;
-            overflow-x: hidden;
-            overflow-y: auto;
-        }
-        .studio-topo-ampliado {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-            padding: 6px 12px;
-            background: var(--fundo-cabecalho);
-            color: var(--texto-cabecalho);
-            border-bottom: 1px solid var(--borda-padrao);
-        }
-        body.modo-embed .studio-topo-ampliado {
-            display: none !important;
-        }
-        .studio-marca {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-        .studio-marca h1 {
-            margin: 0;
-            font-size: 15px;
-            font-weight: 800;
-            color: var(--texto-cabecalho);
-            letter-spacing: 0.2px;
-        }
-        .studio-controles-topo {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-            font-size: 12px;
-        }
-        .studio-toggle-lbl {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            border-radius: 6px;
-            background: var(--fundo-subcartao);
-            border: 1px solid var(--borda-padrao);
-            color: var(--texto-principal);
-            cursor: pointer;
-            font-weight: 600;
-            font-size: 11.5px;
-        }
-        .studio-palco-raiz {
-            flex: 1;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            padding: 8px 12px 10px 12px;
-            max-width: 100%;
-        }
-        #containerAutomateComandosObjetos {
-            flex: 1;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-        }
-        body.modo-embed .studio-palco-raiz {
-            padding: 0;
-        }
-        /* Reuso 100% nativo do tema do navegador (claro/escuro) no Studio compacto (ROOT-17) */
-        #containerAutomateComandosObjetos {
-            color-scheme: inherit;
-            background: var(--fundo-pagina);
-            color: var(--texto-principal);
-        }
-    </style>
+    <link rel="stylesheet" href="automate-studio.css">
 </head>
 <body data-jusgov-ignore="true">
     <header class="studio-topo-ampliado" id="cabecalhoStudioAmpliado">
@@ -129,14 +41,63 @@
         <div id="containerAutomateComandosObjetos"></div>
     </main>
     <script src="../lib/lib-base-modulo.js"></script>
+    <script src="../lib/lib-registro-modulos.js"></script>
+    <script src="../lib/lib-ui-tela.js"></script>
     <script src="../lib/lib-ui-tema.js"></script>
+    <script src="../lib/lib-ui-autoaprendizado.js"></script>
     <script src="../mod/mod-estilos-temas.js"></script>
     <script src="../lib-seletor/lib-seletor-extratores.js"></script>
     <script src="../lib-seletor/lib-seletor-dialogo.js"></script>
     <script src="../lib-seletor/lib-seletor-pad.js"></script>
     <script src="../lib-seletor/lib-seletor.js"></script>
+    <script src="runtime/nucleo-failback-ci.js"></script>
+    <script src="compiler/avaliador-jsts.js"></script>
+    <script src="compiler/diff-patcher.js"></script>
+    <script src="compiler/normalizador-sintaxe.js"></script>
+    <script src="runtime/web-dom-moderno.js"></script>
+    <script src="runtime/observador-objetos-reativo.js"></script>
+    <script src="runtime/automatos-statechart.js"></script>
+    <script src="runtime/signals-reativos.js"></script>
+    <script src="runtime/paradigmas-reativo-funcional.js"></script>
+    <script src="compiler/lexer.js"></script>
+    <script src="compiler/ast.js"></script>
+    <script src="compiler/parser.js"></script>
+    <script src="compiler/semantico.js"></script>
+    <script src="compiler/tipos.js"></script>
+    <script src="compiler/ffi-bindings.js"></script>
+    <script src="compiler/linker-loader.js"></script>
+    <script src="compiler/frontend-powerfx.js"></script>
+    <script src="compiler/otimizador.js"></script>
+    <script src="compiler/parser-js-estree.js"></script>
+    <script src="compiler/parser-pascal-canonico.js"></script>
+    <script src="compiler/adaptador-estree.js"></script>
+    <script src="compiler/ir-ast-normalizada.js"></script>
+    <script src="compiler/transpilador-ast-js.js"></script>
+    <script src="runtime/observabilidade-otel.js"></script>
+    <script src="runtime/replay-debugger.js"></script>
+    <script src="runtime/self-healing-locators.js"></script>
+    <script src="runtime/stdlib-crypto-ambiente.js"></script>
+    <script src="runtime/pipe-engine.js"></script>
+    <script src="runtime/pipe-engine-async.js"></script>
+    <script src="runtime/web-resilient-engine.js"></script>
+    <script src="runtime/barramento-protocolo.js"></script>
+    <script src="runtime/interpretador-ast.js"></script>
+    <script src="runtime/ponte-wit-webidl.js"></script>
+    <script src="runtime/coordenador-paralelo-mestre-escravo.js"></script>
+  <script src="runtime/sincronizacao-web.js"></script>
+    <script src="compiler/auditor-parser-profundo.js"></script>
+    <script src="compiler/analisador-cfg-ssa.js"></script>
+    <script src="runtime/orquestrador-isolates.js"></script>
+    <script src="compiler/intermediador-linguagem.js"></script>
+  <script src="compiler/pipeline-linguagem.js"></script>
     <script src="automate-parser-md.js"></script>
     <script src="automate-studio-visual.js"></script>
+    <script src="automate-studio-modais.js"></script>
+    <script src="automate-studio-timetravel.js"></script>
+    <script src="automate-studio-pipeline.js"></script>
+    <script src="automate-studio-arvore.js"></script>
+    <script src="automate-studio-paineis.js"></script>
+    <script src="automate-studio-intellisense.js"></script>
     <script src="automate-studio.js"></script>
 </body>
 </html>

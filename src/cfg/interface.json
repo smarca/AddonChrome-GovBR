@@ -1,6 +1,12 @@
 /* ============================================================================
- * Addon: JusGovBR - Seleção/Cópia Inteligente
- * ============================================================================ */
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/interface.json
+- Hash: 4f3af8d0b5fcfa05e2bce400626e1dd2
+- Sign: 5b0c1f6a972afd5ff9f6e4e8cd34a0d6263915dbfa798954bf22cb7d45adb9a0
+- ============================================================================ */
+
 [
     {
         "id": "interna_basico_html0_editaveis",
@@ -26,8 +32,8 @@
         "id": "interna_basico_html2_containers_ui",
         "tipoSeletor": "CSS (Simples)",
         "expressao": "dialog, menu, details, summary, svg, canvas, video, audio",
-        "tipo": "interface",
-        "observacao": "Básico: Nível 2 (Containers HTML UI e Mídia) - Diálogos, menus, acordeões (details/summary) e elementos multimídia/gráficos",
+        "tipo": "flexivel",
+        "observacao": "Básico: Nível 2 (Containers HTML UI e Mídia) - Diálogos, menus, acordeões (details/summary) e elementos multimídia/gráficos [Convertido para Flexível - Frente 4]",
         "herdarFilhos": true,
         "ativo": true,
         "continuarProxima": false
@@ -36,8 +42,8 @@
         "id": "interna_basico_html3_estrutural_ui",
         "tipoSeletor": "CSS (Simples)",
         "expressao": "nav, header, footer, aside",
-        "tipo": "interface",
-        "observacao": "Básico: Nível 3 (Estrutura HTML5 de Interface) - Regiões de navegação, cabeçalho, rodapé e painel lateral",
+        "tipo": "flexivel",
+        "observacao": "Básico: Nível 3 (Estrutura HTML5 de Interface) - Regiões de navegação, cabeçalho, rodapé e painel lateral [Convertido para Flexível - Frente 4]",
         "herdarFilhos": true,
         "ativo": true,
         "continuarProxima": false
@@ -166,8 +172,8 @@
         "id": "interna_nav_toolbars",
         "tipoSeletor": "CSS (Simples)",
         "expressao": ".rich-toolbar, .rich-menu-list-border, .rich-tab-header, .rich-tab-label, .rich-tabpanel-header, .rf-tab-hdr, .rf-tab-hdr-act, .rf-tab-hdr-inact, .ui-tabs-nav, .ui-tabs-header, .ui-tabmenuitem, .p-tabview-nav, .p-tabview-nav-link, .mat-tab-label, .mat-tab-header, .mat-mdc-tab, .mat-mdc-tab-header, .navbar, .nav-tabs, .nav-item, .nav-link, .nav-topo, .action-bar, .toolbar, .sidebar, .topbar, .breadcrumb",
-        "tipo": "interface",
-        "observacao": "Barras de navegação, abas (RichFaces, PrimeNG, Material, Bootstrap), menus e cabeçalhos de sistema",
+        "tipo": "flexivel",
+        "observacao": "Barras de navegação, abas (RichFaces, PrimeNG, Material, Bootstrap), menus e cabeçalhos de sistema [Convertido para Flexível - Frente 4]",
         "herdarFilhos": true,
         "ativo": true,
         "continuarProxima": false
@@ -176,8 +182,8 @@
         "id": "interna_modais_menus",
         "tipoSeletor": "CSS (Simples)",
         "expressao": ".modal, .dialog, .dropdown, .popover, .context-menu, .mat-dialog, .p-dialog, .pje-modal, .drop-menu, .dropdown-menu, .dropdown-item, [aria-modal=\"true\"]",
-        "tipo": "interface",
-        "observacao": "Modais, diálogos, popovers e menus suspensos",
+        "tipo": "flexivel",
+        "observacao": "Modais, diálogos, popovers e menus suspensos [Convertido para Flexível - Frente 4]",
         "herdarFilhos": true,
         "ativo": true,
         "continuarProxima": false
@@ -196,8 +202,8 @@
         "id": "interna_badges_etiquetas",
         "tipoSeletor": "CSS (Simples)",
         "expressao": ".pje-etiquetas, .label-etiqueta, .label-info, .badge, .chip, .tag, .mais-detalhes, .tree, .card-header, .panel-heading, .btn",
-        "tipo": "interface",
-        "observacao": "Etiquetas PJe, badges, chips, árvores e botões",
+        "tipo": "flexivel",
+        "observacao": "Etiquetas PJe, badges, chips, árvores e botões [Convertido para Flexível - Frente 4]",
         "herdarFilhos": true,
         "ativo": true,
         "continuarProxima": false
@@ -216,8 +222,8 @@
         "id": "interna_ids_estruturais",
         "tipoSeletor": "CSS (Simples)",
         "expressao": "[id*=\"polo\" i], [id*=\"detalhe\" i], [id*=\"navbar\" i], [id*=\"toolbar\" i], [id*=\"sidebar\" i], [id*=\"topbar\" i], [id*=\"menu\" i], [id*=\"header\" i]",
-        "tipo": "interface",
-        "observacao": "Contêineres estruturais por ID (polo, detalhe, menu, header)",
+        "tipo": "flexivel",
+        "observacao": "Contêineres estruturais por ID (polo, detalhe, menu, header) [Convertido para Flexível - Frente 4]",
         "herdarFilhos": true,
         "ativo": true,
         "continuarProxima": false

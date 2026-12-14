@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-produt/produt-planos-inteligente.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Produtividade e Pomodoro
+- Origem: src/mod-produt/produt-planos-inteligente.js
+- Hash: 4788b4fb88f2622854429abf87787024
+- Sign: 599324ffa969b33a00271e48a0a4fdba881f371f327b309bfabec3e4d71674f4
+- ============================================================================ */
+
+/*
  * MÓDULO: Produtividade Inteligente - Catálogo dos 16 Planos & Motor Bifásico Assíncrono
  *
  * @MAPA-IA:
@@ -13,7 +18,7 @@
  *   Fadiga Diária + Recuperação Homeostática + Mini-Pausas) e o detector de turnos/refeições por ciclo de vida.
  * - Isolamento: 100% isolado (*-inteligente.js / PINT-01).
  * - Regras / Seções: FEAT-101 (Seção 6.257), PINT-04, PINT-05, PINT-06
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -53,10 +58,12 @@
         { id: 'idoso_sereno', grupo: 'Idosos / Sênior (60+)', nome: 'Sênior / Idosos - Cadência Serena & Sustentável', foco0: 30, minF: 18, maxF: 36, prop0: 3.2, minP: 2.1, maxP: 3.5, ciclos0: 3, minC: 2, maxC: 3, alpha: 0.38, gamma: 0.85, sErg: 0.68, sGuias: 0.72, kPm: 1.20 }
     ]);
 
+    /* Rotina auxiliar: clamp */
     function clamp(v, mn, mx) {
         return Math.max(mn, Math.min(mx, v));
     }
 
+    /* Classe principal do módulo: JusGovPomodoroInteligente */
     class JusGovPomodoroInteligente extends Base {
         static get CATALOGO_PLANOS() {
             return CATALOGO_16_PLANOS;
@@ -77,14 +84,17 @@
             this._ultimaAvaliacaoTs = 0;
         }
 
+        /* Método: obter Plano */
         obterPlano(planoId) {
             return CATALOGO_16_PLANOS.find((p) => p.id === planoId) || CATALOGO_16_PLANOS[0];
         }
 
+        /* Método: obter Snapshot Decisao Ativa */
         obterSnapshotDecisaoAtiva() {
             return this.snapshotDecisaoAtiva;
         }
 
+        /* Método: avaliar Decisao ERota Assincrona */
         avaliarDecisaoERotaAssincrona(planoId, resumoDia = {}, forcar = false) {
             const agora = Date.now();
             if (!forcar && this.snapshotDecisaoAtiva && (agora - this._ultimaAvaliacaoTs) < 180000) {
@@ -130,6 +140,7 @@
             return this.snapshotDecisaoAtiva;
         }
 
+        /* Método: classificar Pausa Turno */
         classificarPausaTurno(duracaoParadaMin, tauSubturnoMin, opcoes = {}) {
             const audioAtivo = Boolean(opcoes.tabAudible);
             const hora = Number.isFinite(opcoes.horaLocal) ? opcoes.horaLocal : new Date().getHours();
@@ -157,3 +168,121 @@
     Object.freeze(JusGovPomodoroInteligente.prototype);
     return JusGovPomodoroInteligente;
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "produt_planos_inteligente";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-produt/produt-planos-inteligente.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

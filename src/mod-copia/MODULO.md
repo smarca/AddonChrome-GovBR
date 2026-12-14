@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Cópia e Seleção Inteligente
+- Origem: src/mod-copia/MODULO.md
+- Hash: 470dd1348e5f9b08884182c0c46a5013
+- Sign: 6dc3d7f68a1913fe8efa68f6f234081091ebb7da9b489bac06aac084483caf14
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/mod-copia
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.
@@ -49,3 +58,6 @@ Motor de selecao e copia inteligente em 5 degraus, acumulador, filtros HTML/text
 | `mod-copia.js` | 318 | ModuloCopia (window.JusGovModuloCopia) |
 | `opcoes.html` | 284 | Fragmento de Opções do módulo Seleção e Cópia Inteligente |
 | `popup.html` | 45 | Fragmento do Minipopup do módulo Seleção e Cópia Inteligente |
+
+## Regra Invariante de Ciclo Anti-Estagnação (`RN-SELECAO-CICLO` / `ADR-038`)
+- Ao selecionar em seguida sobre o mesmo ponto ou seleção ativa, **nunca** permanecer com a mesma seleção: expandir por todos os degraus distintos (sub-segmento, palavra, bloco CPF/data, negrito/itálico/sublinhado, delimitadores, frase, sentença, parágrafo) e contrair ciclicamente (`copia-progressao.js#resolverProximoDegrauCiclico`).

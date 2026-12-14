@@ -1,3 +1,12 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Anti-Ampulheta
+- Origem: src/mod-anti-ampulheta/pje-anti-ampulheta.css
+- Hash: f499637abc59c4ed7c96c8dc05ae8546
+- Sign: e8a8314eeeeadcbe71d557071351228f25fdd08f6b97e7759cba3448b8e3f8d1
+- ============================================================================ */
+
 @charset "UTF-8";
 /* ==========================================================================
  * ARQUIVO: src/mod-anti-ampulheta/pje-anti-ampulheta.css
@@ -105,4 +114,16 @@ p-progressbar,
     opacity: 1 !important;
     visibility: visible !important;
     pointer-events: auto !important;
+}
+/* === FRENTE 3: Ocultacao de modais residuais (*modal*) e loaderWrapper pos-carregamento === */
+div#title.modal-header,
+[id*="modal" i].modal-header,
+.jusgov-loader-oculto-pos-carga,
+div.loaderWrapper.ng-star-inserted.jusgov-loader-oculto-pos-carga,
+#divProcessosTarefa > spinner > div.loaderWrapper.jusgov-loader-oculto-pos-carga,
+#conteudoTarefa > spinner > div.loaderWrapper.jusgov-loader-oculto-pos-carga {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
 }

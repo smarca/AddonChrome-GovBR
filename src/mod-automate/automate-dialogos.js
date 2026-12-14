@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-automate/automate-dialogos.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-dialogos.js
+- Hash: d026dc1d3eddd414c23720bc9ffd8567
+- Sign: 700b8ee51fe546248b6e53dc6e093f3320b55ee29b1e35dc6d1db1db88b2461b
+- ============================================================================ */
+
+/*
  * @MAPA-IA:
  * - Arquivo: src/mod-automate/automate-dialogos.js
  *
@@ -15,7 +20,7 @@
  *   `DialogoAção`, `DialogoStartTarefa`, `ShowMessageWithTimeout` e `exibirFormularioDeclarativoCompacto`),
  *   sempre ultra-compactos, blindados contra CSS/JS da pagina e com suporte a mock/headless.
  * - Isolamento: 100% independente; pode ser removido sem quebrar nenhum outro modulo.
- * ========================================================================== */
+ */
 
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) {
@@ -27,6 +32,21 @@
     'use strict';
 
     const ID_CONTAINER_DIALOGO = 'jusgov-automate-dialog-overlay';
+    let _cssExternoDialogoCache = '';
+    /* Pré-carrega folha externa automate-dialogos.css com fallback seguro para ambientes headless */
+    (function preCarregarCssExternoDialogo() {
+        try {
+            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function' && typeof fetch === 'function') {
+                fetch(chrome.runtime.getURL('src/mod-automate/automate-dialogos.css'))
+                    .then((r) => (r && r.ok ? r.text() : ''))
+                    .then((tx) => {
+                        const limpo = String(tx || '').replace(/^\uFEFF/, '').replace(/^@charset[^;]+;\s*/i, '').trim();
+                        if (limpo) _cssExternoDialogoCache = limpo;
+                    })
+                    .catch(() => { });
+            }
+        } catch (_) { }
+    })();
 
     const CSS_DIALOGO_COMPACTO_NATIVO = `
 :host, .jg-dlg-backdrop {
@@ -53,19 +73,19 @@
 *::-webkit-scrollbar-corner { background: transparent; }
 .jg-dlg-backdrop {
     position: fixed; inset: 0; width: 100vw; height: 100vh;
-    background: rgba(0, 0, 0, 0.42); display: flex; align-items: center; justify-content: center;
+    background: rgba(2, 6, 23, 0.52); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center;
     padding: 6px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     font-size: 11px; line-height: 1.25; color: var(--dlg-fg);
 }
 .jg-dlg-card {
     background: var(--dlg-bg); color: var(--dlg-fg); border: 1px solid var(--dlg-border);
-    border-radius: 6px; box-shadow: var(--dlg-shadow); width: min(372px, 95vw);
+    border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.38); width: min(396px, 95vw);
     max-height: min(92vh, calc(100vh - 12px)); display: flex; flex-direction: column;
     overflow: hidden; position: relative;
 }
 .jg-dlg-header {
     background: var(--dlg-surface); color: var(--dlg-fg); border-bottom: 1px solid var(--dlg-border);
-    padding: 4px 8px; font-size: 11.5px; font-weight: 600; display: flex; align-items: center;
+    padding: 8px 12px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center;
     justify-content: space-between; gap: 6px; cursor: move; user-select: none; flex-shrink: 0;
 }
 .jg-dlg-close {
@@ -74,11 +94,11 @@
 }
 .jg-dlg-close:hover { background: var(--dlg-btn-hover); color: var(--dlg-fg); }
 .jg-dlg-body {
-    padding: 6px 8px; overflow-y: auto; flex: 1 1 auto; display: flex;
+    padding: 10px 12px; overflow-y: auto; flex: 1 1 auto; display: flex;
     flex-direction: column; gap: 3px; background: var(--dlg-bg);
 }
 .jg-dlg-footer {
-    padding: 5px 8px; background: var(--dlg-surface); border-top: 1px solid var(--dlg-border);
+    padding: 8px 12px; background: var(--dlg-surface); border-top: 1px solid var(--dlg-border);
     display: flex; justify-content: flex-end; gap: 6px; flex-shrink: 0;
 }
 .jg-dlg-sec { font-size: 10.5px; font-weight: 600; color: var(--dlg-muted); margin: 2px 0 1px 0; }
@@ -99,9 +119,9 @@
     font-family: inherit; font-size: 11px; outline: none;
 }
 .jg-dlg-select { cursor: pointer; }
-.jg-dlg-input:focus, .jg-dlg-select:focus, .jg-dlg-textarea:focus { border-color: var(--dlg-primary); }
+.jg-dlg-input:focus, .jg-dlg-select:focus, .jg-dlg-textarea:focus { border-color: var(--dlg-primary); box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.22); }
 .jg-dlg-btn {
-    padding: 4px 10px; min-height: 25px; border-radius: 4px; border: 1px solid var(--dlg-border);
+    padding: 5px 12px; min-height: 28px; border-radius: 6px; transition: background 0.14s ease, border-color 0.14s ease; border: 1px solid var(--dlg-border);
     background: var(--dlg-btn-bg); color: var(--dlg-fg); font-family: inherit;
     font-size: 11px; font-weight: 500; text-transform: none; cursor: pointer;
 }
@@ -156,7 +176,7 @@
             let raiz = overlay;
             if (typeof overlay.attachShadow === 'function') { try { raiz = overlay.attachShadow({ mode: 'open' }); } catch (_) { raiz = overlay; } }
             const styleEl = doc.createElement('style');
-            styleEl.textContent = CSS_DIALOGO_COMPACTO_NATIVO;
+            styleEl.textContent = _cssExternoDialogoCache || CSS_DIALOGO_COMPACTO_NATIVO;
             raiz.appendChild(styleEl);
             const backdrop = doc.createElement('div');
             backdrop.className = 'jg-dlg-backdrop';
@@ -198,8 +218,12 @@
                 const respMock = await this.manipuladorMock('MENSAGEM_TIMEOUT', opcoes);
                 if (respMock) return respMock;
             }
-            const botoesTipo = opcoes.botoes || 'OK';
-            const padraoTimeout = opcoes.botaoPadraoTimeout || (botoesTipo === 'YesNo' ? 'Yes' : (botoesTipo === 'RetryCancel' ? 'Retry' : 'OK'));
+            const botoesRaw = String(opcoes.botoes || 'OK').trim();
+            const botoesNorm = botoesRaw.replace(/\s*\|\s*/g, '|').toLowerCase();
+            const ehYesNo = botoesNorm === 'yesno' || botoesNorm === 'yes|no' || botoesNorm === 'sim|nao' || botoesNorm === 'sim|não';
+            const ehRetryCancel = botoesNorm === 'retrycancel' || botoesNorm === 'retry|cancel';
+            const ehOkCancel = botoesNorm === 'okcancel' || botoesNorm === 'ok|cancel';
+            const padraoTimeout = opcoes.botaoPadraoTimeout || (ehYesNo ? 'Yes' : (ehRetryCancel ? 'Retry' : 'OK'));
             if (!this.documentoRaiz || !this.documentoRaiz.body) return { ButtonPressed: padraoTimeout };
             return new Promise((resolve) => {
                 const ui = this._criarOverlayBase(opcoes.titulo || 'Automação');
@@ -223,9 +247,12 @@
                     btn.addEventListener('click', () => finalizar(valorRetorno));
                     ui.rodape.appendChild(btn);
                 };
-                if (botoesTipo === 'YesNo') { criarBotao('Sim', 'Yes', true); criarBotao('Não', 'No', false); }
-                else if (botoesTipo === 'RetryCancel') { criarBotao('Repetir', 'Retry', true); criarBotao('Cancelar', 'Cancel', false); }
-                else { criarBotao('OK', 'OK', true); }
+                if (ehYesNo) { criarBotao('Sim', 'Yes', true); criarBotao('Não', 'No', false); }
+                else if (ehRetryCancel) { criarBotao('Repetir', 'Retry', true); criarBotao('Cancelar', 'Cancel', false); }
+                else if (ehOkCancel) { criarBotao('OK', 'OK', true); criarBotao('Cancelar', 'Cancel', false); }
+                else if (botoesRaw.includes('|')) {
+                    botoesRaw.split('|').map((s) => s.trim()).filter(Boolean).forEach((bTxt, bIdx) => { criarBotao(bTxt, bTxt, bIdx === 0); });
+                } else { criarBotao('OK', 'OK', true); }
                 const segs = Number(opcoes.timeoutSegundos);
                 if (!Number.isNaN(segs) && segs > 0) timerId = setTimeout(() => finalizar(padraoTimeout), segs * 1000);
             });
@@ -239,7 +266,7 @@
             const valorInicial = String(opcoes.valorPadrao !== undefined ? opcoes.valorPadrao : '1');
             if (!this.documentoRaiz || !this.documentoRaiz.body) return { ButtonPressed: 'OK', UserInput: valorInicial };
             return new Promise((resolve) => {
-                const ui = this._criarOverlayBase(opcoes.titulo || 'Iniciar Tarefa Sequencial');
+                const ui = this._criarOverlayBase(opcoes.titulo || 'Execução Sequencial');
                 if (!ui) { resolve({ ButtonPressed: 'OK', UserInput: valorInicial }); return; }
                 const docModal = (ui.overlay && ui.overlay.ownerDocument) || this._obterDocumentoRaizUi() || document;
                 const lbl = docModal.createElement('div');
@@ -265,41 +292,118 @@
                 const respMock = await this.manipuladorMock('SELECAO_MOVIMENTO', opcoes);
                 if (respMock) return respMock;
             }
-            const lista = Array.isArray(opcoes.listaOpcoes) ? opcoes.listaOpcoes : [];
+            /* ADR-045 / UX-60: Aceita `listaOpcoes`, `itens` ou `opcoes` + busca instantânea e navegação completa por teclado */
+            const lista = Array.isArray(opcoes.listaOpcoes)
+                ? opcoes.listaOpcoes
+                : (Array.isArray(opcoes.itens) ? opcoes.itens : (Array.isArray(opcoes.opcoes) ? opcoes.opcoes : []));
             const escolhaDefault = opcoes.opcaoPadrao || (lista.length > 0 ? lista[0] : '');
             if (!this.documentoRaiz || !this.documentoRaiz.body) {
                 return { ButtonPressed: 'OK', SelectedItem: escolhaDefault, SelectedIndex: Math.max(0, lista.indexOf(escolhaDefault)) };
             }
             return new Promise((resolve) => {
-                const ui = this._criarOverlayBase(opcoes.titulo || 'Movimentar Processo');
+                const ui = this._criarOverlayBase(opcoes.titulo || 'Selecionar Ação');
                 if (!ui) { resolve({ ButtonPressed: 'OK', SelectedItem: escolhaDefault, SelectedIndex: 0 }); return; }
                 const docModal = (ui.overlay && ui.overlay.ownerDocument) || this._obterDocumentoRaizUi() || document;
                 const descricao = docModal.createElement('div');
-                descricao.className = 'jg-dlg-sec'; descricao.textContent = opcoes.mensagem || 'Selecione o movimento:';
+                descricao.className = 'jg-dlg-sec'; descricao.textContent = opcoes.mensagem || 'Selecione uma opção:';
+                const inpBusca = docModal.createElement('input');
+                inpBusca.type = 'text';
+                inpBusca.className = 'jg-dlg-input';
+                inpBusca.placeholder = 'Filtrar opções (↑↓ navegar · Enter confirmar · Esc cancelar)...';
                 const select = docModal.createElement('select');
-                select.className = 'jg-dlg-select'; select.size = Math.min(11, Math.max(4, lista.length));
-                lista.forEach((item, idx) => {
-                    const opt = docModal.createElement('option');
-                    opt.value = item; opt.textContent = item;
-                    if (item === escolhaDefault || (idx === 0 && !escolhaDefault)) opt.selected = true;
-                    select.appendChild(opt);
-                });
-                ui.corpo.append(descricao, select);
+                select.className = 'jg-dlg-select'; select.size = Math.min(12, Math.max(5, lista.length));
+                const popularSelect = (termo = '') => {
+                    const q = String(termo || '').trim().toLowerCase();
+                    const filtrados = q ? lista.filter((it) => String(it || '').toLowerCase().includes(q)) : lista;
+                    select.innerHTML = '';
+                    filtrados.forEach((item, idx) => {
+                        const opt = docModal.createElement('option');
+                        opt.value = item; opt.textContent = item;
+                        if ((!q && item === escolhaDefault) || idx === 0) opt.selected = true;
+                        select.appendChild(opt);
+                    });
+                };
+                popularSelect('');
+                ui.corpo.append(descricao, inpBusca, select);
+                /* ADR-089 / UX-80: Botões configuráveis via schema/chamada (`buttons="⚙ Configurar:Configurar|↺ Reiniciar:Reiniciar|Executar:OK"`) e `acaoFechar` (`×` e `Esc`) */
+                const parsearSpecsBotoes = (rawBts) => {
+                    if (Array.isArray(rawBts) && rawBts.length > 0) {
+                        return rawBts.map((b, idx) => (typeof b === 'string'
+                            ? { rotulo: b, valor: b, primario: idx === rawBts.length - 1 }
+                            : { rotulo: String(b.rotulo || b.label || b.valor || 'OK'), valor: String(b.valor || b.value || b.rotulo || 'OK'), primario: Boolean(b.primario), dica: String(b.dica || b.title || '') }));
+                    }
+                    const sB = String(rawBts || '').trim();
+                    if (!sB) {
+                        return [
+                            { rotulo: 'Cancelar', valor: 'Cancel', primario: false, dica: 'Cancelar (Esc)' },
+                            { rotulo: 'Executar', valor: 'OK', primario: true, dica: 'Confirmar seleção (Enter)' }
+                        ];
+                    }
+                    const partes = sB.split('|').map((x) => x.trim()).filter(Boolean);
+                    return partes.map((itemP, idx) => {
+                        const ixSep = itemP.lastIndexOf(':');
+                        const rot = ixSep > 0 ? itemP.slice(0, ixSep).trim() : itemP;
+                        const val = ixSep > 0 ? itemP.slice(ixSep + 1).trim() : itemP;
+                        const ehPrim = val === 'OK' || val.toLowerCase() === 'executar' || idx === partes.length - 1;
+                        return { rotulo: rot, valor: val, primario: ehPrim, dica: rot };
+                    });
+                };
+                const specsBotoes = parsearSpecsBotoes(opcoes.botoes || opcoes.buttons || '');
+                const temBtnConfig = specsBotoes.some((b) => String(b.valor || '').toLowerCase() === 'configurar');
+                const acaoFecharFinal = String(opcoes.acaoFechar || opcoes.onClose || (temBtnConfig ? 'Configurar' : 'Cancel'));
+                const acaoConfirmarFinal = (specsBotoes.find((b) => b.primario) || { valor: 'OK' }).valor || 'OK';
+
+                if (temBtnConfig) {
+                    inpBusca.placeholder = 'Filtrar opções (↑↓ navegar · Enter executar · Esc configurar)...';
+                    ui.btnFecharTopo.title = 'Configurar (Esc)';
+                }
+
+                let encerradoSel = false;
+                const onEscDocModal = (evE) => {
+                    if (evE && evE.key === 'Escape') {
+                        evE.preventDefault();
+                        evE.stopPropagation();
+                        finalizar(acaoFecharFinal);
+                    }
+                };
+                docModal.addEventListener('keydown', onEscDocModal, true);
                 const finalizar = (botao) => {
+                    if (encerradoSel) return;
+                    encerradoSel = true;
+                    try { docModal.removeEventListener('keydown', onEscDocModal, true); } catch (_) { }
                     const itemSelecionado = select.value || escolhaDefault;
                     const idxSelecionado = Math.max(0, lista.indexOf(itemSelecionado));
                     this.fecharDialogoAtivo();
                     resolve({ ButtonPressed: botao, SelectedItem: itemSelecionado, SelectedIndex: idxSelecionado });
                 };
-                ui.btnFecharTopo.addEventListener('click', () => finalizar('Cancel'));
-                select.addEventListener('dblclick', () => finalizar('OK'));
-                const btnCancel = docModal.createElement('button');
-                btnCancel.type = 'button'; btnCancel.className = 'jg-dlg-btn'; btnCancel.textContent = 'Cancelar';
-                btnCancel.addEventListener('click', () => finalizar('Cancel'));
-                const btnOk = docModal.createElement('button');
-                btnOk.type = 'button'; btnOk.className = 'jg-dlg-btn jg-dlg-btn-primary'; btnOk.textContent = 'Executar Movimento';
-                btnOk.addEventListener('click', () => finalizar('OK'));
-                ui.rodape.append(btnCancel, btnOk);
+                inpBusca.addEventListener('input', () => popularSelect(inpBusca.value));
+                const tratarTecladoSel = (ev) => {
+                    if (ev.key === 'Enter') { ev.preventDefault(); finalizar(acaoConfirmarFinal); }
+                    else if (ev.key === 'Escape') { ev.preventDefault(); finalizar(acaoFecharFinal); }
+                    else if (ev.key === 'ArrowDown' && ev.target === inpBusca) {
+                        ev.preventDefault();
+                        if (select.options.length > 0) select.selectedIndex = Math.min(select.options.length - 1, Math.max(0, select.selectedIndex + 1));
+                    } else if (ev.key === 'ArrowUp' && ev.target === inpBusca) {
+                        ev.preventDefault();
+                        if (select.options.length > 0) select.selectedIndex = Math.max(0, select.selectedIndex - 1);
+                    }
+                };
+                inpBusca.addEventListener('keydown', tratarTecladoSel);
+                select.addEventListener('keydown', tratarTecladoSel);
+                ui.btnFecharTopo.addEventListener('click', () => finalizar(acaoFecharFinal));
+                select.addEventListener('dblclick', () => finalizar(acaoConfirmarFinal));
+
+                specsBotoes.forEach((spB) => {
+                    const bEl = docModal.createElement('button');
+                    bEl.type = 'button';
+                    bEl.className = spB.primario ? 'jg-dlg-btn jg-dlg-btn-primary' : 'jg-dlg-btn';
+                    bEl.textContent = spB.rotulo;
+                    if (spB.dica) bEl.title = spB.dica;
+                    bEl.dataset.btnValor = spB.valor;
+                    bEl.addEventListener('click', () => finalizar(spB.valor));
+                    ui.rodape.appendChild(bEl);
+                });
+                try { setTimeout(() => { inpBusca.focus(); }, 20); } catch (_) { }
             });
         }
         async exibirDialogoConfiguracao(valoresAtuais = {}, opcoesSchema = {}) {
@@ -310,34 +414,16 @@
             const modosSelecao = (Array.isArray(opcoesSchema.modosSelecao) && opcoesSchema.modosSelecao.length > 0)
                 ? opcoesSchema.modosSelecao
                 : [
-                    { titulo: 'Manualmente (Sem Movimentar)', valor: 'Silente' },
+                    { titulo: 'Manualmente (Silente)', valor: 'Silente' },
                     { titulo: 'Manualmente (Movimentando)', valor: 'Manual' },
                     { titulo: 'Automaticamente (Primeiro Visível)', valor: 'Visivel' },
-                    { titulo: 'Sequencial (desde o #º Processo)', valor: 'Sequencial' },
+                    { titulo: 'Sequencial (a partir do item #)', valor: 'Sequencial' },
                     { titulo: 'Sequencial (Loop Contínuo)', valor: 'Loop' }
                 ];
-            const listaTp1 = (Array.isArray(opcoesSchema.etiquetasRemoverTp1) && opcoesSchema.etiquetasRemoverTp1.length > 0)
-                ? opcoesSchema.etiquetasRemoverTp1
-                : [
-                    { titulo: 'Contestação; Réplica', valor: '.?A.? Contestação|.?A.? Réplica' },
-                    { titulo: 'Convertido; Aditamento; Emenda', valor: '.?A.? Convertido|.?A.? Aditamento|.?A.? Emenda' },
-                    { titulo: 'Análise Tutela', valor: 'Análise Tutela' },
-                    { titulo: 'Aguardando Assinatura', valor: 'Aguardando Assinatura' }
-                ];
-            const listaTp2 = (Array.isArray(opcoesSchema.etiquetasRemoverTp2) && opcoesSchema.etiquetasRemoverTp2.length > 0)
-                ? opcoesSchema.etiquetasRemoverTp2
-                : [
-                    { titulo: 'Citar; Intimar; Notificar', valor: 'Citar|Intimar|Notificar' },
-                    { titulo: 'Concluir; Correções; Homologar; Após', valor: 'Concluir|Correções|Homologar|Proposta|Ap(o|ó)s' }
-                ];
-            const listaTp3 = (Array.isArray(opcoesSchema.etiquetasRemoverTp3) && opcoesSchema.etiquetasRemoverTp3.length > 0)
-                ? opcoesSchema.etiquetasRemoverTp3
-                : [
-                    { titulo: 'Dist; Perito', valor: 'Dist\\.|Perit(o|a)' },
-                    { titulo: 'Evoluir; Expedir; Minutar; Analisar', valor: 'Evoluir|Expedir|Minutar|Analisar' },
-                    { titulo: 'Designar; Arquivar; Certificar; Remeter', valor: 'Designar|Arquivar|Certificar|Remeter|Reme(ç|c)a Necess(á|a)ria' },
-                    { titulo: 'Pré Arquivamento (diversos)', valor: 'laudo|pauta|correç|pedido|prevenção|multirão|perícia|suspens|impugna' }
-                ];
+            /* ADR-045 / ROOT-21: Listas específicas vêm exclusivamente do schema do .md/.json (zero hardcode de domínio) */
+            const listaTp1 = Array.isArray(opcoesSchema.etiquetasRemoverTp1) ? opcoesSchema.etiquetasRemoverTp1 : [];
+            const listaTp2 = Array.isArray(opcoesSchema.etiquetasRemoverTp2) ? opcoesSchema.etiquetasRemoverTp2 : [];
+            const listaTp3 = Array.isArray(opcoesSchema.etiquetasRemoverTp3) ? opcoesSchema.etiquetasRemoverTp3 : [];
             const padraoTp1Str = listaTp1.map((x) => x.valor).join('|');
             const padraoTp2Str = listaTp2.map((x) => x.valor).join('|');
             const padraoTp3Str = listaTp3.map((x) => x.valor).join('|');
@@ -346,22 +432,22 @@
                 if (chSemV && valoresAtuais[chSemV] !== undefined) return valoresAtuais[chSemV];
                 return defVal;
             };
-            const nomeEtqEntrada = String(valoresAtuais.v_EtiquetaEntrada || 'Relatório').replace(/^-$|\$\{.*?\}/g, '').trim() || 'Entrada';
-            const nomeEtqSaida = String(valoresAtuais.v_EtiquetaSaida || 'TMP').replace(/^-$|\$\{.*?\}/g, '').trim() || 'Saída';
+            const nomeEtqEntrada = String(opcoesSchema.rotuloEntrada || valoresAtuais.rotuloEntrada || '').replace(/^-$|\$\{.*?\}/g, '').trim() || 'Entrada';
+            const nomeEtqSaida = String(opcoesSchema.rotuloSaida || valoresAtuais.rotuloSaida || '').replace(/^-$|\$\{.*?\}/g, '').trim() || 'Saída';
             const padraoRetorno = {
-                Selecionar: String(lerCfg('v_CFGSelecionar', 'Selecionar', 'Silente') || 'Silente'),
-                PrimeiroPlano: Boolean(lerCfg('v_CFGPrimeiroPlano', 'PrimeiroPlano', true)),
-                EtqtListaRemoverTp0Txt: String(lerCfg('v_CFGEtqtListaRemoverTp0Txt', 'EtqtListaRemoverTp0Txt', '\\[A\\] Decisão CNJ - Prazo Suspenso AGU')),
-                EtqtListaRemoverTp1Lista: String(lerCfg('v_CFGEtqtListaRemoverTp1Lista', 'EtqtListaRemoverTp1Lista', padraoTp1Str)),
-                EtqtListaRemoverTp2Lista: String(lerCfg('v_CFGEtqtListaRemoverTp2Lista', 'EtqtListaRemoverTp2Lista', padraoTp2Str)),
-                EtqtListaRemoverTp3Lista: String(lerCfg('v_CFGEtqtListaRemoverTp3Lista', 'EtqtListaRemoverTp3Lista', padraoTp3Str)),
-                EtqtListaIncluir1: String(lerCfg('v_CFGEtqtListaIncluir1', 'EtqtListaIncluir1', '')).replace(/^-$/, ''),
-                EtqtListaIncluir2: String(lerCfg('v_CFGEtqtListaIncluir2', 'EtqtListaIncluir2', '')).replace(/^-$/, ''),
-                EtiquetaEntrada: Boolean(lerCfg('v_CFGEtiquetaEntrada', 'EtiquetaEntrada', false)),
-                EtiquetaSaida: Boolean(lerCfg('v_CFGEtiquetaSaida', 'EtiquetaSaida', true)),
-                EtiquetaControleExcludente: Boolean(lerCfg('v_CFGEtiquetaControleExcludente', 'EtiquetaControleExcludente', false)),
-                MarcarLidosDocsAutos: Boolean(lerCfg('v_CFGMarcarLidosDocsAutos', 'MarcarLidosDocsAutos', true)),
-                PrazosEmAbertoVerf: Boolean(lerCfg('v_CFGPrazosEmAbertoVerf', 'PrazosEmAbertoVerf', false))
+                Selecionar: String(lerCfg('Selecionar', 'Selecionar', 'Silente') || 'Silente'),
+                PrimeiroPlano: Boolean(lerCfg('PrimeiroPlano', 'PrimeiroPlano', true)),
+                EtqtListaRemoverTp0Txt: String(lerCfg('EtqtListaRemoverTp0Txt', 'EtqtListaRemoverTp0Txt', '')),
+                EtqtListaRemoverTp1Lista: String(lerCfg('EtqtListaRemoverTp1Lista', 'EtqtListaRemoverTp1Lista', padraoTp1Str)),
+                EtqtListaRemoverTp2Lista: String(lerCfg('EtqtListaRemoverTp2Lista', 'EtqtListaRemoverTp2Lista', padraoTp2Str)),
+                EtqtListaRemoverTp3Lista: String(lerCfg('EtqtListaRemoverTp3Lista', 'EtqtListaRemoverTp3Lista', padraoTp3Str)),
+                EtqtListaIncluir1: String(lerCfg('EtqtListaIncluir1', 'EtqtListaIncluir1', '')).replace(/^-$/, ''),
+                EtqtListaIncluir2: String(lerCfg('EtqtListaIncluir2', 'EtqtListaIncluir2', '')).replace(/^-$/, ''),
+                EtiquetaEntrada: Boolean(lerCfg('EtiquetaEntrada', 'EtiquetaEntrada', false)),
+                EtiquetaSaida: Boolean(lerCfg('EtiquetaSaida', 'EtiquetaSaida', true)),
+                EtiquetaControleExcludente: Boolean(lerCfg('EtiquetaControleExcludente', 'EtiquetaControleExcludente', false)),
+                MarcarLidosDocsAutos: Boolean(lerCfg('MarcarLidosDocsAutos', 'MarcarLidosDocsAutos', true)),
+                PrazosEmAbertoVerf: Boolean(lerCfg('PrazosEmAbertoVerf', 'PrazosEmAbertoVerf', false))
             };
             if (!this.documentoRaiz || !this.documentoRaiz.body) return { ButtonPressed: 'OK', valores: padraoRetorno };
             return new Promise((resolve) => {
@@ -419,8 +505,8 @@
                 const chkEntrada = criarCheckbox(`Entrada: ${nomeEtqEntrada}`, padraoRetorno.EtiquetaEntrada, gridMarcas);
                 const chkSaida = criarCheckbox(`Saída: ${nomeEtqSaida}`, padraoRetorno.EtiquetaSaida, gridMarcas);
                 const chkExcludentes = criarCheckbox('Entrada/Saída excludentes', padraoRetorno.EtiquetaControleExcludente, gridMarcas);
-                const chkVerificarPrazos = criarCheckbox('Verificar prazos abertos', padraoRetorno.PrazosEmAbertoVerf, gridMarcas);
-                const chkMarcarLidos = criarCheckbox('Marcar documentos como lidos ao abrir autos', padraoRetorno.MarcarLidosDocsAutos);
+                const chkVerificarPrazos = criarCheckbox('Verificar pendências antes de avançar', padraoRetorno.PrazosEmAbertoVerf, gridMarcas);
+                const chkMarcarLidos = criarCheckbox('Executar ação de limpeza ao fechar guia filha', padraoRetorno.MarcarLidosDocsAutos);
                 ui.rodape.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px;';
                 const coletarValores = () => ({
                     Selecionar: selSelecionar.value,
@@ -536,21 +622,59 @@
                         wrap.appendChild(grp); ui.corpo.appendChild(wrap);
                         controles.push({ variavel: cp.variavel, tipo: 'radio', els: radios });
                     } else if (tpCampo === 'multiselect' || tpCampo === 'checkbox_group') {
-                        const wrap = docModal.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:2px;';
+                        /* ADR-043 / ARQ-69: Multi-select completo (suporta "Rotulo => Valor", filtro rápido, Todos/Nenhum e retorno string/array) */
+                        const wrap = docModal.createElement('div'); wrap.style.cssText = 'display:flex;flex-direction:column;gap:3px;';
+                        const topoMs = docModal.createElement('div'); topoMs.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:6px;';
                         const sp = docModal.createElement('span'); sp.className = 'jg-dlg-sec'; sp.textContent = cp.rotulo || cp.variavel;
-                        wrap.appendChild(sp);
-                        const grp = docModal.createElement('div'); grp.className = 'jg-dlg-grid2';
-                        const selecionadosIni = Array.isArray(valIni) ? valIni.map(String) : String(valIni || '').split(/[|,]/).map((s) => s.trim()).filter(Boolean);
+                        const btsMs = docModal.createElement('div'); btsMs.style.cssText = 'display:inline-flex;gap:4px;';
+                        const mkMiniMs = (txt, fn) => {
+                            const bm = docModal.createElement('button'); bm.type = 'button'; bm.textContent = txt;
+                            bm.style.cssText = 'border:1px solid var(--dlg-border);background:transparent;color:var(--dlg-muted);border-radius:3px;padding:0 5px;font-size:9.5px;cursor:pointer;';
+                            bm.addEventListener('click', fn);
+                            return bm;
+                        };
+                        const rawValStr = Array.isArray(valIni) ? valIni.join('|') : String(valIni || '');
+                        const eraArray = Array.isArray(valIni);
+                        const sepSaida = String(cp.separador || '|');
                         const checks = [];
-                        (cp.opcoes || []).forEach((opTxt) => {
-                            const lbl = docModal.createElement('label'); lbl.className = 'jg-dlg-chk';
-                            const c = docModal.createElement('input'); c.type = 'checkbox'; c.value = opTxt;
-                            c.checked = selecionadosIni.includes(String(opTxt));
-                            const spC = docModal.createElement('span'); spC.textContent = opTxt;
-                            lbl.append(c, spC); grp.appendChild(lbl); checks.push(c);
+                        const labels = [];
+                        const opcoesLista = Array.isArray(cp.opcoes) ? cp.opcoes : [];
+                        btsMs.append(
+                            mkMiniMs('Todos', () => { checks.forEach((c) => { c.checked = true; }); }),
+                            mkMiniMs('Nenhum', () => { checks.forEach((c) => { c.checked = false; }); })
+                        );
+                        topoMs.append(sp, btsMs);
+                        wrap.appendChild(topoMs);
+                        if (opcoesLista.length >= 4) {
+                            const inpFiltroMs = docModal.createElement('input');
+                            inpFiltroMs.type = 'text';
+                            inpFiltroMs.className = 'jg-dlg-input';
+                            inpFiltroMs.placeholder = 'Filtrar opções...';
+                            inpFiltroMs.style.fontSize = '10.5px';
+                            inpFiltroMs.addEventListener('input', () => {
+                                const qMs = inpFiltroMs.value.trim().toLowerCase();
+                                labels.forEach(({ lbl, texto }) => { lbl.style.display = (!qMs || texto.toLowerCase().includes(qMs)) ? '' : 'none'; });
+                            });
+                            wrap.appendChild(inpFiltroMs);
+                        }
+                        const grp = docModal.createElement('div'); grp.className = 'jg-dlg-grid2';
+                        opcoesLista.forEach((opRaw) => {
+                            const sOp = String(opRaw || '').trim();
+                            if (!sOp) return;
+                            const idxSeta = sOp.indexOf('=>');
+                            const rotOp = idxSeta >= 0 ? sOp.slice(0, idxSeta).trim() : sOp;
+                            const valOp = idxSeta >= 0 ? sOp.slice(idxSeta + 2).trim() : sOp;
+                            const lbl = docModal.createElement('label'); lbl.className = 'jg-dlg-chk'; lbl.title = valOp;
+                            const c = docModal.createElement('input'); c.type = 'checkbox'; c.value = valOp;
+                            const marcado = eraArray
+                                ? valIni.map(String).includes(valOp)
+                                : Boolean(rawValStr && (rawValStr.includes(valOp) || rawValStr.split(/[|;,]/).map((x) => x.trim()).includes(valOp)));
+                            c.checked = marcado;
+                            const spC = docModal.createElement('span'); spC.textContent = rotOp;
+                            lbl.append(c, spC); grp.appendChild(lbl); checks.push(c); labels.push({ lbl, texto: rotOp + ' ' + valOp });
                         });
                         wrap.appendChild(grp); ui.corpo.appendChild(wrap);
-                        controles.push({ variavel: cp.variavel, tipo: 'multiselect', els: checks });
+                        controles.push({ variavel: cp.variavel, tipo: 'multiselect', els: checks, retornarArray: eraArray, separador: sepSaida });
                     } else if (tpCampo === 'select') {
                         const row = docModal.createElement('div'); row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;';
                         const sp = docModal.createElement('span'); sp.style.cssText = 'font-size:11px;flex:1 1 auto;'; sp.textContent = cp.rotulo || cp.variavel;
@@ -583,7 +707,7 @@
                         else if (c.tipo === 'slider') res[c.variavel] = c.listaFixos ? c.listaFixos[Number(c.el.value)] : Number(c.el.value);
                         else if (c.tipo === 'number') res[c.variavel] = c.el.value === '' ? '' : Number(c.el.value);
                         else if (c.tipo === 'radio') { const chkR = (c.els || []).find((r) => r.checked); res[c.variavel] = chkR ? chkR.value : ''; }
-                        else if (c.tipo === 'multiselect') res[c.variavel] = (c.els || []).filter((ch) => ch.checked).map((ch) => ch.value);
+                        else if (c.tipo === 'multiselect') { const valsMs = (c.els || []).filter((ch) => ch.checked).map((ch) => ch.value); res[c.variavel] = c.retornarArray ? valsMs : valsMs.join(c.separador || '|'); }
                         else res[c.variavel] = c.el.value;
                     });
                     return res;
@@ -614,3 +738,121 @@
 
     return JusGovAutomateDialogos;
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "automate_dialogos";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-automate/automate-dialogos.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

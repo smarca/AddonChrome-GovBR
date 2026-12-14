@@ -1,13 +1,19 @@
-<!-- ==========================================================================
- * ARQUIVO: src/mod-copia/opcoes.html
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Cópia e Seleção Inteligente
+- Origem: src/mod-copia/opcoes.html
+- Hash: 9161bfdea7742daa05129053b2473c87
+- Sign: c7383ea496f32e2a0b0a0074bc26522990f8b46c57a11e5c75afc749fc50b504
+- ============================================================================ -->
+
+<!--
  * @MAPA-IA:
  * - Arquivo: src/mod-copia/opcoes.html
  * - Finalidade: Fragmento de Opções do módulo Seleção e Cópia Inteligente
  * - Regras / Seções: ARQ-14 (Fragmento HTML Modular Plug-and-Play), FEAT-129
- * ========================================================================== -->
+-->
+
 <meta charset="UTF-8">
 <!-- Secao 1: COPIA INTELIGENTE -->
             <section class="cartao">
@@ -28,6 +34,7 @@
                         <span id="lblValorTempoConferencia" class="badge-valor-slider">Até Interação</span>
                     </div>
                 </div>
+                <div id="containerLinhaAvisosValidacao" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; width: 100%; align-items: center;">
                 <div id="containerModoExibicaoValidacao" style="display: flex; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px dashed var(--borda-suave); padding-top: 10px; transition: opacity 0.2s ease;">
                     <div style="font-size: 13px; font-weight: 500; color: var(--texto-secundario);">
                         Exibição dos Avisos na Tela:
@@ -42,6 +49,7 @@
                     <div style="font-size: 13px; font-weight: 500; color: var(--texto-secundario);">
                         Posição dos Avisos na Tela:
                     </div>
+                </div>
                     <select id="optPosicaoAvisosValidacao" class="input-select"
                         style="padding: 6px 12px; font-size: 13px; font-weight: 600; border-radius: 6px; border: 1px solid var(--borda-suave); background: var(--fundo-input); color: var(--texto-principal);">
                         <option value="abaixo" selected>Abaixo do mouse</option>

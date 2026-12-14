@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Anti-Ampulheta
+- Origem: src/mod-anti-ampulheta/MODULO.md
+- Hash: 9ccbd19b64637daaf669eab1556439d2
+- Sign: 5f0680b885ffd7f22c1aa2c666a21fd7ceb32ceb7642156927f447fd0e6ab5b0
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/mod-anti-ampulheta
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.

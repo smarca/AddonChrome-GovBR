@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-automate/automate-motor-fluxo.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-motor-fluxo.js
+- Hash: 09d70c89a5305639c299a9ce390aec7e
+- Sign: e0d851f4abe51c38285439917f58b1b9d3baac02459d9f559a94ec7f3037995c
+- ============================================================================ */
+
+/*
  * @MAPA-IA:
  * - Arquivo: src/mod-automate/automate-motor-fluxo.js
  *
@@ -19,7 +24,7 @@
  *   `Etiqueta_Tarefas`, `TarefaModAuto`, `DialogoAção_Histórico`, `DialogoAção`, `EncaminharBnt`,
  *   `Movimentar_MenuEncaminhar`, `Movimentar_Chk`, `Listagem_Chk`, `DialogoLoop` e `Main`).
  * - Isolamento: 100% independente; pode ser removido sem quebrar nenhum outro modulo.
- * ========================================================================== */
+ */
 
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) {
@@ -55,7 +60,7 @@
 
             this.variaveis = {};
             this._escoposContexto = new Map();
-            this.contextoAtivoId = 'pje_trf1_1g';
+            this.contextoAtivoId = '';
             this._urlTopoAba = '';
             this.historicoLogs = [];
             this.emExecucao = false;
@@ -80,6 +85,26 @@
                 this.seletores.definirResolvedorVariavel((nomeVar) => this.obterVariavel(nomeVar));
             }
 
+            /* ARQ-29: Ponte para VM Bytecode, FFI DOM/Tab, Auto-Cura e Monitoramento de Resultados */
+            const ClsPonteVm = (typeof self !== 'undefined' && typeof self.JusGovMarcaPonteWitWebIdl === 'function' ? self.JusGovMarcaPonteWitWebIdl : null)
+                || ((typeof require === 'function') ? (() => { try { return require('./runtime/ponte-wit-webidl.js'); } catch (_) { return null; } })() : null);
+            /* ADR-015: Statecharts (FSM), JSON Schema, Programação Funcional (PF) e Signals Reativos (FRP) no Motor */
+            const ClsFsm = (typeof self !== 'undefined' && typeof self.JusGovMarcaStatechart === 'function') ? self.JusGovMarcaStatechart : null;
+            const ClsPar = (typeof self !== 'undefined' && typeof self.JusGovMarcaParadigmas === 'function') ? self.JusGovMarcaParadigmas : null;
+            this.fsm = ClsFsm ? new ClsFsm({ onTransicao: (idM, reg) => this.registrarLog('Statechart', `${idM}: ${reg.de} -> ${reg.para} (${reg.evento})`) }) : null;
+            this.paradigmas = ClsPar ? new ClsPar({ onMudancaGlobal: (ev) => this.registrarLog('SignalFRP', `${ev.nome} = ${JSON.stringify(ev.atual)}`) }) : null;
+            /* ADR-020: Observador Reativo em 2 níveis (Global Raiz + Direcionado por Objeto Encontrado) */
+            const ClsObsObj = (typeof self !== 'undefined' && typeof self.JusGovObservadorObjetosReativo === 'function')
+                ? self.JusGovObservadorObjetosReativo
+                : ((typeof window !== 'undefined' && typeof window.JusGovObservadorObjetosReativo === 'function') ? window.JusGovObservadorObjetosReativo : null);
+            this.observadorObjetos = ClsObsObj ? new ClsObsObj({
+                seletores: this.seletores,
+                aoAtualizarVariavel: (nomeVar, val) => this.definirVariavel(nomeVar, val, { origemVinculoDom: true }),
+                aoAtualizarSignal: (nmSig, val) => { if (this.paradigmas && this.paradigmas.signals) this.paradigmas.signals.definir(nmSig, val); },
+                aoDispararRotina: (rotina, args) => { this.executarSubfluxoPorNome(rotina, args || {}).catch(() => { }); }
+            }) : null;
+            this._ponteVmPje = ClsPonteVm ? new ClsPonteVm(this) : null;
+
             this.resetarValoresPadrao();
         }
 
@@ -101,6 +126,11 @@
                 this.historicoLogs.shift();
             }
             this._emitirTelemetriaMotor(entrada);
+            try {
+                if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+                    window.dispatchEvent(new CustomEvent('jusgov:automate-log', { detail: entrada }));
+                }
+            } catch (_) { }
             return entrada;
         }
 
@@ -171,8 +201,8 @@
                     contextoId: this.contextoAtivoId || '',
                     ativas: this.obterRotinasEInstrucoesAtivas(),
                     novoLog: novoLog || null,
-                    tarefa: String(this.obterVariavel('_Tarefa_Agora_Listagem') || this.obterVariavel('Var_Listagem-Tarefa') || ''),
-                    processo: String(this.obterVariavel('_Processo_Agora_Tarefa') || this.obterVariavel('Var_Selecionado-Processo') || this.obterVariavel('_Processo_Agora_Tarefa_N') || '')
+                    tarefa: String(this.obterVariavel('_Grupo_Ativo') || this.obterVariavel('_Tarefa_Ativa') || ''),
+                    alvoAtivo: String(this.obterVariavel('_Item_Ativo') || this.obterVariavel('_Alvo_Ativo') || '')
                 });
             } catch (_) { }
         }
@@ -189,62 +219,299 @@
          * @param {string} [contextoId]
          * @returns {Object}
          */
-        obterEstadoContexto(contextoId = '') {
-            const id = String(contextoId || this.contextoAtivoId || 'pje_trf1_1g');
-            if (!this._escoposContexto.has(id)) {
-                const listaCtx = Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos)
-                    ? this.dadosAutomate.contextos : [];
-                const defCtx = listaCtx.find((c) => c && c.id === id);
-                const inicial = (defCtx && defCtx.estadoInicial) ? JSON.parse(JSON.stringify(defCtx.estadoInicial)) : { configuracao: {}, sessao: {} };
-                this._escoposContexto.set(id, inicial);
+        /* Obtém ou inicializa o gravador Time-Travel (ARQ-30) conectando failbacks ao trace ativo */
+        _obterReplayDebugger() {
+            if (this._replayDebugger) return this._replayDebugger;
+            const ClsRep = (typeof self !== 'undefined' && typeof self.JusGovAutomateReplayDebugger === 'function')
+                ? self.JusGovAutomateReplayDebugger
+                : ((typeof window !== 'undefined' && typeof window.JusGovAutomateReplayDebugger === 'function') ? window.JusGovAutomateReplayDebugger : null);
+            if (!ClsRep) return null;
+            this._replayDebugger = new ClsRep();
+            const Resil = this._obterResiliencia();
+            if (Resil && typeof Resil.registrarOuvinteFailback === 'function') {
+                this._limparOuvinteFailbackReplay = Resil.registrarOuvinteFailback((infoFb) => {
+                    if (this._replayDebugger) this._replayDebugger.registrarFailbackNoTraceAtivo(infoFb);
+                });
             }
-            return this._escoposContexto.get(id);
+            return this._replayDebugger;
+        }
+
+        /* ADR-035: Instância obrigatória do Coordenador Paralelo Mestre-Escravo no runtime */
+        _obterCoordenadorMestreEscravo() {
+            if (this._coordenadorMestreEscravo) return this._coordenadorMestreEscravo;
+            const ClsME = (typeof self !== 'undefined' && typeof self.JusGovCoordenadorMestreEscravo === 'function')
+                ? self.JusGovCoordenadorMestreEscravo
+                : ((typeof window !== 'undefined' && typeof window.JusGovCoordenadorMestreEscravo === 'function') ? window.JusGovCoordenadorMestreEscravo : null);
+            if (!ClsME) return null;
+            this._coordenadorMestreEscravo = new ClsME({ contextoId: this.contextoAtivoId || 'padrao' });
+            return this._coordenadorMestreEscravo;
+        }
+
+        /* ADR-035: Publica transição viva de estado de autômato para monitoramento em tempo real no Studio */
+        _publicarEstadoAutomatoAoVivo(estadoAtual, evento = '', detalhes = {}) {
+            try {
+                this._ultimoEstadoAutomatoVivo = {
+                    contextoId: this.contextoAtivoId || 'padrao',
+                    estado: String(estadoAtual || 'OCIOSO'),
+                    evento: String(evento || ''),
+                    ts: Date.now(),
+                    detalhes
+                };
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    chrome.runtime.sendMessage({
+                        acao: 'AUTOMATE_PIPELINE_PUBLICAR_TELEMETRIA',
+                        origem: 'automato_runtime',
+                        contextoId: this.contextoAtivoId || 'padrao',
+                        automatoEstado: this._ultimoEstadoAutomatoVivo
+                    }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                }
+            } catch (_) { }
+        }
+
+        _obterResiliencia() {
+            return (typeof self !== 'undefined' && self.JusGovAutomateResiliencia) || (typeof window !== 'undefined' && window.JusGovAutomateResiliencia) || null;
+        }
+
+        _obterPropCI(obj, chave, padrao = undefined) {
+            if (!obj || typeof obj !== 'object') return padrao;
+            const res = this._obterResiliencia();
+            if (res && typeof res.obterPropCI === 'function') return res.obterPropCI(obj, chave, padrao);
+            const k = String(chave ?? '').trim();
+            if (Object.prototype.hasOwnProperty.call(obj, k)) return obj[k];
+            const low = k.toLowerCase();
+            const ks = Object.keys(obj);
+            for (let i = 0; i < ks.length; i++) if (ks[i].toLowerCase() === low) return obj[ks[i]];
+            return padrao;
+        }
+
+        _definirPropCI(obj, chave, valor) {
+            if (!obj || typeof obj !== 'object') return valor;
+            const res = this._obterResiliencia();
+            if (res && typeof res.definirPropCI === 'function') return res.definirPropCI(obj, chave, valor);
+            const k = String(chave ?? '').trim();
+            const low = k.toLowerCase();
+            const ex = Object.keys(obj).find((x) => x.toLowerCase() === low);
+            obj[ex || k] = valor;
+            return valor;
+        }
+
+        obterEstadoContexto(contextoId = '') {
+            const idBruto = String(contextoId || this.contextoAtivoId || 'padrao').trim();
+            const idLow = idBruto.toLowerCase();
+            for (const [kMap, vMap] of this._escoposContexto.entries()) {
+                if (String(kMap).toLowerCase() === idLow) return vMap;
+            }
+            const listaCtx = Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos)
+                ? this.dadosAutomate.contextos : [];
+            const defCtx = listaCtx.find((c) => c && String(c.id || '').toLowerCase() === idLow);
+            const chaveFinal = (defCtx && defCtx.id) || idBruto;
+            const inicial = (defCtx && defCtx.estadoInicial) ? JSON.parse(JSON.stringify(defCtx.estadoInicial)) : { configuracao: {}, sessao: {} };
+            this._escoposContexto.set(chaveFinal, inicial);
+            return inicial;
         }
 
         obterVariavel(nome, padrao = undefined, ctxIdOpt = '') {
             if (!nome || typeof nome !== 'string') return padrao;
-            const ch = nome.trim().replace(/^this\./, '');
+            const bruto = nome.trim().replace(/^(?:\$\$_?|\$_?|&_)/, '');
+            const gStore = (typeof globalThis !== 'undefined')
+                ? (globalThis.__JUSGOV_AUTOMATE_VARS_GLOBAIS__ = globalThis.__JUSGOV_AUTOMATE_VARS_GLOBAIS__ || {})
+                : {};
+            /* ADR-019: Resolução 100% Case-Insensitive em 3 escopos hierárquicos (global., ctx., local/motor) */
+            if (/^global\./i.test(bruto)) {
+                const vG = this._obterPropCI(gStore, bruto.slice(7), undefined);
+                return vG !== undefined ? vG : padrao;
+            }
+            const ch = bruto.replace(/^(?:this|ctx|contexto|local)\./i, '');
             const idC = String(ctxIdOpt || this.contextoAtivoId || '');
             if (idC) {
                 const ec = this.obterEstadoContexto(idC);
-                if (ec && ec.vars && Object.prototype.hasOwnProperty.call(ec.vars, ch) && ec.vars[ch] !== undefined) return ec.vars[ch];
-                if (ec && ec.variaveis && Object.prototype.hasOwnProperty.call(ec.variaveis, ch) && ec.variaveis[ch] !== undefined) return ec.variaveis[ch];
+                const vEcVars = ec && ec.vars ? this._obterPropCI(ec.vars, ch, undefined) : undefined;
+                if (vEcVars !== undefined) return vEcVars;
+                const vEcVariaveis = ec && ec.variaveis ? this._obterPropCI(ec.variaveis, ch, undefined) : undefined;
+                if (vEcVariaveis !== undefined) return vEcVariaveis;
             }
-            if (Object.prototype.hasOwnProperty.call(this.variaveis, ch)) return this.variaveis[ch];
-            return padrao;
+            const vMot = this._obterPropCI(this.variaveis, ch, undefined);
+            if (vMot !== undefined) return vMot;
+            if (this._constantesImutaveis) {
+                const vCst = this._obterPropCI(this._constantesImutaveis, ch, undefined);
+                if (vCst !== undefined) return vCst;
+                if (/^C_/i.test(ch)) {
+                    const vCst2 = this._obterPropCI(this._constantesImutaveis, ch.slice(2), undefined);
+                    if (vCst2 !== undefined) return vCst2;
+                }
+            }
+            const vGlobFallback = this._obterPropCI(gStore, ch, undefined);
+            return vGlobFallback !== undefined ? vGlobFallback : padrao;
         }
-        /**
-         * Define o valor de uma variavel no motor.
-         * @param {string} nome
-         * @param {*} valor
-         * @returns {*}
-         */
+
         _ehVariavelVinculadaDom(nome, ctxIdOpt = '') {
             if (!nome || !Array.isArray(this._vinculosVariaveisDom) || this._vinculosVariaveisDom.length === 0) return false;
-            const ch = String(nome).trim().replace(/^this\./, '');
-            const idC = String(ctxIdOpt || this.contextoAtivoId || '');
-            return this._vinculosVariaveisDom.some((b) => b && b.variavel === ch && (!b.contextoId || !idC || b.contextoId === idC));
+            const chLow = String(nome).trim().replace(/^\$/, '').replace(/^this\./i, '').replace(/^\$/, '').toLowerCase();
+            const idCLow = String(ctxIdOpt || this.contextoAtivoId || '').toLowerCase();
+            return this._vinculosVariaveisDom.some((b) => b && String(b.variavel || '').toLowerCase() === chLow && (!b.contextoId || !idCLow || String(b.contextoId).toLowerCase() === idCLow));
+        }
+
+        definirConstante(nome, valor, silenciosoSeExistir = false) {
+            if (!this._constantesImutaveis) this._constantesImutaveis = Object.create(null);
+            const k = String(nome || '').trim().replace(/^\$/, '').replace(/^const\./i, '');
+            if (!k) return undefined;
+            if (Object.prototype.hasOwnProperty.call(this._constantesImutaveis, k)) {
+                if (silenciosoSeExistir) return this._constantesImutaveis[k];
+                throw new TypeError(`Constante "${k}" é imutável e não pode ser reatribuída.`);
+            }
+            this._constantesImutaveis[k] = valor;
+            if (this.variaveis) this.variaveis[k] = valor;
+            return valor;
+        }
+
+        destruirVariavel(nome, variaveisLocais = null) {
+            const k = String(nome || '').trim().replace(/^\$/, '');
+            if (!k) return false;
+            if (this._constantesImutaveis && Object.prototype.hasOwnProperty.call(this._constantesImutaveis, k)) return false;
+            let rem = false;
+            if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, k)) { delete variaveisLocais[k]; rem = true; }
+            if (this.variaveis && Object.prototype.hasOwnProperty.call(this.variaveis, k)) { delete this.variaveis[k]; rem = true; }
+            return rem;
         }
 
         definirVariavel(nome, valor, opcoes = {}) {
+            const kChkC = String(nome || '').trim().replace(/^\$/, '');
+            if (this._constantesImutaveis && Object.prototype.hasOwnProperty.call(this._constantesImutaveis, kChkC)) {
+                throw new TypeError(`Atribuição inválida à constante imutável "${kChkC}".`);
+            }
             if (!nome || typeof nome !== 'string') return undefined;
-            const ch = nome.trim().replace(/^this\./, '');
+            const bruto = nome.trim().replace(/^\$/, '');
+            if (/^global\./i.test(bruto) || (opcoes && String(opcoes.escopo || '').toLowerCase() === 'global')) {
+                const kg = bruto.replace(/^global\./i, '');
+                const gStore = (typeof globalThis !== 'undefined')
+                    ? (globalThis.__JUSGOV_AUTOMATE_VARS_GLOBAIS__ = globalThis.__JUSGOV_AUTOMATE_VARS_GLOBAIS__ || {})
+                    : {};
+                this._definirPropCI(gStore, kg, valor);
+                this._definirPropCI(this.variaveis, kg, valor);
+                return valor;
+            }
+            const ch = bruto.replace(/^(?:this|ctx|contexto)\./i, '');
             if (!(opcoes && opcoes.origemVinculoDom === true) && this._ehVariavelVinculadaDom(ch)) {
                 this.registrarLog('ProtecaoSomenteLeitura', `Atribuição bloqueada: "${ch}" é vinculada a objeto DOM (somente leitura).`);
                 return this.obterVariavel(ch);
             }
             const estCtx = this.obterEstadoContexto(this.contextoAtivoId);
-            if (estCtx) { if (!estCtx.vars) estCtx.vars = Object.assign({}, estCtx.variaveis || {}); estCtx.vars[ch] = valor; }
-            this.variaveis[ch] = valor;
+            if (estCtx) {
+                if (!estCtx.vars) estCtx.vars = Object.assign({}, estCtx.variaveis || {});
+                this._definirPropCI(estCtx.vars, ch, valor);
+            }
+            this._definirPropCI(this.variaveis, ch, valor);
             return valor;
+        }
+
+        /**
+         * ADR-019: Corrige bug de _estadoContextoAtual e resolve variáveis nos 3 escopos de forma 100% Case-Insensitive.
+         */
+        obterVariavelEscopoHierarquico(nomeBruto, variaveisLocais = null) {
+            const nome = String(nomeBruto || '').trim().replace(/^\$/, '');
+            if (!nome) return undefined;
+            const gStore = (typeof globalThis !== 'undefined' && (globalThis.__JUSGOV_AUTOMATE_VARS_GLOBAIS__ = globalThis.__JUSGOV_AUTOMATE_VARS_GLOBAIS__ || {})) || {};
+            const ec = this.obterEstadoContexto(this.contextoAtivoId);
+            const ctxVars = (ec && (ec.vars || ec.variaveis)) || {};
+            if (/^global\./i.test(nome)) return this._obterPropCI(gStore, nome.slice(7));
+            if (/^ctx\./i.test(nome)) return this._obterPropCI(ctxVars, nome.slice(4));
+            if (/^contexto\./i.test(nome)) return this._obterPropCI(ctxVars, nome.slice(9));
+            if (/^local\./i.test(nome)) return variaveisLocais ? this._obterPropCI(variaveisLocais, nome.slice(6)) : undefined;
+            if (variaveisLocais) {
+                const vL = this._obterPropCI(variaveisLocais, nome, undefined);
+                if (vL !== undefined) return vL;
+            }
+            const vC = this._obterPropCI(ctxVars, nome, undefined);
+            if (vC !== undefined) return vC;
+            return this._obterPropCI(gStore, nome);
+        }
+
+        /**
+         * Frente 7: Define variavel no escopo explicito ('global.', 'ctx.', 'local.') mantendo compatibilidade retroativa.
+         */
+        definirVariavelEscopoExplicito(nomeBruto, valor, variaveisLocais = null) {
+            const nome = String(nomeBruto || '').trim();
+            if (!nome) return;
+            const gStore = (typeof window !== 'undefined' && (window.__JUSGOV_AUTOMATE_VARS_GLOBAIS__ = window.__JUSGOV_AUTOMATE_VARS_GLOBAIS__ || {})) || {};
+            if (nome.startsWith('global.')) { gStore[nome.slice(7)] = valor; return; }
+            if (nome.startsWith('local.') && variaveisLocais && typeof variaveisLocais === 'object') { variaveisLocais[nome.slice(6)] = valor; return; }
+            if (nome.startsWith('ctx.') || nome.startsWith('contexto.')) {
+                const limpo = nome.replace(/^(?:ctx|contexto)\./, '');
+                return this._definirVariavelNoEscopo(limpo, valor, null);
+            }
+            return this._definirVariavelNoEscopo(nome, valor, variaveisLocais);
+        }
+
+        /**
+         * Frente 7: Propaga comentario de passo em execucao para a minibarra visual da pagina.
+         */
+        notificarComentarioExecucao(comentario) {
+            const txt = String(comentario || '').trim();
+            if (!txt || typeof window === 'undefined') return;
+            try {
+                window.dispatchEvent(new CustomEvent('jusgov:automate-comentario', { detail: { texto: txt, ts: Date.now() } }));
+            } catch (_) { }
+        }
+
+        /* ADR-043: Leitura e escrita unificadas com precedência estrita de variaveisLocais (case-insensitive, com ou sem $) */
+        _obterVariavelNoEscopo(nome, valorPadrao = undefined, variaveisLocais = null) {
+            if (!nome || typeof nome !== 'string') return valorPadrao;
+            const rawTrim = nome.trim();
+            const ch = rawTrim.replace(/^(?:\$\$_?|\$_?|&_?|this\.|local\.)/i, '');
+            if (!ch) return valorPadrao;
+            if (variaveisLocais && typeof variaveisLocais === 'object') {
+                const vLoc = this._obterPropCI(variaveisLocais, ch, undefined);
+                if (vLoc !== undefined) return vLoc;
+                if (!ch.startsWith('_') && rawTrim.startsWith('$_')) {
+                    const vLocLeg = this._obterPropCI(variaveisLocais, '_' + ch, undefined);
+                    if (vLocLeg !== undefined) return vLocLeg;
+                }
+            }
+            /* ADR-093 / BUG-172: Navegação de caminho pontuado em objetos/records locais ou de contexto (ex.: $_VerifAutos.extractedText, $_VerifAutos.ok) */
+            if (ch.includes('.')) {
+                const segs = ch.replace(/\?\./g, '.').split('.').filter(Boolean);
+                if (segs.length >= 2) {
+                    const baseNm = segs[0];
+                    let atual = (variaveisLocais && typeof variaveisLocais === 'object')
+                        ? this._obterPropCI(variaveisLocais, baseNm, undefined)
+                        : undefined;
+                    if (atual === undefined) {
+                        atual = this.obterVariavel(baseNm, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+                    }
+                    if (atual !== undefined && atual !== null && typeof atual === 'object') {
+                        let okCam = true;
+                        for (let i = 1; i < segs.length; i++) {
+                            if (atual === null || atual === undefined || typeof atual !== 'object') { okCam = false; break; }
+                            const prox = this._obterPropCI(atual, segs[i], undefined);
+                            if (prox === undefined) { okCam = false; break; }
+                            atual = prox;
+                        }
+                        if (okCam) return atual;
+                    }
+                }
+            }
+            return this.obterVariavel(ch, valorPadrao, variaveisLocais && variaveisLocais.__contextoExecId);
         }
 
         _definirVariavelNoEscopo(nome, valor, variaveisLocais = null) {
             if (!nome || typeof nome !== 'string') return undefined;
-            const ch = nome.trim().replace(/^this\./, '');
-            if (variaveisLocais && variaveisLocais.__locaisDeclaradas instanceof Set && variaveisLocais.__locaisDeclaradas.has(ch)) {
-                variaveisLocais[ch] = valor;
-                return valor;
+            const ch = nome.trim().replace(/^(?:\$\$_?|\$_?|&_?|this\.|local\.)/i, '');
+            if (!ch) return undefined;
+            if (variaveisLocais && typeof variaveisLocais === 'object') {
+                const chLow = ch.toLowerCase();
+                if (variaveisLocais.__locaisDeclaradas instanceof Set) {
+                    for (const d of variaveisLocais.__locaisDeclaradas) {
+                        if (String(d || '').toLowerCase() === chLow) {
+                            variaveisLocais[d] = valor;
+                            return valor;
+                        }
+                    }
+                }
+                const keyExist = Object.keys(variaveisLocais).find((k) => !k.startsWith('__') && k.toLowerCase() === chLow);
+                if (keyExist) {
+                    variaveisLocais[keyExist] = valor;
+                    return valor;
+                }
             }
             return this.definirVariavel(ch, valor);
         }
@@ -282,23 +549,38 @@
             }
             const idCtx = variaveisLocais && variaveisLocais.__contextoExecId;
             const resolverChaveDireta = (chave) => {
-                if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, chave)) {
-                    const vLocal = variaveisLocais[chave];
-                    return vLocal !== undefined && vLocal !== null ? String(vLocal) : '';
+                const chLow = String(chave || '').trim().toLowerCase().replace(/^(?:\$\$_?|\$_?|&_)/, '');
+                /* ADR-046: Propriedades canônicas nativas page.url e page.title ($page.url / page.url / ${page.url}) */
+                if (chLow === 'page.url') return (typeof location !== 'undefined' && location.href) ? String(location.href) : '';
+                if (chLow === 'page.title') return this.seletores ? String(this.seletores.obterTituloPagina() || '') : (typeof document !== 'undefined' ? String(document.title || '') : '');
+                if (variaveisLocais) {
+                    const vLocal = this._obterPropCI(variaveisLocais, chave, undefined);
+                    if (vLocal !== undefined) return vLocal !== null ? String(vLocal) : '';
                 }
                 const vMotor = this.obterVariavel(chave, '', idCtx);
                 return vMotor !== undefined && vMotor !== null ? String(vMotor) : '';
             };
             const conhecidas = this._obterNomesVariaveisConhecidas(variaveisLocais);
+            const conhecidasLow = new Set(Array.from(conhecidas).map((x) => String(x || '').toLowerCase()));
             if (texto.indexOf('${') === -1) {
-                const trimBare = texto.trim().replace(/^this\./, '');
-                if (trimBare && /^[A-Za-z_][A-Za-z0-9_.\-ºª]*$/.test(trimBare) && conhecidas.has(trimBare)) {
+                const trimTxt = texto.trim();
+                const trimBare = trimTxt.replace(/^(?:\$\$_?|\$_?|&_?)|^this\./i, '');
+                if (trimBare && (/^(?:page\.url|page\.title)$/i.test(trimBare) || (/^[A-Za-z_][A-Za-z0-9_.\-ºª]*$/.test(trimBare) && (conhecidasLow.has(trimBare.toLowerCase()) || trimTxt.startsWith('&_'))))) {
                     return resolverChaveDireta(trimBare);
+                }
+                /* ADR-046: Avalia expressões puras Marca passadas como argumento (Concat, coalesce, str.*, math.*, date.*, regex.*) */
+                if (trimTxt.endsWith(')') && /^(?:Concat|Concatenar|coalesce|trim|upper|lower|replace|left|right|slice|join|toString|toNumber|str\.[A-Za-z_]+|math\.[A-Za-z_]+|date\.[A-Za-z_]+|regex\.(?:parse|replace|escape))\s*\(/i.test(trimTxt)) {
+                    try {
+                        const vCall = this.avaliarExpressaoFx(trimTxt, variaveisLocais);
+                        if (vCall !== undefined && vCall !== null && !(typeof vCall === 'number' && Number.isNaN(vCall))) {
+                            return String(vCall);
+                        }
+                    } catch (_) { }
                 }
             }
             let res = texto.indexOf('${') === -1 ? texto : texto.replace(/\$\{([^}]+)\}/g, (_, chaveBruta) => {
                 const bruto = String(chaveBruta || '').trim();
-                const chave = bruto.replace(/^this\./, '');
+                const chave = bruto.replace(/^\$|^this\./i, '');
                 if (/^[A-Za-z0-9_.\-ºª]+$/.test(chave)) {
                     return resolverChaveDireta(chave);
                 }
@@ -310,15 +592,30 @@
                     return '';
                 }
             });
+            if (res && (res.indexOf('$') !== -1 || res.indexOf('&_') !== -1)) {
+                res = res.replace(/(?:\$\$_?|\$_?|&_)([A-Za-z_][A-Za-z0-9_.\-ºª]*)/g, (mSig, nmSig) => {
+                    const nmLow = nmSig.toLowerCase();
+                    if (nmLow === 'page.url' || nmLow === 'page.title' || conhecidasLow.has(nmLow) || mSig.startsWith('&_')) {
+                        return resolverChaveDireta(nmSig);
+                    }
+                    if (!nmSig.startsWith('_') && mSig.startsWith('$_') && conhecidasLow.has('_' + nmLow)) {
+                        return resolverChaveDireta('_' + nmSig);
+                    }
+                    return mSig;
+                });
+            }
             if (res && /(?:Var_|v_|c_|s_|t_|al_|g_|_)[A-Za-z0-9]/.test(res)) {
                 const estruturadas = Array.from(conhecidas)
-                    .filter((nm) => /^(?:Var_|v_|c_|s_|t_|al_|g_|_)[A-Za-z0-9_.\-ºª]{2,}$/.test(nm) && res.includes(nm))
+                    .filter((nm) => /^(?:Var_|v_|c_|s_|t_|al_|g_|_)[A-Za-z0-9_.\-ºª]{2,}$/.test(nm) && res.toLowerCase().includes(nm.toLowerCase()))
                     .sort((a, b) => b.length - a.length);
                 estruturadas.forEach((nm) => {
                     const esc = nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                    const rx = new RegExp(`(?<![A-Za-z0-9_.\\-$])${esc}(?![A-Za-z0-9_\\-])`, 'g');
+                    const rx = new RegExp(`(?<![A-Za-z0-9_.\\-$])${esc}(?![A-Za-z0-9_\\-])`, 'gi');
                     res = res.replace(rx, () => resolverChaveDireta(nm));
                 });
+            }
+            if (res && (res.indexOf('@{') !== -1 || res.indexOf('#{') !== -1 || res.indexOf('%{') !== -1)) {
+                res = res.replace(/([@#%])\{\s*\1?([A-Za-z_][A-Za-z0-9_.\-ºª]*)\s*\}/g, '$1$2');
             }
             return res;
         }
@@ -369,42 +666,51 @@
             delete flatVars.constantes;
             delete flatVars.estadoExecucao;
 
-            const listaPadrao = Array.isArray(this.dadosAutomate.listaMovimentosPadrao)
-                ? this.dadosAutomate.listaMovimentosPadrao.slice()
-                : [];
-            const tabelaMenu = Array.isArray(this.dadosAutomate.tabelaMenuMovimentos)
-                ? JSON.parse(JSON.stringify(this.dadosAutomate.tabelaMenuMovimentos))
-                : [];
-
-            this.variaveis = Object.assign({
-                v_CFGTarefaSequencia: 'Ler e Movimentar',
-                v_CFGQtdPagsSequencia: 1,
-                v_CFGAutosLista: 'Sentença, Decisão, Despacho, Acórdão',
-                v_CFGAutosSoma: 'Perícia, Laudo',
-                v_CFGTermoPesquisa: '',
-                v_CFGEtiquetaAuto: true,
-                v_CFGMovimentar: 'Perguntar, com Sugestão Padrão',
-                c_EtiquetaManterPadrao: '',
-                v_ContadorProcSequencialX: 0
-            }, flatVars, cfg, cst, est, {
-                c_Lista_MovimentosPadrao: listaPadrao,
-                v_Lista_Movimentos: listaPadrao.slice(),
-                v_Tabela_MenuMovimentos: tabelaMenu
-            });
+            /* ADR-020 / ROOT-21: Zero variáveis de domínios específicos hardcoded; tudo nasce exclusivamente dos arquivos .md/.json carregados */
+            this.variaveis = Object.assign({}, flatVars, cfg, cst, est);
 
             const listaCtx = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
             listaCtx.forEach((c) => {
                 if (!c) return;
+                /* ADR-098 / BUG-177: Carrega constantesContexto e estadoInicial.variaveis em TODOS os frames (topo + iframes) */
+                if (c.estadoInicial && c.estadoInicial.variaveis && typeof c.estadoInicial.variaveis === 'object') {
+                    Object.keys(c.estadoInicial.variaveis).forEach((kv) => {
+                        if (!Object.prototype.hasOwnProperty.call(this.variaveis, kv)) {
+                            this.variaveis[kv] = c.estadoInicial.variaveis[kv];
+                        }
+                    });
+                }
+                if (c.constantesContexto && typeof c.constantesContexto === 'object') {
+                    Object.keys(c.constantesContexto).forEach((kc) => {
+                        const itC = c.constantesContexto[kc];
+                        if (kc && itC !== undefined) {
+                            this.definirConstante(kc, itC && typeof itC === 'object' && Object.prototype.hasOwnProperty.call(itC, 'valor') ? itC.valor : itC, true);
+                        }
+                    });
+                }
                 if (c.matrizes && typeof c.matrizes === 'object') {
                     Object.keys(c.matrizes).forEach((km) => {
                         if (Array.isArray(c.matrizes[km])) this.variaveis[km] = JSON.parse(JSON.stringify(c.matrizes[km]));
                     });
                 }
-                if (Array.isArray(c.tabelaMenuMovimentos) && !this.variaveis.tabelaMenuMovimentos) {
-                    this.variaveis.tabelaMenuMovimentos = JSON.parse(JSON.stringify(c.tabelaMenuMovimentos));
+                if (c.tabelas && typeof c.tabelas === 'object') {
+                    Object.keys(c.tabelas).forEach((kt) => {
+                        if (Array.isArray(c.tabelas[kt]) && !this.variaveis[kt]) this.variaveis[kt] = JSON.parse(JSON.stringify(c.tabelas[kt]));
+                    });
                 }
                 if (Array.isArray(c.variaveisVinculadasDom)) {
-                    c.variaveisVinculadasDom.forEach((b) => this.registrarVinculoVariavelDom(Object.assign({ contextoId: c.id }, b)));
+                    c.variaveisVinculadasDom.forEach((b) => {
+                        this.registrarVinculoVariavelDom(Object.assign({ contextoId: c.id }, b));
+                        if (this.observadorObjetos && b && b.objeto && b.variavel) {
+                            this.observadorObjetos.observarObjeto(b.objeto, {
+                                id: `bind_${c.id}_${b.variavel}`,
+                                var: b.variavel,
+                                prop: b.propriedade || 'Text',
+                                regex: b.regex || '',
+                                onRefresh: (b.aoMudarRotina && b.aoMudarRotina !== '-') ? b.aoMudarRotina : ''
+                            });
+                        }
+                    });
                 }
             });
             const temDadosCustom = Object.keys(flatVars).length > 0 || listaCtx.some((c) => c && ((c.matrizes && Object.keys(c.matrizes).length > 0) || (Array.isArray(c.variaveisVinculadasDom) && c.variaveisVinculadasDom.length > 0)));
@@ -554,14 +860,77 @@
             return dtStr;
         }
 
-        _aplicarAcoesStringVinculo(valorInicial, acoesStr = '', regexOpc = '', variaveisLocais = {}, modoValidacao = false) {
+        _hashMd5Puro(strIn) {
+            /* ADR-113 / ARQ-131: MD5 determinístico puro JS (RFC 1321, CSP MV3-safe, zero eval) */
+            const s = unescape(encodeURIComponent(String(strIn ?? '')));
+            const n = s.length;
+            const words = [];
+            for (let i = 0; i < n; i++) words[i >> 2] |= (s.charCodeAt(i) & 0xff) << ((i % 4) * 8);
+            words[n >> 2] |= 0x80 << ((n % 4) * 8);
+            const totalWords = (((n + 8) >>> 6) + 1) * 16;
+            while (words.length < totalWords) words.push(0);
+            words[totalWords - 2] = (n * 8) >>> 0;
+            words[totalWords - 1] = Math.floor((n * 8) / 0x100000000) >>> 0;
+            const K = [
+                0xd76aa478, 0xe8c7b756, 0x242070db, 0xc1bdceee, 0xf57c0faf, 0x4787c62a, 0xa8304613, 0xfd469501,
+                0x698098d8, 0x8b44f7af, 0xffff5bb1, 0x895cd7be, 0x6b901122, 0xfd987193, 0xa679438e, 0x49b40821,
+                0xf61e2562, 0xc040b340, 0x265e5a51, 0xe9b6c7aa, 0xd62f105d, 0x02441453, 0xd8a1e681, 0xe7d3fbc8,
+                0x21e1cde6, 0xc33707d6, 0xf4d50d87, 0x455a14ed, 0xa9e3e905, 0xfcefa3f8, 0x676f02d9, 0x8d2a4c8a,
+                0xfffa3942, 0x8771f681, 0x6d9d6122, 0xfde5380c, 0xa4beea44, 0x4bdecfa9, 0xf6bb4b60, 0xbebfbc70,
+                0x289b7ec6, 0xeaa127fa, 0xd4ef3085, 0x04881d05, 0xd9d4d039, 0xe6db99e5, 0x1fa27cf8, 0xc4ac5665,
+                0xf4292244, 0x432aff97, 0xab9423a7, 0xfc93a039, 0x655b59c3, 0x8f0ccc92, 0xffeff47d, 0x85845dd1,
+                0x6fa87e4f, 0xfe2ce6e0, 0xa3014314, 0x4e0811a1, 0xf7537e82, 0xbd3af235, 0x2ad7d2bb, 0xeb86d391
+            ];
+            const S = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+            let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+            for (let i = 0; i < words.length; i += 16) {
+                let A = a0, B = b0, C = c0, D = d0;
+                for (let j = 0; j < 64; j++) {
+                    let F, g;
+                    if (j < 16) { F = (B & C) | ((~B) & D); g = j; }
+                    else if (j < 32) { F = (D & B) | ((~D) & C); g = (5 * j + 1) % 16; }
+                    else if (j < 48) { F = B ^ C ^ D; g = (3 * j + 5) % 16; }
+                    else { F = C ^ (B | (~D)); g = (7 * j) % 16; }
+                    const shift = S[((j >> 4) * 4) + (j % 4)];
+                    const tmp = D;
+                    D = C; C = B;
+                    const sum = (A + F + K[j] + (words[i + g] | 0)) >>> 0;
+                    B = (B + (((sum << shift) | (sum >>> (32 - shift))) >>> 0)) >>> 0;
+                    A = tmp;
+                }
+                a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+            }
+            const hexLe = (v) => [0, 8, 16, 24].map((sh) => ((v >>> sh) & 0xff).toString(16).padStart(2, '0')).join('');
+            return hexLe(a0) + hexLe(b0) + hexLe(c0) + hexLe(d0);
+        }
+
+        _aplicarAcoesStringVinculo(valorInicial, acoesStr = '', regexOpc = '', variaveisLocais = {}, modoValidacao = false, elDomOpc = null) {
             let valAtual = valorInicial !== null && valorInicial !== undefined ? valorInicial : '';
-            let txt = String(valAtual);
+            let elDomAtual = elDomOpc || null;
+            let txt = (typeof valAtual === 'object' && valAtual !== null) ? (() => { try { return JSON.stringify(valAtual); } catch (_) { return String(valAtual); } })() : String(valAtual);
             const cadeia = String(acoesStr || '').trim();
             if (cadeia) {
                 const passos = cadeia.split('|').map((s) => s.trim()).filter(Boolean);
                 const desaspar = (v) => String(this._resolverArgOperacaoVinculo(v, variaveisLocais, modoValidacao) ?? '');
-                const atualizarVal = (novo) => { valAtual = novo; txt = novo !== null && novo !== undefined ? String(novo) : ''; };
+                const atualizarVal = (novo) => {
+                    valAtual = novo;
+                    if (novo === null || novo === undefined) txt = '';
+                    else if (typeof novo === 'object') { try { txt = JSON.stringify(novo); } catch (_) { txt = String(novo); } }
+                    else txt = String(novo);
+                };
+                const garantirLista = () => {
+                    if (Array.isArray(valAtual)) return valAtual.slice();
+                    const sT = String(txt || '').trim();
+                    if (sT.startsWith('[') && sT.endsWith(']')) { try { const parsed = JSON.parse(sT); if (Array.isArray(parsed)) return parsed; } catch (_) { } }
+                    if (!sT) return [];
+                    return sT.includes('\n') ? sT.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : (sT.includes(',') ? sT.split(',').map((x) => x.trim()) : [sT]);
+                };
+                const garantirObj = () => {
+                    if (valAtual && typeof valAtual === 'object' && !Array.isArray(valAtual)) return Object.assign({}, valAtual);
+                    const sT = String(txt || '').trim();
+                    if (sT.startsWith('{') && sT.endsWith('}')) { try { const parsed = JSON.parse(sT); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed; } catch (_) { } }
+                    return {};
+                };
                 for (let i = 0; i < passos.length; i++) {
                     const p = passos[i];
                     const pLow = p.toLowerCase();
@@ -579,7 +948,7 @@
                         txt = txt.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
                         continue;
                     }
-                    if (pLow === 'inverter' || pLow === 'reverse') { txt = Array.from(txt).reverse().join(''); continue; }
+                    if (pLow === 'inverter' || pLow === 'reverse') { if (Array.isArray(valAtual)) atualizarVal(valAtual.slice().reverse()); else atualizarVal(Array.from(txt).reverse().join('')); continue; }
                     if (pLow === 'tamanho' || pLow === 'length' || pLow === 'len') { atualizarVal(txt.length); continue; }
                     if (pLow === 'cnj' || pLow === 'processo') {
                         const mCnj = txt.match(/\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}/);
@@ -952,9 +1321,295 @@
                         continue;
                     }
 
+
+                    /* === MELHORIAS CAT 1 (TEXTO): Máscaras CPF e CNPJ === */
+                    if (pLow === 'cpf') {
+                        const dig = txt.replace(/\D+/g, '').slice(0, 11);
+                        atualizarVal(dig.length === 11 ? dig.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4') : dig);
+                        continue;
+                    }
+                    if (pLow === 'cnpj') {
+                        const dig = txt.replace(/\D+/g, '').slice(0, 14);
+                        atualizarVal(dig.length === 14 ? dig.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : dig);
+                        continue;
+                    }
+
+                    /* === MELHORIAS CAT 4 (DATA/HORA): Dias Úteis === */
+                    m = p.match(/^([+-])?(?:somar_)?(?:dias_uteis|dias_úteis|business_days)\(\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const sinalU = m[1] === '-' ? -1 : 1;
+                        const qtdU = Math.trunc(this._converterNumeroFlex(this._resolverArgOperacaoVinculo(m[2], variaveisLocais, modoValidacao))) * sinalU;
+                        const infU = this._parsearDataHoraOperacao(txt);
+                        if (infU && Number.isFinite(qtdU)) {
+                            const nd = new Date(infU.data.getTime());
+                            let rest = Math.abs(qtdU);
+                            const passoD = qtdU >= 0 ? 1 : -1;
+                            while (rest > 0) {
+                                nd.setDate(nd.getDate() + passoD);
+                                const dow = nd.getDay();
+                                if (dow !== 0 && dow !== 6) rest--;
+                            }
+                            atualizarVal(this._formatarDataHoraOperacao({ data: nd, temData: infU.temData, temHora: infU.temHora, temSeg: infU.temSeg }));
+                        }
+                        continue;
+                    }
+                    m = p.match(/^(?:dias_uteis_ate|dias_úteis_ate|diff_dias_uteis)\(\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const alvoU = this._resolverArgOperacaoVinculo(m[1], variaveisLocais, modoValidacao);
+                        const d1 = this._parsearDataHoraOperacao(txt), d2 = this._parsearDataHoraOperacao(alvoU);
+                        if (d1 && d2) {
+                            const dir = d2.data.getTime() >= d1.data.getTime() ? 1 : -1;
+                            const cur = new Date(d1.data.getFullYear(), d1.data.getMonth(), d1.data.getDate());
+                            const fim = new Date(d2.data.getFullYear(), d2.data.getMonth(), d2.data.getDate());
+                            let cnt = 0, lim = 0;
+                            while (cur.getTime() !== fim.getTime() && lim++ < 50000) {
+                                cur.setDate(cur.getDate() + dir);
+                                const dow = cur.getDay();
+                                if (dow !== 0 && dow !== 6) cnt += dir;
+                            }
+                            atualizarVal(cnt);
+                        }
+                        continue;
+                    }
+
+                    /* === CAT 5: LISTAS / COLEÇÕES (ARRAYS) === */
+                    if (pLow === 'primeiro' || pLow === 'first') { const arr = garantirLista(); atualizarVal(arr.length > 0 ? arr[0] : ''); continue; }
+                    if (pLow === 'ultimo' || pLow === 'último' || pLow === 'last') { const arr = garantirLista(); atualizarVal(arr.length > 0 ? arr[arr.length - 1] : ''); continue; }
+                    if (pLow === 'unicos' || pLow === 'únicos' || pLow === 'unique') {
+                        const arr = garantirLista(); const vistos = new Set(); const resU = [];
+                        arr.forEach((x) => { const k = typeof x === 'object' ? JSON.stringify(x) : String(x); if (!vistos.has(k)) { vistos.add(k); resU.push(x); } });
+                        atualizarVal(resU); continue;
+                    }
+                    if (pLow === 'ordenar' || pLow === 'sort') {
+                        const arr = garantirLista();
+                        arr.sort((a, b) => {
+                            const na = Number(a), nb = Number(b);
+                            if (Number.isFinite(na) && Number.isFinite(nb) && a !== '' && b !== '') return na - nb;
+                            return String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR', { sensitivity: 'base' });
+                        });
+                        atualizarVal(arr); continue;
+                    }
+                    if (pLow === 'contar' || pLow === 'count') { atualizarVal(garantirLista().length); continue; }
+                    m = p.match(/^item\(\s*(-?\d+|last|ultima|última)\s*\)$/i);
+                    if (m) {
+                        const arr = garantirLista();
+                        const argI = m[1].toLowerCase();
+                        const idx = (argI === 'last' || argI === 'ultima' || argI === 'última') ? (arr.length - 1) : (parseInt(argI, 10) < 0 ? arr.length + parseInt(argI, 10) : parseInt(argI, 10));
+                        atualizarVal((idx >= 0 && idx < arr.length) ? arr[idx] : '');
+                        continue;
+                    }
+                    m = p.match(/^(?:fatia|slice_lista)\(\s*(-?\d+)\s*(?:,\s*(-?\d+)\s*)?\)$/i);
+                    if (m) {
+                        const arr = garantirLista();
+                        atualizarVal(m[2] !== undefined ? arr.slice(parseInt(m[1], 10), parseInt(m[2], 10)) : arr.slice(parseInt(m[1], 10)));
+                        continue;
+                    }
+                    m = p.match(/^(?:juntar|join)\(\s*(.*?)\s*\)$/i);
+                    if (m) {
+                        const sepJ = m[1] ? desaspar(m[1]) : ', ';
+                        atualizarVal(garantirLista().join(sepJ));
+                        continue;
+                    }
+                    m = p.match(/^(?:filtrar|filter)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const termoF = desaspar(m[1]).toLowerCase();
+                        atualizarVal(garantirLista().filter((x) => String(x ?? '').toLowerCase().includes(termoF)));
+                        continue;
+                    }
+                    m = p.match(/^(?:contem_item|contém_item|has_item)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const alvoIt = desaspar(m[1]).toLowerCase();
+                        atualizarVal(garantirLista().some((x) => String(x ?? '').toLowerCase() === alvoIt || String(x ?? '').toLowerCase().includes(alvoIt)));
+                        continue;
+                    }
+                    m = p.match(/^(?:indice|índice|index_of)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const alvoId = desaspar(m[1]).toLowerCase();
+                        atualizarVal(garantirLista().findIndex((x) => String(x ?? '').toLowerCase() === alvoId || String(x ?? '').toLowerCase().includes(alvoId)));
+                        continue;
+                    }
+
+                    /* === CAT 6: OBJETOS / JSON (DICIONÁRIOS) === */
+                    if (pLow === 'chaves' || pLow === 'keys') { atualizarVal(Object.keys(garantirObj())); continue; }
+                    if (pLow === 'valores' || pLow === 'values') { atualizarVal(Object.values(garantirObj())); continue; }
+                    if (pLow === 'para_json' || pLow === 'to_json') {
+                        try { atualizarVal(typeof valAtual === 'string' ? JSON.stringify(valAtual) : JSON.stringify(valAtual)); } catch (_) { atualizarVal('{}'); }
+                        continue;
+                    }
+                    if (pLow === 'de_json' || pLow === 'from_json') {
+                        try { atualizarVal(typeof valAtual === 'string' ? JSON.parse(valAtual) : valAtual); } catch (_) { atualizarVal(null); }
+                        continue;
+                    }
+                    m = p.match(/^(?:prop|get_prop)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const camP = desaspar(m[1]).split('.').filter(Boolean);
+                        let curP = garantirObj();
+                        for (let ci = 0; ci < camP.length; ci++) {
+                            if (curP === null || curP === undefined || typeof curP !== 'object') { curP = undefined; break; }
+                            if (camP[ci] === '__proto__' || camP[ci] === 'constructor' || camP[ci] === 'prototype') { curP = undefined; break; }
+                            curP = curP[camP[ci]];
+                        }
+                        atualizarVal(curP !== undefined ? curP : '');
+                        continue;
+                    }
+                    m = p.match(/^(?:definir|set_prop)\(\s*(.+?)\s*,\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const chD = desaspar(m[1]);
+                        const vD = this._resolverArgOperacaoVinculo(m[2], variaveisLocais, modoValidacao);
+                        const obD = garantirObj();
+                        if (chD && chD !== '__proto__' && chD !== 'constructor' && chD !== 'prototype') obD[chD] = vD;
+                        atualizarVal(obD);
+                        continue;
+                    }
+                    m = p.match(/^(?:remover_prop|del_prop)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const chR = desaspar(m[1]);
+                        const obR = garantirObj();
+                        if (chR && Object.prototype.hasOwnProperty.call(obR, chR)) delete obR[chR];
+                        atualizarVal(obR);
+                        continue;
+                    }
+                    m = p.match(/^(?:mesclar|merge)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const obBase = garantirObj();
+                        let outroV = this._resolverArgOperacaoVinculo(m[1], variaveisLocais, modoValidacao);
+                        if (typeof outroV === 'string' && outroV.trim().startsWith('{')) { try { outroV = JSON.parse(outroV); } catch (_) { } }
+                        if (outroV && typeof outroV === 'object' && !Array.isArray(outroV)) {
+                            Object.keys(outroV).forEach((kM) => { if (kM !== '__proto__' && kM !== 'constructor' && kM !== 'prototype') obBase[kM] = outroV[kM]; });
+                        }
+                        atualizarVal(obBase);
+                        continue;
+                    }
+
+                    /* === CAT 7: DOM / PÁGINA WEB (AUTOMAÇÃO) === */
+                    if (pLow === 'texto_interno' || pLow === 'inner_text') {
+                        if (elDomAtual && typeof elDomAtual === 'object') atualizarVal(String(elDomAtual.innerText ?? elDomAtual.textContent ?? '').trim());
+                        continue;
+                    }
+                    if (pLow === 'html' || pLow === 'inner_html') {
+                        if (elDomAtual && typeof elDomAtual === 'object') atualizarVal(String(elDomAtual.innerHTML ?? ''));
+                        continue;
+                    }
+                    if (pLow === 'valor_input' || pLow === 'input_value') {
+                        if (elDomAtual && typeof elDomAtual === 'object') atualizarVal(String(elDomAtual.value ?? elDomAtual.textContent ?? ''));
+                        continue;
+                    }
+                    if (pLow === 'visivel' || pLow === 'visível' || pLow === 'is_visible') {
+                        if (!elDomAtual || typeof elDomAtual.getBoundingClientRect !== 'function') { atualizarVal(false); continue; }
+                        const rVis = elDomAtual.getBoundingClientRect();
+                        const csVis = (typeof getComputedStyle === 'function') ? getComputedStyle(elDomAtual) : null;
+                        atualizarVal(Boolean((rVis.width > 0 || rVis.height > 0) && (!csVis || (csVis.display !== 'none' && csVis.visibility !== 'hidden' && csVis.opacity !== '0'))));
+                        continue;
+                    }
+                    if (pLow === 'habilitado' || pLow === 'enabled') {
+                        atualizarVal(Boolean(elDomAtual && !elDomAtual.disabled && elDomAtual.getAttribute && elDomAtual.getAttribute('aria-disabled') !== 'true'));
+                        continue;
+                    }
+                    if (pLow === 'existe' || pLow === 'exists') {
+                        atualizarVal(Boolean(elDomAtual ? (elDomAtual.isConnected !== false) : (txt.trim().length > 0)));
+                        continue;
+                    }
+                    if (pLow === 'pai' || pLow === 'parent') {
+                        elDomAtual = (elDomAtual && elDomAtual.parentElement) ? elDomAtual.parentElement : null;
+                        atualizarVal(elDomAtual ? String(elDomAtual.innerText ?? elDomAtual.textContent ?? '').trim() : '');
+                        continue;
+                    }
+                    if (pLow === 'proximo' || pLow === 'próximo' || pLow === 'next') {
+                        elDomAtual = (elDomAtual && elDomAtual.nextElementSibling) ? elDomAtual.nextElementSibling : null;
+                        atualizarVal(elDomAtual ? String(elDomAtual.innerText ?? elDomAtual.textContent ?? '').trim() : '');
+                        continue;
+                    }
+                    m = p.match(/^(?:filho|child)\(\s*(-?\d+)\s*\)$/i);
+                    if (m) {
+                        const chs = (elDomAtual && elDomAtual.children) ? elDomAtual.children : [];
+                        const idxF = parseInt(m[1], 10);
+                        const ixReal = idxF < 0 ? chs.length + idxF : idxF;
+                        elDomAtual = (ixReal >= 0 && ixReal < chs.length) ? chs[ixReal] : null;
+                        atualizarVal(elDomAtual ? String(elDomAtual.innerText ?? elDomAtual.textContent ?? '').trim() : '');
+                        continue;
+                    }
+                    m = p.match(/^(?:atributo|attr)\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const nmAt = desaspar(m[1]);
+                        atualizarVal((elDomAtual && typeof elDomAtual.getAttribute === 'function' && nmAt) ? String(elDomAtual.getAttribute(nmAt) ?? '') : '');
+                        continue;
+                    }
+                    m = p.match(/^data_attr\(\s*(.+?)\s*\)$/i);
+                    if (m) {
+                        const nmDa = desaspar(m[1]).replace(/^data-/i, '');
+                        atualizarVal((elDomAtual && typeof elDomAtual.getAttribute === 'function' && nmDa) ? String(elDomAtual.getAttribute('data-' + nmDa) ?? '') : '');
+                        continue;
+                    }
+
+                    /* === CAT 8: UTILITÁRIOS / CONVERSÃO, FALLBACK E DEPURAÇÃO === */
+                    if (pLow === 'tipo' || pLow === 'typeof') {
+                        const tpR = Array.isArray(valAtual) ? 'lista' : (valAtual === null ? 'nulo' : (typeof valAtual === 'boolean' ? 'booleano' : (typeof valAtual === 'number' ? 'numero' : (typeof valAtual === 'object' ? 'objeto' : 'texto'))));
+                        atualizarVal(tpR); continue;
+                    }
+                    if (pLow === 'url_encode') { try { atualizarVal(encodeURIComponent(txt)); } catch (_) { } continue; }
+                    if (pLow === 'url_decode') { try { atualizarVal(decodeURIComponent(txt)); } catch (_) { } continue; }
+                    if (pLow === 'base64_encode') {
+                        try { atualizarVal(typeof btoa === 'function' ? btoa(unescape(encodeURIComponent(txt))) : txt); } catch (_) { }
+                        continue;
+                    }
+                    if (pLow === 'base64_decode') {
+                        try { atualizarVal(typeof atob === 'function' ? decodeURIComponent(escape(atob(txt))) : txt); } catch (_) { }
+                        continue;
+                    }
+                    if (pLow === 'hash_md5' || pLow === 'md5') { atualizarVal(this._hashMd5Puro(txt)); continue; }
+                    if (pLow === 'log' || /^log\(\s*.*?\s*\)$/i.test(p)) {
+                        const mLg = p.match(/^log\(\s*(.+?)\s*\)$/i);
+                        const lblLg = mLg ? desaspar(mLg[1]) : 'Pipe';
+                        if (!modoValidacao) {
+                            try { if (typeof this.registrarLog === 'function') this.registrarLog('Pipe', lblLg, { valor: valAtual }); else if (typeof console !== 'undefined' && console.debug) console.debug('[JusGovBR Pipe]', lblLg, valAtual); } catch (_) { }
+                        }
+                        continue;
+                    }
+                    m = p.match(/^(?:padrao|padrão|default)\(\s*(.*?)\s*\)$/i);
+                    if (m) {
+                        const ehVz = valAtual === null || valAtual === undefined || (typeof valAtual === 'string' && valAtual.trim() === '') || (Array.isArray(valAtual) && valAtual.length === 0);
+                        if (ehVz) atualizarVal(this._resolverArgOperacaoVinculo(m[1], variaveisLocais, modoValidacao));
+                        continue;
+                    }
+                    m = p.match(/^(?:coalescer|coelescer|coalesce)\(\s*(.+)\s*\)$/i);
+                    if (m) {
+                        const ehVzC = (x) => x === null || x === undefined || (typeof x === 'string' && x.trim() === '');
+                        if (ehVzC(valAtual)) {
+                            const candidatos = m[1].split(',').map((s) => s.trim()).filter(Boolean);
+                            for (let ci = 0; ci < candidatos.length; ci++) {
+                                const vCand = this._resolverArgOperacaoVinculo(candidatos[ci], variaveisLocais, modoValidacao);
+                                if (!ehVzC(vCand)) { atualizarVal(vCand); break; }
+                            }
+                        }
+                        continue;
+                    }
+
+                    /* ADR-114 / ARQ-132: Delegação ao JusGovMarcaPipeEngine (68 categorias bilíngues en_US / pt_BR) */
+                    const PipeEngCls = (typeof self !== 'undefined' && self.JusGovMarcaPipeEngine)
+                        || (typeof window !== 'undefined' && window.JusGovMarcaPipeEngine)
+                        || null;
+                    if (PipeEngCls && typeof PipeEngCls.executarPassoExtendido === 'function') {
+                        const resExt = PipeEngCls.executarPassoExtendido(p, { valAtual, txt, elDomAtual }, {
+                            resolverArg: (argStr) => this._resolverArgOperacaoVinculo(argStr, variaveisLocais, modoValidacao),
+                            garantirLista,
+                            garantirObj,
+                            parsearData: (vD) => this._parsearDataHoraOperacao(vD),
+                            formatarData: (infD) => this._formatarDataHoraOperacao(infD),
+                            variaveisSnapshot: Object.assign({}, this.variaveis || {}, variaveisLocais || {}),
+                            executarSubPipe: (vIn, exprSub, varsExtra) => this._aplicarAcoesStringVinculo(
+                                vIn, exprSub, '', Object.assign({}, variaveisLocais || {}, varsExtra || {}), modoValidacao, elDomAtual
+                            )
+                        });
+                        if (resExt && resExt.tratado) {
+                            if (resExt.elDom !== undefined) elDomAtual = resExt.elDom;
+                            atualizarVal(resExt.valor);
+                            continue;
+                        }
+                    }
+
                     throw new Error('Operação desconhecida: "' + p + '"');
                 }
-                if (String(valAtual) !== txt) valAtual = txt;
+                if (typeof valAtual !== 'object' && typeof valAtual !== 'boolean' && typeof valAtual !== 'number' && String(valAtual) !== txt) valAtual = txt;
             }
             if (regexOpc) {
                 let rxOpc;
@@ -969,7 +1624,7 @@
                 }
                 return txt;
             }
-            return (typeof valAtual === 'boolean' || typeof valAtual === 'number') ? valAtual : txt;
+            return (typeof valAtual === 'boolean' || typeof valAtual === 'number' || (valAtual !== null && typeof valAtual === 'object')) ? valAtual : txt;
         }
 
         _extrairValorTipadoDom(refObj, propBruta, regexOpc = '', variaveisLocais = {}, transformacoesOpc = '') {
@@ -986,7 +1641,8 @@
                 return raw !== null && raw !== '' ? Number(raw) : null;
             }
             const strVal = raw !== null && raw !== undefined ? String(raw) : '';
-            return this._aplicarAcoesStringVinculo(strVal, transformacoesOpc, regexOpc, variaveisLocais, false);
+            const elDomRes = (transformacoesOpc && this.seletores && typeof this.seletores.localizarElemento === 'function') ? this.seletores.localizarElemento(refObj, variaveisLocais) : null;
+            return this._aplicarAcoesStringVinculo(strVal, transformacoesOpc, regexOpc, variaveisLocais, false, elDomRes);
         }
 
         sincronizarVariaveisVinculadasDom(eventoOrigem = 'auto', alvoInteracao = null, variaveisLocais = {}) {
@@ -1159,15 +1815,101 @@
             const expr = String(expressao || '').trim();
             if (!expr) return '';
             this.sincronizarVariaveisVinculadasDom('avaliacao', null, variaveisLocais);
+            const AvJsTs = (typeof self !== 'undefined' && self.JusGovJsTsAvaliador) || (typeof window !== 'undefined' && window.JusGovJsTsAvaliador) || null;
+            const Resil = this._obterResiliencia();
+
+            const resolverVarUnificadoCI = (nome) => {
+                if (variaveisLocais) {
+                    const vEx = this._obterPropCI(variaveisLocais, nome, undefined);
+                    if (vEx !== undefined) return vEx;
+                }
+                const nmL = String(nome || '').trim().replace(/^\$|^this\./i, '');
+                const nmLow = nmL.toLowerCase();
+                if (nmLow === 'fsm' && this.fsm) return this.fsm;
+                if (nmLow === 'fn' && this.paradigmas) return this.paradigmas.fn;
+                if (nmLow === 'signal' && this.paradigmas) return this.paradigmas.signals;
+                if (nmLow === 'page.title') return this.seletores ? this.seletores.obterTituloPagina() : (typeof document !== 'undefined' ? String(document.title || '') : '');
+                if (nmLow === 'page.url') return (typeof location !== 'undefined' && location.href) ? String(location.href) : '';
+                if (variaveisLocais) {
+                    const vL2 = this._obterPropCI(variaveisLocais, nmL, undefined);
+                    if (vL2 !== undefined) return vL2;
+                }
+                const valQual = this._resolverExpressaoObjetoQualificado(nmL, variaveisLocais);
+                if (valQual !== undefined) return valQual;
+                return this.obterVariavel(nmL, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+            };
+
+            const chamarAvJsTs = () => AvJsTs.avaliarExpressao(expr, {
+                resolverVar: resolverVarUnificadoCI,
+                locais: variaveisLocais,
+                contextoThis: this.variaveis,
+                chamarFuncao: (fnUp, fnArgs) => {
+                    if (fnUp === 'ISBLANK' || fnUp === 'ISBLANKORERROR' || fnUp === 'ISEMPTY') return fnArgs[0] === undefined || fnArgs[0] === null || String(fnArgs[0]).trim() === '';
+                    if (fnUp === 'COALESCE') { for (let i = 0; i < fnArgs.length; i++) if (fnArgs[i] !== undefined && fnArgs[i] !== null && fnArgs[i] !== '') return fnArgs[i]; return ''; }
+                    if (fnUp === 'CONCAT' || fnUp === 'CONCATENAR' || fnUp === 'STR.CONCAT') {
+                        const flt = (a) => a.reduce((acc, it) => acc + (Array.isArray(it) ? flt(it) : (it === undefined || it === null ? '' : String(it))), '');
+                        return flt(fnArgs);
+                    }
+                    if (fnUp === 'STR.REMOVE' || fnUp === 'STR.SUBTRACT' || fnUp === 'REMOVERTEXTO' || fnUp === 'REMOVER') {
+                        let bs = String(fnArgs[0] ?? '');
+                        for (let i = 1; i < fnArgs.length; i++) { const rm = String(fnArgs[i] ?? ''); if (rm) bs = bs.split(rm).join(''); }
+                        return bs;
+                    }
+                    if (fnUp.startsWith('STR.')) {
+                        const opS = fnUp.slice(4), s0 = String(fnArgs[0] ?? '');
+                        if (opS === 'TRIM') return s0.trim();
+                        if (opS === 'SPLIT') return s0.split(String(fnArgs[1] ?? ','));
+                        if (opS === 'JOIN') return Array.isArray(fnArgs[0]) ? fnArgs[0].join(String(fnArgs[1] ?? ',')) : s0;
+                        if (opS === 'REPLACE') return s0.split(String(fnArgs[1] ?? '')).join(String(fnArgs[2] ?? ''));
+                        if (opS === 'LEFT') return s0.slice(0, Math.max(0, Number(fnArgs[1]) || 0));
+                        if (opS === 'RIGHT') { const nR = Math.max(0, Number(fnArgs[1]) || 0); return nR > 0 ? s0.slice(-nR) : ''; }
+                        if (opS === 'SLICE') return fnArgs[2] !== undefined ? s0.slice(Number(fnArgs[1]) || 0, Number(fnArgs[2])) : s0.slice(Number(fnArgs[1]) || 0);
+                        if (opS === 'INDEXOF') return s0.indexOf(String(fnArgs[1] ?? ''));
+                        if (opS === 'STARTSWITH') return s0.toLowerCase().startsWith(String(fnArgs[1] ?? '').toLowerCase());
+                        if (opS === 'ENDSWITH') return s0.toLowerCase().endsWith(String(fnArgs[1] ?? '').toLowerCase());
+                        if (opS === 'LOWER') return s0.toLowerCase();
+                        if (opS === 'UPPER') return s0.toUpperCase();
+                    }
+                    if (fnUp.startsWith('MATH.')) {
+                        const opM = fnUp.slice(5);
+                        if (opM === 'MAX') return fnArgs.length > 0 ? Math.max(...fnArgs.map((x) => Number(x) || 0)) : 0;
+                        if (opM === 'MIN') return fnArgs.length > 0 ? Math.min(...fnArgs.map((x) => Number(x) || 0)) : 0;
+                        if (opM === 'MOD') { const dM = Number(fnArgs[1]) || 1; return (Number(fnArgs[0]) || 0) % dM; }
+                        if (opM === 'INT') return Math.trunc(Number(fnArgs[0]) || 0);
+                        if (opM === 'ABS') return Math.abs(Number(fnArgs[0]) || 0);
+                        if (opM === 'ROUND') return Math.round(Number(fnArgs[0]) || 0);
+                    }
+                    if (this._parserMd && typeof this._parserMd._executarFuncaoFx === 'function') {
+                        const rFx = this._parserMd._executarFuncaoFx(fnUp, fnArgs);
+                        if (rFx !== undefined) return rFx;
+                    }
+                    return undefined;
+                }
+            });
+
+            /* ADR-019: Failback prioritário de expressão: P1 JS/TS (quando avançada) -> P2 Declarativo -> P3 JS/TS fallback -> P4 Lookup direto CI */
+            if (AvJsTs && typeof AvJsTs.requerAvaliadorAvancado === 'function' && AvJsTs.requerAvaliadorAvancado(expr)) {
+                const rCadeia = Resil
+                    ? Resil.executarCadeiaSincrona('avaliarExpressao', [
+                        { nome: 'P1_AvaliadorJsTs', prioridade: 1, fn: chamarAvJsTs },
+                        { nome: 'P2_LookupDiretoCI', prioridade: 2, fn: () => resolverVarUnificadoCI(expr) }
+                    ], { aceitar: (v) => v !== undefined })
+                    : { ok: false };
+                if (rCadeia.ok) return rCadeia.valor;
+            }
             if (this._parserMd && typeof this._parserMd.avaliarExpressaoDeclarativa === 'function') {
                 return this._parserMd.avaliarExpressaoDeclarativa(
                     expr,
                     (nome) => {
-                        if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nome)) return variaveisLocais[nome];
-                        const nmL = String(nome || '').trim().replace(/^this\./, '');
+                        /* ADR-047: Normaliza sigilo canônico $Var / this. / local. e resolve case-insensitive em variaveisLocais primeiro */
+                        const nmL = String(nome || '').trim().replace(/^(?:\$|this\.|local\.)/i, '');
+                        if (!nmL) return undefined;
                         if (nmL.toLowerCase() === 'page.title') return this.seletores ? this.seletores.obterTituloPagina() : (typeof document !== 'undefined' ? String(document.title || '') : '');
                         if (nmL.toLowerCase() === 'page.url') return (typeof location !== 'undefined' && location.href) ? String(location.href) : '';
-                        if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nmL)) return variaveisLocais[nmL];
+                        if (variaveisLocais) {
+                            const vLocCi = this._obterPropCI(variaveisLocais, nmL, undefined);
+                            if (vLocCi !== undefined) return vLocCi;
+                        }
                         const valQual = this._resolverExpressaoObjetoQualificado(nmL, variaveisLocais);
                         if (valQual !== undefined) return valQual;
                         return this.obterVariavel(nmL, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
@@ -1289,36 +2031,263 @@
             return this.interpolarTexto(expr, variaveisLocais);
         }
 
-        _resolverExpressaoObjetoQualificado(exprBruta, variaveisLocais = {}) {
-            if (!this.seletores || typeof exprBruta !== 'string') return undefined;
-            const s = exprBruta.trim();
-            if (!s || !s.includes('.')) return undefined;
-            const mWin = s.match(/^(?:(?:Win(?:_[A-Za-z0-9$-]+)?)\.)+(Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?)(?:\.([A-Za-z0-9_-]+))?$/i);
-            const mObj = !mWin ? s.match(/^(Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?)\.([A-Za-z0-9_-]+)$/i) : null;
-            if (mWin || mObj) {
-                const refObj = mWin ? mWin[1] : mObj[1];
-                const prop = (mWin ? mWin[2] : mObj[2]) || 'Text';
-                return this._extrairValorTipadoDom(refObj, prop, '', variaveisLocais);
+        _verificarExistenciaSubtelaLocal(alvoJanela) {
+            const q = String(alvoJanela || '').trim().replace(/^#_?/, '').toLowerCase();
+            if (!q) return false;
+            const urlAtual = (typeof location !== 'undefined' && location.href) ? String(location.href).toLowerCase() : '';
+            const titAtual = (typeof document !== 'undefined' && document.title) ? String(document.title).toLowerCase() : '';
+            if (urlAtual.includes(q) || titAtual.includes(q)) return true;
+            const ctxs = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
+            for (let i = 0; i < ctxs.length; i++) {
+                const c = ctxs[i];
+                const subs = (c && Array.isArray(c.subtelas)) ? c.subtelas : [];
+                const st = subs.find((x) => x && (String(x.id || '').toLowerCase() === q || String(x.nome || '').toLowerCase() === q));
+                if (st) {
+                    const rts = Array.isArray(st.rotas) ? st.rotas : [];
+                    if (rts.length > 0 && this.urlCorrespondePadroes(urlAtual, rts, c.id)) return true;
+                }
             }
-            const mVar = s.match(/^([A-Za-z_][A-Za-z0-9_-]*)\.([A-Za-z0-9_-]+)$/);
-            if (mVar) {
-                const valVar = (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, mVar[1]))
-                    ? variaveisLocais[mVar[1]]
-                    : this.obterVariavel(mVar[1], undefined, variaveisLocais && variaveisLocais.__contextoExecId);
-                if (typeof valVar === 'string' && /^@?(?:Win(?:_[A-Za-z0-9$-]+)?\.)*Obj_[A-Za-z0-9$-]+/i.test(valVar.trim())) {
-                    const refLimpa = valVar.trim().replace(/^@/, '').replace(/^(?:Win(?:_[A-Za-z0-9$-]+)?\.)+/i, '');
-                    return this._extrairValorTipadoDom(refLimpa, mVar[2], '', variaveisLocais);
+            return false;
+        }
+
+        async _verificarExistenciaJanelaOuAba(alvoJanela, variaveisLocais = {}) {
+            const q = this.interpolarTexto(String(alvoJanela || ''), variaveisLocais).trim().replace(/^#_?/, '');
+            if (!q) return false;
+            if (this._verificarExistenciaSubtelaLocal(q)) return true;
+            if (typeof this.ponteAbas === 'function') {
+                const r = await this.ponteAbas('AUTOMATE_VERIFICAR_EXISTENCIA_GUIA', { padraoUrl: q }).catch(() => null);
+                if (r && r.existe) return true;
+            }
+            return false;
+        }
+
+        _resolverExpressaoObjetoQualificado(exprBruta, variaveisLocais = {}) {
+            if (typeof exprBruta !== 'string') return undefined;
+            const s = exprBruta.trim();
+            if (!s) return undefined;
+            /* ADR-021: Suporte nativo a #Janela / #Janela.exists e @Objeto / @Objeto.prop */
+            if (s.startsWith('#')) {
+                const mJan = s.match(/^#([A-Za-z0-9_$-]+)(?:\.(exists|existe))?$/i);
+                if (mJan) return this._verificarExistenciaSubtelaLocal(mJan[1]);
+            }
+            if (s.startsWith('@') && this.seletores) {
+                const mAt = s.match(/^@([A-Za-z0-9_$-]+(?:\[[^\]]+\])?)(?:\.([A-Za-z0-9_-]+))?$/i);
+                if (mAt) {
+                    const propAt = mAt[2] || 'exists';
+                    if (propAt.toLowerCase() === 'exists' || propAt.toLowerCase() === 'existe') {
+                        return Boolean(this.seletores.contemElemento(mAt[1], variaveisLocais));
+                    }
+                    return this._extrairValorTipadoDom(mAt[1], propAt, '', variaveisLocais);
+                }
+            }
+            if (!s.includes('.')) return undefined;
+            /* ADR-023: Caminho Hierárquico Pontuado Multi-Nível `abc.x.y` (Página/Contexto, Janela #, Objeto @, Variável $) */
+            const segs = s.split('.').map((p) => p.trim()).filter(Boolean);
+            if (segs.length < 2) return undefined;
+            const bloqueadas = new Set(['__proto__', 'constructor', 'prototype']);
+
+            /* 1) Primeiro segmento é outro Contexto/Página cadastrado (ex.: PortalB.$v_X, PortalB.v_X, PortalB.#Win.exists, PortalB.#Win.@Obj.Text) */
+            const ctxsTodos = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
+            const seg0Limpo = segs[0].replace(/^(?:@@_?|##_?|\$\$_?|[#@$%&]_?)/, '').toLowerCase();
+            const ctxAlvoMatch = ctxsTodos.find((c) => c && (String(c.id || '').toLowerCase() === seg0Limpo || String(c.nome || '').toLowerCase() === seg0Limpo));
+            if (ctxAlvoMatch) {
+                const resto = segs.slice(1);
+                if (resto.length === 1) {
+                    const chR = resto[0].replace(/^(?:\$\$_?|\$_?|&_)/, '');
+                    if (resto[0].startsWith('#')) return this._verificarExistenciaSubtelaLocal(resto[0].replace(/^#_?/, ''));
+                    if (resto[0].startsWith('@') && this.seletores) return Boolean(this.seletores.contemElemento(resto[0].replace(/^@_?/, ''), variaveisLocais));
+                    const vOutro = this.obterVariavel(chR, undefined, ctxAlvoMatch.id);
+                    if (vOutro !== undefined) return vOutro;
+                } else {
+                    const ultR = resto[resto.length - 1];
+                    const penR = resto[resto.length - 2].replace(/^@_?/, '');
+                    if (resto[resto.length - 2].startsWith('#') && /^(?:exists|existe)$/i.test(ultR)) {
+                        return this._verificarExistenciaSubtelaLocal(resto[resto.length - 2].replace(/^#_?/, ''));
+                    }
+                    if (this.seletores && this.seletores.obterDefinicaoObjeto(penR)) {
+                        if (/^(?:exists|existe)$/i.test(ultR)) return Boolean(this.seletores.contemElemento(penR, variaveisLocais));
+                        return this._extrairValorTipadoDom(penR, ultR, '', variaveisLocais);
+                    }
+                }
+            }
+
+            /* 2) Caminho terminando em Objeto DOM (qualquer nome cadastrado no repositório ou @Obj) com ou sem #Janela antes */
+            if (this.seletores) {
+                const ult = segs[segs.length - 1];
+                const pen = segs[segs.length - 2];
+                const penLimpo = pen.replace(/^@_?/, '');
+                if (pen.startsWith('@') || this.seletores.obterDefinicaoObjeto(penLimpo.replace(/\[[^\]]+\]$/, ''))) {
+                    if (/^(?:exists|existe)$/i.test(ult)) return Boolean(this.seletores.contemElemento(penLimpo, variaveisLocais));
+                    return this._extrairValorTipadoDom(penLimpo, ult, '', variaveisLocais);
+                }
+                const ultLimpo = ult.replace(/^@_?/, '');
+                if (ult.startsWith('@') || this.seletores.obterDefinicaoObjeto(ultLimpo.replace(/\[[^\]]+\]$/, ''))) {
+                    return Boolean(this.seletores.contemElemento(ultLimpo, variaveisLocais));
+                }
+            }
+
+            /* 3) Navegação por propriedade em Variável/Record/Lista multi-nível ($a.b.c ou a.b.c) */
+            const raizVar = segs[0].replace(/^(?:\$\$_?|\$_?|&_)/, '');
+            let atual = (variaveisLocais ? this._obterPropCI(variaveisLocais, raizVar, undefined) : undefined);
+            if (atual === undefined) atual = this.obterVariavel(raizVar, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+            if (atual !== undefined && atual !== null) {
+                if (typeof atual === 'string' && this.seletores && /^@?(?:(?:Win(?:_[A-Za-z0-9$-]+)?)\.)*[A-Za-z_][A-Za-z0-9_$-]+/i.test(atual.trim()) && segs.length === 2) {
+                    const refL = atual.trim().replace(/^@_?/, '').replace(/^(?:Win(?:_[A-Za-z0-9$-]+)?\.)+/i, '');
+                    if (this.seletores.obterDefinicaoObjeto(refL.replace(/\[[^\]]+\]$/, ''))) {
+                        return this._extrairValorTipadoDom(refL, segs[1], '', variaveisLocais);
+                    }
+                }
+                if (typeof atual === 'object') {
+                    let cur = atual;
+                    for (let k = 1; k < segs.length; k++) {
+                        const propK = segs[k];
+                        if (cur === null || cur === undefined || bloqueadas.has(propK.toLowerCase())) return undefined;
+                        cur = this._obterPropCI(cur, propK, undefined);
+                    }
+                    return cur;
                 }
             }
             return undefined;
         }
 
         _avaliarVerdadeiroComRefObjeto(val) {
-            if (typeof val === 'string' && this.seletores && /^@?(?:Win(?:_[A-Za-z0-9$-]+)?\.)*Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?$/i.test(val.trim())) {
-                const refLimpa = val.trim().replace(/^@/, '').replace(/^(?:Win(?:_[A-Za-z0-9$-]+)?\.)+/i, '');
-                return Boolean(this.seletores.contemElemento(refLimpa));
+            if (typeof val === 'string' && this.seletores && (/^@_?[A-Za-z_][A-Za-z0-9_$-]*(?:\[[^\]]+\])?$/i.test(val.trim()) || /^(?:Win(?:_[A-Za-z0-9$-]+)?\.)*Obj_[A-Za-z0-9$-]+(?:\[[^\]]+\])?$/i.test(val.trim()))) {
+                const refLimpa = val.trim().replace(/^@_?/, '').replace(/^(?:Win(?:_[A-Za-z0-9$-]+)?\.)+/i, '');
+                if (this.seletores.obterDefinicaoObjeto(refLimpa.replace(/\[[^\]]+\]$/, ''))) return Boolean(this.seletores.contemElemento(refLimpa));
             }
             return Boolean(val);
+        }
+
+        /**
+         * ADR-021: Avaliador assíncrono de expressões com funções e condições encadeadas:
+         * Suporta `A = funcaoX()`, `A = X = Y`, `A = Z() = H()`, `$A = Z() === H()`,
+         * `$A = tab.exists("url") && @Obj.exists`, `if (Z() === H())`, etc.
+         */
+        async avaliarExpressaoAssincrona(expressao, variaveisLocais = {}) {
+            let expr = String(expressao || '').trim();
+            if (!expr) return '';
+            const locaisTmp = Object.assign({}, variaveisLocais || {});
+            let seqFn = 0;
+
+            /* Localiza e executa chamadas de sub-rotinas ou funções assíncronas (tab.exists, window.exists, web.exists, web.read) */
+            const rxCall = /(?:this\.)?([@#$%]?[A-Za-z_][A-Za-z0-9_.@#$%\[\]-]*)\s*\(([^()]*)\)/g;
+            let iter = 0;
+            while (iter < 12) {
+                iter++;
+                rxCall.lastIndex = 0;
+                let encontrouAsync = false;
+                const matches = [];
+                let m;
+                while ((m = rxCall.exec(expr)) !== null) {
+                    matches.push({ full: m[0], fn: m[1], argsStr: m[2], idx: m.index });
+                }
+                if (matches.length === 0) break;
+
+                for (let mi = matches.length - 1; mi >= 0; mi--) {
+                    const it = matches[mi];
+                    const fnLow = String(it.fn || '').toLowerCase();
+                    let resolvido = false;
+                    let valAsync;
+
+                    const parseArgsSimples = (s) => {
+                        if (!s || !s.trim()) return [];
+                        return s.split(',').map((a) => {
+                            const t = a.trim();
+                            if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) return t.slice(1, -1);
+                            if (t.startsWith('@') || t.startsWith('#')) return t;
+                            const av = this.avaliarExpressaoFx(t, locaisTmp);
+                            return av !== undefined && av !== '' ? av : t;
+                        });
+                    };
+
+                    if (fnLow === 'tab.read') {
+                        const a = parseArgsSimples(it.argsStr);
+                        valAsync = await this.executarPassoDeclarativo({
+                            acao: 'TAB_READ',
+                            padraoUrl: a[0] || '',
+                            objetoVerificar: String(a[1] || '').replace(/^@_?/, '').replace(/^obj\./i, ''),
+                            regexExtrair: a[2] || '',
+                            aguardarCargaMs: Number(a[3] || 0) || 0
+                        }, locaisTmp);
+                        resolvido = true;
+                    } else if (fnLow === 'web.inframe') {
+                        const a = parseArgsSimples(it.argsStr);
+                        valAsync = await this.executarPassoDeclarativo({
+                            acao: 'WEB_IN_FRAME',
+                            iframe: a[0] || '',
+                            seletor: a[1] || '',
+                            acaoFrame: a[2] || 'query',
+                            valor: a[3] ?? ''
+                        }, locaisTmp);
+                        resolvido = true;
+                    } else if (fnLow === 'tab.exists') {
+                        const a = parseArgsSimples(it.argsStr);
+                        valAsync = await this._verificarExistenciaJanelaOuAba(a[0] || '', locaisTmp);
+                        resolvido = true;
+                    } else if (fnLow === 'window.exists' || fnLow === 'subscreen.exists' || fnLow === 'subtela.exists') {
+                        const a = parseArgsSimples(it.argsStr);
+                        valAsync = await this._verificarExistenciaJanelaOuAba(a[0] || '', locaisTmp);
+                        resolvido = true;
+                    } else if (fnLow === 'web.exists' || fnLow === 'existe') {
+                        const a = parseArgsSimples(it.argsStr);
+                        valAsync = Boolean(this.seletores && this.seletores.contemElemento(String(a[0] || '').replace(/^@_?/, '').replace(/^obj\./i, ''), locaisTmp));
+                        resolvido = true;
+                    } else if (fnLow === 'web.notexists' || fnLow === 'naoexiste') {
+                        const a = parseArgsSimples(it.argsStr);
+                        valAsync = !Boolean(this.seletores && this.seletores.contemElemento(String(a[0] || '').replace(/^@_?/, '').replace(/^obj\./i, ''), locaisTmp));
+                        resolvido = true;
+                    } else if (fnLow === 'web.read' || fnLow === 'web.text') {
+                        const a = parseArgsSimples(it.argsStr);
+                        valAsync = this.seletores ? (this.seletores.obterDetalheElemento(String(a[0] || '').replace(/^@_?/, '').replace(/^obj\./i, ''), a[1] || (fnLow === 'web.text' ? 'Text' : 'Own Text'), locaisTmp) || '') : '';
+                        resolvido = true;
+                    } else if (fnLow === 'web.contains') {
+                        const rawArgsC = it.argsStr;
+                        const mTgtC = rawArgsC.match(/target\s*=\s*([^,)]+)/i);
+                        const partesC = rawArgsC.split(',').map((s) => s.trim()).filter((s) => !/^target\s*=/i.test(s));
+                        const txtBuscaC = parseArgsSimples(partesC[0] || '')[0] || '';
+                        const objRefC = mTgtC ? mTgtC[1].trim().replace(/^["']|["']$/g, '').replace(/^@_?|^obj\./i, '') : (partesC[1] ? String(parseArgsSimples(partesC[1])[0] || '').replace(/^@_?|^obj\./i, '') : '');
+                        valAsync = Boolean(await this.executarPassoDeclarativo({ acao: 'IF_WEB_CONTAINS', texto: String(txtBuscaC), objeto: objRefC }, locaisTmp));
+                        resolvido = true;
+                    } else if (fnLow === 'web.click') {
+                        const a = parseArgsSimples(it.argsStr);
+                        valAsync = Boolean(this.seletores && this.seletores.clicarElemento(String(a[0] || '').replace(/^@_?|^obj\./i, ''), locaisTmp));
+                        resolvido = true;
+                    } else if (!fnLow.includes('.')) {
+                        const subDecl = this._buscarSubfluxoCustomizadoBd(it.fn, this.contextoAtivoId) || this._buscarSubfluxoCustomizadoBd(it.fn, '');
+                        if (subDecl) {
+                            const a = parseArgsSimples(it.argsStr);
+                            valAsync = await this.executarSubfluxoPorNome(it.fn, a.length > 0 ? { __argsPosicionais: a } : {});
+                            resolvido = true;
+                        }
+                    } else if (it.fn.includes('.') && !/^(?:str|math|date|regex|json|array|object|number|string|boolean)\./i.test(it.fn)) {
+                        const segsAs = it.fn.split('.').map((x) => x.trim()).filter(Boolean);
+                        const penAs = segsAs[segsAs.length - 2] || '';
+                        const ultAs = (segsAs[segsAs.length - 1] || '').toLowerCase();
+                        if (penAs.startsWith('@') || penAs.startsWith('#') || this._buscarSubfluxoCustomizadoBd(segsAs[segsAs.length - 1], '')) {
+                            const a = parseArgsSimples(it.argsStr);
+                            valAsync = await this.executarPassoDeclarativo({ acao: 'CALL_PATH', caminho: it.fn, segmentos: segsAs, argumentos: a.length > 0 ? { __argsPosicionais: a } : {} }, locaisTmp);
+                            resolvido = true;
+                        }
+                        void ultAs;
+                    }
+
+                    if (resolvido) {
+                        const tmpKey = `__expr_res_${++seqFn}`;
+                        locaisTmp[tmpKey] = valAsync;
+                        expr = expr.slice(0, it.idx) + tmpKey + expr.slice(it.idx + it.full.length);
+                        encontrouAsync = true;
+                    }
+                }
+                if (!encontrouAsync) break;
+            }
+            return this.avaliarExpressaoFx(expr, locaisTmp);
+        }
+
+        async avaliarCondicaoAssincrona(condicao, variaveisLocais = {}) {
+            if (!condicao) return false;
+            if (typeof condicao === 'string') return this._avaliarVerdadeiroComRefObjeto(await this.avaliarExpressaoAssincrona(condicao, variaveisLocais));
+            if (typeof condicao === 'object' && condicao.fx) return this._avaliarVerdadeiroComRefObjeto(await this.avaliarExpressaoAssincrona(condicao.fx, variaveisLocais));
+            return this.avaliarCondicaoDeclarativa(condicao, variaveisLocais);
         }
 
         avaliarCondicaoDeclarativa(condicao, variaveisLocais = {}) {
@@ -1524,9 +2493,58 @@
             }
             this._emitirTelemetriaMotor(null);
 
+            const fbSpec = (passo && passo.fallback !== undefined) ? passo.fallback : (passo && passo.failback !== undefined ? passo.failback : undefined);
+            const resultadoFalhouParaFallback = (res) => {
+                if (res === undefined || res === null || res === false) return true;
+                if (typeof res === 'string' && res.trim() === '') return true;
+                if (typeof res === 'object' && (res.ok === false || res.sucesso === false)) return true;
+                return false;
+            };
+            const gravarDestinoSeHouver = (val) => {
+                const dest = passo && (passo.variavelDestino || passo.variavelResultado || passo.variavel);
+                if (dest) this._definirVariavelNoEscopo(dest, val, variaveisLocais);
+                return val;
+            };
+
             for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
                 try {
-                    return await this._executarPassoDeclarativoInterno(passo, variaveisLocais);
+                    const comentarioPasso = String((passo && (passo.comentario || passo.descricao || passo.rotulo)) || '').trim();
+                    if (comentarioPasso && typeof this.notificarComentarioExecucao === 'function') {
+                        this.notificarComentarioExecucao(this.interpolarTexto(comentarioPasso, variaveisLocais));
+                    }
+                    const tsIniPasso = Date.now();
+                    const resPrim = await this._executarPassoDeclarativoInterno(passo, variaveisLocais);
+                    if (fbSpec !== undefined && resultadoFalhouParaFallback(resPrim)) {
+                        const resFb = await this._executarClausulaFallbackPasso(fbSpec, variaveisLocais, null);
+                        const valFinalFb = gravarDestinoSeHouver(resFb);
+                        if (this._replayDebugger && this._replayDebugger.obterTraceAtivoId()) {
+                            this._replayDebugger.registrarPassoSnapshot('', {
+                                acao: tipoPassoCheck || 'PASSO',
+                                resumo: resumoInst,
+                                caminhoPasso: (topoPilha && topoPilha.caminhoPasso) || '',
+                                inicioMs: tsIniPasso,
+                                duracaoMs: Date.now() - tsIniPasso,
+                                ok: true,
+                                resultado: valFinalFb,
+                                failback: { operacao: tipoPassoCheck || 'PASSO', nivelVencedor: 1, nomeNivel: 'ClausulaFallback', totalTentativas: 2, ultimoErro: 'Resultado primário vazio/falso' },
+                                variaveisAtuais: Object.assign({}, this.exportarEstadoVariaveis ? this.exportarEstadoVariaveis(this.contextoAtivoId) : {}, variaveisLocais || {})
+                            });
+                        }
+                        return valFinalFb;
+                    }
+                    if (this._replayDebugger && this._replayDebugger.obterTraceAtivoId()) {
+                        this._replayDebugger.registrarPassoSnapshot('', {
+                            acao: tipoPassoCheck || 'PASSO',
+                            resumo: resumoInst,
+                            caminhoPasso: (topoPilha && topoPilha.caminhoPasso) || '',
+                            inicioMs: tsIniPasso,
+                            duracaoMs: Date.now() - tsIniPasso,
+                            ok: true,
+                            resultado: resPrim,
+                            variaveisAtuais: Object.assign({}, this.exportarEstadoVariaveis ? this.exportarEstadoVariaveis(this.contextoAtivoId) : {}, variaveisLocais || {})
+                        });
+                    }
+                    return resPrim;
                 } catch (erroPasso) {
                     if (erroPasso && (erroPasso.__jusgovReturnSignal || erroPasso.__jusgovBreakSignal || erroPasso.__jusgovContinueSignal || erroPasso.__jusgovGotoSignal || erroPasso.__jusgovStopFlowSignal)) {
                         throw erroPasso;
@@ -1539,6 +2557,25 @@
                         await new Promise((r) => setTimeout(r, delayErroMs));
                         continue;
                     }
+                    /* ADR-024: Failback universal em qualquer instrução da linguagem (valor/null, função, bloco ou cadeia) */
+                    if (fbSpec !== undefined) {
+                        const resFbErr = await this._executarClausulaFallbackPasso(fbSpec, variaveisLocais, msgErro);
+                        const valErrFb = gravarDestinoSeHouver(resFbErr);
+                        if (this._replayDebugger && this._replayDebugger.obterTraceAtivoId()) {
+                            this._replayDebugger.registrarPassoSnapshot('', {
+                                acao: tipoPassoCheck || 'PASSO', resumo: resumoInst, ok: true, resultado: valErrFb,
+                                failback: { operacao: tipoPassoCheck || 'PASSO', nivelVencedor: 1, nomeNivel: 'ClausulaFallbackErro', totalTentativas: maxTentativas + 1, ultimoErro: msgErro },
+                                variaveisAtuais: Object.assign({}, this.exportarEstadoVariaveis ? this.exportarEstadoVariaveis(this.contextoAtivoId) : {}, variaveisLocais || {})
+                            });
+                        }
+                        return valErrFb;
+                    }
+                    if (this._replayDebugger && this._replayDebugger.obterTraceAtivoId()) {
+                        this._replayDebugger.registrarPassoSnapshot('', {
+                            acao: tipoPassoCheck || 'PASSO', resumo: resumoInst, ok: false, erro: msgErro,
+                            variaveisAtuais: Object.assign({}, this.exportarEstadoVariaveis ? this.exportarEstadoVariaveis(this.contextoAtivoId) : {}, variaveisLocais || {})
+                        });
+                    }
                     if (politicaErro === 'propagar' || politicaErro === 'abortar_fluxo') {
                         throw erroPasso;
                     }
@@ -1549,18 +2586,347 @@
             return null;
         }
 
+        /**
+         * ADR-024: Executa cláusula universal `fallback` / `failback` acoplada a qualquer instrução.
+         * Aceita valor literal/null, expressão, chamada de função, passo único, bloco de comandos ou cadeia.
+         */
+        async _executarClausulaFallbackPasso(spec, variaveisLocais = {}, motivoErro = null) {
+            if (spec === null || spec === undefined) return spec;
+            if (typeof spec !== 'object') return spec;
+            if (spec.tipo === 'valor') return spec.valor;
+            if (spec.tipo === 'expressao') {
+                return await this.avaliarExpressaoAssincrona(String(spec.expressao || ''), variaveisLocais);
+            }
+            if (spec.tipo === 'passo' && spec.passo) {
+                return await this.executarPassoDeclarativo(spec.passo, variaveisLocais);
+            }
+            if (spec.tipo === 'bloco' && Array.isArray(spec.passos)) {
+                return await this._executarSequenciaPassosComLabels(spec.passos, variaveisLocais);
+            }
+            if (spec.tipo === 'cadeia' && Array.isArray(spec.itens)) {
+                let ultimo = null;
+                for (let i = 0; i < spec.itens.length; i++) {
+                    try {
+                        ultimo = await this._executarClausulaFallbackPasso(spec.itens[i], variaveisLocais, motivoErro);
+                        const falhou = (ultimo === undefined || ultimo === null || ultimo === false || (typeof ultimo === 'string' && ultimo.trim() === '') || (typeof ultimo === 'object' && (ultimo.ok === false || ultimo.sucesso === false)));
+                        if (!falhou || i === spec.itens.length - 1) return ultimo;
+                    } catch (eFb) {
+                        if (eFb && (eFb.__jusgovReturnSignal || eFb.__jusgovBreakSignal || eFb.__jusgovContinueSignal || eFb.__jusgovStopFlowSignal)) throw eFb;
+                        ultimo = null;
+                    }
+                }
+                return ultimo;
+            }
+            return spec;
+        }
+
         async _executarPassoDeclarativoInterno(passo, variaveisLocais = {}) {
             const tipo = String(passo.acao || passo.tipo || '').toUpperCase();
             const tetoWatchdogMs = Number(passo.timeoutMaxMs || passo.timeoutMs) || 25000;
 
             switch (tipo) {
+                /* ADR-016: Ações nativas Web Modernas (Shadow DOM, Iframe, PointerEvent/CustomEvent, DOMRect, Dataset, WeakMap/WeakSet) */
+                case 'DOM_WATCH_OBJECT': {
+                    if (!this.observadorObjetos) return '';
+                    const idObs = this.observadorObjetos.observarObjeto(
+                        this.interpolarTexto(String(passo.objeto || ''), variaveisLocais),
+                        {
+                            var: passo.variavel || '',
+                            prop: passo.propriedade || 'Text',
+                            regex: passo.regex || '',
+                            signal: passo.signal || '',
+                            onAppear: passo.onAppear || '',
+                            onRefresh: passo.onRefresh || '',
+                            onDisappear: passo.onDisappear || '',
+                            once: Boolean(passo.once)
+                        }
+                    );
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, idObs, variaveisLocais);
+                    return idObs;
+                }
+                case 'DOM_WAIT_AND_SYNC': {
+                    if (!this.observadorObjetos) return { ok: false, valor: '' };
+                    const resSync = await this.observadorObjetos.aguardarESincronizar(
+                        this.interpolarTexto(String(passo.objeto || ''), variaveisLocais),
+                        passo.variavel || passo.variavelDestino || '',
+                        passo.propriedade || 'Text',
+                        Number(passo.timeoutMs || tetoWatchdogMs),
+                        { regex: passo.regex || '', exigirNaoVazio: Boolean(passo.exigirNaoVazio), manterObservando: passo.manterObservando !== false }
+                    );
+                    if (passo.variavel && resSync && resSync.ok) this._definirVariavelNoEscopo(passo.variavel, resSync.valor, variaveisLocais);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resSync.valor, variaveisLocais);
+                    return resSync;
+                }
+                case 'DOM_REFRESH_BINDINGS': {
+                    const qtdObs = this.observadorObjetos ? this.observadorObjetos.atualizarVinculosAgora(passo.objeto || '') : 0;
+                    this.sincronizarVariaveisVinculadasDom('refresh_manual', null, variaveisLocais);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, qtdObs, variaveisLocais);
+                    return qtdObs;
+                }
+                case 'DOM_UNWATCH_OBJECT': {
+                    if (!this.observadorObjetos) return false;
+                    if (passo.todos) { this.observadorObjetos.limparTudo(); return true; }
+                    return this.observadorObjetos.pararObservacao(this.interpolarTexto(String(passo.obsId || ''), variaveisLocais));
+                }
+                case 'WEB_SHADOW': {
+                    const wd = (typeof self !== 'undefined' && self.JusGovWebDomModerno) || (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
+                    const h = this.interpolarTexto(String(passo.host || ''), variaveisLocais);
+                    const s = this.interpolarTexto(String(passo.seletor || ''), variaveisLocais);
+                    const lista = wd ? wd.consultarEmShadowHost(h, s) : [];
+                    const r = passo.todos ? lista : (lista[0] || null);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, r, variaveisLocais);
+                    return r;
+                }
+                case 'FALLBACK_CHAIN': {
+                    /* ADR-024: Executa cadeia estruturada `fallback { ... } or { ... }` em ordem estrita de prioridade */
+                    const ramos = Array.isArray(passo.ramos) ? passo.ramos : [];
+                    const pol = String(passo.politica || 'erro_ou_vazio').toLowerCase();
+                    const aceitar = (v) => {
+                        if (pol === 'erro') return true;
+                        if (v === undefined || v === null || v === false) return false;
+                        if (typeof v === 'string' && v.trim() === '') return false;
+                        if (typeof v === 'object' && (v.ok === false || v.sucesso === false)) return false;
+                        return true;
+                    };
+                    const Resil = this._obterResiliencia();
+                    const estrategias = ramos.map((rm, idxR) => ({
+                        nome: `Ramo_${idxR + 1}`,
+                        prioridade: idxR + 1,
+                        fn: () => this._executarSequenciaPassosComLabels(Array.isArray(rm) ? rm : [], variaveisLocais)
+                    }));
+                    const outFb = Resil
+                        ? await Resil.executarCadeiaAssincrona('FALLBACK_CHAIN', estrategias, { aceitar, valorPadrao: null })
+                        : { ok: false, valor: null };
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, outFb.valor, variaveisLocais);
+                    return outFb.valor;
+                }
+                case 'WEB_IN_FRAME': {
+                    /* ARQ-35 / ADR-024: Same-origin (P1) + Ponte Cross-Origin MV3 via SW frameId/allFrames/sendMessage (P2..P4) */
+                    const wd = (typeof self !== 'undefined' && self.JusGovWebDomModerno) || (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
+                    const ifr = this.interpolarTexto(String(passo.iframe || ''), variaveisLocais);
+                    const s = this.interpolarTexto(String(passo.seletor || ''), variaveisLocais);
+                    const valF = this.interpolarTexto(String(passo.valor || ''), variaveisLocais);
+                    const r = (wd && typeof wd.consultarOuAgirEmIframeAsync === 'function')
+                        ? await wd.consultarOuAgirEmIframeAsync(ifr, s, {
+                            acao: passo.acaoFrame || 'query',
+                            valor: valF,
+                            atributo: passo.atributo || 'Text',
+                            tipoEvento: passo.tipoEvento || 'input',
+                            ponteAbas: this.ponteAbas
+                        })
+                        : (wd ? wd.consultarEmIframe(ifr, s) : { ok: false, elementos: [], crossOrigin: false });
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, r, variaveisLocais);
+                    return r;
+                }
+                case 'WEB_POINTER_CLICK': {
+                    const wd = (typeof self !== 'undefined' && self.JusGovWebDomModerno) || (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
+                    const alvo = this.interpolarTexto(String(passo.objeto || ''), variaveisLocais).replace(/^obj\./i, '');
+                    const el = (this.seletores ? this.seletores.localizarElemento(alvo, variaveisLocais) : null) || (wd ? wd.consultarProfundo(alvo)[0] : null);
+                    const ok = Boolean(wd && el && wd.clicarRealista(el));
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, ok, variaveisLocais);
+                    return ok;
+                }
+                case 'WEB_DISPATCH': {
+                    const wd = (typeof self !== 'undefined' && self.JusGovWebDomModerno) || (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
+                    const alvo = this.interpolarTexto(String(passo.objeto || ''), variaveisLocais).replace(/^obj\./i, '');
+                    const el = (this.seletores ? this.seletores.localizarElemento(alvo, variaveisLocais) : null) || (wd ? wd.consultarProfundo(alvo)[0] : null);
+                    let opsEv = passo.opcoes || {};
+                    if (typeof opsEv === 'string') { try { opsEv = JSON.parse(this.interpolarTexto(opsEv, variaveisLocais)); } catch (_) { opsEv = {}; } }
+                    const ok = Boolean(wd && el && wd.dispararEvento(el, this.interpolarTexto(String(passo.tipoEvento || 'input'), variaveisLocais), opsEv));
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, ok, variaveisLocais);
+                    return ok;
+                }
+                case 'WEB_RECT': {
+                    const wd = (typeof self !== 'undefined' && self.JusGovWebDomModerno) || (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
+                    const alvo = this.interpolarTexto(String(passo.objeto || ''), variaveisLocais).replace(/^obj\./i, '');
+                    const el = (this.seletores ? this.seletores.localizarElemento(alvo, variaveisLocais) : null) || (wd ? wd.consultarProfundo(alvo)[0] : null);
+                    const rect = (wd && el) ? wd.obterDomRect(el) : { visivel: false, naViewport: false, sobreposto: false };
+                    const resR = passo.modo === 'visivel' ? rect.visivel : (passo.modo === 'sobreposto' ? rect.sobreposto : rect);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resR, variaveisLocais);
+                    return resR;
+                }
+                case 'WEB_DATASET': {
+                    const wd = (typeof self !== 'undefined' && self.JusGovWebDomModerno) || (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
+                    const alvo = this.interpolarTexto(String(passo.objeto || ''), variaveisLocais).replace(/^obj\./i, '');
+                    const el = (this.seletores ? this.seletores.localizarElemento(alvo, variaveisLocais) : null) || (wd ? wd.consultarProfundo(alvo)[0] : null);
+                    const ch = this.interpolarTexto(String(passo.chave || ''), variaveisLocais);
+                    const resDs = (wd && el)
+                        ? (passo.escrita ? wd.definirDataset(el, ch, this.interpolarTexto(String(passo.valor ?? ''), variaveisLocais)) : wd.lerDataset(el, ch))
+                        : (passo.escrita ? false : (ch ? '' : {}));
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resDs, variaveisLocais);
+                    return resDs;
+                }
+                case 'DOM_WEAK_META': {
+                    const wd = (typeof self !== 'undefined' && self.JusGovWebDomModerno) || (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
+                    const alvo = this.interpolarTexto(String(passo.objeto || ''), variaveisLocais).replace(/^obj\./i, '');
+                    const el = (this.seletores ? this.seletores.localizarElemento(alvo, variaveisLocais) : null) || (wd ? wd.consultarProfundo(alvo)[0] : null);
+                    const ch = this.interpolarTexto(String(passo.chave || ''), variaveisLocais);
+                    const opW = String(passo.operacao || 'isseen').toLowerCase();
+                    let resW = false;
+                    if (wd && el) {
+                        if (opW === 'metaset') resW = wd.definirMeta(el, ch, typeof passo.valor === 'string' ? this.interpolarTexto(passo.valor, variaveisLocais) : passo.valor);
+                        else if (opW === 'metaget') resW = wd.obterMeta(el, ch);
+                        else if (opW === 'markseen') resW = wd.marcarVisto(el, ch);
+                        else resW = wd.foiVisto(el, ch);
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resW, variaveisLocais);
+                    return resW;
+                }
+                case 'FSM_DEFINE': {
+                    let defObj = passo.definicao;
+                    if (typeof defObj === 'string') { try { defObj = JSON.parse(this.interpolarTexto(defObj, variaveisLocais)); } catch (_) { defObj = { inicial: 'ocioso', estados: { ocioso: {} } }; } }
+                    const snap = this.fsm ? this.fsm.definir(this.interpolarTexto(String(passo.maquinaId || 'padrao'), variaveisLocais), defObj) : null;
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, snap, variaveisLocais);
+                    return snap;
+                }
+                case 'FSM_TRANSITION': {
+                    const idM = this.interpolarTexto(String(passo.maquinaId || 'padrao'), variaveisLocais);
+                    const evM = this.interpolarTexto(String(passo.evento || ''), variaveisLocais);
+                    const resM = this.fsm ? await this.fsm.transicionar(idM, evM, passo.payload || null) : { ok: false };
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resM, variaveisLocais);
+                    return resM;
+                }
+                case 'FSM_STATE': {
+                    const stM = this.fsm ? this.fsm.obterEstado(this.interpolarTexto(String(passo.maquinaId || 'padrao'), variaveisLocais)) : '';
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, stM, variaveisLocais);
+                    return stM;
+                }
+                case 'SIGNAL_SET': {
+                    const nmS = this.interpolarTexto(String(passo.nome || ''), variaveisLocais);
+                    const vlS = typeof passo.valor === 'string' ? this.interpolarTexto(passo.valor, variaveisLocais) : passo.valor;
+                    const resS = this.paradigmas
+                        ? (passo.apenasCriar ? this.paradigmas.signals.criar(nmS, vlS) : this.paradigmas.signals.definir(nmS, vlS))
+                        : vlS;
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resS, variaveisLocais);
+                    return resS;
+                }
+                case 'SIGNAL_GET': {
+                    const vlG = this.paradigmas ? this.paradigmas.signals.obter(this.interpolarTexto(String(passo.nome || ''), variaveisLocais)) : undefined;
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, vlG, variaveisLocais);
+                    return vlG;
+                }
+                case 'SCHEMA_VALIDATE': {
+                    let dadosVal = passo.dados;
+                    if (typeof dadosVal === 'string') {
+                        const vNome = dadosVal.trim();
+                        dadosVal = this.obterVariavel(vNome, undefined);
+                        if (dadosVal === undefined) { try { dadosVal = JSON.parse(this.interpolarTexto(vNome, variaveisLocais)); } catch (_) { dadosVal = vNome; } }
+                    }
+                    let esqObj = passo.esquema;
+                    if (typeof esqObj === 'string') { try { esqObj = JSON.parse(this.interpolarTexto(esqObj, variaveisLocais)); } catch (_) { esqObj = {}; } }
+                    const FsmClsV = (typeof self !== 'undefined' && self.JusGovMarcaStatechart) || null;
+                    const rVal = (FsmClsV && typeof FsmClsV.validarJsonSchema === 'function') ? FsmClsV.validarJsonSchema(dadosVal, esqObj) : { valido: true, erros: [] };
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, rVal, variaveisLocais);
+                    return rVal;
+                }
+                case 'FN_TRANSFORM': {
+                    const opFn = String(passo.operacao || 'filter');
+                    let listaIn = passo.entrada;
+                    if (typeof listaIn === 'string') {
+                        const vLista = this.obterVariavel(listaIn.trim(), undefined);
+                        if (Array.isArray(vLista)) listaIn = vLista;
+                        else { try { listaIn = JSON.parse(this.interpolarTexto(listaIn, variaveisLocais)); } catch (_) { listaIn = []; } }
+                    }
+                    const fnMap = { filter: 'filter', map: 'map', reduce: 'reduce', unique: 'unique', sortby: 'sortBy', freeze: 'freeze' };
+                    const fnReal = fnMap[opFn.toLowerCase()] || 'filter';
+                    const rFn = (this.paradigmas && this.paradigmas.fn && typeof this.paradigmas.fn[fnReal] === 'function')
+                        ? this.paradigmas.fn[fnReal](listaIn, passo.argumento, passo.extra)
+                        : listaIn;
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, rFn, variaveisLocais);
+                    return rFn;
+                }
+                case 'AGUARDAR_ELEMENTOS': {
+                    const alvoRaw = String(passo.alvo || passo.objeto || '').trim();
+                    const alvoRes = this.interpolarTexto(alvoRaw, variaveisLocais);
+                    const defObj = (this.seletores && typeof this.seletores.obterDefinicaoObjeto === 'function')
+                        ? (this.seletores.obterDefinicaoObjeto(alvoRes.replace(/^obj\./i, '')) || alvoRes)
+                        : alvoRes;
+                    const resEl = (this.espera && typeof this.espera.aguardarElementos === 'function')
+                        ? await this.espera.aguardarElementos(defObj, {
+                            todos: Boolean(passo.todos),
+                            apenasVisiveis: Boolean(passo.apenasVisiveis),
+                            timeoutMs: Number(passo.timeoutMs || tetoWatchdogMs),
+                            estabilizacaoMs: Number(passo.estabilizacaoMs ?? 250)
+                        })
+                        : { ok: true, elementos: [] };
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, Boolean(resEl && resEl.ok), variaveisLocais);
+                    return Boolean(resEl && resEl.ok);
+                }
+
+                case 'AGUARDAR_ABERTURA_JANELA': {
+                    const filtroJan = this.interpolarTexto(String(passo.filtro || ''), variaveisLocais);
+                    const resJan = (this.espera && typeof this.espera.aguardarAberturaJanela === 'function')
+                        ? await this.espera.aguardarAberturaJanela(filtroJan, { timeoutMs: Number(passo.timeoutMs || tetoWatchdogMs) })
+                        : null;
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resJan, variaveisLocais);
+                    return resJan;
+                }
+
+                case 'AGUARDAR_CARREGAMENTO_PAGINA': {
+                    const resLoad = (this.espera && typeof this.espera.aguardarCarregamentoPagina === 'function')
+                        ? await this.espera.aguardarCarregamentoPagina({
+                            timeoutMs: Number(passo.timeoutMs || tetoWatchdogMs),
+                            estabilizacaoMs: Number(passo.estabilizacaoMs ?? 200)
+                        })
+                        : { ok: true };
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, Boolean(resLoad && resLoad.ok), variaveisLocais);
+                    return Boolean(resLoad && resLoad.ok);
+                }
+
+                case 'CONST_SET': {
+                    const valC = typeof passo.valor === 'string' ? this.interpolarTexto(passo.valor, variaveisLocais) : passo.valor;
+                    return this.definirConstante(passo.variavel || passo.nome, valC, false);
+                }
+                case 'VAR_DESTROY': {
+                    const nmD = this.interpolarTexto(String(passo.variavel || passo.nome || ''), variaveisLocais);
+                    const okD = this.destruirVariavel(nmD, variaveisLocais);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, okD, variaveisLocais);
+                    return okD;
+                }
+                case 'WEB_SMART_CLICK':
+                case 'WEB_SMART_FILL':
+                case 'WEB_SMART_SELECT':
+                case 'WEB_LOCATE':
+                case 'WEB_WAIT_READY': {
+                    const WebResCls = (typeof self !== 'undefined' && self.JusGovWebResilientActions) || (typeof window !== 'undefined' && window.JusGovWebResilientActions) || null;
+                    if (typeof WebResCls !== 'function') return false;
+                    if (!this._webResilientActions) this._webResilientActions = new WebResCls({ observer: this._sincronizacao || null });
+                    const alvoRawW = passo.spec || passo.objeto || passo.texto || '';
+                    const alvoW = typeof alvoRawW === 'string' ? this.interpolarTexto(alvoRawW, variaveisLocais) : alvoRawW;
+                    const busySelCtx = passo.busySelectors
+                        ? this.interpolarTexto(String(passo.busySelectors), variaveisLocais)
+                        : this.obterVariavel('C_BUSY_SELECTORS', '');
+                    const optsW = {
+                        timeout: Math.max(200, Number(typeof passo.timeoutMs === 'string' ? this.interpolarTexto(passo.timeoutMs, variaveisLocais) : (passo.timeoutMs ?? 15000)) || 15000),
+                        strictUnique: Boolean(passo.strictUnique),
+                        withinFrame: passo.withinFrame ? this.interpolarTexto(String(passo.withinFrame), variaveisLocais) : undefined,
+                        busySelectors: busySelCtx || undefined
+                    };
+                    let resW = false;
+                    if (acao === 'WEB_WAIT_READY') resW = await this._webResilientActions.waitReady(optsW);
+                    else if (acao === 'WEB_LOCATE') resW = await this._webResilientActions.locate(alvoW, optsW);
+                    else if (acao === 'WEB_SMART_CLICK') resW = await this._webResilientActions.smartClick(alvoW, optsW);
+                    else if (acao === 'WEB_SMART_FILL') resW = await this._webResilientActions.smartFill(alvoW, this.interpolarTexto(String(passo.texto ?? passo.valor ?? ''), variaveisLocais), optsW);
+                    else if (acao === 'WEB_SMART_SELECT') resW = await this._webResilientActions.smartSelect(alvoW, this.interpolarTexto(String(passo.opcao || passo.texto || ''), variaveisLocais), optsW);
+                    const destW = passo.variavelDestino || passo.variavelResultado;
+                    if (destW) this._definirVariavelNoEscopo(destW, resW, variaveisLocais);
+                    return resW;
+                }
+
                 case 'SET_VAR': {
                     let valor;
                     if (passo.fx) {
                         valor = this.avaliarExpressaoFx(passo.fx, variaveisLocais);
                     } else if (typeof passo.valor === 'string') {
-                        const valQual = this._resolverExpressaoObjetoQualificado(passo.valor, variaveisLocais);
-                        valor = valQual !== undefined ? valQual : this.interpolarTexto(passo.valor, variaveisLocais);
+                        const mRefDir = passo.valor.trim().match(/^\$\{([A-Za-z_][A-Za-z0-9_.-]*)\}$|^\$([A-Za-z_][A-Za-z0-9_.-]*)$/);
+                        if (mRefDir) {
+                            const nmRef = mRefDir[1] || mRefDir[2];
+                            const vRes = this._obterVariavelNoEscopo(nmRef, undefined, variaveisLocais);
+                            valor = vRes !== undefined ? vRes : '';
+                        } else {
+                            const valQual = this._resolverExpressaoObjetoQualificado(passo.valor, variaveisLocais);
+                            valor = valQual !== undefined ? valQual : this.interpolarTexto(passo.valor, variaveisLocais);
+                        }
                     } else {
                         valor = passo.valor;
                     }
@@ -1590,7 +2956,7 @@
                             winM.alert(msgFinal);
                         }
                     } catch (_) { }
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, retM);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, retM, variaveisLocais);
                     return retM;
                 }
 
@@ -1617,7 +2983,7 @@
                     else if (met === 'storageget') { try { resB = (winB && winB.localStorage) ? (winB.localStorage.getItem(alvoB) || '') : ''; } catch (_) { resB = ''; } }
                     else if (met === 'storageset') { try { if (winB && winB.localStorage) winB.localStorage.setItem(alvoB, String(valB ?? '')); resB = true; } catch (_) { resB = false; } }
                     else if (met === 'cookieget') { try { const m = String((docB && docB.cookie) || '').match(new RegExp('(?:^|;\\s*)' + alvoB.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)')); resB = m ? decodeURIComponent(m[1]) : ''; } catch (_) { resB = ''; } }
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, resB);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resB, variaveisLocais);
                     return resB;
                 }
 
@@ -1627,7 +2993,7 @@
                     if (opM === 'create') {
                         const dims = Array.isArray(passo.dimensoes) ? passo.dimensoes : String(passo.dimensoes || 'Linha,Coluna').split(/[|,]/).map((s) => s.trim()).filter(Boolean);
                         const matObj = { __matrizNomeada: true, dimensoes: dims, dados: {} };
-                        this.definirVariavel(nomeM, matObj);
+                        this._definirVariavelNoEscopo(nomeM, matObj, variaveisLocais);
                         return matObj;
                     }
                     const mat = this.obterVariavel(nomeM) || { __matrizNomeada: true, dimensoes: ['Linha', 'Coluna'], dados: {} };
@@ -1640,12 +3006,12 @@
                             cur = cur[chaves[i]];
                         }
                         if (chaves.length > 0) cur[chaves[chaves.length - 1]] = typeof passo.valor === 'string' ? this.interpolarTexto(passo.valor, variaveisLocais) : passo.valor;
-                        this.definirVariavel(nomeM, mat);
+                        this._definirVariavelNoEscopo(nomeM, mat, variaveisLocais);
                         return mat;
                     }
                     let curG = mat.dados || mat;
                     for (let i = 0; i < chaves.length; i++) { if (!curG || typeof curG !== 'object') { curG = undefined; break; } curG = curG[chaves[i]]; }
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, curG);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, curG, variaveisLocais);
                     return curG;
                 }
 
@@ -1654,7 +3020,7 @@
                     const refB = (passo.indice && !String(passo.objeto || '').includes('[') && passo.objeto !== '__page__') ? `${passo.objeto}[${passo.indice}]` : passo.objeto;
                     const valB = this._extrairValorTipadoDom(refB, passo.propriedade || passo.atributo || 'Text', passo.regex || '', variaveisLocais);
                     if (passo.variavel && valB !== undefined) {
-                        this.definirVariavel(passo.variavel, valB);
+                        this._definirVariavelNoEscopo(passo.variavel, valB, variaveisLocais);
                     }
                     return valB;
                 }
@@ -1665,7 +3031,7 @@
                     const val = this._extrairValorTipadoDom(passo.objeto, attrDet, passo.regex || '', variaveisLocais);
                     const valFinal = (val !== undefined && val !== null && val !== '') ? val : (passo.valorPadrao !== undefined ? passo.valorPadrao : (val ?? ''));
                     if (passo.variavelDestino) {
-                        this.definirVariavel(passo.variavelDestino, valFinal);
+                        this._definirVariavelNoEscopo(passo.variavelDestino, valFinal, variaveisLocais);
                     }
                     return valFinal;
                 }
@@ -1680,15 +3046,23 @@
                     if (vAlvo !== undefined && vAlvo !== null) {
                         if (vAlvo && vAlvo.nodeType === 1) {
                             let okEl = false;
-                            try { if (typeof vAlvo.click === 'function') { vAlvo.click(); okEl = true; } } catch (_) { }
-                            if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, okEl);
+                            try {
+                                const hrefJs = vAlvo.tagName === 'A' && /^javascript:/i.test(String(vAlvo.getAttribute && vAlvo.getAttribute('href') || '').trim());
+                                if (hrefJs) {
+                                    vAlvo.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+                                    okEl = true;
+                                } else if (typeof vAlvo.click === 'function') {
+                                    vAlvo.click(); okEl = true;
+                                }
+                            } catch (_) { }
+                            if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, okEl, variaveisLocais);
                             return okEl;
                         }
-                        if (typeof vAlvo === 'string' && vAlvo.trim()) alvoResolvido = vAlvo.trim().replace(/^@/, '');
+                        if (typeof vAlvo === 'string' && vAlvo.trim()) alvoResolvido = vAlvo.trim().replace(/^@_?/, '');
                     }
                     const okClick = Boolean(this.seletores.clicarElemento(alvoResolvido, variaveisLocais));
                     if (passo.variavelResultado) {
-                        this.definirVariavel(passo.variavelResultado, okClick);
+                        this._definirVariavelNoEscopo(passo.variavelResultado, okClick, variaveisLocais);
                     }
                     return okClick;
                 }
@@ -1724,7 +3098,7 @@
                         atributo: passo.atributo || 'Own Text',
                         variaveisLocais
                     });
-                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, novoTxt);
+                    if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, novoTxt, variaveisLocais);
                     this.atualizarObjetoESincronizarVariaveis(passo.objeto, variaveisLocais);
                     return novoTxt;
                 }
@@ -1736,7 +3110,7 @@
                         timeoutMs: Number(passo.timeoutMs) || 5000,
                         variaveisLocais
                     });
-                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, okUi);
+                    if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, okUi, variaveisLocais);
                     return okUi;
                 }
                 case 'NET_AFTER_ACTION': {
@@ -1750,7 +3124,7 @@
                             if (elR) elR.click();
                         }
                     }, Number(passo.timeoutMs) || 5000);
-                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, okRede);
+                    if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, okRede, variaveisLocais);
                     return okRede;
                 }
                 case 'EVENT_EMIT': {
@@ -1762,7 +3136,7 @@
                     if (!this.espera) return { ok: false };
                     const nmEvW = this.interpolarTexto(String(passo.evento || passo.nome || ''), variaveisLocais);
                     const resEv = await this.espera.aguardarEvento(nmEvW, passo.filtro || null, Number(passo.timeoutMs) || 15000);
-                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, resEv);
+                    if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, resEv, variaveisLocais);
                     return resEv;
                 }
                 case 'SCOPE_CANCEL': {
@@ -1774,7 +3148,7 @@
                     if (!this.seletores) return false;
                     const txtAlvo = this.interpolarTexto(String(passo.texto || passo.valor || ''), variaveisLocais);
                     const resClk = this.seletores.clicarTextoCascata(passo.objeto, txtAlvo, passo.modo || 'cascata', variaveisLocais);
-                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, resClk.clicado);
+                    if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, resClk.clicado, variaveisLocais);
                     this.atualizarObjetoESincronizarVariaveis(passo.objeto, variaveisLocais);
                     return resClk.clicado;
                 }
@@ -1813,20 +3187,41 @@
                             }
                         }
                     }
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, clicados);
-                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, clicados);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, clicados, variaveisLocais);
+                    if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, clicados, variaveisLocais);
                     this.atualizarObjetoESincronizarVariaveis(passo.objeto, variaveisLocais);
                     return clicados;
                 }
 
                 case 'WAIT_MS': {
-                    if (!this.espera) return true;
-                    return this.espera.aguardarMs(Number(passo.ms) || 0);
+                    /* ADR-021: Espera obrigatória em milissegundos (aceita número ou expressão/variável $ms) com failback setTimeout */
+                    let msVal = Number(passo.ms);
+                    if (!Number.isFinite(msVal)) {
+                        const aval = this.avaliarExpressaoFx(String(passo.ms || '0'), variaveisLocais);
+                        msVal = Number(aval);
+                    }
+                    const msFinal = Math.max(0, Number.isFinite(msVal) ? msVal : 0);
+                    if (this.espera && typeof this.espera.aguardarMs === 'function') {
+                        return this.espera.aguardarMs(msFinal);
+                    }
+                    return new Promise((r) => setTimeout(() => r(true), msFinal));
+                }
+
+                case 'TAB_EXISTS': {
+                    const existeTab = await this._verificarExistenciaJanelaOuAba(passo.padraoUrl || '', variaveisLocais);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, existeTab, variaveisLocais);
+                    return existeTab;
+                }
+
+                case 'WINDOW_EXISTS': {
+                    const existeWin = await this._verificarExistenciaJanelaOuAba(passo.alvo || '', variaveisLocais);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, existeWin, variaveisLocais);
+                    return existeWin;
                 }
 
                 case 'REGEX_PARSE': {
                     const textoFonte = passo.variavelFonte
-                        ? String(this.obterVariavel(passo.variavelFonte, ''))
+                        ? String(this._obterVariavelNoEscopo(passo.variavelFonte, '', variaveisLocais))
                         : this.interpolarTexto(String(passo.texto || ''), variaveisLocais);
                     const padrao = this.interpolarTexto(String(passo.padrao || ''), variaveisLocais);
                     let correspondencia = '';
@@ -1841,14 +3236,14 @@
                         correspondencia = '';
                     }
                     if (passo.variavelDestino) {
-                        this.definirVariavel(passo.variavelDestino, correspondencia);
+                        this._definirVariavelNoEscopo(passo.variavelDestino, correspondencia, variaveisLocais);
                     }
                     return correspondencia;
                 }
 
                 case 'REGEX_REPLACE': {
                     const textoFonte = passo.variavelFonte
-                        ? String(this.obterVariavel(passo.variavelFonte, ''))
+                        ? String(this._obterVariavelNoEscopo(passo.variavelFonte, '', variaveisLocais))
                         : this.interpolarTexto(String(passo.texto || ''), variaveisLocais);
                     const padrao = this.interpolarTexto(String(passo.padrao || ''), variaveisLocais);
                     const substituto = this.interpolarTexto(String(passo.substituto || ''), variaveisLocais);
@@ -1860,14 +3255,14 @@
                         resultado = textoFonte;
                     }
                     if (passo.variavelDestino) {
-                        this.definirVariavel(passo.variavelDestino, resultado);
+                        this._definirVariavelNoEscopo(passo.variavelDestino, resultado, variaveisLocais);
                     }
                     return resultado;
                 }
 
                 case 'IF_CONDITION': {
                     const condBase = passo.fx ? { fx: passo.fx } : (passo.condicao || passo);
-                    const passou = this.avaliarCondicaoDeclarativa(condBase, variaveisLocais);
+                    const passou = await this.avaliarCondicaoAssincrona(condBase, variaveisLocais);
                     const ramo = passou ? (passo.entao || []) : (passo.senao || []);
                     const topo = this._pilhaFluxosExecucao[this._pilhaFluxosExecucao.length - 1] || null;
                     const caminhoBase = topo ? topo.caminhoPasso : '';
@@ -1901,7 +3296,7 @@
                     const caminhoBase = topo ? topo.caminhoPasso : '';
                     try {
                         for (let i = 0; i < lista.length; i++) {
-                            this.definirVariavel(nomeItem, lista[i]);
+                            this._definirVariavelNoEscopo(nomeItem, lista[i], variaveisLocais);
                             const escopoIteracao = Object.assign({}, variaveisLocais, { [nomeItem]: lista[i], indiceLoop: i });
                             try {
                                 await this._executarSequenciaPassosComLabels(passosInternos, escopoIteracao, (j, tot) => {
@@ -1919,6 +3314,50 @@
                     return lista.length;
                 }
 
+                case 'LOOP_DO_WHILE': {
+                    const maxIter = Math.min(500, Math.max(1, Number(passo.maxIteracoes) || 100));
+                    const passosInternos = Array.isArray(passo.passos) ? passo.passos : [];
+                    const topo = this._pilhaFluxosExecucao[this._pilhaFluxosExecucao.length - 1] || null;
+                    const caminhoBase = topo ? topo.caminhoPasso : '';
+                    let iter = 0;
+                    try {
+                        const condLoop = passo.fx ? { fx: passo.fx } : passo.condicao;
+                        do {
+                            iter++;
+                            try {
+                                await this._executarSequenciaPassosComLabels(passosInternos, variaveisLocais, (j, tot) => {
+                                    if (topo) topo.caminhoPasso = (caminhoBase ? `${caminhoBase}>` : '') + `DO_WHILE#${iter}[${j + 1}/${tot}]`;
+                                });
+                            } catch (sigDw) {
+                                if (sigDw && sigDw.__jusgovContinueSignal) { }
+                                else if (sigDw && sigDw.__jusgovBreakSignal) break;
+                                else throw sigDw;
+                            }
+                        } while (iter < maxIter && await this.avaliarCondicaoAssincrona(condLoop, variaveisLocais));
+                    } finally {
+                        if (topo) topo.caminhoPasso = caminhoBase;
+                    }
+                    return iter;
+                }
+                case 'CODE_BLOCK': {
+                    const AvJsTs = (typeof self !== 'undefined' && self.JusGovJsTsAvaliador) || (typeof window !== 'undefined' && window.JusGovJsTsAvaliador) || null;
+                    if (!AvJsTs || typeof AvJsTs.executarBlocoCodigo !== 'function') return null;
+                    const resCd = AvJsTs.executarBlocoCodigo(passo.codigo || '', {
+                        locais: variaveisLocais,
+                        contextoThis: this.variaveis,
+                        resolverVar: (nome) => {
+                            if (variaveisLocais && Object.prototype.hasOwnProperty.call(variaveisLocais, nome)) return variaveisLocais[nome];
+                            const nmL = String(nome || '').trim().replace(/^this\./, '');
+                            if (nmL === 'fsm' && this.fsm) return this.fsm;
+                            if (nmL === 'fn' && this.paradigmas) return this.paradigmas.fn;
+                            if (nmL === 'signal' && this.paradigmas) return this.paradigmas.signals;
+                            return this.obterVariavel(nmL, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+                        },
+                        definirVar: (nome, val) => this._definirVariavelNoEscopo(nome, val, variaveisLocais)
+                    });
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resCd, variaveisLocais);
+                    return resCd;
+                }
                 case 'LOOP_WHILE': {
                     const maxIter = Math.min(500, Math.max(1, Number(passo.maxIteracoes) || 50));
                     const passosInternos = Array.isArray(passo.passos) ? passo.passos : [];
@@ -1927,7 +3366,7 @@
                     let iter = 0;
                     try {
                         const condLoop = passo.fx ? { fx: passo.fx } : passo.condicao;
-                        while (iter < maxIter && this.avaliarCondicaoDeclarativa(condLoop, variaveisLocais)) {
+                        while (iter < maxIter && await this.avaliarCondicaoAssincrona(condLoop, variaveisLocais)) {
                             iter++;
                             try {
                                 await this._executarSequenciaPassosComLabels(passosInternos, variaveisLocais, (j, tot) => {
@@ -1965,7 +3404,7 @@
                     if (this.onStatus) {
                         try { this.onStatus(payloadSt, detalhe); } catch (_) { }
                     }
-                    this.registrarLog('SET_STATUS', (statusVal || '') + (substatusVal ? ' · ' + substatusVal : ''), detalhe ? { detalhe, fluxo: metaExec.fluxo, onde: metaExec.onde } : null);
+                    /* ADR-020: SET_STATUS suprimido do Console Ao Vivo (status visível na barra superior, sem jargão técnico no log) */
                     return payloadSt;
                 }
 
@@ -1975,21 +3414,266 @@
                     if (!el || el.disabled) return false;
                     if (!el.checked) {
                         el.click();
-                        if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, true);
+                        if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, true, variaveisLocais);
                         return true;
                     }
-                    if (passo.variavelResultado) this.definirVariavel(passo.variavelResultado, false);
+                    if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, false, variaveisLocais);
                     return false;
+                }
+
+                case 'TAB_READ': {
+                    /* ADR-024: Lê valor/texto de objeto em aba externa com failbacks (P1 SW executeScript -> P2 guia local se compatível) */
+                    const padUrlR = this.interpolarTexto(String(passo.padraoUrl || ''), variaveisLocais);
+                    const idObjR = String(passo.objetoVerificar || '').replace(/^@_?/, '').replace(/^obj\./i, '');
+                    const objR = (this.seletores && typeof this.seletores.obterDefinicaoObjeto === 'function')
+                        ? this.seletores.obterDefinicaoObjeto(idObjR)
+                        : ((this.dadosAutomate && this.dadosAutomate.repositorioObjetos && this._obterPropCI(this.dadosAutomate.repositorioObjetos, idObjR, null)) || null);
+                    const selsR = objR
+                        ? (Array.isArray(objR.seletores) ? objR.seletores : (objR.seletor ? [{ tipo: objR.tipo || 'css', expressao: objR.seletor }] : []))
+                        : (idObjR ? [{ tipo: idObjR.startsWith('/') ? 'xpath' : 'css', expressao: idObjR }] : []);
+                    const esperaRaw = passo.aguardarCargaMs !== undefined ? passo.aguardarCargaMs : (passo.waitMs || 0); const esperaR = Number(typeof esperaRaw === 'string' ? this.interpolarTexto(esperaRaw, variaveisLocais) : esperaRaw) || 0;
+                    let textoLido = '';
+                    if (this.ponteAbas) {
+                        const respR = await this._comTimeoutSeguranca(this.ponteAbas('AUTOMATE_EXECUTAR_EM_ABAS', {
+                            padraoUrl: padUrlR,
+                            seletoresVerificar: selsR,
+                            regexExtrair: String(passo.regexExtrair || ''),
+                            textoEsperado: '',
+                            modoMatch: 'sempre',
+                            acaoNaAba: 'ler',
+                            apenasFilhas: Boolean(passo.apenasFilhas),
+                            aguardarCargaMs: esperaR
+                        }), Math.max(tetoWatchdogMs, esperaR + 5000), 'TAB_READ');
+                        textoLido = String((respR && respR.textoExtraido) || (respR && Array.isArray(respR.abas) && respR.abas[0] && respR.abas[0].textoExtraido) || '').trim();
+                    }
+                    /* P2 Failback: se estiver na própria guia correspondente, lê localmente */
+                    if (!textoLido && this.seletores && typeof location !== 'undefined' && (!padUrlR || String(location.href || '').includes(padUrlR))) {
+                        const locTxt = String(this.seletores.obterDetalheElemento(idObjR, 'Text', variaveisLocais) || '').trim();
+                        if (locTxt) {
+                            if (passo.regexExtrair) {
+                                try { const m = locTxt.match(new RegExp(passo.regexExtrair)); textoLido = m ? String(m[1] || m[0] || '').trim() : ''; } catch (_) { textoLido = locTxt; }
+                            } else {
+                                textoLido = locTxt;
+                            }
+                        }
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, textoLido, variaveisLocais);
+                    return textoLido;
+                }
+
+                case 'TAB_READ_ALL': {
+                    /* ADR-043 / ARQ-70: Lê TODOS os itens casados de um objeto em aba externa (Array) */
+                    const padUrlRA = this.interpolarTexto(String(passo.padraoUrl || ''), variaveisLocais);
+                    const idObjRA = String(passo.objetoVerificar || '').replace(/^@_?|^obj\./i, '');
+                    const objRA = (this.seletores && typeof this.seletores.obterDefinicaoObjeto === 'function')
+                        ? this.seletores.obterDefinicaoObjeto(idObjRA)
+                        : ((this.dadosAutomate && this.dadosAutomate.repositorioObjetos && this._obterPropCI(this.dadosAutomate.repositorioObjetos, idObjRA, null)) || null);
+                    const selsRA = objRA
+                        ? (Array.isArray(objRA.seletores) ? objRA.seletores : (objRA.seletor ? [{ tipo: objRA.tipo || 'css', expressao: objRA.seletor }] : []))
+                        : (idObjRA ? [{ tipo: idObjRA.startsWith('/') ? 'xpath' : 'css', expressao: idObjRA }] : []);
+                    const espRA = Number(typeof passo.aguardarCargaMs === 'string' ? this.interpolarTexto(passo.aguardarCargaMs, variaveisLocais) : (passo.aguardarCargaMs || 0)) || 0;
+                    let listaRA = [];
+                    if (this.ponteAbas) {
+                        const respRA = await this._comTimeoutSeguranca(this.ponteAbas('AUTOMATE_EXECUTAR_EM_ABAS', {
+                            padraoUrl: padUrlRA,
+                            seletoresVerificar: selsRA,
+                            regexExtrair: String(passo.regexExtrair || ''),
+                            textoEsperado: '',
+                            modoMatch: 'sempre',
+                            acaoNaAba: 'ler_todos',
+                            aguardarCargaMs: espRA
+                        }), Math.max(tetoWatchdogMs, espRA + 5000), 'TAB_READ_ALL');
+                        if (respRA && Array.isArray(respRA.itensExtraidos)) listaRA = respRA.itensExtraidos;
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, listaRA, variaveisLocais);
+                    return listaRA;
+                }
+
+                case 'TAB_STATE':
+                case 'TAB_WAIT_LOADED':
+                case 'TAB_IS_BLANK':
+                case 'TAB_HAS_OBJECT':
+                case 'TAB_WAIT_OBJECT':
+                case 'TAB_VERIFY':
+                case 'TAB_CLOSE': {
+                    const alvoBrutoTs = this.interpolarTexto(String(passo.padraoUrl || passo.alvo || ''), variaveisLocais).trim();
+                    let padUrlTs = alvoBrutoTs;
+                    let rotasTs = [];
+                    /* ADR-103 / ROOT-29: Resolve #_Subtela, #Subtela ou UID direto contra ctx.subtelas */
+                    if (alvoBrutoTs && (alvoBrutoTs.startsWith('#') || !/[/:.?*]/.test(alvoBrutoTs))) {
+                        const idWin = alvoBrutoTs.replace(/^#_?/, '');
+                        const ctxAt = this.dadosAutomate || {};
+                        const subsList = Array.isArray(ctxAt.subtelas) ? ctxAt.subtelas : [];
+                        const stHit = subsList.find((s) => s && (String(s.id || '').toLowerCase() === idWin.toLowerCase() || String(s.nome || '').toLowerCase() === idWin.toLowerCase()));
+                        if (stHit && Array.isArray(stHit.rotas) && stHit.rotas.length > 0) {
+                            rotasTs = stHit.rotas.map((r) => String(r || '').trim()).filter(Boolean);
+                            padUrlTs = '';
+                        } else if (alvoBrutoTs.startsWith('#')) {
+                            padUrlTs = idWin;
+                        }
+                    }
+
+                    if (acao === 'TAB_CLOSE') {
+                        let fechadas = 0;
+                        if (this.ponteAbas) {
+                            const rFc = await this._comTimeoutSeguranca(this.ponteAbas('AUTOMATE_FECHAR_GUIAS', {
+                                padraoUrl: padUrlTs, rotas: rotasTs, apenasFilhas: passo.apenasFilhas !== false
+                            }), tetoWatchdogMs, 'TAB_CLOSE');
+                            fechadas = Number((rFc && rFc.fechadas) || 0);
+                        }
+                        if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, fechadas, variaveisLocais);
+                        return fechadas;
+                    }
+
+                    const idObjTs = String(passo.objetoVerificar || '').replace(/^@_?|^obj\./i, '');
+                    const objDefTs = idObjTs
+                        ? ((this.seletores && typeof this.seletores.obterDefinicaoObjeto === 'function')
+                            ? this.seletores.obterDefinicaoObjeto(idObjTs)
+                            : ((this.dadosAutomate && this.dadosAutomate.repositorioObjetos && this._obterPropCI(this.dadosAutomate.repositorioObjetos, idObjTs, null)) || null))
+                        : null;
+                    const selsTs = objDefTs
+                        ? (Array.isArray(objDefTs.seletores) ? objDefTs.seletores : (objDefTs.seletor ? [{ tipo: objDefTs.tipo || 'css', expressao: objDefTs.seletor }] : []))
+                        : (idObjTs ? [{ tipo: idObjTs.startsWith('/') ? 'xpath' : 'css', expressao: idObjTs }] : []);
+
+                    const resolverMsTs = (vMs, padMs) => {
+                        if (vMs === undefined || vMs === null || vMs === '') return padMs;
+                        const resMs = typeof vMs === 'string' ? this.interpolarTexto(vMs, variaveisLocais) : vMs;
+                        const nMs = Number(resMs);
+                        return Number.isFinite(nMs) ? Math.max(0, nMs) : padMs;
+                    };
+                    const espTs = acao === 'TAB_WAIT_LOADED' || acao === 'TAB_WAIT_OBJECT'
+                        ? resolverMsTs(passo.timeoutMs, 10000)
+                        : (acao === 'TAB_VERIFY' ? resolverMsTs(passo.aguardarCargaMs, 8000) : 0);
+                    const txtEspTs = passo.textoEsperado !== undefined ? this.interpolarTexto(String(passo.textoEsperado || ''), variaveisLocais).trim() : '';
+
+                    let estadoGuia = { ok: false, exists: false, opened: false, loaded: false, isBlank: false, hasDocument: false, hasObject: false, matched: false, mismatch: false, extractedText: '', reason: 'sem_ponte_abas' };
+                    if (this.ponteAbas) {
+                        const rInsp = await this._comTimeoutSeguranca(this.ponteAbas('AUTOMATE_INSPECIONAR_GUIAS', {
+                            padraoUrl: padUrlTs, rotas: rotasTs, frameSeletor: this.interpolarTexto(String(passo.frameSeletor || ''), variaveisLocais).trim(), seletoresVerificar: selsTs,
+                            regexExtrair: this.interpolarTexto(String(passo.regexExtrair || ''), variaveisLocais).trim(), textoEsperado: txtEspTs,
+                            aguardarCargaMs: espTs, exigirNaoBranco: passo.exigirNaoBranco !== false,
+                            exigirObjeto: acao === 'TAB_HAS_OBJECT' || acao === 'TAB_WAIT_OBJECT' || (acao === 'TAB_VERIFY' && selsTs.length > 0),
+                            apenasFilhas: passo.apenasFilhas !== false
+                        }), Math.max(tetoWatchdogMs, espTs + 5000), acao);
+                        if (rInsp && typeof rInsp === 'object') estadoGuia = rInsp;
+                    }
+
+                    let retornoFinal = estadoGuia;
+                    if (acao === 'TAB_WAIT_LOADED') retornoFinal = Boolean(estadoGuia.loaded && (passo.exigirNaoBranco === false || !estadoGuia.isBlank));
+                    else if (acao === 'TAB_IS_BLANK') retornoFinal = Boolean(estadoGuia.exists && estadoGuia.isBlank);
+                    else if (acao === 'TAB_HAS_OBJECT' || acao === 'TAB_WAIT_OBJECT') retornoFinal = Boolean(estadoGuia.hasObject || Boolean(estadoGuia.extractedText));
+
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, retornoFinal, variaveisLocais);
+                    return retornoFinal;
+                }
+
+                case 'TAB_OPEN': {
+                    /* ADR-043 / ARQ-70: Abre nova guia via Chrome Tabs API com espera opcional orientada a eventos */
+                    const urlAbrir = this.interpolarTexto(String(passo.url || ''), variaveisLocais).trim();
+                    let tabIdNovo = 0;
+                    if (urlAbrir && this.ponteAbas) {
+                        const rOp = await this.ponteAbas('AUTOMATE_ABRIR_ABA', {
+                            url: urlAbrir,
+                            ativa: Boolean(passo.ativa),
+                            aguardarCargaMs: Number(passo.aguardarCargaMs || 0)
+                        }).catch(() => null);
+                        tabIdNovo = Number(rOp && rOp.tabId) || 0;
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, tabIdNovo, variaveisLocais);
+                    return tabIdNovo;
+                }
+
+                case 'TAB_WAIT_CLOSE': {
+                    /* ADR-043 / ARQ-70: Aguarda fechamento de guia externa por evento chrome.tabs.onRemoved (zero polling) */
+                    const padUrlWC = this.interpolarTexto(String(passo.padraoUrl || ''), variaveisLocais).trim();
+                    const toutWC = Math.max(500, Number(passo.timeoutMs || 30000));
+                    let fechouWC = false;
+                    if (this.ponteAbas) {
+                        const rWC = await this._comTimeoutSeguranca(this.ponteAbas('AUTOMATE_AGUARDAR_FECHAR_ABA', {
+                            padraoUrl: padUrlWC,
+                            timeoutMs: toutWC
+                        }), toutWC + 3000, 'TAB_WAIT_CLOSE').catch(() => null);
+                        fechouWC = Boolean(rWC && rWC.fechou);
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, fechouWC, variaveisLocais);
+                    return fechouWC;
+                }
+
+                case 'SYNC_DOM_STABLE':
+                case 'SYNC_IN_VIEWPORT':
+                case 'SYNC_NET_IDLE':
+                case 'SYNC_NET_WAIT':
+                case 'SYNC_ROUTE_WAIT':
+                case 'SYNC_RATE_LIMIT':
+                case 'SYNC_SIGNAL':
+                case 'SYNC_WAIT_SIGNAL':
+                case 'SYNC_BARRIER':
+                case 'SYNC_LATCH':
+                case 'SYNC_QUEUE':
+                case 'SYNC_WAIT_STATE': {
+                    if (!this._syncWeb) {
+                        const SyncCls = (typeof self !== 'undefined' && self.JusGovAutomateSincronizacao) || (typeof window !== 'undefined' && window.JusGovAutomateSincronizacao) || null;
+                        this._syncWeb = typeof SyncCls === 'function'
+                            ? new SyncCls({ seletores: this.seletores, ponteAbas: this.ponteAbas, espera: this.espera })
+                            : { aguardarDomEstavel: async () => true, aguardarRedeOciosa: async () => true, aplicarThrottle: async () => true, aplicarDebounce: async () => true, emitirSinal: async () => true, aguardarSinal: async () => '', aguardarBarreira: async () => true, operarLatch: async () => true, operarFila: async () => '', aguardarEstado: async () => true };
+                    }
+                    let resSyncOp = true;
+                    if (tipo === 'SYNC_DOM_STABLE') {
+                        resSyncOp = await this._syncWeb.aguardarDomEstavel(passo.objeto || '', passo.quietMs, passo.timeoutMs, variaveisLocais);
+                    } else if (tipo === 'SYNC_IN_VIEWPORT') {
+                        resSyncOp = await this._syncWeb.aguardarVisivelViewport(passo.objeto || '', passo.threshold, passo.timeoutMs, variaveisLocais);
+                    } else if (tipo === 'SYNC_NET_WAIT') {
+                        const pUrlNw = this.interpolarTexto(String(passo.padraoUrl || '*'), variaveisLocais);
+                        resSyncOp = await this._syncWeb.aguardarRedeUrl(pUrlNw, passo.timeoutMs, passo.aceitarRecenteMs);
+                    } else if (tipo === 'SYNC_ROUTE_WAIT') {
+                        const pUrlRw = this.interpolarTexto(String(passo.padraoUrl || '*'), variaveisLocais);
+                        resSyncOp = await this._syncWeb.aguardarRota(pUrlRw, passo.timeoutMs);
+                    } else if (tipo === 'SYNC_NET_IDLE') {
+                        const toNet = typeof passo.timeoutMs === 'string' ? Number(this.interpolarTexto(passo.timeoutMs, variaveisLocais)) || 10000 : passo.timeoutMs;
+                        resSyncOp = await this._syncWeb.aguardarRedeOciosa(passo.quietMs, toNet);
+                    } else if (tipo === 'SYNC_RATE_LIMIT') {
+                        const chRl = this.interpolarTexto(String(passo.chave || 'default'), variaveisLocais);
+                        resSyncOp = passo.modo === 'debounce'
+                            ? await this._syncWeb.aplicarDebounce(chRl, passo.ms)
+                            : await this._syncWeb.aplicarThrottle(chRl, passo.ms);
+                    } else if (tipo === 'SYNC_SIGNAL') {
+                        const nmS = this.interpolarTexto(String(passo.nome || ''), variaveisLocais);
+                        const payS = typeof passo.payload === 'string' ? this.interpolarTexto(passo.payload, variaveisLocais) : passo.payload;
+                        resSyncOp = await this._syncWeb.emitirSinal(nmS, payS);
+                    } else if (tipo === 'SYNC_WAIT_SIGNAL') {
+                        const nmWs = this.interpolarTexto(String(passo.nome || ''), variaveisLocais);
+                        resSyncOp = await this._syncWeb.aguardarSinal(nmWs, passo.timeoutMs, passo.aceitarRecenteMs);
+                    } else if (tipo === 'SYNC_BARRIER') {
+                        const nmB = this.interpolarTexto(String(passo.nome || ''), variaveisLocais);
+                        resSyncOp = await this._syncWeb.aguardarBarreira(nmB, passo.parties, passo.timeoutMs);
+                    } else if (tipo === 'SYNC_LATCH') {
+                        const nmL = this.interpolarTexto(String(passo.nome || ''), variaveisLocais);
+                        resSyncOp = await this._syncWeb.operarLatch(passo.subOp || 'await', nmL, passo.count, passo.timeoutMs);
+                    } else if (tipo === 'SYNC_QUEUE') {
+                        const nmQ = this.interpolarTexto(String(passo.nome || ''), variaveisLocais);
+                        const itQ = typeof passo.item === 'string' ? this.interpolarTexto(passo.item, variaveisLocais) : passo.item;
+                        resSyncOp = await this._syncWeb.operarFila(passo.subOp || 'pop', nmQ, itQ, passo.timeoutMs);
+                    } else if (tipo === 'SYNC_WAIT_STATE') {
+                        const chSt = this.interpolarTexto(String(passo.chave || ''), variaveisLocais);
+                        const valSt = typeof passo.valor === 'string' ? this.interpolarTexto(passo.valor, variaveisLocais) : passo.valor;
+                        resSyncOp = await this._syncWeb.aguardarEstado(passo.subOp || 'wait', chSt, valSt, passo.timeoutMs);
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resSyncOp, variaveisLocais);
+                    return resSyncOp;
                 }
 
                 case 'TAB_CHECK_MATCH': {
                     if (!this.ponteAbas) return false;
-                    const objVer = (this.dadosAutomate && this.dadosAutomate.repositorioObjetos && this.dadosAutomate.repositorioObjetos[passo.objetoVerificar]) || null;
+                    const idObjV = String(passo.objetoVerificar || '').replace(/^@_?/, '').replace(/^obj\./i, '');
+                    const objVer = (this.seletores && typeof this.seletores.obterDefinicaoObjeto === 'function')
+                        ? this.seletores.obterDefinicaoObjeto(idObjV)
+                        : ((this.dadosAutomate && this.dadosAutomate.repositorioObjetos && this._obterPropCI(this.dadosAutomate.repositorioObjetos, idObjV, null)) || null);
                     const selsVer = objVer
                         ? (Array.isArray(objVer.seletores) ? objVer.seletores : (objVer.seletor ? [{ tipo: objVer.tipo || 'css', expressao: objVer.seletor }] : []))
                         : [];
                     const esperado = this.interpolarTexto(String(passo.textoEsperado || ''), variaveisLocais);
-                    const esperaAbaMs = Number(passo.aguardarCargaMs !== undefined ? passo.aguardarCargaMs : (passo.waitMs !== undefined ? passo.waitMs : 0)) || 0;
+                    const esperaRawTc = passo.aguardarCargaMs !== undefined ? passo.aguardarCargaMs : (passo.waitMs !== undefined ? passo.waitMs : 0);
+                    const esperaAbaMs = Number(typeof esperaRawTc === 'string' ? this.interpolarTexto(esperaRawTc, variaveisLocais) : esperaRawTc) || 0;
                     const resp = await this._comTimeoutSeguranca(this.ponteAbas('AUTOMATE_EXECUTAR_EM_ABAS', {
                         padraoUrl: this.interpolarTexto(String(passo.padraoUrl || ''), variaveisLocais),
                         seletoresVerificar: selsVer,
@@ -1997,11 +3681,16 @@
                         textoEsperado: esperado,
                         modoMatch: passo.modoMatch || 'igual',
                         acaoNaAba: 'verificar',
+                        apenasFilhas: Boolean(passo.apenasFilhas),
                         aguardarCargaMs: esperaAbaMs
                     }), Math.max(tetoWatchdogMs, esperaAbaMs + 5000), 'TAB_CHECK_MATCH');
                     const encontrado = Boolean(resp && resp.sucesso && Number(resp.correspondencias) > 0);
+                    if (passo.variavelTexto) {
+                        const txtExt = String((resp && resp.textoExtraido) || (resp && Array.isArray(resp.abas) && resp.abas[0] && resp.abas[0].textoExtraido) || '').trim();
+                        this._definirVariavelNoEscopo(passo.variavelTexto, txtExt, variaveisLocais);
+                    }
                     if (passo.variavelDestino) {
-                        this.definirVariavel(passo.variavelDestino, encontrado);
+                        this._definirVariavelNoEscopo(passo.variavelDestino, encontrado, variaveisLocais);
                     }
                     return encontrado;
                 }
@@ -2009,8 +3698,17 @@
                 case 'TAB_ACTION_MATCH': {
                     if (!this.ponteAbas) return { sucesso: false, fechadas: 0, acoesExecutadas: 0 };
                     const repo = (this.dadosAutomate && this.dadosAutomate.repositorioObjetos) || {};
-                    const objVer = repo[passo.objetoVerificar] || null;
-                    const objAcao = repo[passo.objetoAcao] || null;
+                    const resolverObjTab = (refBruta) => {
+                        const limpo = String(refBruta || '').trim().replace(/^@_?|^obj\./i, '');
+                        if (!limpo) return null;
+                        if (this.seletores && typeof this.seletores.obterDefinicaoObjeto === 'function') {
+                            const d = this.seletores.obterDefinicaoObjeto(limpo);
+                            if (d) return d;
+                        }
+                        return this._obterPropCI(repo, limpo, null) || { tipo: limpo.startsWith('/') ? 'xpath' : 'css', seletor: limpo };
+                    };
+                    const objVer = resolverObjTab(passo.objetoVerificar);
+                    const objAcao = resolverObjTab(passo.objetoAcao);
                     const extrairSels = (o) => o
                         ? (Array.isArray(o.seletores) ? o.seletores : (o.seletor ? [{ tipo: o.tipo || 'css', expressao: o.seletor }] : []))
                         : [];
@@ -2026,16 +3724,121 @@
                         acaoNaAba: passo.acaoNaAba || 'clicar_e_fechar',
                         seletoresAcao: extrairSels(objAcao),
                         executarAcao: condExec,
+                        apenasFilhas: Boolean(passo.apenasFilhas),
                         delayAposAcaoMs: Number(passo.delayAposAcaoMs) || 0,
                         textoPreencher: this.interpolarTexto(String(passo.textoPreencher || ''), variaveisLocais)
                     });
                     if (passo.variavelFechadas) {
-                        this.definirVariavel(passo.variavelFechadas, Number(resp && resp.fechadas) || 0);
+                        this._definirVariavelNoEscopo(passo.variavelFechadas, Number(resp && resp.fechadas) || 0, variaveisLocais);
                     }
                     if (passo.variavelAcoes) {
-                        this.definirVariavel(passo.variavelAcoes, Number(resp && resp.acoesExecutadas) || 0);
+                        this._definirVariavelNoEscopo(passo.variavelAcoes, Number(resp && resp.acoesExecutadas) || 0, variaveisLocais);
                     }
                     return resp;
+                }
+
+                case 'TAB_FOCUS': {
+                    let okF = false;
+                    if (this.ponteAbas) {
+                        const rF = await this.ponteAbas('AUTOMATE_FOCAR_ABA', {
+                            padraoUrl: this.interpolarTexto(String(passo.padraoUrl || ''), variaveisLocais),
+                            titulo: this.interpolarTexto(String(passo.titulo || ''), variaveisLocais),
+                            modo: passo.modo || 'url'
+                        }).catch(() => null);
+                        okF = Boolean(rF && rF.focada);
+                    } else if (typeof window !== 'undefined' && typeof window.focus === 'function') {
+                        window.focus();
+                        okF = true;
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, okF, variaveisLocais);
+                    return okF;
+                }
+
+                case 'TAB_WAIT_FOCUS': {
+                    /* ADR-042: Espera orientada a eventos (visibilitychange + window focus, zero CPU) ate a guia voltar ao primeiro plano */
+                    const limMs = Math.max(500, Number(passo.timeoutMs || 60000));
+                    const jaVisivel = typeof document !== 'undefined' && document.visibilityState === 'visible' && (typeof document.hasFocus !== 'function' || document.hasFocus());
+                    let focou = jaVisivel;
+                    if (!jaVisivel && typeof window !== 'undefined' && typeof document !== 'undefined') {
+                        focou = await new Promise((resolve) => {
+                            let resolvido = false;
+                            const concluir = (ok) => {
+                                if (resolvido) return;
+                                resolvido = true;
+                                clearTimeout(tm);
+                                document.removeEventListener('visibilitychange', onVis);
+                                window.removeEventListener('focus', onFoc);
+                                resolve(ok);
+                            };
+                            const onVis = () => { if (document.visibilityState === 'visible') concluir(true); };
+                            const onFoc = () => concluir(true);
+                            document.addEventListener('visibilitychange', onVis);
+                            window.addEventListener('focus', onFoc);
+                            const tm = setTimeout(() => concluir(false), limMs);
+                        });
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, focou, variaveisLocais);
+                    return focou;
+                }
+
+                case 'WEB_CLICK_FIRST_VISIBLE':
+                case 'WEB_READ_FIRST_VISIBLE': {
+                    /* ADR-042: Localiza o 1º elemento realmente visível na viewport (substitui OCR de tela com 100% precisão DOM) */
+                    const elsVis = this.seletores ? this.seletores.localizarTodosElementos(passo.objeto, variaveisLocais) : [];
+                    const vh = (typeof window !== 'undefined' && window.innerHeight) || 900;
+                    const vw = (typeof window !== 'undefined' && window.innerWidth) || 1440;
+                    let alvoVis = null;
+                    for (let i = 0; i < elsVis.length; i++) {
+                        const el = elsVis[i];
+                        if (!el || typeof el.getBoundingClientRect !== 'function') continue;
+                        const rc = el.getBoundingClientRect();
+                        if (rc.width > 0 && rc.height > 0 && rc.bottom > 0 && rc.top < vh && rc.right > 0 && rc.left < vw) {
+                            alvoVis = el;
+                            break;
+                        }
+                    }
+                    if (!alvoVis && elsVis.length > 0) alvoVis = elsVis[0];
+                    if (passo.acao === 'WEB_CLICK_FIRST_VISIBLE') {
+                        const okC = Boolean(alvoVis && typeof alvoVis.click === 'function');
+                        if (okC) alvoVis.click();
+                        if (passo.variavelResultado) this._definirVariavelNoEscopo(passo.variavelResultado, okC, variaveisLocais);
+                        return okC;
+                    }
+                    const attrV = String(passo.atributo || 'Text').toLowerCase();
+                    const txtV = alvoVis
+                        ? String(attrV === 'value' ? (alvoVis.value || '') : (attrV === 'text' || attrV === 'own text' ? (alvoVis.innerText || alvoVis.textContent || '') : (alvoVis.getAttribute ? (alvoVis.getAttribute(attrV) || '') : ''))).trim()
+                        : '';
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, txtV, variaveisLocais);
+                    return txtV;
+                }
+
+                case 'TABLE_ADD': {
+                    /* ADR-042: Insere dinamicamente nova linha em tabela do contexto (aprendizado dinâmico de mapeamentos) */
+                    const ctxsA = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
+                    const ctxA = ctxsA.find((c) => c && c.id === this.contextoAtivoId);
+                    const nomeTabA = String(passo.tabela || '');
+                    let tabA = (ctxA && ctxA.matrizes) ? this._obterPropCI(ctxA.matrizes, nomeTabA, null) : null;
+                    if (!Array.isArray(tabA) && ctxA && Array.isArray(ctxA[nomeTabA])) tabA = ctxA[nomeTabA];
+                    if (!Array.isArray(tabA) && ctxA) {
+                        if (!ctxA.matrizes) ctxA.matrizes = {};
+                        ctxA.matrizes[nomeTabA] = [];
+                        tabA = ctxA.matrizes[nomeTabA];
+                    }
+                    if (Array.isArray(tabA)) {
+                        let novoReg = {};
+                        if (passo.dadosJson) {
+                            try { novoReg = JSON.parse(this.interpolarTexto(String(passo.dadosJson), variaveisLocais)); } catch (_) { novoReg = {}; }
+                        }
+                        if (passo.registro && typeof passo.registro === 'object') {
+                            Object.keys(passo.registro).forEach((k) => {
+                                const v = passo.registro[k];
+                                novoReg[k] = typeof v === 'string' ? this.interpolarTexto(v, variaveisLocais) : v;
+                            });
+                        }
+                        if (Object.keys(novoReg).length > 0) tabA.push(novoReg);
+                        return tabA.length;
+                    }
+                    return 0;
                 }
 
                 case 'DISPATCH_ACTION': {
@@ -2048,7 +3851,7 @@
                         payload[k] = typeof v === 'string' ? this.interpolarTexto(v, variaveisLocais) : v;
                     });
                     const resp = await this.ponteAbas(cmd, payload);
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, resp);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resp, variaveisLocais);
                     return resp;
                 }
 
@@ -2092,10 +3895,10 @@
                         this._semaforosAtivosDono.add(chave);
                         if (resSem.tokenPosse) {
                             this._tokensPosseSemaforo.set(chave, resSem.tokenPosse);
-                            if (passo.variavelToken) this.definirVariavel(passo.variavelToken, resSem.tokenPosse);
+                            if (passo.variavelToken) this._definirVariavelNoEscopo(passo.variavelToken, resSem.tokenPosse, variaveisLocais);
                         }
                     }
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, Boolean(resSem && resSem.adquirido));
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, Boolean(resSem && resSem.adquirido), variaveisLocais);
                     return resSem;
                 }
 
@@ -2142,7 +3945,7 @@
                         this._tokensPosseSemaforo.delete(chave);
                     }
                     if (passo.variavelToken && resDel && resDel.tokenDelegado) {
-                        this.definirVariavel(passo.variavelToken, resDel.tokenDelegado);
+                        this._definirVariavelNoEscopo(passo.variavelToken, resDel.tokenDelegado, variaveisLocais);
                     }
                     return resDel;
                 }
@@ -2162,7 +3965,8 @@
                 }
 
                 case 'GLOBAL_GET': {
-                    const nomeInformado = this.interpolarTexto(String(passo.variavel || ''), variaveisLocais).trim();
+                    const rawNomeG = String(passo.variavel || '').trim();
+                    const nomeInformado = rawNomeG.replace(/^\$\{|\}$|^\$|^global\./ig, '').trim();
                     const nomeVar = this._resolverNomeGlobalPorApelido(nomeInformado);
                     const defVar = this._buscarDefinicaoVarSemaforo('global', nomeVar);
                     if (!defVar) {
@@ -2201,19 +4005,21 @@
                         if (!r || !r.sucesso) {
                             const motivo = (r && (r.erro || r.motivo)) || 'FALHA_LEITURA_GLOBAL';
                             this.registrarLog('GLOBAL_GET', `Falha ao ler "${nomeVar}": ${motivo}`);
-                            if (passo.variavelMetadados) this.definirVariavel(passo.variavelMetadados, r || { sucesso: false, motivo });
+                            if (passo.variavelMetadados) this._definirVariavelNoEscopo(passo.variavelMetadados, r || { sucesso: false, motivo }, variaveisLocais);
                             return null;
                         }
                         val = r.valor;
                         this._registrarMetadadosVariavelNoEstado(nomeVar, passo.variavelDestino, passo.variavelMetadados, r);
-                    } else if (passo.variavelDestino) {
-                        this.definirVariavel(passo.variavelDestino, val);
+                    }
+                    if (passo.variavelDestino) {
+                        this._definirVariavelNoEscopo(passo.variavelDestino, val, variaveisLocais);
                     }
                     return val;
                 }
 
                 case 'GLOBAL_SET': {
-                    const nomeInformado = this.interpolarTexto(String(passo.variavel || ''), variaveisLocais).trim();
+                    const rawNomeG = String(passo.variavel || '').trim();
+                    const nomeInformado = rawNomeG.replace(/^\$\{|\}$|^\$|^global\./ig, '').trim();
                     const nomeVar = this._resolverNomeGlobalPorApelido(nomeInformado);
                     const defVar = this._buscarDefinicaoVarSemaforo('global', nomeVar);
                     if (!defVar) {
@@ -2260,7 +4066,7 @@
                         if (!r || !r.sucesso) {
                             const motivo = (r && (r.erro || r.motivo)) || 'FALHA_ESCRITA_GLOBAL';
                             this.registrarLog('GLOBAL_SET', `Falha ao escrever "${nomeVar}": ${motivo}`);
-                            if (passo.variavelMetadados) this.definirVariavel(passo.variavelMetadados, r || { sucesso: false, motivo });
+                            if (passo.variavelMetadados) this._definirVariavelNoEscopo(passo.variavelMetadados, r || { sucesso: false, motivo }, variaveisLocais);
                             return false;
                         }
                         const valorDest = r.itemRetirado !== undefined ? r.itemRetirado : r.valor;
@@ -2271,9 +4077,20 @@
                 }
 
                 case 'RETURN': {
-                    const valRet = (typeof passo.valor === 'string')
-                        ? this.interpolarTexto(passo.valor, variaveisLocais)
-                        : (passo.variavel ? this.obterVariavel(passo.variavel) : passo.valor);
+                    let valRet;
+                    if (typeof passo.valor === 'string') {
+                        const sRet = passo.valor.trim();
+                        const mRetVar = sRet.match(/^\$\{([A-Za-z_][A-Za-z0-9_.-]*)\}$|^\$([A-Za-z_][A-Za-z0-9_.-]*)$/);
+                        if (mRetVar) {
+                            const nmR = mRetVar[1] || mRetVar[2];
+                            const vLocR = variaveisLocais ? this._obterPropCI(variaveisLocais, nmR, undefined) : undefined;
+                            valRet = vLocR !== undefined ? vLocR : this.obterVariavel(nmR, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+                        } else {
+                            valRet = this.interpolarTexto(passo.valor, variaveisLocais);
+                        }
+                    } else {
+                        valRet = passo.variavel ? this.obterVariavel(passo.variavel) : passo.valor;
+                    }
                     throw { __jusgovReturnSignal: true, valor: valRet };
                 }
 
@@ -2294,7 +4111,7 @@
                         if (errTry && errTry.__jusgovReturnSignal) throw errTry;
                         const msg = String((errTry && errTry.message) ? errTry.message : errTry);
                         const nomeVarErro = String(passo.variavelErro || '_ErroCapturado').trim();
-                        if (nomeVarErro) this.definirVariavel(nomeVarErro, msg);
+                        if (nomeVarErro) this._definirVariavelNoEscopo(nomeVarErro, msg, variaveisLocais);
                         const escopoCatch = Object.assign({}, variaveisLocais, { [nomeVarErro]: msg, __emBlocoTry: false });
                         this.registrarLog('TRY_CATCH', `Exceção capturada (${msg}) - executando bloco CATCH (${passosCatch.length} passo(s))`);
                         let resCatch = null;
@@ -2357,11 +4174,32 @@
                         return this._comTimeoutSeguranca(execRamo, timeoutRamoMs, `PARALLEL_RAMO_${idxRamo + 1}`);
                     });
 
+                    const coordME = this._obterCoordenadorMestreEscravo();
+                    if (coordME) coordME.definirContexto(this.contextoAtivoId || 'padrao');
+                    this._publicarEstadoAutomatoAoVivo('PARALELO', `fork(${ramos.length})`);
                     let saidaParalela = null;
                     try {
-                        if (modoParalelo === 'race') {
+                        if (coordME) {
+                            const specsME = tarefas.map((promT, idxT) => ({
+                                nome: `Escravo #${idxT + 1}/${ramos.length}`,
+                                rotina: `PARALLEL_RAMO_${idxT + 1}`,
+                                executar: async (wApi) => {
+                                    wApi.atualizarProgresso(20, `ramo ${idxT + 1}/${ramos.length}`);
+                                    const r = await promT;
+                                    wApi.atualizarProgresso(100, 'ramo concluído');
+                                    return r;
+                                }
+                            }));
+                            const resME = await coordME.executarLoteParalelo(specsME, {
+                                contextoId: this.contextoAtivoId || 'padrao',
+                                modo: modoParalelo,
+                                timeoutMs: timeoutRamoMs,
+                                origem: 'PARALLEL'
+                            });
+                            saidaParalela = resME.resultados;
+                            if (modoParalelo === 'race') this.cancelarArvoreTarefasParalelas(grupoNo.id);
+                        } else if (modoParalelo === 'race') {
                             saidaParalela = await Promise.race(tarefas).catch((e) => ({ erro: String(e && e.message ? e.message : e) }));
-                            // Concorrencia estruturada: cancela ramos perdedores para evitar filhos orfaos
                             this.cancelarArvoreTarefasParalelas(grupoNo.id);
                         } else {
                             const liquidados = await Promise.allSettled(tarefas);
@@ -2376,9 +4214,137 @@
                         this._concluirTarefaParalela(grupoNo.id);
                     }
                     if (passo.variavelResultados || passo.variavelDestino) {
-                        this.definirVariavel(passo.variavelResultados || passo.variavelDestino, saidaParalela);
+                        this._definirVariavelNoEscopo(passo.variavelResultados || passo.variavelDestino, saidaParalela, variaveisLocais);
                     }
                     return saidaParalela;
+                }
+
+                case 'CALL_PATH': {
+                    /* ADR-023: Execução de caminho hierárquico multi-nível `abc.x.y(args)`
+                     * Failbacks P1 (Variável/Record JS) -> P2 (Objeto DOM qualificado) -> P3 (Contexto/Página -> Rotina)
+                     * -> P4 (Janela/Subtela -> Rotina/Ação) -> P5 (FFI / Avaliador JS/TS) */
+                    const caminho = String(passo.caminho || (Array.isArray(passo.segmentos) ? passo.segmentos.join('.') : '')).trim();
+                    const segs = Array.isArray(passo.segmentos) && passo.segmentos.length > 0
+                        ? passo.segmentos.slice()
+                        : caminho.split('.').map((x) => x.trim()).filter(Boolean);
+                    const argsRaw = (passo.argumentos && typeof passo.argumentos === 'object') ? passo.argumentos : {};
+                    const posArgs = Array.isArray(argsRaw.__argsPosicionais)
+                        ? argsRaw.__argsPosicionais.map((a) => typeof a === 'string' ? this.interpolarTexto(a, variaveisLocais) : a)
+                        : [];
+                    const ult = segs[segs.length - 1] || '';
+                    const ultLow = ult.toLowerCase();
+                    let resultadoPath = undefined;
+                    let executadoPath = false;
+
+                    /* P1: Variável / Objeto JS local, contexto ou global ($obj.sub.metodo(args)) */
+                    if (segs.length >= 2) {
+                        const raizNm = segs[0].replace(/^\$/, '');
+                        let alvoJs = (variaveisLocais ? this._obterPropCI(variaveisLocais, raizNm, undefined) : undefined);
+                        if (alvoJs === undefined) alvoJs = this.obterVariavel(raizNm, undefined, variaveisLocais && variaveisLocais.__contextoExecId);
+                        if (alvoJs !== undefined && alvoJs !== null && (typeof alvoJs === 'object' || typeof alvoJs === 'string')) {
+                            let paiJs = null;
+                            let curJs = alvoJs;
+                            const blq = new Set(['__proto__', 'constructor', 'prototype']);
+                            let okNav = true;
+                            for (let k = 1; k < segs.length; k++) {
+                                if (curJs === null || curJs === undefined || blq.has(segs[k].toLowerCase())) { okNav = false; break; }
+                                paiJs = curJs;
+                                curJs = (typeof curJs[segs[k]] === 'function') ? curJs[segs[k]] : this._obterPropCI(curJs, segs[k], undefined);
+                            }
+                            if (okNav && typeof curJs === 'function') {
+                                resultadoPath = await curJs.apply(paiJs, posArgs);
+                                executadoPath = true;
+                            }
+                        }
+                    }
+
+                    /* P2: Objeto DOM qualificado ([Pagina.][Janela.]Obj.acao(args)) */
+                    if (!executadoPath && segs.length >= 2 && this.seletores) {
+                        const pen = segs[segs.length - 2].replace(/^@_?/, '');
+                        const penBase = pen.replace(/\[[^\]]+\]$/, '');
+                        if (segs[segs.length - 2].startsWith('@') || this.seletores.obterDefinicaoObjeto(penBase)) {
+                            const mapaObjAcoes = {
+                                click: { acao: 'CLICK', objeto: pen },
+                                clicar: { acao: 'CLICK', objeto: pen },
+                                pointerclick: { acao: 'WEB_POINTER_CLICK', objeto: pen },
+                                check: { acao: 'CLICK_IF_UNCHECKED', objeto: pen },
+                                marcar: { acao: 'CLICK_IF_UNCHECKED', objeto: pen },
+                                fill: { acao: 'POPULATE_TEXT', objeto: pen, texto: posArgs[0] ?? '' },
+                                preencher: { acao: 'POPULATE_TEXT', objeto: pen, texto: posArgs[0] ?? '' },
+                                type: { acao: 'POPULATE_TEXT', objeto: pen, texto: posArgs[0] ?? '' },
+                                read: { acao: 'GET_ELEMENT_DETAIL', objeto: pen, atributo: posArgs[0] || 'Own Text' },
+                                ler: { acao: 'GET_ELEMENT_DETAIL', objeto: pen, atributo: posArgs[0] || 'Own Text' },
+                                text: { acao: 'GET_ELEMENT_DETAIL', objeto: pen, atributo: 'Text' },
+                                value: { acao: 'GET_ELEMENT_DETAIL', objeto: pen, atributo: 'value' },
+                                exists: { acao: 'GET_ELEMENT_DETAIL', objeto: pen, atributo: 'exists' },
+                                existe: { acao: 'GET_ELEMENT_DETAIL', objeto: pen, atributo: 'exists' },
+                                count: { acao: 'GET_ELEMENT_DETAIL', objeto: pen, atributo: 'count' },
+                                wait: { acao: 'WAIT_ELEMENT', objeto: pen, timeoutMs: Number(posArgs[0]) || 10000 },
+                                aguardar: { acao: 'WAIT_ELEMENT', objeto: pen, timeoutMs: Number(posArgs[0]) || 10000 },
+                                esperar: { acao: 'WAIT_ELEMENT', objeto: pen, timeoutMs: Number(posArgs[0]) || 10000 },
+                                waitgone: { acao: 'WAIT_NOT_ELEMENT', objeto: pen, timeoutMs: Number(posArgs[0]) || 12000 },
+                                waitchange: { acao: 'DOM_WAIT_CHANGE', objeto: pen, timeoutMs: Number(posArgs[0]) || 10000 },
+                                hover: { acao: 'HOVER_ELEMENT', objeto: pen },
+                                sendkeys: { acao: 'SEND_KEYS', tecla: posArgs[0] || 'Enter', objeto: pen },
+                                rect: { acao: 'WEB_RECT', modo: 'rect', objeto: pen },
+                                isvisible: { acao: 'WEB_RECT', modo: 'visivel', objeto: pen },
+                                isobscured: { acao: 'WEB_RECT', modo: 'sobreposto', objeto: pen },
+                                dataset: { acao: 'WEB_DATASET', escrita: false, objeto: pen, chave: posArgs[0] || '' },
+                                dispatch: { acao: 'WEB_DISPATCH', objeto: pen, tipoEvento: posArgs[0] || 'input', opcoes: posArgs[1] || '{}' }
+                            };
+                            if (mapaObjAcoes[ultLow]) {
+                                resultadoPath = await this.executarPassoDeclarativo(mapaObjAcoes[ultLow], variaveisLocais);
+                                executadoPath = true;
+                            }
+                        }
+                    }
+
+                    /* P3: Página/Contexto -> [Janela ->] Sub-rotina (ex.: PortalB.filtrar("x") ou PortalB.#Win_Lista.filtrar("x")) */
+                    if (!executadoPath && segs.length >= 2) {
+                        const ctxsTodos = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
+                        const s0Low = segs[0].replace(/^[#@$%]/, '').toLowerCase();
+                        const ctxMatch = ctxsTodos.find((c) => c && (String(c.id || '').toLowerCase() === s0Low || String(c.nome || '').toLowerCase() === s0Low));
+                        if (ctxMatch) {
+                            const escPath = Object.assign({}, argsRaw, posArgs.length > 0 ? { __argsPosicionais: posArgs } : {});
+                            if (segs.length >= 3) escPath.__subtelaAlvo = segs[1].replace(/^#_?/, '');
+                            if (String(ctxMatch.id).toLowerCase() === String(this.contextoAtivoId || '').toLowerCase()) {
+                                resultadoPath = await this.executarSubfluxoPorNome(ult, escPath);
+                            } else {
+                                resultadoPath = await this._executarSubrotinaContextoExternoIsolado(ctxMatch.id, ult, escPath);
+                            }
+                            executadoPath = true;
+                        }
+                    }
+
+                    /* P4: Janela/Subtela -> Ação ou Sub-rotina (ex.: #Win_Detalhe.exists() ou Win_Lista.carregar()) */
+                    if (!executadoPath && segs.length >= 2) {
+                        const winId = segs[0].replace(/^#_?/, '');
+                        if (ultLow === 'exists' || ultLow === 'existe') {
+                            resultadoPath = await this._verificarExistenciaJanelaOuAba(winId, variaveisLocais);
+                            executadoPath = true;
+                        } else if (ultLow === 'read' || ultLow === 'ler') {
+                            resultadoPath = await this.executarPassoDeclarativo({ acao: 'READ_SUBTELA_STATES', subtelaId: winId }, variaveisLocais);
+                            executadoPath = true;
+                        } else {
+                            const subHit = this._buscarSubfluxoCustomizadoBd(ult, this.contextoAtivoId) || this._buscarSubfluxoCustomizadoBd(ult, '');
+                            if (subHit) {
+                                const escWin = Object.assign({ __subtelaAlvo: winId }, argsRaw, posArgs.length > 0 ? { __argsPosicionais: posArgs } : {});
+                                resultadoPath = await this.executarSubfluxoPorNome(ult, escWin);
+                                executadoPath = true;
+                            }
+                        }
+                    }
+
+                    /* P5: Fallback FFI registrada (CI) ou avaliador JS/TS */
+                    if (!executadoPath && this._ponteVmPje && this._ponteVmPje._ffi && this._ponteVmPje._ffi.possui(caminho)) {
+                        resultadoPath = await this._ponteVmPje._ffi.invocar(caminho, posArgs, { contextoId: this.contextoAtivoId });
+                        executadoPath = true;
+                    }
+                    if (!executadoPath) {
+                        resultadoPath = await this.avaliarExpressaoAssincrona(`${caminho}(${posArgs.map((a) => JSON.stringify(a)).join(', ')})`, variaveisLocais);
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resultadoPath, variaveisLocais);
+                    return resultadoPath;
                 }
 
                 case 'CALL_SUBFLOW': {
@@ -2393,9 +4359,23 @@
                         ? passo.argumentos
                         : ((passo.parametros && typeof passo.parametros === 'object') ? passo.parametros : {});
                     const argsInterpolados = {};
+                    const resolverArgSub = (val) => {
+                        if (typeof val !== 'string') return val;
+                        const mRef = val.trim().match(/^\$\{([A-Za-z_][A-Za-z0-9_.-]*)\}$|^\$([A-Za-z_][A-Za-z0-9_.-]*)$/);
+                        if (mRef) {
+                            const nmA = mRef[1] || mRef[2];
+                            const vL = variaveisLocais ? this._obterPropCI(variaveisLocais, nmA, undefined) : undefined;
+                            return vL !== undefined ? vL : this.obterVariavel(nmA, '', variaveisLocais && variaveisLocais.__contextoExecId);
+                        }
+                        return this.interpolarTexto(val, variaveisLocais);
+                    };
                     Object.keys(argsBrutos).forEach((k) => {
                         const v = argsBrutos[k];
-                        argsInterpolados[k] = typeof v === 'string' ? this.interpolarTexto(v, variaveisLocais) : v;
+                        if (k === '__argsPosicionais' && Array.isArray(v)) {
+                            argsInterpolados[k] = v.map(resolverArgSub);
+                        } else {
+                            argsInterpolados[k] = resolverArgSub(v);
+                        }
                     });
                                         const escopoSub = Object.assign({}, argsInterpolados);
                     if (variaveisLocais && typeof variaveisLocais === 'object') {
@@ -2453,7 +4433,7 @@
 
                     const varRet = String(passo.variavelRetorno || passo.variavelDestino || '').trim();
                     if (varRet) {
-                        this.definirVariavel(varRet, retornoSub);
+                        this._definirVariavelNoEscopo(varRet, retornoSub, variaveisLocais);
                     }
                     return retornoSub;
                 }
@@ -2503,7 +4483,7 @@
                     const argsBrutos = (passo.argumentos && typeof passo.argumentos === 'object') ? passo.argumentos : {};
                     const escopoEv = Object.assign({}, variaveisLocais, argsBrutos);
                     const retEv = await this.executarEventoPorNome(nomeEv, escopoEv, true);
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, retEv);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, retEv, variaveisLocais);
                     return retEv;
                 }
 
@@ -2559,7 +4539,7 @@
                         if (errBlk && (errBlk.__jusgovReturnSignal || errBlk.__jusgovBreakSignal || errBlk.__jusgovContinueSignal || errBlk.__jusgovStopFlowSignal)) throw errBlk;
                         const msgE = String(errBlk && errBlk.message ? errBlk.message : errBlk);
                         const varE = String(passo.variavelErro || 'v_LastError').trim();
-                        this.definirVariavel(varE, msgE);
+                        this._definirVariavelNoEscopo(varE, msgE, variaveisLocais);
                         if (Array.isArray(passo.capturar) && passo.capturar.length > 0) {
                             await this._executarSequenciaPassosComLabels(passo.capturar, Object.assign({}, variaveisLocais, { [varE]: msgE }));
                         }
@@ -2574,13 +4554,18 @@
 
                 case 'GET_LAST_ERROR': {
                     const ultErr = this.obterVariavel('_UltimoErro', '');
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, ultErr);
-                    if (passo.limpar) this.definirVariavel('_UltimoErro', '');
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, ultErr, variaveisLocais);
+                    if (passo.limpar) this._definirVariavelNoEscopo('_UltimoErro', '', variaveisLocais);
                     return ultErr;
                 }
 
                 case 'SWITCH': {
-                    const alvoSw = passo.fx ? String(this.avaliarExpressaoFx(passo.fx, variaveisLocais) ?? '') : this.interpolarTexto(String(passo.expressao || ''), variaveisLocais);
+                    const exprSwStr = String(passo.expressao || '').trim();
+                    const alvoSw = passo.fx
+                        ? String(this.avaliarExpressaoFx(passo.fx, variaveisLocais) ?? '')
+                        : (/^\$[A-Za-z_][A-Za-z0-9_-]*$/.test(exprSwStr)
+                            ? String(this.obterVariavel(exprSwStr.slice(1), '') ?? '')
+                            : this.interpolarTexto(exprSwStr, variaveisLocais));
                     const casos = Array.isArray(passo.casos) ? passo.casos : [];
                     let padraoCaso = null;
                     for (let i = 0; i < casos.length; i++) {
@@ -2607,7 +4592,7 @@
                     let cont = 0;
                     for (let v = deN; (incN > 0 ? v <= ateN : v >= ateN) && cont < 1000; v += incN) {
                         cont++;
-                        this.definirVariavel(nomeIdx, v);
+                        this._definirVariavelNoEscopo(nomeIdx, v, variaveisLocais);
                         try {
                             await this._executarSequenciaPassosComLabels(passo.passos || [], Object.assign({}, variaveisLocais, { [nomeIdx]: v }));
                         } catch (sigR) {
@@ -2620,9 +4605,10 @@
                 }
 
                 case 'EVAL_EXPRESSION': {
-                    const resFx = this.avaliarExpressaoFx(passo.expressao || passo.fx || '', variaveisLocais);
+                    /* ADR-021: Avaliação assíncrona suportando A = funcaoX(), A = X = Y, A = Z() = H(), @Obj.exists, #Win.exists e tab.exists() */
+                    const resFx = await this.avaliarExpressaoAssincrona(passo.expressao || passo.fx || '', variaveisLocais);
                     const destFx = passo.variavel || passo.variavelDestino;
-                    if (destFx) this.definirVariavel(destFx, resFx);
+                    if (destFx) this._definirVariavelNoEscopo(destFx, resFx, variaveisLocais);
                     return resFx;
                 }
 
@@ -2630,21 +4616,21 @@
                 case 'VAR_DEC': {
                     const nmV = String(passo.variavel || '').trim();
                     const deltaV = Number(this.interpolarTexto(String(passo.valor ?? passo.by ?? 1), variaveisLocais)) || 1;
-                    const novoV = (Number(this.obterVariavel(nmV, 0)) || 0) + (tipo === 'VAR_DEC' ? -deltaV : deltaV);
-                    if (nmV) this.definirVariavel(nmV, novoV);
+                    const novoV = (Number(this._obterVariavelNoEscopo(nmV, 0, variaveisLocais)) || 0) + (tipo === 'VAR_DEC' ? -deltaV : deltaV);
+                    if (nmV) this._definirVariavelNoEscopo(nmV, novoV, variaveisLocais);
                     return novoV;
                 }
 
                 case 'MATH_TRUNC': {
                     const vTr = Math.trunc(Number(this.interpolarTexto(String(passo.valor ?? 0), variaveisLocais)) || 0);
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, vTr);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, vTr, variaveisLocais);
                     return vTr;
                 }
 
                 case 'MATH_RANDOM': {
                     const minR = Number(passo.min ?? 0); const maxR = Number(passo.max ?? 100);
                     const vRnd = Math.floor(Math.random() * (maxR - minR + 1)) + minR;
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, vRnd);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, vRnd, variaveisLocais);
                     return vRnd;
                 }
 
@@ -2656,81 +4642,81 @@
                     dt.setDate(dt.getDate() + dias);
                     const p2 = (n) => String(n).padStart(2, '0');
                     const fmt = `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)}/${dt.getFullYear()}`;
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, fmt);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, fmt, variaveisLocais);
                     return fmt;
                 }
 
                 case 'LIST_CREATE': {
                     const novaL = [];
-                    if (passo.variavel || passo.variavelDestino) this.definirVariavel(passo.variavel || passo.variavelDestino, novaL);
+                    if (passo.variavel || passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavel || passo.variavelDestino, novaL, variaveisLocais);
                     return novaL;
                 }
                 case 'LIST_CLEAR': {
-                    if (passo.variavel) this.definirVariavel(passo.variavel, []);
+                    if (passo.variavel) this._definirVariavelNoEscopo(passo.variavel, [], variaveisLocais);
                     return [];
                 }
                 case 'LIST_ADD': {
                     const arr = Array.isArray(this.obterVariavel(passo.variavel)) ? this.obterVariavel(passo.variavel).slice() : [];
                     arr.push(typeof passo.item === 'string' ? this.interpolarTexto(passo.item, variaveisLocais) : passo.item);
-                    this.definirVariavel(passo.variavel, arr);
+                    this._definirVariavelNoEscopo(passo.variavel, arr, variaveisLocais);
                     return arr;
                 }
                 case 'LIST_REMOVE': {
                     const arr = Array.isArray(this.obterVariavel(passo.variavel)) ? this.obterVariavel(passo.variavel).slice() : [];
                     const valRem = typeof passo.item === 'string' ? this.interpolarTexto(passo.item, variaveisLocais) : passo.item;
                     const filtrada = passo.indice !== undefined ? arr.filter((_, i) => i !== Number(passo.indice)) : arr.filter((x) => x !== valRem);
-                    this.definirVariavel(passo.variavel, filtrada);
+                    this._definirVariavelNoEscopo(passo.variavel, filtrada, variaveisLocais);
                     return filtrada;
                 }
                 case 'LIST_SORT': {
                     const arr = Array.isArray(this.obterVariavel(passo.variavel)) ? this.obterVariavel(passo.variavel).slice() : [];
                     arr.sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
                     if (passo.decrescente) arr.reverse();
-                    this.definirVariavel(passo.variavel, arr);
+                    this._definirVariavelNoEscopo(passo.variavel, arr, variaveisLocais);
                     return arr;
                 }
                 case 'LIST_REVERSE': {
                     const arr = Array.isArray(this.obterVariavel(passo.variavel)) ? this.obterVariavel(passo.variavel).slice().reverse() : [];
-                    this.definirVariavel(passo.variavel, arr);
+                    this._definirVariavelNoEscopo(passo.variavel, arr, variaveisLocais);
                     return arr;
                 }
                 case 'LIST_SHUFFLE': {
                     const arr = Array.isArray(this.obterVariavel(passo.variavel)) ? this.obterVariavel(passo.variavel).slice() : [];
                     for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
-                    this.definirVariavel(passo.variavel, arr);
+                    this._definirVariavelNoEscopo(passo.variavel, arr, variaveisLocais);
                     return arr;
                 }
                 case 'LIST_UNIQUE': {
                     const arr = Array.isArray(this.obterVariavel(passo.variavel)) ? Array.from(new Set(this.obterVariavel(passo.variavel))) : [];
-                    this.definirVariavel(passo.variavel, arr);
+                    this._definirVariavelNoEscopo(passo.variavel, arr, variaveisLocais);
                     return arr;
                 }
                 case 'LIST_MERGE': {
                     const a = Array.isArray(this.obterVariavel(passo.listaA)) ? this.obterVariavel(passo.listaA) : [];
                     const b = Array.isArray(this.obterVariavel(passo.listaB)) ? this.obterVariavel(passo.listaB) : [];
                     const m = a.concat(b);
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, m);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, m, variaveisLocais);
                     return m;
                 }
                 case 'LIST_COMMON': {
                     const a = Array.isArray(this.obterVariavel(passo.listaA)) ? this.obterVariavel(passo.listaA) : [];
                     const setB = new Set(Array.isArray(this.obterVariavel(passo.listaB)) ? this.obterVariavel(passo.listaB) : []);
                     const c = a.filter((x) => setB.has(x));
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, c);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, c, variaveisLocais);
                     return c;
                 }
                 case 'LIST_SUBTRACT': {
                     const a = Array.isArray(this.obterVariavel(passo.listaA)) ? this.obterVariavel(passo.listaA) : [];
                     const setB = new Set(Array.isArray(this.obterVariavel(passo.listaB)) ? this.obterVariavel(passo.listaB) : []);
                     const s = a.filter((x) => !setB.has(x));
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, s);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, s, variaveisLocais);
                     return s;
                 }
                 case 'LIST_FILTER': {
                     const a = Array.isArray(this.obterVariavel(passo.variavel)) ? this.obterVariavel(passo.variavel) : [];
                     const termo = this.interpolarTexto(String(passo.termo || ''), variaveisLocais).toLowerCase();
                     const f = a.filter((x) => String(x ?? '').toLowerCase().includes(termo));
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, f);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, f, variaveisLocais);
                     return f;
                 }
 
@@ -2738,7 +4724,8 @@
                     const ctxs = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
                     const ctx = ctxs.find((c) => c && c.id === this.contextoAtivoId);
                     const nomeTab = String(passo.tabela || '');
-                    const tab = (ctx && ctx.matrizes && Array.isArray(ctx.matrizes[nomeTab])) ? ctx.matrizes[nomeTab] : ((ctx && Array.isArray(ctx[nomeTab])) ? ctx[nomeTab] : (Array.isArray(this.obterVariavel(nomeTab)) ? this.obterVariavel(nomeTab) : []));
+                    const tabMatrizCI = (ctx && ctx.matrizes) ? this._obterPropCI(ctx.matrizes, nomeTab, null) : null;
+                    const tab = Array.isArray(tabMatrizCI) ? tabMatrizCI : ((ctx && Array.isArray(ctx[nomeTab])) ? ctx[nomeTab] : (Array.isArray(this.obterVariavel(nomeTab)) ? this.obterVariavel(nomeTab) : []));
                     const col = String(passo.colunaBusca || '');
                     const valRaw = this.interpolarTexto(String(passo.valorBusca || ''), variaveisLocais).trim();
                     const valBusca = valRaw.toLowerCase();
@@ -2759,31 +4746,34 @@
                         if (opB === 'comecacom' || opB === 'startswith') return valBusca.startsWith(cel) || cel.startsWith(valBusca);
                         return cel === valBusca;
                     }) || null;
-                    if (passo.destinoEncontrada) this.definirVariavel(passo.destinoEncontrada, Boolean(achou));
+                    if (passo.destinoEncontrada) this._definirVariavelNoEscopo(passo.destinoEncontrada, Boolean(achou), variaveisLocais);
                     if (achou && passo.mapearColunas) {
                         String(passo.mapearColunas).split(',').forEach((par) => {
                             const mPar = par.trim().match(/^(.+?)(?:->|:)(.+)$/);
                             if (!mPar) return;
                             const colOrig = mPar[1].trim();
                             const varDest = mPar[2].trim();
-                            if (colOrig && varDest && achou[colOrig] !== undefined) this.definirVariavel(varDest, achou[colOrig]);
+                            if (colOrig && varDest && achou[colOrig] !== undefined) this._definirVariavelNoEscopo(varDest, achou[colOrig], variaveisLocais);
                         });
                     }
                     return achou;
                 }
 
                 case 'JSON_PARSE': {
-                    const txtJ = this.interpolarTexto(String(passo.texto || ''), variaveisLocais);
+                    const txtJ = this.interpolarTexto(String(passo.texto || ''), variaveisLocais).trim();
                     let objJ = null;
-                    try { objJ = JSON.parse(txtJ); } catch (_) { objJ = null; }
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, objJ);
+                    try { objJ = JSON.parse(txtJ); } catch (_) {
+                        /* P2 Failback: tenta limpar vírgulas pendentes e aspas simples */
+                        try { objJ = JSON.parse(txtJ.replace(/,\s*([}\]])/g, '$1').replace(/'([^']*)'/g, '"$1"')); } catch (_2) { objJ = null; }
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, objJ, variaveisLocais);
                     return objJ;
                 }
 
                 case 'JSON_STRINGIFY': {
                     const vOrig = passo.variavel ? this.obterVariavel(passo.variavel) : passo.valor;
                     const strJ = JSON.stringify(vOrig ?? null);
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, strJ);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, strJ, variaveisLocais);
                     return strJ;
                 }
 
@@ -2795,7 +4785,7 @@
                         botoes: passo.botoes || 'OK',
                         timeoutSegundos: Number(passo.timeoutSeg) || 30
                     });
-                    if (passo.botaoDestino) this.definirVariavel(passo.botaoDestino, (rMsg && rMsg.ButtonPressed) || 'OK');
+                    if (passo.botaoDestino) this._definirVariavelNoEscopo(passo.botaoDestino, (rMsg && rMsg.ButtonPressed) || 'OK', variaveisLocais);
                     return rMsg;
                 }
 
@@ -2806,8 +4796,8 @@
                         mensagem: this.interpolarTexto(String(passo.mensagem || ''), variaveisLocais),
                         valorPadrao: this.interpolarTexto(String(passo.valorPadrao || ''), variaveisLocais)
                     });
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, (rInp && rInp.UserInput) ?? '');
-                    if (passo.botaoDestino) this.definirVariavel(passo.botaoDestino, (rInp && rInp.ButtonPressed) || 'OK');
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, (rInp && rInp.UserInput) ?? '', variaveisLocais);
+                    if (passo.botaoDestino) this._definirVariavelNoEscopo(passo.botaoDestino, (rInp && rInp.ButtonPressed) || 'OK', variaveisLocais);
                     return rInp;
                 }
 
@@ -2820,21 +4810,41 @@
                         if (attrAll === 'value') return String(el.value || '').trim();
                         return String(el.textContent || '').replace(/\s+/g, ' ').trim();
                     }).filter(Boolean);
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, listaOut);
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, listaOut, variaveisLocais);
                     return listaOut;
                 }
 
 
                 case 'CLIPBOARD_GET': {
+                    /* P1 navigator.clipboard -> P2 cache interno de último clipboard -> P3 fallback declarativo */
                     let txtClip = '';
                     try { if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.readText) txtClip = await navigator.clipboard.readText(); } catch (_) { txtClip = ''; }
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, txtClip);
+                    if (!txtClip && typeof window !== 'undefined' && window.__JUSGOV_ULTIMO_CLIPBOARD__) {
+                        const uc = window.__JUSGOV_ULTIMO_CLIPBOARD__;
+                        txtClip = typeof uc === 'string' ? uc : String(uc.texto || uc.textoPuro || '');
+                    }
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, txtClip, variaveisLocais);
                     return txtClip;
                 }
 
                 case 'CLIPBOARD_SET': {
+                    /* P1 navigator.clipboard -> P2 textarea temporário + execCommand('copy') -> P3 cache interno */
                     const txtSet = this.interpolarTexto(String(passo.texto || ''), variaveisLocais);
-                    try { if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(txtSet); return true; } catch (_) { return false; }
+                    let copiado = false;
+                    try { if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txtSet); copiado = true; } } catch (_) { copiado = false; }
+                    if (!copiado && typeof document !== 'undefined' && document.body && typeof document.execCommand === 'function') {
+                        try {
+                            const ta = document.createElement('textarea');
+                            ta.value = txtSet;
+                            ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none;left:-9999px;';
+                            document.body.appendChild(ta);
+                            ta.select();
+                            copiado = Boolean(document.execCommand('copy'));
+                            ta.remove();
+                        } catch (_) { copiado = false; }
+                    }
+                    if (typeof window !== 'undefined') window.__JUSGOV_ULTIMO_CLIPBOARD__ = txtSet;
+                    return copiado;
                 }
 
                 case 'CLIPBOARD_CLEAR': {
@@ -2849,29 +4859,31 @@
                         campos: [{ variavel: '_dataSel', tipo: 'date', rotulo: this.interpolarTexto(String(passo.mensagem || 'Data'), variaveisLocais) }]
                     }, { _dataSel: this.interpolarTexto(String(passo.valorPadrao || ''), variaveisLocais) });
                     const valDt = (rDt && rDt.valores && rDt.valores._dataSel) || '';
-                    if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, valDt);
-                    if (passo.botaoDestino) this.definirVariavel(passo.botaoDestino, (rDt && rDt.ButtonPressed) || 'Cancel');
+                    if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, valDt, variaveisLocais);
+                    if (passo.botaoDestino) this._definirVariavelNoEscopo(passo.botaoDestino, (rDt && rDt.ButtonPressed) || 'Cancel', variaveisLocais);
                     return valDt;
                 }
 
                 case 'DIALOG_SELECT_LIST': {
                     if (!this.dialogos || typeof this.dialogos.exibirDialogoSelecaoMovimento !== 'function') return { ButtonPressed: 'OK', SelectedItem: '' };
-                    const baseLista = passo.itensVar && Array.isArray(this.obterVariavel(passo.itensVar))
-                        ? this.obterVariavel(passo.itensVar).slice()
+                    const baseLista = passo.itensVar && Array.isArray(this._obterVariavelNoEscopo(passo.itensVar, null, variaveisLocais))
+                        ? this._obterVariavelNoEscopo(passo.itensVar, [], variaveisLocais).slice()
                         : (Array.isArray(passo.opcoes) ? passo.opcoes.slice() : []);
                     const fxRaw = passo.opcoesFixas ? this.interpolarTexto(String(passo.opcoesFixas), variaveisLocais) : '';
                     const fixas = fxRaw ? fxRaw.split(fxRaw.includes('|') ? '|' : ',').map((s) => s.trim()).filter(Boolean) : [];
-                    const hRaw = String(this.obterVariavel(passo.historicoVar || 'v_Movimento_Historico', '') || '');
+                    const hRaw = passo.historicoVar ? String(this.obterVariavel(passo.historicoVar, '') || '') : '';
                     const sepH = /\r?\n/.test(hRaw) ? /\r?\n/ : (hRaw.includes('|') ? '|' : ',');
-                    const hist = hRaw ? hRaw.split(sepH).map((s) => s.trim()).filter(Boolean).slice(0, Number(this.obterVariavel('c_Mov_NHistExtra', 5)) || 5) : [];
+                    const hist = hRaw ? hRaw.split(sepH).map((s) => s.trim()).filter(Boolean).slice(0, Number(passo.limiteHistorico || 5)) : [];
                     const opcoesMontadas = Array.from(new Set(fixas.slice(0, 1).concat(hist, baseLista, fixas.slice(1))));
                     const rSel = await this.dialogos.exibirDialogoSelecaoMovimento({
                         titulo: this.interpolarTexto(String(passo.titulo || 'Selecionar'), variaveisLocais),
                         mensagem: this.interpolarTexto(String(passo.mensagem || ''), variaveisLocais),
-                        itens: opcoesMontadas
+                        itens: opcoesMontadas,
+                        botoes: passo.botoes ? this.interpolarTexto(String(passo.botoes), variaveisLocais) : '',
+                        acaoFechar: passo.acaoFechar ? this.interpolarTexto(String(passo.acaoFechar), variaveisLocais) : ''
                     });
-                    if (passo.itemDestino && rSel && rSel.SelectedItem !== undefined) this.definirVariavel(passo.itemDestino, rSel.SelectedItem);
-                    if (passo.botaoDestino) this.definirVariavel(passo.botaoDestino, (rSel && rSel.ButtonPressed) || 'OK');
+                    if (passo.itemDestino && rSel && rSel.SelectedItem !== undefined) this._definirVariavelNoEscopo(passo.itemDestino, rSel.SelectedItem, variaveisLocais);
+                    if (passo.botaoDestino) this._definirVariavelNoEscopo(passo.botaoDestino, (rSel && rSel.ButtonPressed) || 'OK', variaveisLocais);
                     return rSel;
                 }
 
@@ -2879,38 +4891,28 @@
                     if (!this.dialogos) return { ButtonPressed: 'OK' };
                     const ctxsF = [].concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : []).concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
                     const ctxF = ctxsF.find((c) => c && c.id === this.contextoAtivoId);
-                    const defTela = passo.telaId && ctxF && ctxF.telasDialogo && ctxF.telasDialogo[passo.telaId];
+                    const defTela = passo.telaId && ctxF && ctxF.telasDialogo && this._obterPropCI(ctxF.telasDialogo, passo.telaId, null);
                     if (defTela && typeof this.dialogos.exibirFormularioDeclarativoCompacto === 'function') {
                         const valsAtual = {};
                         (defTela.campos || []).forEach((cp) => { valsAtual[cp.variavel] = this.obterVariavel(cp.variavel); });
                         const rDecl = await this.dialogos.exibirFormularioDeclarativoCompacto(defTela, valsAtual);
                         if (rDecl && rDecl.valores) {
-                            Object.keys(rDecl.valores).forEach((k) => this.definirVariavel(k, rDecl.valores[k]));
+                            Object.keys(rDecl.valores).forEach((k) => this._definirVariavelNoEscopo(k, rDecl.valores[k], variaveisLocais));
                         }
-                        if (passo.botaoDestino) this.definirVariavel(passo.botaoDestino, (rDecl && rDecl.ButtonPressed) || 'OK');
+                        if (passo.botaoDestino) this._definirVariavelNoEscopo(passo.botaoDestino, (rDecl && rDecl.ButtonPressed) || 'OK', variaveisLocais);
                         return rDecl;
                     }
-                    if (typeof this.dialogos.exibirDialogoConfiguracao !== 'function') return { ButtonPressed: 'OK' };
-                    const rFrm = await this.dialogos.exibirDialogoConfiguracao({
-                        Selecionar: this.obterVariavel('v_CFGSelecionar', 'Manual'),
-                        PrimeiroPlano: this.obterVariavel('v_CFGPrimeiroPlano', true),
-                        EtqtListaRemoverTp0Txt: this.obterVariavel('v_CFGEtqtListaRemoverTp0Txt', ''),
-                        EtqtListaRemoverTp1Lista: this.obterVariavel('v_CFGEtqtListaRemoverTp1Lista', ''),
-                        EtqtListaRemoverTp2Lista: this.obterVariavel('v_CFGEtqtListaRemoverTp2Lista', ''),
-                        EtqtListaRemoverTp3Lista: this.obterVariavel('v_CFGEtqtListaRemoverTp3Lista', ''),
-                        EtqtListaIncluir1: this.obterVariavel('v_CFGEtqtListaIncluir1', ''),
-                        EtqtListaIncluir2: this.obterVariavel('v_CFGEtqtListaIncluir2', ''),
-                        EtiquetaEntrada: this.obterVariavel('v_CFGEtiquetaEntrada', false),
-                        EtiquetaSaida: this.obterVariavel('v_CFGEtiquetaSaida', true),
-                        EtiquetaControleExcludente: this.obterVariavel('v_CFGEtiquetaControleExcludente', false),
-                        MarcarLidosDocsAutos: this.obterVariavel('v_CFGMarcarLidosDocsAutos', true),
-                        PrazosEmAbertoVerf: this.obterVariavel('v_CFGPrazosEmAbertoVerf', false)
-                    });
-                    if (rFrm && rFrm.valores) {
-                        Object.keys(rFrm.valores).forEach((k) => this.definirVariavel('v_CFG' + k, rFrm.valores[k]));
+                    /* ADR-020: Diálogos definidos exclusivamente no .md do contexto */
+                    const primeiraTela = ctxF && ctxF.telasDialogo ? Object.values(ctxF.telasDialogo)[0] : null;
+                    if (primeiraTela && typeof this.dialogos.exibirFormularioDeclarativoCompacto === 'function') {
+                        const valsGen = {};
+                        (primeiraTela.campos || []).forEach((cp) => { valsGen[cp.variavel] = this.obterVariavel(cp.variavel); });
+                        const rGen = await this.dialogos.exibirFormularioDeclarativoCompacto(primeiraTela, valsGen);
+                        if (rGen && rGen.valores) Object.keys(rGen.valores).forEach((k) => this._definirVariavelNoEscopo(k, rGen.valores[k], variaveisLocais));
+                        if (passo.botaoDestino) this._definirVariavelNoEscopo(passo.botaoDestino, (rGen && rGen.ButtonPressed) || 'OK', variaveisLocais);
+                        return rGen;
                     }
-                    if (passo.botaoDestino) this.definirVariavel(passo.botaoDestino, (rFrm && rFrm.ButtonPressed) || 'OK');
-                    return rFrm;
+                    return { ButtonPressed: 'OK' };
                 }
 
                 case 'HOVER_ELEMENT': {
@@ -2963,7 +4965,7 @@
                         if (passo.objeto && temFiltroTxt) {
                             const elsW = this.seletores ? this.seletores.localizarTodosElementos(passo.objeto, variaveisLocais) : [];
                             if (!elsW || elsW.length === 0) return false;
-                            const txtObj = elsW.map((e) => String(e.innerText || e.textContent || '')).join('\n');
+                            const txtObj = elsW.map((e) => String(e.innerText || e.textContent || (e.getAttribute && e.getAttribute('title')) || '')).join('\n');
                             if (passo.regex) {
                                 const rxStr = this.interpolarTexto(String(passo.regex), variaveisLocais).trim();
                                 try { return new RegExp(rxStr, 'i').test(txtObj); } catch (_) { return false; }
@@ -2985,7 +4987,7 @@
                     };
                     if (tipo === 'IF_WEB_CONTAINS') {
                         const resW = testarConteudoWeb();
-                        if (passo.variavelDestino) this.definirVariavel(passo.variavelDestino, resW);
+                        if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, resW, variaveisLocais);
                         return resW;
                     }
                     const maxW = Number(passo.timeoutMs) || 10000;
@@ -3015,9 +5017,75 @@
                     return this.ponteAbas('AUTOMATE_' + tipo, { url: this.interpolarTexto(String(passo.url || ''), variaveisLocais) });
                 }
 
-                default:
+                case 'PARSER_ERROR': {
+                    /* ADR-032: Quebra de parser nunca passa em silêncio na execução! */
+                    const msgPE = `QUEBRA DE PARSER: ${passo.motivo || 'Instrução malformada'}${passo.codigoBruto ? (' → ' + String(passo.codigoBruto).slice(0, 80)) : ''}`;
+                    this.registrarLog('QUEBRA_PARSER', msgPE);
+                    this._notificarQuebraParserRuntime({
+                        codigo: 'PASSO_QUEBRA_PARSER',
+                        contextoId: this.contextoAtivoId || '',
+                        linha: passo.linha || 0,
+                        mensagem: msgPE,
+                        trecho: passo.codigoBruto || ''
+                    });
+                    throw new Error(msgPE);
+                }
+
+                default: {
+                    /* ADR-019: Failback de instrução desconhecida -> tenta FFI registrada CI ou avaliador JS/TS */
+                    if (this._ponteVmPje && this._ponteVmPje._ffi && this._ponteVmPje._ffi.possui(tipo)) {
+                        try {
+                            const rFfiDef = await this._ponteVmPje._ffi.invocar(tipo, Array.isArray(passo.argumentos) ? passo.argumentos : [], { contextoId: this.contextoAtivoId });
+                            if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, rFfiDef, variaveisLocais);
+                            return rFfiDef;
+                        } catch (_) { }
+                    }
+                    if (passo && (passo.expressao || passo.codigo)) {
+                        const AvDef = (typeof self !== 'undefined' && self.JusGovJsTsAvaliador) || (typeof window !== 'undefined' && window.JusGovJsTsAvaliador) || null;
+                        if (AvDef) {
+                            try {
+                                const rAvDef = passo.codigo
+                                    ? AvDef.executarBlocoCodigo(passo.codigo, { locais: variaveisLocais, contextoThis: this.variaveis, resolverVar: (n) => this.obterVariavel(n), definirVar: (n, v) => this._definirVariavelNoEscopo(n, v, variaveisLocais) })
+                                    : this.avaliarExpressaoFx(passo.expressao, variaveisLocais);
+                                if (passo.variavelDestino) this._definirVariavelNoEscopo(passo.variavelDestino, rAvDef, variaveisLocais);
+                                return rAvDef;
+                            } catch (_) { }
+                        }
+                    }
+                    const msgDesc = `QUEBRA DE PARSER: Ação desconhecida "${tipo || '(vazia)'}" não reconhecida pelo motor.`;
+                    this.registrarLog('QUEBRA_PARSER', msgDesc);
+                    this._notificarQuebraParserRuntime({
+                        codigo: 'ACAO_DESCONHECIDA',
+                        contextoId: this.contextoAtivoId || '',
+                        mensagem: msgDesc,
+                        trecho: JSON.stringify(passo || {}).slice(0, 100)
+                    });
                     return null;
+                }
             }
+        }
+
+        /* ADR-032: Propaga qualquer quebra de parser na execução para Monitor Global, Barra Flutuante e Console */
+        _notificarQuebraParserRuntime(detalhe = {}) {
+            try {
+                const payload = Object.assign({
+                    severidade: 'erro',
+                    fase: 'parser',
+                    contextoId: this.contextoAtivoId || '',
+                    ts: Date.now()
+                }, detalhe || {});
+                if (typeof this.onErroParser === 'function') {
+                    try { this.onErroParser(payload); } catch (_) { }
+                }
+                if (typeof this.onStatus === 'function') {
+                    try { this.onStatus({ substatus: `⛔ ${payload.mensagem || 'Quebra de parser'}`, detalhe: payload.trecho || '', contexto: this._obterNomeContextoAtivo() }, `⛔ ${payload.mensagem || 'Quebra de parser'}`); } catch (_) { }
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_MONITOR_PUBLICAR_DIAGNOSTICO', diagnostico: payload }, () => {
+                        if (chrome.runtime) void chrome.runtime.lastError;
+                    });
+                }
+            } catch (_) { }
         }
 
         /**
@@ -3146,7 +5214,7 @@
                 const resMatchSt = casarSubtela(noSt);
                 if (resMatchSt.valorTitulo) {
                     resultado._TituloMatch = resMatchSt.valorTitulo;
-                    if (noSt.variavelRetornoTitulo) { this.definirVariavel(noSt.variavelRetornoTitulo, resMatchSt.valorTitulo); resultado[noSt.variavelRetornoTitulo] = resMatchSt.valorTitulo; }
+                    if (noSt.variavelRetornoTitulo) { this._definirVariavelNoEscopo(noSt.variavelRetornoTitulo, resMatchSt.valorTitulo, variaveisLocais); resultado[noSt.variavelRetornoTitulo] = resMatchSt.valorTitulo; }
                 }
                 if (!Array.isArray(noSt.estadosSubtela)) return;
                 noSt.estadosSubtela.forEach((est) => {
@@ -3164,7 +5232,7 @@
                     if (est.regex && bruto) { try { const m = bruto.match(new RegExp(est.regex)); if (m) finalVal = m[Number(est.grupo) || 1] || m[0] || ''; } catch (_) { } }
                     resultado[est.id] = finalVal;
                     const nomeVar = String(est.variavel || est.id).trim();
-                    if (nomeVar) this.definirVariavel(nomeVar, finalVal);
+                    if (nomeVar) this._definirVariavelNoEscopo(nomeVar, finalVal, variaveisLocais);
                 });
             });
             return { subtelaId: st.id, estados: resultado };
@@ -3207,20 +5275,20 @@
             if (!resp) return;
             const prefixos = [nomeVar];
             if (variavelDestino) {
-                this.definirVariavel(variavelDestino, resp.valor);
+                this._definirVariavelNoEscopo(variavelDestino, resp.valor, variaveisLocais);
                 if (variavelDestino !== nomeVar) prefixos.push(variavelDestino);
             }
             prefixos.forEach((p) => {
                 if (!p) return;
-                this.definirVariavel(p + '_dataMudanca', resp.dataMudanca || '');
-                this.definirVariavel(p + '_dataMudancaLocal', resp.dataMudancaLocal || '');
-                this.definirVariavel(p + '_atualizadoEm', resp.atualizadoEm || 0);
-                this.definirVariavel(p + '_versao', resp.versao || 0);
-                this.definirVariavel(p + '_autor', resp.autorUltimaMudanca || '');
-                this.definirVariavel(p + '_esperouMs', resp.esperouMs || 0);
+                this._definirVariavelNoEscopo(p + '_dataMudanca', resp.dataMudanca || '', variaveisLocais);
+                this._definirVariavelNoEscopo(p + '_dataMudancaLocal', resp.dataMudancaLocal || '', variaveisLocais);
+                this._definirVariavelNoEscopo(p + '_atualizadoEm', resp.atualizadoEm || 0, variaveisLocais);
+                this._definirVariavelNoEscopo(p + '_versao', resp.versao || 0, variaveisLocais);
+                this._definirVariavelNoEscopo(p + '_autor', resp.autorUltimaMudanca || '', variaveisLocais);
+                this._definirVariavelNoEscopo(p + '_esperouMs', resp.esperouMs || 0, variaveisLocais);
             });
             if (variavelMetadados) {
-                this.definirVariavel(variavelMetadados, {
+                this._definirVariavelNoEscopo(variavelMetadados, {
                     valor: resp.valor,
                     valorAnterior: resp.valorAnterior,
                     versao: resp.versao,
@@ -3232,7 +5300,7 @@
                     mudou: Boolean(resp.mudou),
                     totalLeituras: resp.totalLeituras,
                     totalEscritas: resp.totalEscritas
-                });
+                }, variaveisLocais);
             }
         }
 
@@ -3259,7 +5327,7 @@
         }
 
         _obterUrlsBaseContexto(contextoId) {
-            const id = String(contextoId || this.contextoAtivoId || 'pje_trf1_1g');
+            const id = String(contextoId || this.contextoAtivoId || 'padrao');
             const listas = []
                 .concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : [])
                 .concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
@@ -3357,7 +5425,7 @@
             }) || Boolean(
                 this._urlTopoAba &&
                 this._urlTopoAba !== url &&
-                !/\/pje\/Processo\//i.test(url) &&
+                /* ADR-051 / ROOT-21: Herança de URL do topo em subframe ocorre apenas quando o subframe não corresponde a outra subtela dedicada */
                 this.urlCorrespondePadroes(this._urlTopoAba, urlsAlvo, contextoId)
             );
         }
@@ -3543,33 +5611,95 @@
                         const limpo = seg.trim();
                         if (!limpo) return;
                         const idxEq = limpo.indexOf('=');
-                        const nmP = (idxEq >= 0 ? limpo.slice(0, idxEq) : limpo).trim().replace(/^this\./, '');
+                        const cabParam = (idxEq >= 0 ? limpo.slice(0, idxEq) : limpo).trim().replace(/^\.\.\./, '').replace(/^\$|^this\./i, '');
+                        const [nmBruto, tpBruto] = cabParam.split(':').map((x) => x.trim());
+                        const ehOpcional = nmBruto.endsWith('?');
+                        const nmP = nmBruto.replace(/\?$/, '').trim();
                         if (!nmP) return;
                         locaisCmdSet.add(nmP);
-                        if (!Object.prototype.hasOwnProperty.call(variaveisIniciais, nmP) && idxEq >= 0) {
-                            variaveisIniciais[nmP] = limpo.slice(idxEq + 1).trim().replace(/^["']|["']$/g, '');
+                        if (!Object.prototype.hasOwnProperty.call(variaveisIniciais, nmP)) {
+                            if (idxEq >= 0) {
+                                let vDef = limpo.slice(idxEq + 1).trim().replace(/^["']|["']$/g, '');
+                                const tpLow = String(tpBruto || '').toLowerCase();
+                                if (tpLow === 'number') vDef = Number(vDef) || 0;
+                                else if (tpLow === 'boolean') vDef = (vDef === 'true' || vDef === '1');
+                                variaveisIniciais[nmP] = vDef;
+                            } else if (ehOpcional) {
+                                variaveisIniciais[nmP] = undefined;
+                            }
                         }
                     });
                 }
                 if (locaisCmdSet.size > 0) variaveisIniciais.__locaisDeclaradas = locaisCmdSet;
                 if (variaveisIniciais && typeof variaveisIniciais === 'object') {
                     Object.keys(variaveisIniciais).forEach((k) => {
-                        if (!k.startsWith('__') && !locaisCmdSet.has(k)) this.definirVariavel(k, variaveisIniciais[k]);
+                        if (!k.startsWith('__') && !locaisCmdSet.has(k)) this._definirVariavelNoEscopo(k, variaveisIniciais[k], variaveisLocais);
+                    });
+                }
+                const _tIniCmdVm = Date.now();
+                if (this._ponteVmPje) {
+                    this._ponteVmPje.enviarHeartbeatWatchdog(ctxExecId, cmd.id || cmd.nome || 'cmd');
+                }
+                if (Array.isArray(cmd._errosParser) && cmd._errosParser.length > 0) {
+                    const primeiroP = cmd._errosParser[0];
+                    this._notificarQuebraParserRuntime({
+                        codigo: primeiroP.codigo || 'QUEBRA_PARSER_ROTINA',
+                        alvoTipo: 'comando',
+                        alvoId: cmd.id,
+                        alvoNome: cmd.nome || cmd.id,
+                        linha: primeiroP.linha || 1,
+                        mensagem: `Rotina "${cmd.nome || cmd.id}" contém ${cmd._errosParser.length} quebra(s) de parser: ${primeiroP.mensagem || ''}`
                     });
                 }
                 this.registrarLog(frameExec.rotulo || cmd.id, '▶ Iniciando (' + (gatilho || 'manual') + ')');
-                await this._executarSequenciaPassosComLabels(passos, variaveisIniciais, (j, tot) => {
-                    frameExec.caminhoPasso = `${j + 1}/${tot}`;
-                    const regF = this._rotinasAtivasMap.get(fiberCmdId);
-                    if (regF) regF.caminhoPasso = `${j + 1}/${tot}`;
-                });
+
+                /* ARQ-29: Execucao opcional pela VM Bytecode (hibrido_vm / vm_bytecode) com fallback seguro ao declarativo */
+                let executouViaVm = false;
+                if (this._ponteVmPje && this._ponteVmPje.ehComandoElegivelParaVm(cmd)) {
+                    const resVm = await this._ponteVmPje.tentarExecutarNaVm(cmd, ctxExecId);
+                    if (resVm && resVm.usouVm) {
+                        executouViaVm = true;
+                        if (!resVm.ok) {
+                            throw Object.assign(new Error(resVm.erro || 'Falha no Interpretador AST / Motor Híbrido'), { codigo: resVm.codigoErro || 'AST_MOTOR_ERRO' });
+                        }
+                    }
+                }
+                if (!executouViaVm) {
+                    await this._executarSequenciaPassosComLabels(passos, variaveisIniciais, (j, tot) => {
+                        frameExec.caminhoPasso = `${j + 1}/${tot}`;
+                        const regF = this._rotinasAtivasMap.get(fiberCmdId);
+                        if (regF) regF.caminhoPasso = `${j + 1}/${tot}`;
+                    });
+                }
                 this._rotinasAtivasMap.delete(fiberCmdId);
-                this.registrarLog(frameExec.rotulo || cmd.id, '✓ Concluído');
+                this.registrarLog(frameExec.rotulo || cmd.id, executouViaVm ? '✓ Concluído (VM)' : '✓ Concluído');
+                if (this._ponteVmPje) {
+                    const autoCuraUsada = Boolean(this.seletores && typeof this.seletores.consumirSinalAutoCuraUsada === 'function' && this.seletores.consumirSinalAutoCuraUsada());
+                    this._ponteVmPje.reportarResultadoAoMonitor({
+                        contextoId: ctxExecId,
+                        rotina: String(cmd.id || cmd.nome || 'cmd'),
+                        alvo: String(this.obterVariavel('_Alvo_Atual', '') || ''),
+                        sucesso: true,
+                        duracaoMs: Math.max(0, Date.now() - _tIniCmdVm),
+                        autoCuraUsada
+                    });
+                }
                 return true;
             } catch (sinalOuErro) {
                 this._rotinasAtivasMap.delete(fiberCmdId);
-                if (!(sinalOuErro && (sinalOuErro.__jusgovReturnSignal || sinalOuErro.__jusgovStopFlowSignal))) {
-                    this.registrarLog('AntiAbortCmd', `Comando ${cmd.id} encerrado por erro: ${String(sinalOuErro && sinalOuErro.message ? sinalOuErro.message : sinalOuErro)}`);
+                const ehSinalNormal = Boolean(sinalOuErro && (sinalOuErro.__jusgovReturnSignal || sinalOuErro.__jusgovStopFlowSignal));
+                if (!ehSinalNormal) {
+                    const msgErr = String(sinalOuErro && sinalOuErro.message ? sinalOuErro.message : sinalOuErro);
+                    this.registrarLog('AntiAbortCmd', `Comando ${cmd.id} encerrado por erro: ${msgErr}`);
+                    if (this._ponteVmPje) {
+                        this._ponteVmPje.reportarResultadoAoMonitor({
+                            contextoId: ctxExecId,
+                            rotina: String(cmd.id || cmd.nome || 'cmd'),
+                            sucesso: false,
+                            codigoErro: String((sinalOuErro && sinalOuErro.codigo) || 'ERR_CMD'),
+                            mensagem: msgErr
+                        });
+                    }
                 }
                 return false;
             } finally {
@@ -3592,7 +5722,7 @@
         async executarComandosPorGatilho(gatilho, urlAtual, variaveisIniciais = {}) {
             if (!gatilho || !urlAtual) return { executados: 0, comandos: [] };
             if (variaveisIniciais && typeof variaveisIniciais === 'object') {
-                Object.keys(variaveisIniciais).forEach((k) => this.definirVariavel(k, variaveisIniciais[k]));
+                Object.keys(variaveisIniciais).forEach((k) => this._definirVariavelNoEscopo(k, variaveisIniciais[k], variaveisLocais));
             }
             const internos = Array.isArray(this.dadosAutomate && this.dadosAutomate.comandosInternos)
                 ? this.dadosAutomate.comandosInternos : [];
@@ -3749,9 +5879,63 @@
                 gatilho: '',
                 caminhoPasso: ''
             };
+            const ehRaizTrace = this._pilhaFluxosExecucao.length === 0;
+            const repDbg = ehRaizTrace ? this._obterReplayDebugger() : null;
+            const traceIdAtivo = repDbg ? repDbg.iniciarGravacaoTrace({
+                contextoId: this.contextoAtivoId || 'padrao',
+                rotinaId: frameExec.id || 'fluxo',
+                rotinaNome: frameExec.rotulo || frameExec.id || 'Fluxo',
+                estadoInicial: Object.assign({}, this.exportarEstadoVariaveis ? this.exportarEstadoVariaveis(this.contextoAtivoId) : {}, variaveisLocais || {})
+            }) : '';
             this._pilhaFluxosExecucao.push(frameExec);
             let ultimoResultado = null;
             let passosExecutados = 0;
+            let erroTraceFinal = '';
+            /* ADR-115: Guarda leve de Contrato pré-execução em runtime (previne crash por regex inválida, timeout absurdo ou ROOT-00) */
+            const _validarContratoPreExecucaoPasso = (ps) => {
+                if (!ps || typeof ps !== 'object') return null;
+                if (ps.regex && String(ps.regex).trim()) {
+                    try { new RegExp(String(ps.regex).replace(/^\/|\/[gimsuy]*$/g, ''), 'i'); }
+                    catch (eRx) { return 'Regex inválida no passo: ' + String((eRx && eRx.message) || eRx); }
+                }
+                const codChk = String(ps.codigo || ps.expressao || ps.transformacoes || '');
+                if (codChk && /(?<!\w)eval\s*\(|new\s+Function\s*\(/i.test(codChk)) {
+                    return 'Execução bloqueada por ROOT-00 (CSP MV3): eval/new Function proibido.';
+                }
+                if (ps.timeoutMs !== undefined && Number(ps.timeoutMs) > 600000) {
+                    ps.timeoutMs = 600000;
+                }
+                return null;
+            };
+            for (let iChk = 0; iChk < definicao.passos.length; iChk++) {
+                const errCtrRt = _validarContratoPreExecucaoPasso(definicao.passos[iChk]);
+                if (errCtrRt) {
+                    const msgRt = `⚠ Contrato bloqueou "${frameExec.rotulo || frameExec.id}": ${errCtrRt}`;
+                    try {
+                        if (typeof this.onStatus === 'function') this.onStatus({ substatus: msgRt, detalhe: errCtrRt, contexto: frameExec.contexto });
+                    } catch (_) { }
+                    try {
+                        const UiTelaRt = (typeof window !== 'undefined' && window.JusGovLibUiTela) || (typeof self !== 'undefined' && self.JusGovLibUiTela) || null;
+                        if (typeof UiTelaRt === 'function') {
+                            new UiTelaRt({ idHostPadrao: 'jusgov-automate-contrato-rt' }).exibirNaTela({
+                                idHost: 'jusgov-automate-contrato-rt', mensagem: msgRt, corBorda: '#ef4444', duracaoMs: 8000, posicao: 'topo_centro'
+                            }).catch(() => { });
+                        } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                            chrome.runtime.sendMessage({
+                                acao: 'EXIBIR_MENSAGEM_NA_TELA',
+                                payload: { idHost: 'jusgov-automate-contrato-rt', mensagem: msgRt, corBorda: '#ef4444', duracaoMs: 8000, posicao: 'topo_centro' }
+                            }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                        }
+                        if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_MONITOR_PUBLICAR_DIAGNOSTICO',
+                                diagnostico: { origem: 'motor_runtime', codigo: 'CONTRATO_RUNTIME', syslogNivel: 2, severidade: 'crit', contextoId: this.contextoAtivoId || '', rotinaId: frameExec.id, mensagem: errCtrRt, ts: Date.now() }
+                            }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                        }
+                    } catch (_) { }
+                    return { sucesso: false, passosExecutados: 0, ultimoResultado: null, erroContrato: errCtrRt };
+                }
+            }
             try {
                 for (let i = 0; i < definicao.passos.length; i++) {
                     if (this.espera && this.espera.abortarAtivo) break;
@@ -3763,10 +5947,14 @@
                 if (sinalRet && sinalRet.__jusgovReturnSignal) {
                     ultimoResultado = sinalRet.valor;
                 } else {
+                    erroTraceFinal = String((sinalRet && sinalRet.message) || sinalRet || 'Erro');
                     throw sinalRet;
                 }
             } finally {
                 this._pilhaFluxosExecucao.pop();
+                if (repDbg && traceIdAtivo) {
+                    repDbg.finalizarGravacaoTrace(traceIdAtivo, { sucesso: !erroTraceFinal, erro: erroTraceFinal }).catch(() => { });
+                }
             }
 
             return { sucesso: true, passosExecutados, ultimoResultado };
@@ -3807,20 +5995,26 @@
                     });
                 }
             });
-            const casarChave = (c) => Boolean(c && (c.id === chave || c.nomePad === chave || c.nome === chave));
-            const casarCtx = (c) => !ctxFiltro || !c.contextoId || c.contextoId === ctxFiltro;
+            const chaveLow = String(chave || '').trim().toLowerCase();
+            const ctxLow = ctxFiltro.toLowerCase();
+            const casarChave = (c) => Boolean(c && (
+                String(c.id || '').toLowerCase() === chaveLow ||
+                String(c.nomePad || '').toLowerCase() === chaveLow ||
+                String(c.nome || '').toLowerCase() === chaveLow
+            ));
+            const casarCtx = (c) => !ctxLow || !c.contextoId || String(c.contextoId).toLowerCase() === ctxLow;
 
             const cmdUsr = usuario.find((c) => casarCtx(c) && casarChave(c));
             if (cmdUsr && Array.isArray(cmdUsr.passos)) return cmdUsr;
 
             const todosInternos = internosRaiz.concat(internosCtx);
-            const cmdOvr = todosInternos.find((c) => casarCtx(c) && casarChave(c) && ovr[c.id]);
+            const cmdOvr = todosInternos.find((c) => casarCtx(c) && casarChave(c) && this._obterPropCI(ovr, c.id, null));
             if (cmdOvr) {
-                const aplicado = Object.assign({}, cmdOvr, ovr[cmdOvr.id]);
+                const aplicado = Object.assign({}, cmdOvr, this._obterPropCI(ovr, cmdOvr.id, {}));
                 if (Array.isArray(aplicado.passos)) return aplicado;
             }
             const cmdDeclarativoPuro = todosInternos.find((c) => casarCtx(c) && casarChave(c) && Array.isArray(c.passos) && c.passos.length > 0 &&
-                !(c.passos.length === 1 && c.passos[0] && String(c.passos[0].acao || '').toUpperCase() === 'CALL_SUBFLOW' && c.passos[0].subfluxo === chave));
+                !(c.passos.length === 1 && c.passos[0] && String(c.passos[0].acao || '').toUpperCase() === 'CALL_SUBFLOW' && String(c.passos[0].subfluxo || '').toLowerCase() === chaveLow));
             if (cmdDeclarativoPuro) return cmdDeclarativoPuro;
             return null;
         }
@@ -3863,7 +6057,7 @@
             }
             const ctxBusca = (parametros && parametros.__contextoForcado) ? parametros.__contextoForcado : this.contextoAtivoId;
             const customBd = this._buscarSubfluxoCustomizadoBd(chave, ctxBusca) || this._buscarSubfluxoCustomizadoBd(chave, '');
-            if (customBd && !(parametros && parametros.__ignorarOverrideBd === chave)) {
+            if (customBd && !(parametros && String(parametros.__ignorarOverrideBd || '').toLowerCase() === chave.toLowerCase())) {
                 if (customBd.ativo === false) {
                     const msgOff = '⚠ Rotina "' + (customBd.nome || chave) + '" desabilitada - chamada ignorada, prosseguindo fluxo.';
                     this.registrarLog('ALERTA_ROTINA_OFF', msgOff);
@@ -3875,13 +6069,22 @@
                     const posArgs = Array.isArray(parametros && parametros.__argsPosicionais) ? parametros.__argsPosicionais : [];
                     const defsParam = customBd.parametrosEntrada.split(',').map((s) => s.trim()).filter(Boolean);
                     defsParam.forEach((dp, idxP) => {
-                        const mDp = dp.match(/^([A-Za-z_][A-Za-z0-9_-]*)(?:\s*=\s*(.+))?$/);
-                        if (!mDp) return;
-                        const nmP = mDp[1];
-                        if (idxP < posArgs.length && posArgs[idxP] !== undefined) {
+                        const ehRest = dp.startsWith('...');
+                        const idxEq = dp.indexOf('=');
+                        const cabP = (idxEq >= 0 ? dp.slice(0, idxEq) : dp).replace(/^\.\.\./, '').replace(/^\$|^this\./i, '').trim();
+                        const [nmBruto, tpBruto] = cabP.split(':').map((x) => x.trim());
+                        const nmP = nmBruto.replace(/\?$/, '').trim();
+                        if (!nmP) return;
+                        if (ehRest) {
+                            paramsInternos[nmP] = posArgs.slice(idxP);
+                        } else if (idxP < posArgs.length && posArgs[idxP] !== undefined) {
                             paramsInternos[nmP] = posArgs[idxP];
-                        } else if (!Object.prototype.hasOwnProperty.call(paramsInternos, nmP) && mDp[2] !== undefined) {
-                            paramsInternos[nmP] = mDp[2].trim().replace(/^["']|["']$/g, '');
+                        } else if (this._obterPropCI(paramsInternos, nmP, undefined) === undefined && idxEq >= 0) {
+                            let vDef = dp.slice(idxEq + 1).trim().replace(/^["']|["']$/g, '');
+                            const tpLow = String(tpBruto || '').toLowerCase();
+                            if (tpLow === 'number') vDef = Number(vDef) || 0;
+                            else if (tpLow === 'boolean') vDef = (vDef.toLowerCase() === 'true' || vDef === '1');
+                            paramsInternos[nmP] = vDef;
                         }
                     });
                 }
@@ -3910,6 +6113,7 @@
                         ts: Date.now()
                     });
                 }
+                this._publicarEstadoAutomatoAoVivo(customBd.id || chave, 'call()', { passos: customBd.passos.length });
                 this.registrarLog(frameSub.rotulo || chave, `↳ Rotina (${customBd.passos.length} passos)`);
                 let ult = null;
                 try {
@@ -4004,64 +6208,15 @@
         async executarCicloPrincipal(opcoes = {}) {
             this.emExecucao = true;
             if (this.espera) this.espera.definirAbortar(false);
-
             try {
-                if (!opcoes.manterVariaveisAtuais) {
-                    this.valoresPadrao();
-                }
-
-                await this.getInfoTarefaListagem();
-                await this.getInfoProcessoListagem();
-                await this.getInfoProcessoTarefa();
-
-                if (!opcoes.pularDialogoCfg) {
-                    const resCfg = await this.dialogoCfg();
-                    if (!resCfg.confirmado) {
-                        this.emExecucao = false;
-                        return { sucesso: false, motivo: 'CANCELADO_CFG' };
-                    }
-                }
-
-                const modoSeq = String(this.obterVariavel('v_CFGTarefaSequencia', 'Ler e Movimentar'));
-                let resAutos = null;
-                if (modoSeq !== 'Apenas Movimentar') {
-                    resAutos = await this.autosDocsAbrir(opcoes.raizAutos || null);
-                }
-
-                let resEtiquetas = null;
-                if (this.obterVariavel('v_CFGEtiquetaAuto') === true) {
-                    resEtiquetas = await this.etiquetaTarefas();
-                }
-
-                let resModAuto = null;
-                if (this.obterVariavel('v_Tarefa_Agora_Auto') === true) {
-                    resModAuto = await this.tarefaModAuto();
-                }
-
-                const resDialogoAcao = await this.dialogoAcao();
-                if (resDialogoAcao.cancelado) {
-                    this.emExecucao = false;
-                    return { sucesso: false, motivo: 'CANCELADO_ACAO' };
-                }
-
-                const resMov = await this.movimentarMenuEncaminhar();
-                if (resMov.executado) {
-                    await this.autosDocsFechar();
-                }
-
+                /* ADR-020: Orquestração 100% genérica delegada à rotina principal declarada no .md */
+                const rotinaAlvo = String((opcoes && opcoes.rotinaPrincipal) || 'main');
+                const retorno = await this.executarSubfluxoPorNome(rotinaAlvo, (opcoes && opcoes.parametros) || {});
                 this.emExecucao = false;
-                return {
-                    sucesso: true,
-                    tarefa: this.obterVariavel('_Tarefa_Agora_TXT'),
-                    processo: this.obterVariavel('_Processo_Agora_Tarefa_N'),
-                    autos: resAutos,
-                    etiquetas: resEtiquetas,
-                    modAuto: resModAuto,
-                    movimentacao: resMov
-                };
+                return { sucesso: true, retorno };
             } catch (erro) {
                 this.emExecucao = false;
-                this.registrarLog('Main', 'Erro durante ciclo principal', { erro: String(erro && erro.message ? erro.message : erro) });
+                this.registrarLog('Fluxo', 'Erro durante ciclo principal', { erro: String(erro && erro.message ? erro.message : erro) });
                 return { sucesso: false, motivo: 'ERRO_EXECUCAO', erro: String(erro && erro.message ? erro.message : erro) };
             }
         }
@@ -4085,3 +6240,120 @@
     return JusGovAutomateMotorFluxo;
 }));
 
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "automate_motor_fluxo";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-automate/automate-motor-fluxo.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

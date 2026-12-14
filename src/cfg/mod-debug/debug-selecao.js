@@ -1,8 +1,14 @@
-/* ==========================================================================
- * Nome do arquivo: debug-selecao.js
- * PROJETO: JusGovBR - Cópia Inteligente & PJe Turbo
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Auditoria e Testes (Debug)
+- Origem: src/cfg/mod-debug/debug-selecao.js
+- Hash: 694b4dce02f008f03ea131dc77296b19
+- Sign: 5b0bdf60524c44e942369cc02e9352a82876967510f93f3c844e71678caee3fa
+- ============================================================================ */
+
+/*
  * MÓDULO: Suíte de Auditoria e Debug (Seleção DOM, Acumulador, Tabelas, Cursor e Visual)
- * AUTOR/CONTATO: smarca@gmail.com
  *
  * @MAPA-IA:
  * - Arquivo: src/cfg/mod-debug/debug-selecao.js
@@ -10,7 +16,7 @@
  * - Métodos Públicos: executar(ctx)
  * - Escopo de Testes: Bateria 3 (Acumulador), Bateria 4 (Tabelas), Bateria 5 (Cursor/3 Cliques/Limites), Bateria 9 (Geometria/Flash/Avisos), Alt+Clique PJe/Interface, Marcador Permanente, SVG Multi-Parágrafo e Isolamentos DOM
  * - Regras / Seções: Diretrizes 2.5.5/5/16, Seções 6.3..6.114, FEAT-21/36, BUG-14..69
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -3519,9 +3525,178 @@
                 } catch (eT10) { detalheTest10 = eT10.message || String(eT10); }
                 registrar(test10Ok, 'TEST_10_BUG_88_CTRL_C_SLOTS_E_BOTAO_WEB', 'Ctrl+C manual sincroniza os 2 slots passivos e mouseup simples em .icone-copy não cancela a ação nativa.', { detalhe: detalheTest10 });
             }
+
+            {
+                /* ADR-038 (REGRA INVARIANTE): No módulo de seleção, tentar selecionar em seguida NUNCA pode permanecer
+                 * na mesma seleção (deve sempre expandir ou contrair ciclicamente: palavra -> bloco -> negrito/itálico -> frase -> parágrafo -> contração). */
+                let cicloOk = false;
+                let detalheCiclo = '';
+                try {
+                    const motorC = window.JusGovMotorSelecaoTeste;
+                    const divC = document.createElement('div');
+                    divC.innerHTML = '<p id="p-ciclo-38">O requerente <b>inscrito no CPF 099.123.459-67</b> apresentou <i>documentos originais</i>, requerendo a análise imediata. Nova sentença complementar no mesmo parágrafo.</p>';
+                    document.body.appendChild(divC);
+                    const pEl = document.getElementById('p-ciclo-38');
+                    const bEl = pEl.querySelector('b');
+                    const mapaC = motorC && typeof motorC.construirMapaTextoBlocoComJanela === 'function'
+                        ? motorC.construirMapaTextoBlocoComJanela(bEl.firstChild, 18)
+                        : null;
+
+                    if (mapaC && typeof motorC.resolverProximoDegrauCiclico === 'function') {
+                        const degrausBase = motorC.construirDegrausCicloSelecao(mapaC, mapaC.idxCursor);
+                        const sequencia = [];
+                        let atual = degrausBase.length > 0 ? degrausBase[0].texto : '';
+                        let repetiuConsecutivo = false;
+                        let expandiu = false;
+                        let contraiu = false;
+
+                        for (let step = 0; step < Math.max(6, degrausBase.length * 2); step++) {
+                            const rStep = motorC.resolverProximoDegrauCiclico(mapaC, mapaC.idxCursor, atual);
+                            if (!rStep || !rStep.degrau) break;
+                            const proxTxt = rStep.degrau.texto;
+                            if (proxTxt === atual) repetiuConsecutivo = true;
+                            if (proxTxt.length > atual.length) expandiu = true;
+                            if (proxTxt.length < atual.length) contraiu = true;
+                            sequencia.push(proxTxt.length);
+                            atual = proxTxt;
+                        }
+                        cicloOk = Boolean(degrausBase.length >= 3 && !repetiuConsecutivo && expandiu && contraiu);
+                        detalheCiclo = `degraus=${degrausBase.length}, repetiu=${repetiuConsecutivo}, expandiu=${expandiu}, contraiu=${contraiu}, tamSeq=[${sequencia.join('->')}]`;
+                    } else {
+                        detalheCiclo = 'Hooks construirMapaTextoBlocoComJanela/resolverProximoDegrauCiclico indisponíveis.';
+                    }
+                    divC.remove();
+                } catch (eCic) {
+                    detalheCiclo = eCic && eCic.message ? eCic.message : String(eCic);
+                }
+                registrar(
+                    cicloOk,
+                    'REGRA_CICLO_SELECAO_NUNCA_ESTAGNADA',
+                    'Seleções consecutivas em blocos CPF/negrito/itálico nunca permanecem iguais (sempre expandem e contraem ciclicamente).',
+                    { detalhe: detalheCiclo }
+                );
+            }
         }
     }
 
     Object.freeze(DebugSelecao.prototype);
     return Object.freeze(DebugSelecao);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "debug_selecao";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/cfg/mod-debug/debug-selecao.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

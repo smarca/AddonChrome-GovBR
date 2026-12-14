@@ -1,14 +1,19 @@
-/* ==========================================================================
- * ARQUIVO: src/cfg/exemplos.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/exemplos.js
+- Hash: 943ffd825c8c749e808e7a4c92001589
+- Sign: a486695f39938f0397148d3aedcdcea4765cb85be924ce73e78f182954ad368b
+- ============================================================================ */
+
+/*
  * @MAPA-IA:
  * - Arquivo: src/cfg/exemplos.js
  * - Objeto Exportado: CATALOGO_EXEMPLOS_JUSGOVBR (window.CATALOGO_EXEMPLOS_JUSGOVBR)
  * - Origem Fonte da Verdade: src/cfg/exemplos.json (compilado por util/gerar_exemplos_js.ps1)
- * - Regras / Decisões: ADR-005 (Fonte Única), Imutabilidade Profunda Object.freeze
- * ========================================================================== */
+ * - Regras / Decisões: ADR-005 (Fonte Única), ADR-038, ADR-039, Imutabilidade Profunda Object.freeze
+ */
 
 'use strict';
 
@@ -252,7 +257,7 @@ const CATALOGO_EXEMPLOS_JUSGOVBR = Object.freeze({
                         Object.freeze({ valor: '28/10/2026 06:28:50', cliques: 2, comentario: 'Data c/ Horário HH:MM:SS - Sandbox Bloco 1' }),
                         Object.freeze({ valor: '18/09/2026 10:03:34', cliques: 2, comentario: 'Data c/ Horário HH:MM:SS - Sandbox Bloco 5 e Bloco 7' }),
                         Object.freeze({ valor: '28/10/2026 - 06:28:50', cliques: 2, comentario: 'Data c/ Horário e Hífen - Sandbox Bloco 5' }),
-                        Object.freeze({ valor: '28/10/2026 \u2013 14:30:00', cliques: 2, comentario: 'Data c/ Horário e Traço En-Dash - Sandbox Bloco 5' }),
+                        Object.freeze({ valor: '28/10/2026 - 14:30:00', cliques: 2, comentario: 'Data c/ Horário e Traço En-Dash - Sandbox Bloco 5' }),
                         Object.freeze({ valor: '28/10/2026 às 09:15:20', cliques: 2, comentario: 'Data com conector "às" e horário - Sandbox Bloco 5' }),
                         Object.freeze({ valor: '23/10/2026 10:14:18', cliques: 2, comentario: 'Data numérica com horário contíguo - Auditoria Grupo 5' }),
                         Object.freeze({ valor: '22/10/2026 13:27:16', cliques: 2, comentario: 'Data com horário em juntada PJe - Auditoria Interface' }),
@@ -406,8 +411,8 @@ const CATALOGO_EXEMPLOS_JUSGOVBR = Object.freeze({
                         Object.freeze({ valor: 'id 12345678 pg 55v', idxClique: 0, cliques: 2, comentario: 'Referência de ID e página do PJe - Central de Ajuda Options' }),
                         Object.freeze({ valor: 'fls. 10/25', idxClique: 0, cliques: 2, comentario: 'Referência de folhas dos autos - Central de Ajuda Options' }),
                         Object.freeze({ valor: 'fls. 123/130', idxClique: 0, cliques: 2, comentario: 'Referência de folhas dos autos - Auditoria Grupo 6' }),
-                        Object.freeze({ valor: 'Num. 2297820154 - Pág. 1', validarApenasCatalogoOuConversao: true, esperadoConversaoPje: 'id 2297820154, pg. 1', comentario: 'Cabeçalho nativo PJe - Sandbox Bloco 2' }),
-                        Object.freeze({ valor: 'Num. 0991234567 - Pág. 12', validarApenasCatalogoOuConversao: true, esperadoConversaoPje: 'id 0991234567, pg. 12', comentario: 'Cabeçalho nativo PJe série 0991234' })
+                        Object.freeze({ valor: 'Num. 2297820154 - Pág. 1', esperadoConversaoPje: 'id 2297820154, pg. 1', validarApenasCatalogoOuConversao: true, comentario: 'Cabeçalho nativo PJe - Sandbox Bloco 2' }),
+                        Object.freeze({ valor: 'Num. 0991234567 - Pág. 12', esperadoConversaoPje: 'id 0991234567, pg. 12', validarApenasCatalogoOuConversao: true, comentario: 'Cabeçalho nativo PJe série 0991234' })
                     ]),
                     negativos: Object.freeze([
                         Object.freeze({ valor: 'Num. - Pág.', comentario: 'Cabeçalho PJe vazio sem número nem página' }),
@@ -623,7 +628,7 @@ const CATALOGO_EXEMPLOS_JUSGOVBR = Object.freeze({
                     positivos: Object.freeze([
                         Object.freeze({ valor: 'REGULAR PROSSEGUIMENTO DO FEITO', cliques: 2, comentario: 'Bloco contíguo em LETRAS MAIÚSCULAS - Sandbox Bloco 2' }),
                         Object.freeze({ valor: '2289376501', comentario: 'ID numérico em Link p/ Alt+Clique - Sandbox Bloco 2' }),
-                        Object.freeze({ valor: '2297533315 - Pedido de homologação\nde acordo em 22/10/2026 13:27:16', validarApenasAltLink3Cliques: true, esperadoUmaLinha: '2297533315 - Pedido de homologação de acordo em 22/10/2026 13:27:16', comentario: 'Link multilinhas p/ Alt+3 Cliques unificando em uma linha só - Sandbox Bloco 2 (Seção 6.28)' }),
+                        Object.freeze({ valor: '2297533315 - Pedido de homologação\nde acordo em 22/10/2026 13:27:16', esperadoUmaLinha: '2297533315 - Pedido de homologação de acordo em 22/10/2026 13:27:16', validarApenasAltLink3Cliques: true, comentario: 'Link multilinhas p/ Alt+3 Cliques unificando em uma linha só - Sandbox Bloco 2 (Seção 6.28)' }),
                         Object.freeze({ valor: 'MARCAR TODOS COMO LIDOS', cliques: 2, comentario: 'Texto de Botão p/ Alt+Clique - Sandbox Bloco 2' }),
                         Object.freeze({ valor: 'HOMOLOGAR ACORDO', cliques: 2, comentario: 'Texto de Etiqueta/Span PJe p/ Alt+Clique - Sandbox Bloco 2' }),
                         Object.freeze({ valor: '2560x1080', comentario: 'Resolução de tela/vídeo - Auditoria Grupo 13' }),
@@ -635,6 +640,62 @@ const CATALOGO_EXEMPLOS_JUSGOVBR = Object.freeze({
                         Object.freeze({ valor: '1', comentario: 'Dígito isolado em texto comum' }),
                         Object.freeze({ valor: '.', comentario: 'Ponto final isolado' }),
                         Object.freeze({ valor: '---', comentario: 'Traços horizontais sem valor textual' })
+                    ])
+                })
+            ])
+        }),
+        Object.freeze({
+            idCasoUso: '09_BLOCOS_FORMATADOS_E_SELECAO_CICLICA_MULTI_ETAPAS',
+            titulo: 'Blocos Formatados (Negrito, Itálico, Sublinhado, Marca-Texto) e Seleção Cíclica em Muitas Etapas',
+            descricao: 'Exemplos homologados de blocos destacados por formatação inline e parágrafos com múltiplos degraus de seleção cíclica anti-estagnação (RN-SELECAO-CICLO).',
+            comoUsar: 'Cliques consecutivos no mesmo ponto nunca permanecem na mesma seleção: expandem por sub-segmento, bloco, negrito/itálico/marca-texto, frase, sentença e parágrafo, e contraem de volta ciclicamente.',
+            mascaras: Object.freeze([
+                Object.freeze({
+                    idMascara: '09.01_BLOCOS_FORMATADOS_NEGRITO_ITALICO_SUBLINHADO_MARK',
+                    nome: 'Blocos Destacados em Negrito, Itálico, Sublinhado e Marca-Texto',
+                    mascara: '<b>...</b> | <strong>...</strong> | <i>...</i> | <em>...</em> | <u><b>...</b></u> | <mark>...</mark>',
+                    grupoMotor: 'BLOCOS_FORMATADOS_DESTAQUE_DOM',
+                    tipoBloco: 'bloco_simples',
+                    calculavel: false,
+                    comoUsar: 'Clique duplo ou progressão cíclica sobre trecho destacado em negrito, itálico, sublinhado ou marca-texto expande o bloco formatado contínuo inteiro.',
+                    positivos: Object.freeze([
+                        Object.freeze({ valor: 'JULGO PROCEDENTE o pedido', htmlAmostra: '<b>JULGO PROCEDENTE o pedido</b>', esperadoBlocoDestaque: 'JULGO PROCEDENTE o pedido', validarApenasBlocoFormatadoDom: true, comentario: 'Bloco contínuo em negrito (<b>) com dispositivo decisório' }),
+                        Object.freeze({ valor: 'Instituto Nacional do Seguro Social', htmlAmostra: '<strong>Instituto Nacional do Seguro Social</strong>', esperadoBlocoDestaque: 'Instituto Nacional do Seguro Social', validarApenasBlocoFormatadoDom: true, comentario: 'Bloco contínuo em negrito semântico (<strong>)' }),
+                        Object.freeze({ valor: 'documentos originais autenticados', htmlAmostra: '<i>documentos originais autenticados</i>', esperadoBlocoDestaque: 'documentos originais autenticados', validarApenasBlocoFormatadoDom: true, comentario: 'Bloco contínuo em itálico (<i>)' }),
+                        Object.freeze({ valor: 'prazo improrrogável de cinco dias', htmlAmostra: '<em>prazo improrrogável de cinco dias</em>', esperadoBlocoDestaque: 'prazo improrrogável de cinco dias', validarApenasBlocoFormatadoDom: true, comentario: 'Bloco contínuo em ênfase itálica (<em>)' }),
+                        Object.freeze({ valor: 'comprovante atualizado em 12/12/2026', htmlAmostra: '<u><b>comprovante atualizado em 12/12/2026</b></u>', esperadoBlocoDestaque: 'comprovante atualizado em 12/12/2026', validarApenasBlocoFormatadoDom: true, comentario: 'Bloco combinado sublinhado e negrito (<u><b>)' }),
+                        Object.freeze({ valor: 'tutela provisória de urgência deferida', htmlAmostra: '<mark>tutela provisória de urgência deferida</mark>', esperadoBlocoDestaque: 'tutela provisória de urgência deferida', validarApenasBlocoFormatadoDom: true, comentario: 'Bloco destacado com marca-texto (<mark>)' })
+                    ]),
+                    negativos: Object.freeze([
+                        Object.freeze({ valor: 'texto comum sem destaque', comentario: 'Texto plano sem formatação inline' }),
+                        Object.freeze({ valor: 'de', comentario: 'Preposição isolada sem bloco formatado' }),
+                        Object.freeze({ valor: '123', comentario: 'Número isolado sem destaque' }),
+                        Object.freeze({ valor: '...', comentario: 'Reticências isoladas' }),
+                        Object.freeze({ valor: '   ', comentario: 'Espaços em branco sem conteúdo' })
+                    ])
+                }),
+                Object.freeze({
+                    idMascara: '09.02_SELECAO_CICLICA_MULTI_ETAPAS_ANTI_ESTAGNACAO',
+                    nome: 'Seleção Cíclica em Muitas Etapas (Invariante Anti-Estagnação RN-SELECAO-CICLO)',
+                    mascara: 'Sub-segmento -> Palavra/Bloco -> Destaque/Delimitador -> Frase -> Sentença -> Parágrafo -> Contração',
+                    grupoMotor: 'PROGRESSAO_CICLICA_MULTI_ETAPAS',
+                    tipoBloco: 'bloco_simples',
+                    calculavel: false,
+                    comoUsar: 'Em cliques consecutivos sobre o mesmo ponto, o motor nunca permanece com a mesma seleção: sempre expande até o parágrafo e contrai em ciclo.',
+                    positivos: Object.freeze([
+                        Object.freeze({ valor: 'O requerente inscrito no CPF 099.123.459-67 apresentou documentos originais, requerendo análise imediata. Nova sentença complementar no parágrafo.', minDegraus: 4, htmlAmostra: 'O requerente <b>inscrito no CPF 099.123.459-67</b> apresentou <i>documentos originais</i>, requerendo análise imediata. Nova sentença complementar no parágrafo.', validarCicloMultiEtapas: true, comentario: 'Ciclo completo sobre CPF em negrito + itálico + vírgula + 2 sentenças' }),
+                        Object.freeze({ valor: 'Intime-se para comprovar o protocolo de 12/12/2026 (art. 5º, LXIX, CF/88), sob pena de indeferimento. Cumpram-se as diligências urgentes.', minDegraus: 3, htmlAmostra: 'Intime-se para comprovar o protocolo de <b>12/12/2026</b> (art. 5º, LXIX, CF/88), sob pena de indeferimento. Cumpram-se as diligências urgentes.', validarCicloMultiEtapas: true, comentario: 'Ciclo completo sobre data em negrito + delimitadores parênteses + 2 sentenças' }),
+                        Object.freeze({ valor: 'A autarquia 09.912.345/0001-96 efetuou o pagamento de R$ 15.420,80, conforme guia anexa. Remetam-se os autos à contadoria judicial.', minDegraus: 3, htmlAmostra: 'A autarquia <strong>09.912.345/0001-96</strong> efetuou o pagamento de R$ 15.420,80, conforme guia anexa. Remetam-se os autos à contadoria judicial.', validarCicloMultiEtapas: true, comentario: 'Ciclo completo sobre CNPJ em <strong> + moeda + 2 sentenças' }),
+                        Object.freeze({ valor: 'Nos autos do processo 0991001-58.2024.4.01.4002 foi interposto recurso inominado, aguardando contrarrazões. Vista à parte contrária pelo prazo legal.', minDegraus: 3, htmlAmostra: 'Nos autos do processo <b>0991001-58.2024.4.01.4002</b> foi interposto <i>recurso inominado</i>, aguardando contrarrazões. Vista à parte contrária pelo prazo legal.', validarCicloMultiEtapas: true, comentario: 'Ciclo completo sobre processo CNJ + itálico + 2 sentenças' }),
+                        Object.freeze({ valor: 'Determino o REGULAR PROSSEGUIMENTO DO FEITO, com expedição de ofício eletrônico. Aguarde-se resposta por quinze dias.', minDegraus: 3, htmlAmostra: 'Determino o REGULAR PROSSEGUIMENTO DO FEITO, com expedição de ofício eletrônico. Aguarde-se resposta por quinze dias.', validarCicloMultiEtapas: true, comentario: 'Ciclo completo sobre bloco CAIXA ALTA + frase + sentença + parágrafo' }),
+                        Object.freeze({ valor: 'Efetivada a citação por meio eletrônico "conforme certidão nos autos", iniciou-se a contagem do prazo. Certifique-se o decurso oportuno.', minDegraus: 3, htmlAmostra: 'Efetivada a <mark>citação por meio eletrônico</mark> "conforme certidão nos autos", iniciou-se a contagem do prazo. Certifique-se o decurso oportuno.', validarCicloMultiEtapas: true, comentario: 'Ciclo completo sobre <mark> + aspas + vírgula + 2 sentenças' })
+                    ]),
+                    negativos: Object.freeze([
+                        Object.freeze({ valor: '', comentario: 'Texto vazio sem degraus' }),
+                        Object.freeze({ valor: 'a', comentario: 'Caractere único sem expansão possível' }),
+                        Object.freeze({ valor: '.', comentario: 'Pontuação isolada' }),
+                        Object.freeze({ valor: '   ', comentario: 'Espaços em branco' }),
+                        Object.freeze({ valor: '---', comentario: 'Separadores sem valor textual' })
                     ])
                 })
             ])

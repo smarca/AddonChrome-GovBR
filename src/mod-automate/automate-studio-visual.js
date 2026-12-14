@@ -1,9 +1,13 @@
-/**
- * ============================================================================
- * ARQUIVO: src/mod-automate/automate-studio-visual.js
- * PROJETO: JusGovBR - Copia Inteligente & PJe Turbo
- * AUTOR/CONTATO: smarca@gmail.com
- * ============================================================================
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-studio-visual.js
+- Hash: c9f3be1d71b7b02c1abf52bf510f099e
+- Sign: 1224874228fbdd6e25b1419f0ca4066e92feb1381fd98f0c94627dfa221c510a
+- ============================================================================ */
+
+/*
  * @MAPA-IA:
  * - Classe Exportada: JusGovOptionsAutomateVisual (window.JusGovOptionsAutomateVisual)
  * - Canal: 4. Beta (Isolado - fora de mod-debug ate promocao estavel)
@@ -14,8 +18,8 @@
  *      containers de repeticao LOOP com seta de retorno e paleta de blocos);
  *   2) Mapa Arquitetural Visual do Contexto (Pipeline Rotas -> Eventos -> DOM);
  *   3) Mapa Esquemático Visual de Objetos por Janela/Subtela.
- * ============================================================================
  */
+
 (function () {
     'use strict';
 
@@ -38,6 +42,110 @@
             this.ide = hostIde;
         }
 
+        /* ADR-084: Mapeia recursivamente cada passo/bloco do Fluxograma para o intervalo de linhas [linhaInicio..linhaFim] */
+        static mapearLinhasPassos(listaPassos) {
+            const mapa = new Map(); // JSON(caminho) -> { caminho, acao, linhaInicio, linhaFim }
+            let linhaAtual = 1;
+
+            const percorrer = (passos, caminhoBase) => {
+                if (!Array.isArray(passos)) return;
+                for (let i = 0; i < passos.length; i++) {
+                    const p = passos[i];
+                    if (!p || typeof p !== 'object') continue;
+                    const cam = caminhoBase.concat([i]);
+                    const ch = JSON.stringify(cam);
+                    const tipo = String(p.acao || p.tipo || 'PASSO').toUpperCase();
+                    const lIni = linhaAtual;
+
+                    if (tipo === 'IF_CONDITION') {
+                        linhaAtual++; /* linha do `if (...) {` */
+                        percorrer(p.entao || p.passos || [], cam.concat(['entao']));
+                        if (Array.isArray(p.senao) && p.senao.length > 0) {
+                            linhaAtual++; /* `} else {` */
+                            percorrer(p.senao, cam.concat(['senao']));
+                        }
+                        linhaAtual++; /* `}` */
+                    } else if (tipo === 'LOOP_WHILE' || tipo === 'LOOP_FOREACH' || tipo === 'GROUP' || tipo === 'REGION') {
+                        linhaAtual++;
+                        percorrer(p.passos || [], cam.concat(['passos']));
+                        linhaAtual++;
+                    } else if (tipo === 'TRY_CATCH' || tipo === 'ERROR_BLOCK') {
+                        linhaAtual++;
+                        percorrer(p.tentar || p.passos || [], cam.concat(['tentar']));
+                        if (Array.isArray(p.capturar) && p.capturar.length > 0) {
+                            linhaAtual++;
+                            percorrer(p.capturar, cam.concat(['capturar']));
+                        }
+                        linhaAtual++;
+                    } else if (tipo === 'PARALLEL' || tipo === 'FALLBACK_CHAIN') {
+                        linhaAtual++;
+                        const ramos = Array.isArray(p.ramos) ? p.ramos : [];
+                        for (let r = 0; r < ramos.length; r++) {
+                            linhaAtual++;
+                            percorrer(ramos[r], cam.concat(['ramo_' + r]));
+                            linhaAtual++;
+                        }
+                        linhaAtual++;
+                    } else if (tipo === 'COMMENT' && String(p.texto || '').includes('\n')) {
+                        const qtd = String(p.texto || '').split(/\r?\n/).length;
+                        linhaAtual += Math.max(1, qtd);
+                    } else if (tipo === 'CODE_BLOCK' && String(p.codigo || '').includes('\n')) {
+                        const qtd = String(p.codigo || '').split(/\r?\n/).length;
+                        linhaAtual += Math.max(1, qtd + 2);
+                    } else {
+                        linhaAtual++;
+                    }
+
+                    const lFim = Math.max(lIni, linhaAtual - 1);
+                    mapa.set(ch, { caminho: ch, acao: tipo, linhaInicio: lIni, linhaFim: lFim, profundidade: cam.length });
+                }
+            };
+
+            percorrer(listaPassos, []);
+            return mapa;
+        }
+
+        /* Resolve qual nó do Fluxograma corresponde com maior precisão (mais profundo/específico) à linha pausada */
+        static resolverPassoParaLinha(mapaLinhas, linhaAlvo) {
+            const ln = Number(linhaAlvo || 0);
+            if (!mapaLinhas || !(mapaLinhas instanceof Map) || ln <= 0) return null;
+            let melhor = null;
+            mapaLinhas.forEach((info) => {
+                if (!info) return;
+                if (ln >= info.linhaInicio && ln <= info.linhaFim) {
+                    const spanInfo = info.linhaFim - info.linhaInicio;
+                    const spanMel = melhor ? (melhor.linhaFim - melhor.linhaInicio) : Infinity;
+                    if (!melhor || spanInfo < spanMel || (spanInfo === spanMel && info.profundidade > melhor.profundidade)) {
+                        melhor = info;
+                    }
+                }
+            });
+            return melhor;
+        }
+
+        /* ADR-085 (1b): Extrai todas as variáveis ($var, variavelDestino, condicao.variavel, etc.) referenciadas por um passo */
+        static extrairVariaveisUsadasNoPasso(passo) {
+            if (!passo || typeof passo !== 'object') return [];
+            const vars = new Set();
+            const addNm = (s) => {
+                const limpo = String(s || '').trim().replace(/^\$/, '');
+                if (limpo && /^[A-Za-z_][A-Za-z0-9_.-]*$/.test(limpo)) vars.add(limpo);
+            };
+            ['variavel', 'variavelDestino', 'variavelErro', 'variavelItem', 'variavelIndice', 'varAlvo'].forEach((k) => {
+                if (passo[k]) addNm(passo[k]);
+            });
+            if (passo.condicao && typeof passo.condicao === 'object') {
+                if (passo.condicao.variavel) addNm(passo.condicao.variavel);
+            }
+            const rawStr = (() => { try { return JSON.stringify(passo); } catch (_) { return ''; } })();
+            const rxSig = /\$([A-Za-z_][A-Za-z0-9_.-]*)/g;
+            let m;
+            while ((m = rxSig.exec(rawStr)) !== null) {
+                if (m[1]) vars.add(m[1]);
+            }
+            return Array.from(vars).sort();
+        }
+
         // =====================================================================
         // 1. MAPA ARQUITETURAL VISUAL DO CONTEXTO (PIPELINE DE 3 COLUNAS)
         // =====================================================================
@@ -49,89 +157,18 @@
             const eventos = cmds.filter((c) => c.gatilho && c.gatilho !== 'manual');
             const subfluxos = cmds.filter((c) => !c.gatilho || c.gatilho === 'manual');
 
+            /* ADR-017: Controles de contexto (Nome, URLs, Testar, Expandir, Orientacao e Online) foram unificados
+             * no cabecalho compacto do Studio (_renderizarBarraTopoIde), liberando espaco vertical no palco. */
             const canvas = dom('div', {
                 background: 'radial-gradient(#1e293b 1px, transparent 1px), #070d19',
                 backgroundSize: '16px 16px',
                 border: '1px solid #334155',
-                borderRadius: '8px',
-                padding: '12px'
-            });
-
-            // Faixa de resumo visual das URLs Base
-            const bannerSite = dom('div', {
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '8px',
-                padding: '8px 12px',
-                marginBottom: '12px',
-                background: 'linear-gradient(90deg, #0f172a 0%, #1e293b 100%)',
-                border: '1px solid #3b82f6',
-                borderRadius: '8px'
-            });
-
-            const esqBanner = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
-            esqBanner.appendChild(dom('span', { fontSize: '16px' }, '🏛️'));
-            esqBanner.appendChild(dom('strong', { color: '#f8fafc', fontSize: '13px' }, ctx.nome || ctx.id));
-            (ctx.urlsBase || []).forEach((u) => {
-                esqBanner.appendChild(dom('code', {
-                    padding: '2px 7px',
-                    borderRadius: '4px',
-                    background: '#020617',
-                    border: '1px solid #1d4ed8',
-                    color: '#60a5fa',
-                    fontSize: '11px'
-                }, u));
+                borderRadius: '6px',
+                padding: '7px 8px'
             });
             if (!ide.mapaVisualAmpliado) ide.mapaVisualAmpliado = {};
-            const totalItensMapa = subtelas.length + cmds.length + Object.keys(objs).length;
-            const ampAuto = totalItensMapa <= 24;
-            const dirBanner = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
-            const tudoAmp = (ide.mapaVisualAmpliado.col1 ?? ampAuto) && (ide.mapaVisualAmpliado.col2 ?? ampAuto) && (ide.mapaVisualAmpliado.col3 ?? ampAuto);
-            const rodandoTeste = Boolean(ide.testeContinuo && ide.testeContinuo.ativo && ide.testeContinuo.contextoId === ctx.id);
-            const guiaAberta = !(ide.guiaAbertaPorCtx && ide.guiaAbertaPorCtx[ctx.id] === false);
-            const btnTeste = ide._btnIde(
-                rodandoTeste ? ('■ Parar (' + ide.testeContinuo.segundosRestantes + 's · #' + ide.testeContinuo.ciclos + ')') : '▶ Testar',
-                rodandoTeste ? '#b91c1c' : '#059669',
-                '#ffffff',
-                () => { if (!guiaAberta && !rodandoTeste) return; ide.alternarTesteContinuoContexto(ctx); },
-                !guiaAberta && !rodandoTeste
-            );
-            btnTeste.dataset.ideBtnTesteCont = '1';
-            btnTeste.title = !guiaAberta && !rodandoTeste
-                ? 'Nenhuma guia compatível aberta (abra o sistema para habilitar o Play de testes)'
-                : (rodandoTeste ? 'Parar teste contínuo (5s)' : 'Iniciar teste contínuo nas guias abertas (a cada 5s)');
-            dirBanner.appendChild(btnTeste);
-            const btnCondensar = ide._btnIde(tudoAmp ? '⤡ Condensar' : '⤢ Ampliar', tudoAmp ? '#334155' : '#1d4ed8', '#ffffff', () => {
-                const nv = !tudoAmp;
-                ide.mapaVisualAmpliado = { col1: nv, col2: nv, col3: nv };
-                ide.renderizar();
-            });
-            btnCondensar.title = tudoAmp ? 'Condensar detalhes do mapa' : 'Ampliar detalhes do mapa';
-            dirBanner.appendChild(btnCondensar);
             const orientacaoVertical = ide.mapaVisualOrientacao === 'vertical';
-            const btnOrientacao = ide._btnIde(orientacaoVertical ? '⇄ Horizontal' : '⇅ Vertical', orientacaoVertical ? '#1d4ed8' : '#334155', '#ffffff', () => {
-                ide.mapaVisualOrientacao = orientacaoVertical ? 'horizontal' : 'vertical';
-                ide.renderizar();
-            });
-            btnOrientacao.title = orientacaoVertical ? 'Organizar colunas horizontalmente (lado a lado)' : 'Organizar colunas verticalmente (uma abaixo da outra)';
-            dirBanner.appendChild(btnOrientacao);
-            const badgeConexao = ide._criarBadgeOnlineOffline
-                ? ide._criarBadgeOnlineOffline(guiaAberta, 'Guia compatível aberta - validações e sugestões ao vivo ativas', 'Offline - clique para verificar guias abertas e tentar ficar Online', ctx)
-                : dom('span', {
-                    padding: '2px 7px',
-                    borderRadius: '999px',
-                    fontSize: '10.5px',
-                    fontWeight: '700',
-                    background: guiaAberta ? '#064e3b' : '#0f172a',
-                    color: guiaAberta ? '#34d399' : '#94a3b8',
-                    border: '1px solid ' + (guiaAberta ? '#059669' : '#334155')
-                }, guiaAberta ? '● Online' : '○ Offline');
-            dirBanner.appendChild(badgeConexao);
-            bannerSite.appendChild(esqBanner);
-            bannerSite.appendChild(dirBanner);
-            canvas.appendChild(bannerSite);
+            const nivelDet = ide.nivelDetalheStudio || 'sintese';
 
             const estadoTeste = ide.estadoTesteVivo && ide.estadoTesteVivo[ctx.id];
             const temTeste = Boolean(estadoTeste && estadoTeste.ts);
@@ -172,14 +209,16 @@
             const gradePipeline = dom('div', {
                 display: 'grid',
                 gridTemplateColumns: orientacaoVertical ? '1fr' : 'repeat(auto-fit, minmax(250px, 1fr))',
-                gap: '12px',
+                gap: '8px',
                 alignItems: 'start'
             });
 
             const evsCtx = typeof ide.obterEventosContexto === 'function' ? ide.obterEventosContexto(ctx) : [];
-            const col1Amp = ide.mapaVisualAmpliado.col1 !== undefined ? ide.mapaVisualAmpliado.col1 : (subtelas.length <= 4 && Object.keys(objs).length <= 28);
-            const col2Amp = ide.mapaVisualAmpliado.col2 !== undefined ? ide.mapaVisualAmpliado.col2 : (Object.keys(objs).length <= 16);
-            const col3Amp = ide.mapaVisualAmpliado.col3 !== undefined ? ide.mapaVisualAmpliado.col3 : (eventos.length <= 5 && subfluxos.length <= 15);
+            /* ADR-017: Hierarquia colapsada no inicio (visao ampla), expandindo rapidamente via switch global ou modo Detalhado */
+            const padraoExp = Boolean(ide.tudoExpandidoStudio || nivelDet === 'detalhado');
+            const col1Amp = ide.mapaVisualAmpliado.col1 !== undefined ? ide.mapaVisualAmpliado.col1 : padraoExp;
+            const col2Amp = ide.mapaVisualAmpliado.col2 !== undefined ? ide.mapaVisualAmpliado.col2 : padraoExp;
+            const col3Amp = ide.mapaVisualAmpliado.col3 !== undefined ? ide.mapaVisualAmpliado.col3 : padraoExp;
             const col1Full = orientacaoVertical;
             const col2Full = orientacaoVertical;
             const col3Full = orientacaoVertical;
@@ -263,7 +302,7 @@
                 }
                 fBox.appendChild(iRt.wrap);
                 if (tipoAt === 'iframe') {
-                    const iFrm = ide._inputIde('Seletor do iframe (CSS, opcional, ex: iframe#ngFrame)', rv.seletorFrame || '');
+                    const iFrm = ide._inputIde('Seletor do iframe (CSS, opcional, ex: iframe#meuFrame)', rv.seletorFrame || '');
                     iFrm.input.addEventListener('input', () => { rv.seletorFrame = iFrm.input.value; });
                     fBox.appendChild(iFrm.wrap);
                 }
@@ -540,9 +579,20 @@
                             inpExIn.value = edO.expressao || '';
                             Object.assign(inpExIn.style, { padding: '2px 5px', borderRadius: '3px', background: '#0f172a', color: '#a7f3d0', border: '1px solid #38bdf8', fontSize: '10px', fontFamily: 'Consolas, monospace' });
                             inpExIn.addEventListener('input', () => { edO.expressao = inpExIn.value; });
+                            if (typeof window !== 'undefined' && window.JusGovAutomateStudioIntellisense) {
+                                inpExIn.addEventListener('input', () => {
+                                    const rIn = window.JusGovAutomateStudioIntellisense.validarSeletorPorTipo(inpExIn.value, sTpIn.value);
+                                    inpExIn.style.borderColor = rIn.ok ? '#38bdf8' : '#ef4444';
+                                    if (!rIn.ok) inpExIn.title = '⚠ ' + rIn.erros[0];
+                                });
+                            }
                             const confirmarInline = async () => {
                                 const exprN = inpExIn.value.trim();
                                 if (!exprN) return;
+                                if (typeof window !== 'undefined' && window.JusGovAutomateStudioIntellisense) {
+                                    const rIn = window.JusGovAutomateStudioIntellisense.validarSeletorPorTipo(exprN, sTpIn.value);
+                                    if (!rIn.ok) { if (typeof ide.notificarCentral === 'function') ide.notificarCentral('erro', 'Seletor inválido: ' + rIn.erros[0], { origem: 'mapa_visual', codigo: 'CONTRATO_SELETOR' }); else { ide.avisoTexto = '⚠ Seletor inválido: ' + rIn.erros[0]; ide.avisoTipo = 'erro'; ide.renderizar(); } return; }
+                                }
                                 const tipoN = sTpIn.value.toLowerCase();
                                 const baseObj = JSON.parse(JSON.stringify(o));
                                 delete baseObj._origem; delete baseObj._editado;
@@ -915,9 +965,10 @@
                 if (cmdsSub.length > 0) {
                     const linF = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '3px' });
                     cmdsSub.forEach((cs) => {
-                        const cf = dom('span', { padding: '1px 5px', borderRadius: '3px', background: '#020617', border: '1px solid #4c1d95', color: '#d8b4fe', fontSize: '10px', cursor: 'pointer' }, (cs.gatilho && cs.gatilho !== 'manual' ? '⚡ ' : '📜 ') + (cs.nome || cs.id).slice(0, 26));
-                        cf.title = 'Clique para editar o fluxo "' + (cs.nome || cs.id) + '"';
-                        cf.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_comando', cs.id, cs.nome || cs.id); });
+                        const uidCs = String(cs.id || cs.nome || 'rotina').replace(/\(\)\s*$/, '');
+                        const cf = dom('span', { padding: '1px 5px', borderRadius: '3px', background: '#020617', border: '1px solid #4c1d95', color: '#d8b4fe', fontSize: '10px', fontFamily: 'Consolas, monospace', cursor: 'pointer' }, (cs.gatilho && cs.gatilho !== 'manual' ? '⚡ ' : '📜 ') + uidCs + '()');
+                        cf.title = `${uidCs}()${cs.nome && cs.nome !== uidCs ? '\n' + cs.nome : ''}\nClique para editar`;
+                        cf.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_comando', cs.id, uidCs + '()'); });
                         linF.appendChild(cf);
                     });
                     boxDet.appendChild(linF);
@@ -932,9 +983,9 @@
                         const brdO = temTeste ? (oOk ? '1px solid #10b981' : (oStale ? '1px dashed #d97706' : '1px solid #ef4444')) : '1px solid #1e3a8a';
                         const corO = temTeste ? (oOk ? '#6ee7b7' : (oStale ? '#fbbf24' : '#fca5a5')) : '#93c5fd';
                         const sufO = temTeste ? (oOk ? (' ✓' + hO.qtd) : (oStale ? (' ⏱' + hO.ultimoQtd) : ' ⚠')) : '';
-                        const co = dom('span', { padding: '1px 5px', borderRadius: '3px', background: bgO, border: brdO, color: corO, fontFamily: 'Consolas, monospace', fontSize: '9.5px', cursor: 'pointer' }, '@' + idO + sufO);
-                        co.title = (temTeste && !oOk && !oStale ? 'Não encontrado na guia aberta · ' : '') + 'Clique para editar o objeto @' + idO;
-                        co.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_objeto', idO, idO); });
+                        const co = dom('span', { padding: '1px 5px', borderRadius: '3px', background: bgO, border: brdO, color: corO, fontFamily: 'Consolas, monospace', fontSize: '9.5px', cursor: 'pointer' }, '@_' + String(idO).replace(/^@_?/, '') + sufO);
+                        co.title = (temTeste && !oOk && !oStale ? 'Não encontrado na guia aberta · ' : '') + 'Clique para editar o objeto @_' + String(idO).replace(/^@_?/, '');
+                        co.addEventListener('click', (ev) => { ev.stopPropagation(); ide.abrirItemEmAba('editor_objeto', idO, '@_' + String(idO).replace(/^@_?/, '')); });
                         linO.appendChild(co);
                     });
                     boxDet.appendChild(linO);
@@ -951,6 +1002,30 @@
         renderizarFluxogramaComando(cmd, objsCtx, ctx) {
             const ide = this.ide;
             const wrapper = dom('div', { display: 'flex', flexDirection: 'column', gap: '8px' });
+            const mapaLinhasFluxo = JusGovOptionsAutomateVisual.mapearLinhasPassos(cmd && cmd.passos);
+            this._mapaLinhasFluxoAtual = mapaLinhasFluxo;
+            this._cmdIdFluxoAtual = String((cmd && cmd.id) || '');
+
+            /* ADR-084 (1b): Banner ao vivo de Pausa do Depurador na aba Visual/Fluxograma */
+            const fluxoPauseBanner = dom('div', {
+                display: 'none', alignItems: 'center', justifyContent: 'space-between', gap: '6px',
+                padding: '5px 9px', background: 'rgba(245,158,11,0.18)', border: '1px solid #f59e0b',
+                borderLeft: '3px solid #f59e0b', borderRadius: '6px', fontSize: '11px',
+                fontFamily: '"Bahnschrift Condensed","Arial Narrow",Consolas,sans-serif', color: '#fde68a'
+            });
+            fluxoPauseBanner.id = 'studioFluxoPausedBanner';
+            const fluxoPauseTxt = dom('span', { fontWeight: '700', flex: '1', cursor: 'pointer' }, '');
+            fluxoPauseTxt.addEventListener('click', () => {
+                if (typeof ide._atualizarDestaqueFluxoLiveStudio === 'function') ide._atualizarDestaqueFluxoLiveStudio(true);
+            });
+            const fluxoPauseBtns = dom('div', { display: 'inline-flex', gap: '4px', flexShrink: '0' });
+            fluxoPauseBtns.append(
+                ide._btnIde('⏭ Linha', '#1d4ed8', '#ffffff', () => { if (ide._studioBus) ide._studioBus.send('Debugger.stepOver', {}).catch(() => { }); }),
+                ide._btnIde('⬇ Entrar', '#1d4ed8', '#ffffff', () => { if (ide._studioBus) ide._studioBus.send('Debugger.stepInto', {}).catch(() => { }); }),
+                ide._btnIde('▶ Cont.', '#059669', '#ffffff', () => { if (ide._studioBus) ide._studioBus.send('Debugger.resume', {}).catch(() => { }); })
+            );
+            fluxoPauseBanner.append(fluxoPauseTxt, fluxoPauseBtns);
+            wrapper.appendChild(fluxoPauseBanner);
 
             // Paleta Visual de Blocos Rápidos (Toolbox)
             const paleta = dom('div', {
@@ -972,11 +1047,20 @@
                 { acao: 'GET_ELEMENT_DETAIL', icone: '🔍', nome: '+Ler DOM', cor: '#06b6d4', padrao: { acao: 'GET_ELEMENT_DETAIL', objeto: Object.keys(objsCtx)[0] || '', atributo: 'Own Text', variavelDestino: 'estado.sessao.valor' } },
                 { acao: 'IF_CONDITION', icone: '🔀', nome: '+Se / Senão', cor: '#a855f7', padrao: { acao: 'IF_CONDITION', condicao: { operador: 'truthy', variavel: 'v_Condicao' }, entao: [], senao: [] } },
                 { acao: 'LOOP_WHILE', icone: '🔁', nome: '+Loop', cor: '#f97316', padrao: { acao: 'LOOP_WHILE', maxIteracoes: 3, condicao: { operador: 'falsy', variavel: 'v_Pronto' }, passos: [] } },
-                { acao: 'TAB_CHECK_MATCH', icone: '🗂️', nome: '+Checar Guia', cor: '#14b8a6', padrao: { acao: 'TAB_CHECK_MATCH', padraoUrl: 'listAutosDigitais.seam', objetoVerificar: 'autosNProc', textoEsperado: '${_Processo_Agora_Tarefa_N}', modoMatch: 'igual', variavelDestino: 'v_AutosConfirmado' } },
-                { acao: 'TAB_ACTION_MATCH', icone: '⚡', nome: '+Agir Guia', cor: '#14b8a6', padrao: { acao: 'TAB_ACTION_MATCH', padraoUrl: 'listAutosDigitais.seam', objetoVerificar: 'autosNProc', textoEsperado: '${_Processo_Agora_Tarefa_N}', modoMatch: 'igual', acaoNaAba: 'preencher', objetoAcao: 'autosPesquisa', textoPreencher: '${_Processo_Agora_Tarefa_N}' } },
+                { acao: 'TAB_READ', icone: '📖', nome: '+Ler Guia', cor: '#14b8a6', padrao: { acao: 'TAB_READ', padraoUrl: 'detalhe', objetoVerificar: Object.keys(objsCtx)[0] || '', regexExtrair: '', variavelDestino: 'v_ValorGuia' } },
+                { acao: 'TAB_CHECK_MATCH', icone: '🗂️', nome: '+Checar Guia', cor: '#14b8a6', padrao: { acao: 'TAB_CHECK_MATCH', padraoUrl: 'detalhe', objetoVerificar: Object.keys(objsCtx)[0] || '', textoEsperado: '$v_Alvo', modoMatch: 'igual', variavelDestino: 'v_GuiaOk' } },
+                { acao: 'TAB_ACTION_MATCH', icone: '⚡', nome: '+Agir Guia', cor: '#14b8a6', padrao: { acao: 'TAB_ACTION_MATCH', padraoUrl: 'detalhe', objetoVerificar: Object.keys(objsCtx)[0] || '', textoEsperado: '$v_Alvo', modoMatch: 'igual', acaoNaAba: 'clicar_e_fechar', objetoAcao: '', textoPreencher: '' } },
+                { acao: 'TAB_VERIFY', icone: '✅', nome: '+Verificar Guia', cor: '#10b981', padrao: { acao: 'TAB_VERIFY', padraoUrl: '#Win_Detalhe', objetoVerificar: Object.keys(objsCtx)[0] || '', textoEsperado: '$v_Alvo', aguardarCargaMs: 8000, apenasFilhas: true, variavelDestino: 'v_VerifGuia' } },
+                { acao: 'TAB_WAIT_LOADED', icone: '⏳', nome: '+Aguardar Guia', cor: '#14b8a6', padrao: { acao: 'TAB_WAIT_LOADED', padraoUrl: '#Win_Detalhe', timeoutMs: 10000, exigirNaoBranco: true, apenasFilhas: true } },
+                { acao: 'TAB_CLOSE', icone: '✖️', nome: '+Fechar Guia', cor: '#f87171', padrao: { acao: 'TAB_CLOSE', padraoUrl: '#Win_Detalhe', apenasFilhas: true } },
+                { acao: 'WEB_SMART_CLICK', icone: '🎯', nome: '+Clique Smart', cor: '#38bdf8', padrao: { acao: 'WEB_SMART_CLICK', objeto: Object.keys(objsCtx)[0] || 'Confirmar', strictUnique: true } },
+                { acao: 'CONST_SET', icone: '💎', nome: '+Constante', cor: '#f472b6', padrao: { acao: 'CONST_SET', variavel: 'C_NOVA', valor: '' } },
                 { acao: 'WAIT_MS', icone: '⏱️', nome: '+Pausa', cor: '#64748b', padrao: { acao: 'WAIT_MS', ms: 500 } },
-                { acao: 'CALL_SUBFLOW', icone: '🧩', nome: '+Sub (Int/Ext)', cor: '#6366f1', padrao: { acao: 'CALL_SUBFLOW', escopoChamada: 'interna', subfluxo: 'Checkagem' } },
+                { acao: 'CALL_SUBFLOW', icone: '🧩', nome: '+Função ()', cor: '#6366f1', padrao: { acao: 'CALL_SUBFLOW', escopoChamada: 'interna', subfluxo: '' } },
+                { acao: 'DOM_WATCH_OBJECT', icone: '👁️', nome: '+Observar @', cor: '#22d3ee', padrao: { acao: 'DOM_WATCH_OBJECT', objeto: Object.keys(objsCtx)[0] || '', variavel: 'v_Valor', propriedade: 'Text' } },
+                { acao: 'CODE_BLOCK', icone: '🧩', nome: '+Code JS/TS', cor: '#38bdf8', padrao: { acao: 'CODE_BLOCK', codigo: '$res = "ok";' } },
                 { acao: 'RETURN', icone: '↩️', nome: '+Return', cor: '#a78bfa', padrao: { acao: 'RETURN', valor: 'true' } },
+                { acao: 'FALLBACK_CHAIN', icone: '🛟', nome: '+Failback', cor: '#f59e0b', padrao: { acao: 'FALLBACK_CHAIN', politica: 'erro_ou_vazio', ramos: [[], []] } },
                 { acao: 'TRY_CATCH', icone: '🛡️', nome: '+Try/Catch', cor: '#10b981', padrao: { acao: 'TRY_CATCH', variavelErro: 'v_Erro', tentar: [], capturar: [] } },
                 { acao: 'PARALLEL', icone: '⚡', nome: '+Paralelo', cor: '#f59e0b', padrao: { acao: 'PARALLEL', modo: 'allSettled', timeoutRamoMs: 15000, ramos: [[], []] } }
             ];
@@ -1050,6 +1134,10 @@
             palco.appendChild(noFim);
 
             wrapper.appendChild(palco);
+            ide._studioFluxoLiveRef = { wrapper, palco, fluxoPauseBanner, fluxoPauseTxt, mapaLinhas: mapaLinhasFluxo, cmdId: String((cmd && cmd.id) || '') };
+            if (ide._studioDebugPausaLive && typeof ide._atualizarDestaqueFluxoLiveStudio === 'function') {
+                setTimeout(() => ide._atualizarDestaqueFluxoLiveStudio(false), 0);
+            }
             return wrapper;
         }
 
@@ -1123,18 +1211,47 @@
                 const selecionado = ide.caminhoLinhaEditando === chaveCaminho;
                 const tipo = String(passo.acao || passo.tipo || 'PASSO').toUpperCase();
 
+                let elNoVis = null;
                 if (tipo === 'IF_CONDITION') {
-                    trilha.appendChild(this._renderizarNoCondicionalVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
+                    elNoVis = this._renderizarNoCondicionalVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx);
                 } else if (tipo === 'LOOP_WHILE' || tipo === 'LOOP_FOREACH') {
-                    trilha.appendChild(this._renderizarNoLoopVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
+                    elNoVis = this._renderizarNoLoopVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx);
                 } else if (tipo === 'TRY_CATCH' || tipo === 'ERROR_BLOCK') {
-                    trilha.appendChild(this._renderizarNoTryCatchVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
+                    elNoVis = this._renderizarNoTryCatchVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx);
                 } else if (tipo === 'PARALLEL') {
-                    trilha.appendChild(this._renderizarNoParaleloVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
+                    elNoVis = this._renderizarNoParaleloVisual(passo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx);
                 } else if (tipo === 'GROUP' || tipo === 'REGION') {
-                    trilha.appendChild(this._renderizarNoGrupoVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
+                    elNoVis = this._renderizarNoGrupoVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx);
                 } else {
-                    trilha.appendChild(this._renderizarNoSimplesVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx));
+                    elNoVis = this._renderizarNoSimplesVisual(passo, tipo, idx, listaPassos, caminhoAtual, selecionado, cmdRaiz, objsCtx, ctx);
+                }
+                if (elNoVis) {
+                    const infoLn = this._mapaLinhasFluxoAtual ? this._mapaLinhasFluxoAtual.get(chaveCaminho) : null;
+                    const lnIni = infoLn ? infoLn.linhaInicio : (idx + 1);
+                    const lnFim = infoLn ? infoLn.linhaFim : lnIni;
+                    elNoVis.dataset.studioPassoLinha = String(lnIni);
+                    elNoVis.dataset.studioPassoLinhaFim = String(lnFim);
+                    elNoVis.dataset.studioPassoCaminho = chaveCaminho;
+                    elNoVis.dataset.studioRotina = String((cmdRaiz && cmdRaiz.id) || '');
+                    const varsPasso = JusGovOptionsAutomateVisual.extrairVariaveisUsadasNoPasso(passo);
+                    if (varsPasso.length > 0) elNoVis.dataset.studioPassoVars = varsPasso.join(',');
+                    /* Chip clicável de Breakpoint (`L#` / `🔴 L#`) no cabeçalho do nó visual */
+                    const hdrAlvo = elNoVis.firstElementChild;
+                    if (hdrAlvo && tipo !== 'COMMENT') {
+                        const temBpNo = Boolean(ide._studioBreakpointsSet && ide._studioBreakpointsSet.has(lnIni));
+                        const chipBp = document.createElement('button');
+                        chipBp.type = 'button';
+                        chipBp.className = 'studio-fluxo-bp-chip' + (temBpNo ? ' has-bp' : '');
+                        chipBp.dataset.studioBpLinha = String(lnIni);
+                        chipBp.textContent = (temBpNo ? '🔴 ' : '') + 'L' + lnIni;
+                        chipBp.title = `Linha ${lnIni} — clique para ${temBpNo ? 'remover' : 'marcar'} breakpoint sincronizado`;
+                        chipBp.addEventListener('click', (evBp) => {
+                            evBp.stopPropagation();
+                            if (typeof ide._alternarBreakpointStudio === 'function') ide._alternarBreakpointStudio(lnIni);
+                        });
+                        hdrAlvo.insertBefore(chipBp, hdrAlvo.firstChild);
+                    }
+                    trilha.appendChild(elNoVis);
                 }
 
                 const ehBlocoContainer = (tipo === 'IF_CONDITION' || tipo === 'LOOP_WHILE' || tipo === 'LOOP_FOREACH' || tipo === 'TRY_CATCH' || tipo === 'ERROR_BLOCK' || tipo === 'PARALLEL' || tipo === 'GROUP' || tipo === 'REGION');
@@ -1559,8 +1676,566 @@
             }, 0);
             return g;
         }
+
+        // =====================================================================
+        // ARQ-33: EDITOR VISUAL DE STATECHARTS (FSM), INSPETOR AO VIVO DE SIGNALS
+        //         E VALIDADOR INTERATIVO DE JSON SCHEMA NO STUDIO
+        // =====================================================================
+        renderizarPainelStatechartsESignals(ctx) {
+            const ide = this.ide;
+            if (!ctx || typeof ctx !== 'object') return dom('div', { color: '#94a3b8' }, 'Contexto indisponível.');
+
+            /* Inicializa estruturas persistíveis e estado local de simulação sem poluir o runtime */
+            if (!Array.isArray(ctx.statecharts)) {
+                ctx.statecharts = [{
+                    id: 'fsm_fluxo_principal',
+                    inicial: 'ocioso',
+                    estados: {
+                        ocioso: { on: { INICIAR: 'preparando' } },
+                        preparando: { on: { PRONTO: 'executando', ERRO: 'falha' } },
+                        executando: { on: { CONCLUIR: 'concluido', FALHA: 'falha', PAUSAR: 'pausado' } },
+                        pausado: { on: { RETOMAR: 'executando', PARAR: 'ocioso' } },
+                        concluido: { on: { REINICIAR: 'ocioso' } },
+                        falha: { on: { TENTAR_NOVAMENTE: 'preparando', REINICIAR: 'ocioso' } }
+                    }
+                }];
+            }
+            if (!ide._fsmSelecionadaIdx || ide._fsmSelecionadaIdx >= ctx.statecharts.length) {
+                ide._fsmSelecionadaIdx = 0;
+            }
+            if (!ide._simuladorFsmStudio && typeof window !== 'undefined' && typeof window.JusGovMarcaStatechart === 'function') {
+                ide._simuladorFsmStudio = new window.JusGovMarcaStatechart();
+            }
+            if (!ide._simuladorSignalsStudio && typeof window !== 'undefined' && typeof window.JusGovMarcaParadigmas === 'function') {
+                ide._simuladorSignalsStudio = new window.JusGovMarcaParadigmas();
+                ide._simuladorSignalsStudio.signals.criar('itemAtivo', 'REG-2026-0001');
+                ide._simuladorSignalsStudio.signals.criar('etapaAtual', 'ocioso');
+                ide._simuladorSignalsStudio.signals.computado('resumoAtivo', ['processoAtivo', 'etapaAtual'], (v) => `${v.processoAtivo || '-'} [${v.etapaAtual || '-'}]`);
+            }
+
+            const fsmAtual = ctx.statecharts[ide._fsmSelecionadaIdx] || ctx.statecharts[0];
+            const sincronizarSimuladorFsm = () => {
+                if (!ide._simuladorFsmStudio || !fsmAtual) return;
+                if (!ide._simuladorFsmStudio.obterEstado(fsmAtual.id)) {
+                    ide._simuladorFsmStudio.definir(fsmAtual.id, { inicial: fsmAtual.inicial, estados: fsmAtual.estados });
+                }
+            };
+            sincronizarSimuladorFsm();
+
+            const raiz = dom('div', { display: 'flex', flexDirection: 'column', gap: '12px' });
+
+            /* Cabeçalho geral do módulo ARQ-33 */
+            const topo = dom('div', {
+                display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px',
+                padding: '8px 10px', borderRadius: '6px', background: '#0b172a', border: '1px solid #334155'
+            });
+            const titBox = dom('div', { display: 'flex', flexDirection: 'column', gap: '2px' });
+            titBox.appendChild(dom('strong', { color: '#e2e8f0', fontSize: '13px' }, '🔀 Editor Visual de Statecharts (FSM), Signals Reativos (FRP) & JSON Schema'));
+            titBox.appendChild(dom('span', { color: '#94a3b8', fontSize: '11px' }, 'Projete máquinas de estados previsíveis, acompanhe sinais ao vivo pelo barramento Observer e gere código padrão JavaScript OO.'));
+            topo.appendChild(titBox);
+
+            const acoesTopo = dom('div', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
+            acoesTopo.appendChild(ide._btnIde('+ Nova FSM', '#0f766e', '#ffffff', () => {
+                const novoId = 'fsm_fluxo_' + (ctx.statecharts.length + 1);
+                ctx.statecharts.push({
+                    id: novoId,
+                    inicial: 'inicial',
+                    estados: { inicial: { on: { AVANCAR: 'ativo' } }, ativo: { on: { FINALIZAR: 'finalizado' } }, finalizado: { on: { REINICIAR: 'inicial' } } }
+                });
+                ide._fsmSelecionadaIdx = ctx.statecharts.length - 1;
+                if (ide._simuladorFsmStudio) ide._simuladorFsmStudio.definir(novoId, ctx.statecharts[ide._fsmSelecionadaIdx]);
+                ide.renderizar();
+            }));
+            acoesTopo.appendChild(ide._btnIde('🌐 Preset Protocolo Rede', '#1d4ed8', '#ffffff', () => {
+                const idRede = 'fsm_protocolo_rede';
+                const exIdx = ctx.statecharts.findIndex((m) => m && m.id === idRede);
+                const defRede = {
+                    id: idRede,
+                    inicial: 'IDLE',
+                    estados: {
+                        IDLE: { on: { CONECTAR: 'CONNECTING', REQUISITAR: 'REQUESTING' } },
+                        CONNECTING: { on: { CONECTADO: 'OPEN', FALHA: 'FAILED', FECHAR: 'CLOSED' } },
+                        OPEN: { on: { REQUISITAR: 'REQUESTING', FECHAR: 'CLOSED', FALHA: 'FAILED' } },
+                        REQUESTING: { on: { RESPOSTA: 'COMPLETED', TIMEOUT: 'FAILED', FALHA: 'FAILED', ABORTAR: 'CLOSED' } },
+                        COMPLETED: { on: { REQUISITAR: 'REQUESTING', REINICIAR: 'IDLE', FECHAR: 'CLOSED' } },
+                        FAILED: { on: { TENTAR_NOVAMENTE: 'REQUESTING', REINICIAR: 'IDLE', FECHAR: 'CLOSED' } },
+                        CLOSED: { on: { REINICIAR: 'IDLE' } }
+                    }
+                };
+                if (exIdx >= 0) { ctx.statecharts[exIdx] = defRede; ide._fsmSelecionadaIdx = exIdx; }
+                else { ctx.statecharts.push(defRede); ide._fsmSelecionadaIdx = ctx.statecharts.length - 1; }
+                if (ide._simuladorFsmStudio) ide._simuladorFsmStudio.definir(idRede, defRede);
+                ide.avisoTexto = 'Preset FSM de Protocolo de Rede carregado.';
+                ide.avisoTipo = 'ok';
+                ide.renderizar();
+            }));
+            acoesTopo.appendChild(ide._btnIde('💾 Salvar Statecharts no Contexto', '#059669', '#ffffff', async () => {
+                await ide.persistirTudo('Statecharts salvos no contexto "' + ctx.id + '".');
+            }));
+            topo.appendChild(acoesTopo);
+            raiz.appendChild(topo);
+
+            /* ================================================================
+             * BLOCO 1: DIAGRAMA VISUAL SVG + EDITOR & SIMULADOR DE STATECHART
+             * ================================================================ */
+            const secFsm = dom('div', {
+                display: 'flex', flexDirection: 'column', gap: '8px',
+                padding: '10px', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155'
+            });
+
+            /* Barra de seleção de máquina e ações */
+            const barFsm = dom('div', { display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px' });
+            const esqFsm = dom('div', { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
+            ctx.statecharts.forEach((m, idxM) => {
+                const ativaM = idxM === ide._fsmSelecionadaIdx;
+                esqFsm.appendChild(ide._btnIde(m.id, ativaM ? '#4f46e5' : '#1e293b', ativaM ? '#ffffff' : '#cbd5e1', () => {
+                    ide._fsmSelecionadaIdx = idxM;
+                    if (ide._simuladorFsmStudio) ide._simuladorFsmStudio.definir(m.id, { inicial: m.inicial, estados: m.estados });
+                    ide.renderizar();
+                }));
+            });
+            barFsm.appendChild(esqFsm);
+
+            const dirFsm = dom('div', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
+            dirFsm.appendChild(ide._btnIde('↺ Reiniciar Simulação', '#334155', '#e2e8f0', () => {
+                if (ide._simuladorFsmStudio && fsmAtual) {
+                    ide._simuladorFsmStudio.definir(fsmAtual.id, { inicial: fsmAtual.inicial, estados: fsmAtual.estados });
+                }
+                ide.renderizar();
+            }));
+            dirFsm.appendChild(ide._btnIde('📋 Copiar JavaScript OO', '#6d28d9', '#ffffff', async () => {
+                const snippet = [
+                    `await this.fsm.define(${JSON.stringify(fsmAtual.id)}, ${JSON.stringify({ inicial: fsmAtual.inicial, estados: fsmAtual.estados }, null, 2)});`,
+                    `const estadoAtual = this.fsm.state(${JSON.stringify(fsmAtual.id)});`
+                ].join('\n');
+                try { await navigator.clipboard.writeText(snippet); } catch (_) { }
+                ide.avisoTexto = 'Código JavaScript OO do Statechart copiado!';
+                ide.avisoTipo = 'ok';
+                ide.renderizar();
+            }));
+            barFsm.appendChild(dirFsm);
+            secFsm.appendChild(barFsm);
+
+            /* Renderização do Diagrama de Estados (SVG circular limpo sem dependências externas) */
+            const nomesEstados = Object.keys(fsmAtual.estados || {});
+            const estadoSimAtual = (ide._simuladorFsmStudio && ide._simuladorFsmStudio.obterEstado(fsmAtual.id)) || fsmAtual.inicial;
+            const svgWrap = dom('div', { width: '100%', overflowX: 'auto', background: '#020617', border: '1px solid #1e293b', borderRadius: '6px', padding: '8px' });
+            const svgNs = 'http://www.w3.org/2000/svg';
+            const larguraSvg = Math.max(660, nomesEstados.length * 125);
+            const alturaSvg = 230;
+            const svg = document.createElementNS(svgNs, 'svg');
+            svg.setAttribute('width', String(larguraSvg));
+            svg.setAttribute('height', String(alturaSvg));
+            svg.setAttribute('viewBox', `0 0 ${larguraSvg} ${alturaSvg}`);
+
+            const defs = document.createElementNS(svgNs, 'defs');
+            const marker = document.createElementNS(svgNs, 'marker');
+            marker.setAttribute('id', 'jg-fsm-arrow');
+            marker.setAttribute('markerWidth', '8');
+            marker.setAttribute('markerHeight', '8');
+            marker.setAttribute('refX', '7');
+            marker.setAttribute('refY', '3');
+            marker.setAttribute('orient', 'auto');
+            const poly = document.createElementNS(svgNs, 'polygon');
+            poly.setAttribute('points', '0 0, 8 3, 0 6');
+            poly.setAttribute('fill', '#60a5fa');
+            marker.appendChild(poly);
+            defs.appendChild(marker);
+            svg.appendChild(defs);
+
+            const posicoes = new Map();
+            const raioX = Math.max(190, (larguraSvg / 2) - 85);
+            const raioY = 74;
+            const cx = larguraSvg / 2;
+            const cy = alturaSvg / 2;
+            nomesEstados.forEach((est, idxE) => {
+                const ang = (2 * Math.PI * idxE) / Math.max(1, nomesEstados.length) - Math.PI / 2;
+                posicoes.set(est, {
+                    x: Math.round(cx + raioX * Math.cos(ang)),
+                    y: Math.round(cy + raioY * Math.sin(ang))
+                });
+            });
+
+            /* Arestas de transição */
+            nomesEstados.forEach((orig) => {
+                const cfg = fsmAtual.estados[orig];
+                const mapaOn = (cfg && cfg.on && typeof cfg.on === 'object') ? cfg.on : {};
+                Object.keys(mapaOn).forEach((evNome) => {
+                    const regra = mapaOn[evNome];
+                    const dest = typeof regra === 'string' ? regra : String((regra && (regra.target || regra.destino)) || '');
+                    const p1 = posicoes.get(orig);
+                    const p2 = posicoes.get(dest);
+                    if (!p1 || !p2) return;
+                    const mx = (p1.x + p2.x) / 2;
+                    const my = (p1.y + p2.y) / 2 - 14;
+                    const path = document.createElementNS(svgNs, 'path');
+                    path.setAttribute('d', `M ${p1.x} ${p1.y} Q ${mx} ${my} ${p2.x} ${p2.y}`);
+                    path.setAttribute('fill', 'none');
+                    path.setAttribute('stroke', orig === estadoSimAtual ? '#38bdf8' : '#475569');
+                    path.setAttribute('stroke-width', orig === estadoSimAtual ? '2' : '1.2');
+                    path.setAttribute('marker-end', 'url(#jg-fsm-arrow)');
+                    svg.appendChild(path);
+
+                    const lblEv = document.createElementNS(svgNs, 'text');
+                    lblEv.setAttribute('x', String(Math.round(mx)));
+                    lblEv.setAttribute('y', String(Math.round(my)));
+                    lblEv.setAttribute('text-anchor', 'middle');
+                    lblEv.setAttribute('fill', orig === estadoSimAtual ? '#fde68a' : '#94a3b8');
+                    lblEv.setAttribute('font-size', '9.5');
+                    lblEv.setAttribute('font-family', 'Consolas, monospace');
+                    lblEv.textContent = evNome;
+                    svg.appendChild(lblEv);
+                });
+            });
+
+            /* Nós dos estados */
+            nomesEstados.forEach((est) => {
+                const p = posicoes.get(est);
+                const ehAtual = est === estadoSimAtual;
+                const ehInicial = est === fsmAtual.inicial;
+                const rect = document.createElementNS(svgNs, 'rect');
+                rect.setAttribute('x', String(p.x - 52));
+                rect.setAttribute('y', String(p.y - 16));
+                rect.setAttribute('width', '104');
+                rect.setAttribute('height', '32');
+                rect.setAttribute('rx', '8');
+                rect.setAttribute('fill', ehAtual ? '#065f46' : '#1e293b');
+                rect.setAttribute('stroke', ehAtual ? '#34d399' : (ehInicial ? '#60a5fa' : '#475569'));
+                rect.setAttribute('stroke-width', ehAtual ? '2.5' : '1.4');
+                svg.appendChild(rect);
+
+                const txtEst = document.createElementNS(svgNs, 'text');
+                txtEst.setAttribute('x', String(p.x));
+                txtEst.setAttribute('y', String(p.y + 4));
+                txtEst.setAttribute('text-anchor', 'middle');
+                txtEst.setAttribute('fill', ehAtual ? '#ecfdf5' : '#e2e8f0');
+                txtEst.setAttribute('font-size', '11');
+                txtEst.setAttribute('font-weight', ehAtual ? '700' : '600');
+                txtEst.setAttribute('font-family', 'Inter, system-ui, sans-serif');
+                txtEst.textContent = (ehInicial ? '▶ ' : '') + est.slice(0, 14);
+                svg.appendChild(txtEst);
+            });
+            svgWrap.appendChild(svg);
+            secFsm.appendChild(svgWrap);
+
+            /* Simulador interativo + edição rápida de estados e transições */
+            const gridFsm = dom('div', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '10px' });
+
+            const boxSim = dom('div', { padding: '8px', borderRadius: '6px', background: '#020617', border: '1px solid #1e293b', display: 'flex', flexDirection: 'column', gap: '6px' });
+            boxSim.appendChild(dom('div', { fontSize: '11.5px', fontWeight: '700', color: '#34d399' }, `▶ Simulador ao Vivo — Estado Atual: ${estadoSimAtual}`));
+            const cfgAt = (fsmAtual.estados && fsmAtual.estados[estadoSimAtual]) || {};
+            const eventosDisp = Object.keys((cfgAt && cfgAt.on) || {});
+            const faixaEvs = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '5px' });
+            if (eventosDisp.length === 0) {
+                faixaEvs.appendChild(dom('span', { color: '#64748b', fontSize: '11px', fontStyle: 'italic' }, 'Estado final sem transições de saída.'));
+            } else {
+                eventosDisp.forEach((evN) => {
+                    const destAlvo = typeof cfgAt.on[evN] === 'string' ? cfgAt.on[evN] : (cfgAt.on[evN].target || '');
+                    faixaEvs.appendChild(ide._btnIde(`${evN} → ${destAlvo}`, '#0284c7', '#ffffff', async () => {
+                        if (ide._simuladorFsmStudio) {
+                            await ide._simuladorFsmStudio.transicionar(fsmAtual.id, evN);
+                            if (ide._simuladorSignalsStudio) {
+                                ide._simuladorSignalsStudio.signals.definir('etapaAtual', ide._simuladorFsmStudio.obterEstado(fsmAtual.id));
+                            }
+                        }
+                        ide.renderizar();
+                    }));
+                });
+            }
+            boxSim.appendChild(faixaEvs);
+            const histFsm = (ide._simuladorFsmStudio && ide._simuladorFsmStudio.obterHistorico(fsmAtual.id)) || [];
+            const boxHist = dom('div', { fontSize: '10.5px', fontFamily: 'Consolas, monospace', color: '#94a3b8', maxHeight: '85px', overflowY: 'auto', borderTop: '1px dashed #1e293b', paddingTop: '4px' });
+            histFsm.slice(-6).reverse().forEach((h) => {
+                boxHist.appendChild(dom('div', null, `${h.de || '∅'} --[${h.evento}]--> ${h.para}`));
+            });
+            boxSim.appendChild(boxHist);
+            gridFsm.appendChild(boxSim);
+
+            const boxEditFsm = dom('div', { padding: '8px', borderRadius: '6px', background: '#020617', border: '1px solid #1e293b', display: 'flex', flexDirection: 'column', gap: '6px' });
+            boxEditFsm.appendChild(dom('div', { fontSize: '11.5px', fontWeight: '700', color: '#93c5fd' }, '✏️ Adicionar Estado ou Transição'));
+            const rAddEst = dom('div', { display: 'flex', gap: '4px' });
+            const inpNovoEst = dom('input', { flex: '1', padding: '4px 6px', borderRadius: '4px', border: '1px solid #334155', background: '#0f172a', color: '#f8fafc', fontSize: '11px' });
+            inpNovoEst.placeholder = 'Novo estado (ex.: validando)';
+            if (typeof window !== 'undefined' && window.JusGovAutomateStudioIntellisense) window.JusGovAutomateStudioIntellisense.anexarContratoCampo(inpNovoEst, 'uid');
+            rAddEst.append(inpNovoEst, ide._btnIde('+ Estado', '#0f766e', '#ffffff', () => {
+                const nm = String(inpNovoEst.value || '').trim().replace(/\s+/g, '_');
+                if (!nm) return;
+                if (!fsmAtual.estados[nm]) fsmAtual.estados[nm] = { on: {} };
+                if (ide._simuladorFsmStudio) ide._simuladorFsmStudio.definir(fsmAtual.id, { inicial: fsmAtual.inicial, estados: fsmAtual.estados });
+                ide.renderizar();
+            }));
+            boxEditFsm.appendChild(rAddEst);
+
+            const rAddTr = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '4px' });
+            const sOrig = dom('select', { padding: '4px', borderRadius: '4px', border: '1px solid #334155', background: '#0f172a', color: '#f8fafc', fontSize: '11px' });
+            const sDest = dom('select', { padding: '4px', borderRadius: '4px', border: '1px solid #334155', background: '#0f172a', color: '#f8fafc', fontSize: '11px' });
+            nomesEstados.forEach((ne) => {
+                const o1 = document.createElement('option'); o1.value = ne; o1.textContent = ne; sOrig.appendChild(o1);
+                const o2 = document.createElement('option'); o2.value = ne; o2.textContent = ne; sDest.appendChild(o2);
+            });
+            const inpEv = dom('input', { padding: '4px 6px', borderRadius: '4px', border: '1px solid #334155', background: '#0f172a', color: '#f8fafc', fontSize: '11px' });
+            inpEv.placeholder = 'EVENTO';
+            rAddTr.append(sOrig, inpEv, sDest, ide._btnIde('+ Ligar', '#2563eb', '#ffffff', () => {
+                const evNm = String(inpEv.value || '').trim().toUpperCase().replace(/\s+/g, '_');
+                if (!evNm || !sOrig.value || !sDest.value) return;
+                if (!fsmAtual.estados[sOrig.value]) fsmAtual.estados[sOrig.value] = { on: {} };
+                if (!fsmAtual.estados[sOrig.value].on) fsmAtual.estados[sOrig.value].on = {};
+                fsmAtual.estados[sOrig.value].on[evNm] = sDest.value;
+                if (ide._simuladorFsmStudio) ide._simuladorFsmStudio.definir(fsmAtual.id, { inicial: fsmAtual.inicial, estados: fsmAtual.estados });
+                ide.renderizar();
+            }));
+            boxEditFsm.appendChild(rAddTr);
+            gridFsm.appendChild(boxEditFsm);
+            secFsm.appendChild(gridFsm);
+            raiz.appendChild(secFsm);
+
+            /* ================================================================
+             * BLOCO 2: INSPETOR AO VIVO DE SIGNALS (FRP) + TELEMETRIA OBSERVER
+             * ================================================================ */
+            const gridInferior = dom('div', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '12px' });
+
+            const secSig = dom('div', {
+                display: 'flex', flexDirection: 'column', gap: '8px',
+                padding: '10px', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155'
+            });
+            secSig.appendChild(dom('strong', { color: '#c4b5fd', fontSize: '12px' }, '⚡ Inspetor Ao Vivo de Signals (FRP) & Telemetria Observer'));
+
+            const snapSig = ide._simuladorSignalsStudio ? ide._simuladorSignalsStudio.signals.exportarSnapshot() : {};
+            const listaSig = dom('div', { display: 'flex', flexDirection: 'column', gap: '4px', background: '#020617', padding: '8px', borderRadius: '6px', border: '1px solid #1e293b' });
+            Object.keys(snapSig).forEach((k) => {
+                const info = snapSig[k];
+                const lnS = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontFamily: 'Consolas, monospace', fontSize: '11px', padding: '3px 5px', borderRadius: '4px', background: '#0f172a' });
+                const esqS = dom('span', { color: info.computado ? '#fde68a' : '#7dd3fc' }, `${info.computado ? '∑' : '●'} ${k} (v${info.versao})`);
+                const dirS = dom('span', { color: '#e2e8f0' }, JSON.stringify(info.valor));
+                lnS.append(esqS, dirS);
+                listaSig.appendChild(lnS);
+            });
+            secSig.appendChild(listaSig);
+
+            const rAddSig = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '4px' });
+            const inpSigNm = dom('input', { padding: '4px 6px', borderRadius: '4px', border: '1px solid #334155', background: '#020617', color: '#f8fafc', fontSize: '11px' });
+            inpSigNm.placeholder = 'Signal (ex.: itemAtivo)';
+            if (typeof window !== 'undefined' && window.JusGovAutomateStudioIntellisense) window.JusGovAutomateStudioIntellisense.anexarContratoCampo(inpSigNm, 'sigilo_var');
+            const inpSigVl = dom('input', { padding: '4px 6px', borderRadius: '4px', border: '1px solid #334155', background: '#020617', color: '#f8fafc', fontSize: '11px' });
+            inpSigVl.placeholder = 'Novo valor';
+            rAddSig.append(inpSigNm, inpSigVl, ide._btnIde('Emitir', '#7c3aed', '#ffffff', () => {
+                const nm = String(inpSigNm.value || '').trim();
+                if (!nm || !ide._simuladorSignalsStudio) return;
+                ide._simuladorSignalsStudio.signals.definir(nm, inpSigVl.value);
+                ide.renderizar();
+            }));
+            secSig.appendChild(rAddSig);
+
+            /* Feed ao vivo da porta Observer do Monitoramento Global */
+            const estMon = ide._estadoMonitorGlobalStudio || {};
+            const feedTel = Array.isArray(estMon.telemetria) ? estMon.telemetria : [];
+            const boxObs = dom('div', { fontSize: '10.5px', fontFamily: 'Consolas, monospace', color: '#94a3b8', background: '#020617', padding: '6px 8px', borderRadius: '6px', border: '1px solid #1e293b', maxHeight: '115px', overflowY: 'auto' });
+            const wdtEst = (estMon.watchdog && estMon.watchdog.estadoGeral) ? estMon.watchdog.estadoGeral : 'conectado';
+            boxObs.appendChild(dom('div', { color: '#34d399', marginBottom: '4px' }, `📡 Barramento Observer Studio: ${ide._portaObserverStudio ? 'Ativo' : 'Standby'} · Watchdog: ${wdtEst} · Eventos: ${feedTel.length}`));
+            if (feedTel.length === 0) {
+                boxObs.appendChild(dom('div', { fontStyle: 'italic' }, 'Aguardando eventos ao vivo do Monitoramento Global...'));
+            } else {
+                feedTel.slice(-6).reverse().forEach((evT) => {
+                    boxObs.appendChild(dom('div', null, `[${new Date(evT.ts || Date.now()).toLocaleTimeString()}] ${evT.tipo || 'evento'}: ${JSON.stringify(evT.registro || evT).slice(0, 90)}`));
+                });
+            }
+            secSig.appendChild(boxObs);
+            gridInferior.appendChild(secSig);
+
+            /* ================================================================
+             * BLOCO 3: VALIDADOR INTERATIVO DE JSON SCHEMA (AUTÔMATO ESTRUTURADO)
+             * ================================================================ */
+            const secSch = dom('div', {
+                display: 'flex', flexDirection: 'column', gap: '8px',
+                padding: '10px', borderRadius: '8px', background: '#0f172a', border: '1px solid #334155'
+            });
+            secSch.appendChild(dom('strong', { color: '#fde68a', fontSize: '12px' }, '📐 Validador Estrutural JSON Schema (Autômato)'));
+
+            if (!ide._rascunhoJsonSchemaDados) {
+                ide._rascunhoJsonSchemaDados = JSON.stringify({ processo: '1013104-88.2026.4.01.4002', prioridade: 1 }, null, 2);
+            }
+            if (!ide._rascunhoJsonSchemaRegra) {
+                ide._rascunhoJsonSchemaRegra = JSON.stringify({
+                    type: 'object',
+                    required: ['id'],
+                    properties: {
+                        processo: { type: 'string', pattern: '^\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}$' },
+                        prioridade: { type: 'integer', minimum: 1, maximum: 5 }
+                    }
+                }, null, 2);
+            }
+
+            const taDados = dom('textarea', { width: '100%', minHeight: '72px', padding: '6px', borderRadius: '5px', border: '1px solid #334155', background: '#020617', color: '#7dd3fc', fontFamily: 'Consolas, monospace', fontSize: '10.5px', boxSizing: 'border-box' });
+                const IntVis = (typeof window !== 'undefined' && window.JusGovAutomateStudioIntellisense) || null;
+                if (IntVis && typeof IntVis.anexarContratoCampo === 'function') IntVis.anexarContratoCampo(taDados, 'json');
+            taDados.value = ide._rascunhoJsonSchemaDados;
+            taDados.addEventListener('input', () => { ide._rascunhoJsonSchemaDados = taDados.value; });
+
+            const taRegra = dom('textarea', { width: '100%', minHeight: '88px', padding: '6px', borderRadius: '5px', border: '1px solid #334155', background: '#020617', color: '#fde68a', fontFamily: 'Consolas, monospace', fontSize: '10.5px', boxSizing: 'border-box' });
+                if (IntVis && typeof IntVis.anexarContratoCampo === 'function') IntVis.anexarContratoCampo(taRegra, 'json');
+            taRegra.value = ide._rascunhoJsonSchemaRegra;
+            taRegra.addEventListener('input', () => { ide._rascunhoJsonSchemaRegra = taRegra.value; });
+
+            const outSchema = dom('div', { padding: '6px 8px', borderRadius: '5px', background: '#020617', border: '1px solid #1e293b', fontSize: '11px', fontFamily: 'Consolas, monospace', color: '#94a3b8' }, 'Clique em "Validar Agora" para testar o autômato JSON Schema.');
+
+            const barSch = dom('div', { display: 'flex', gap: '6px', flexWrap: 'wrap' });
+            barSch.appendChild(ide._btnIde('✓ Validar Agora', '#059669', '#ffffff', () => {
+                try {
+                    const dObj = JSON.parse(taDados.value);
+                    const sObj = JSON.parse(taRegra.value);
+                    const FsmCls = (typeof window !== 'undefined' && window.JusGovMarcaStatechart) || null;
+                    const resV = (FsmCls && typeof FsmCls.validarJsonSchema === 'function')
+                        ? FsmCls.validarJsonSchema(dObj, sObj)
+                        : { valido: false, erros: [{ caminho: '$', mensagem: 'Módulo de autômato não carregado.' }] };
+                    if (resV.valido) {
+                        outSchema.style.color = '#86efac';
+                        outSchema.style.borderColor = '#16a34a';
+                        outSchema.textContent = '✓ Válido conforme o JSON Schema informado.';
+                    } else {
+                        outSchema.style.color = '#fca5a5';
+                        outSchema.style.borderColor = '#dc2626';
+                        outSchema.textContent = resV.erros.map((e) => `⛔ ${e.caminho}: ${e.mensagem}`).join(' | ');
+                    }
+                } catch (errJ) {
+                    outSchema.style.color = '#fca5a5';
+                    outSchema.style.borderColor = '#dc2626';
+                    outSchema.textContent = '⛔ JSON inválido: ' + String(errJ.message || errJ);
+                }
+            }));
+            barSch.appendChild(ide._btnIde('📋 Copiar JavaScript OO', '#6d28d9', '#ffffff', async () => {
+                const sn = `const validacao = this.schema.validate(dados, ${taRegra.value.trim()});`;
+                try { await navigator.clipboard.writeText(sn); } catch (_) { }
+                ide.avisoTexto = 'Snippet JavaScript OO de JSON Schema copiado!';
+                ide.avisoTipo = 'ok';
+                ide.renderizar();
+            }));
+
+            secSch.append(taDados, taRegra, barSch, outSchema);
+            gridInferior.appendChild(secSch);
+            raiz.appendChild(gridInferior);
+
+            return raiz;
+        }
     }
     if (typeof window !== 'undefined') {
         window.JusGovOptionsAutomateVisual = JusGovOptionsAutomateVisual;
     }
 })();
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "automate_studio_visual";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-automate/automate-studio-visual.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Biblioteca Core
+- Origem: src/lib/MODULO.md
+- Hash: 107bfc8afa44bcf2baffc9ae6c59005c
+- Sign: fcbde121a55c7580edaace85a0e64a87e696f729c695bbfa1f9fb89a4b29f072
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/lib
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.

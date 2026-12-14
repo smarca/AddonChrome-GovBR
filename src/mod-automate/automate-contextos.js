@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-automate/automate-contextos.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-contextos.js
+- Hash: b3ff416b83863ce61162d2c03f2de3ba
+- Sign: dd397837658d8daeaa668af30911a2fcc1c4a35dd2f5b42a0f95d0d742ec59c4
+- ============================================================================ */
+
+/*
  * MÓDULO: Automate - Resolução de Domínios e Hierarquia de Contextos
  *
  * @MAPA-IA:
@@ -10,7 +15,7 @@
  * - Classe Exportada: AutomateContextos (self.JusGovAutomateContextos) extends BaseModulo
  * - Métodos Públicos: correspondeDominio, aplicarSobrescritasContextos, listarContextosHierarquicos, obterContextoAtivoParaUrl, deveAtivarAutomaticamenteNaUrl, estaEfetivamenteAtivoNaUrl, ehContextoPjePermitido, static instalarEm(proto)
  * - Regras / Seções: ENG-00 (POO: Herança extends BaseModulo, SRP), ARQ-10 (Seção 6.259)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -162,10 +167,6 @@
                 }
             }
             if (melhorFilho) return melhorFilho;
-            if (this.ehContextoPjePermitido(alvo)) {
-                const pje = lista.find(c => c.id === 'pje_padrao');
-                if (pje) return pje;
-            }
             return lista[0] || { id: 'navegador_geral', nome: 'Navegador - Automação Geral', nivel: 0 };
         }
 
@@ -375,8 +376,16 @@
 
                 if (!pertenceBase && !pertenceDom && subtelasAtivas.length === 0) continue;
 
+                /* Janelas filhas (tipo/tipoContainer === 'janela' com paiSubtelaId) nao herdam eventos da guia mae */
                 const idsCadeiaAtiva = new Set();
                 subtelasAtivas.forEach((st) => {
+                    if (!st || !st.id) return;
+                    const tipoSt = String(st.tipo || st.tipoContainer || '').toLowerCase();
+                    const ehJanelaFilha = Boolean(st.paiSubtelaId && tipoSt === 'janela');
+                    if (ehJanelaFilha) {
+                        idsCadeiaAtiva.add(st.id);
+                        return;
+                    }
                     let cur = st; const vis = new Set();
                     while (cur && cur.id && !vis.has(cur.id)) {
                         vis.add(cur.id); idsCadeiaAtiva.add(cur.id);
@@ -400,10 +409,11 @@
                     }
                 });
 
+                /* Subtela filha passiva: guia filha (com paiSubtelaId) sem eventos proprios vinculados diretamente a ela */
                 const ehSubtelaFilhaPassiva = Boolean(
                     subtelasAtivas.length > 0 &&
                     !temEventosNestaPagina &&
-                    subtelasAtivas.every((st) => Boolean(st && st.paiSubtelaId) && !cmdsCtx.some((c) => c.subtelaId === st.id || idsCadeiaAtiva.has(c.subtelaId)))
+                    subtelasAtivas.every((st) => Boolean(st && st.paiSubtelaId) && !cmdsCtx.some((c) => c.subtelaId === st.id))
                 );
 
                 const nomeCurto = String(ctx.nomeCurto || String(ctx.nome || ctx.id).split(/[\u2014\-\u2013(]/)[0] || ctx.id).trim().slice(0, 18);
@@ -415,6 +425,7 @@
                     sempreAtivo: ctx.sempreAtivo === true,
                     escopoExecucao: ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser',
                     modoPartida: ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia',
+                    dataModificacao: String(ctx.dataModificacao || ''),
                     urlsBase: bases,
                     subtelas,
                     eventos: Array.isArray(ctx.eventos) ? ctx.eventos : [],
@@ -425,7 +436,6 @@
                     telasDialogo: (ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {},
                     parametrosInicializacao: (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object') ? ctx.parametrosInicializacao : {},
                     temTelaConfiguracao: Boolean(
-                        ctx.id === 'pje_trf1_1g' ||
                         (ctx.telasDialogo && typeof ctx.telasDialogo === 'object' && Object.keys(ctx.telasDialogo).length > 0) ||
                         (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object' && (
                             Boolean(ctx.parametrosInicializacao.dialogoInicialId) ||
@@ -451,20 +461,172 @@
          * @param {string} [urlOpcional]
          * @returns {boolean}
          */
+        /* ADR-044 / ROOT-21: Mantido apenas como alias genérico compatível sem hardcode de domínio */
         ehContextoPjePermitido(urlOpcional = '') {
-            try {
-                const alvo = String(
-                    urlOpcional ||
-                    (typeof window !== 'undefined' && window.location ? window.location.href : '')
-                ).toLowerCase();
-                if (!alvo) return false;
-                return /\bpje\b|pje\.|\/pje\/|\.jus\.br\/pje|frontend\.prd\.cnj\.cloud|sso\.cloud\.pje\.jus\.br/i.test(alvo);
-            } catch (_) {
-                return false;
-            }
+            return this.temContextoCompativelNaUrl(urlOpcional);
+        }
+
+        /**
+         * Frente 7: Converte data de modificacao no formato 'DD/MM/AAAA HH:MM:SS' em timestamp comparavel.
+         * @param {string} dataStr
+         * @returns {number}
+         */
+        static parsearDataModificacao(dataStr) {
+            const m = String(dataStr || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2}):(\d{2})$/);
+            if (!m) return 0;
+            return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6])).getTime();
+        }
+
+        /**
+         * Frente 7: Formata timestamp ou Date para o padrao canonico 'DD/MM/AAAA HH:MM:SS'.
+         */
+        static formatarDataModificacao(dt = new Date()) {
+            const d = dt instanceof Date ? dt : new Date(dt);
+            const p = (n) => String(n).padStart(2, '0');
+            return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+        }
+
+        /**
+         * Frente 7: Compara duas datas de modificacao ('DD/MM/AAAA HH:MM:SS').
+         * Retorna > 0 quando dataNova for estritamente mais recente que dataAtual.
+         */
+        static compararDataModificacao(dataNova, dataAtual) {
+            return AutomateContextos.parsearDataModificacao(dataNova) - AutomateContextos.parsearDataModificacao(dataAtual);
+        }
+
+        /**
+         * Frente 7: Normaliza metadados de escopo multicontexto ('global' | 'local'), 3 niveis de variaveis e data.
+         */
+        normalizarMetadadosMulticontexto(ctx) {
+            if (!ctx || typeof ctx !== 'object') return ctx;
+            const esc = String(ctx.escopoExecucao || ctx.escopo || 'local').toLowerCase();
+            ctx.escopoExecucao = (esc === 'global') ? 'global' : 'local';
+            if (!ctx.dataModificacao) ctx.dataModificacao = AutomateContextos.formatarDataModificacao();
+            if (!ctx.variaveisGlobais || typeof ctx.variaveisGlobais !== 'object') ctx.variaveisGlobais = {};
+            if (!ctx.variaveisContexto || typeof ctx.variaveisContexto !== 'object') ctx.variaveisContexto = {};
+            if (!ctx.variaveisLocais || typeof ctx.variaveisLocais !== 'object') ctx.variaveisLocais = {};
+            return ctx;
         }
     }
 
     Object.freeze(AutomateContextos.prototype);
     return Object.freeze(AutomateContextos);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "automate_contextos";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-automate/automate-contextos.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

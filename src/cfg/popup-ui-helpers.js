@@ -1,19 +1,26 @@
-/* ==========================================================================
- * ARQUIVO: src/cfg/popup-ui-helpers.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/popup-ui-helpers.js
+- Hash: 947d4255ffb5f14edd2f8fad112017c5
+- Sign: d1d9c29d05d04f7be9865575d76452b37f2f46bf0c2c9733a01581f1fe365c8e
+- ============================================================================ */
+
+/*
  * MÓDULO: Popup - Helpers de UI (Indicadores SVG, Grupos Colapsáveis e Seletor de Perfis)
  *
  * @MAPA-IA:
  * - Arquivo: src/cfg/popup-ui-helpers.js
- * - Exportado: window.JusGovPopupUiHelpers (aplicarIndicadorDiscreto, inicializarGruposColapsaveisPopup, atualizarIconeBotaoBarraAutomatePopup, renderizarSeletorPerfisPopup)
+ * - Exportado: window.JusGovPopupUiHelpers (aplicarIndicadorDiscreto, inicializarGruposColapsaveisPopup,
+        marcarGrupoUsadoNaSessao, atualizarIconeBotaoBarraAutomatePopup, renderizarSeletorPerfisPopup)
  * - Regras / Seções: ENG-00, ARQ-10 (Seção 6.259)
- * ========================================================================== */
+ */
 
 (function (raiz) {
     'use strict';
 
+    /* Rotina auxiliar: aplicar Indicador Discreto */
     function aplicarIndicadorDiscreto(el, operacional, textoTitle, modoAlerta = false) {
         if (!el) return;
         el.classList.remove('operacional', 'inoperacional', 'alerta');
@@ -40,30 +47,86 @@
         el.replaceChildren(svg);
     }
 
+    /* ADR-074: Persiste o uso real de um grupo colapsável no repositório centralizado de sessão do navegador */
+    function salvarEstadoGrupoSessaoPopup(grupoId, expandido) {
+        if (!grupoId) return;
+        const apiSessao = (typeof window !== 'undefined' && window.JusGovSessaoTemporaria) || null;
+        if (apiSessao && typeof apiSessao.definirChave === 'function') {
+            apiSessao.definirChave('gruposPopup', String(grupoId), Boolean(expandido), typeof chrome !== 'undefined' ? chrome : null).catch(() => { });
+        }
+    }
+
+    function marcarGrupoUsadoNaSessao(grupoOuId, expandido = true) {
+        const grupo = (typeof grupoOuId === 'string') ? document.getElementById(grupoOuId) : grupoOuId;
+        if (!grupo) return;
+        const cabecalho = grupo.querySelector('.grupo-cabecalho');
+        const exp = Boolean(expandido);
+        grupo.classList.toggle('colapsado', !exp);
+        if (cabecalho) cabecalho.setAttribute('aria-expanded', exp ? 'true' : 'false');
+        grupo.dataset.fixado = exp ? '1' : '0';
+        grupo.dataset.usadoSessao = exp ? '1' : '0';
+        if (exp) delete grupo.dataset.usuarioFechou;
+        else grupo.dataset.usuarioFechou = '1';
+        if (grupo.id) salvarEstadoGrupoSessaoPopup(grupo.id, exp);
+    }
+
+    /* Rotina auxiliar: inicializar Grupos Colapsaveis Popup (inteligente: hover espia; uso real fixa na sessão) */
     function inicializarGruposColapsaveisPopup() {
         const grupos = document.querySelectorAll('.grupo-colapsavel');
+        const aplicarMapaSessao = (mapaGrupos) => {
+            if (!mapaGrupos || typeof mapaGrupos !== 'object') return;
+            grupos.forEach((grupo) => {
+                if (!grupo || !grupo.id || !Object.prototype.hasOwnProperty.call(mapaGrupos, grupo.id)) return;
+                /* ADR-092 / BUG-169: Se o grupo Automação deu match na página atual, mantém sempre expandido ignorando colapso prévio da sessão */
+                if (grupo.dataset && grupo.dataset.forcarExpandidoMatch === '1') return;
+                const cabecalho = grupo.querySelector('.grupo-cabecalho');
+                const exp = Boolean(mapaGrupos[grupo.id]);
+                grupo.classList.toggle('colapsado', !exp);
+                if (cabecalho) cabecalho.setAttribute('aria-expanded', exp ? 'true' : 'false');
+                grupo.dataset.fixado = exp ? '1' : '0';
+                grupo.dataset.usadoSessao = exp ? '1' : '0';
+                if (exp) delete grupo.dataset.usuarioFechou;
+                else grupo.dataset.usuarioFechou = '1';
+            });
+        };
+
+        const apiSessao = (typeof window !== 'undefined' && window.JusGovSessaoTemporaria) || null;
+        if (apiSessao && typeof apiSessao.obterSecao === 'function') {
+            apiSessao.obterSecao('gruposPopup', {}, typeof chrome !== 'undefined' ? chrome : null)
+                .then((mapa) => aplicarMapaSessao(mapa))
+                .catch(() => { });
+        }
+
         grupos.forEach((grupo) => {
             const cabecalho = grupo.querySelector('.grupo-cabecalho');
+            const corpo = grupo.querySelector('.grupo-corpo');
             if (!cabecalho || cabecalho.dataset.autoColapsoInit === '1') return;
             cabecalho.dataset.autoColapsoInit = '1';
             let timerHover = 0;
             let timerFechar = 0;
 
-            const definirExpandido = (expandido, fixar = false) => {
+            const definirExpandido = (expandido, fixar = false, persistirSessao = false) => {
                 grupo.classList.toggle('colapsado', !expandido);
                 cabecalho.setAttribute('aria-expanded', expandido ? 'true' : 'false');
                 if (fixar) {
                     grupo.dataset.fixado = expandido ? '1' : '0';
+                    if (expandido) delete grupo.dataset.usuarioFechou;
+                    else grupo.dataset.usuarioFechou = '1';
+                }
+                if (persistirSessao && grupo.id) {
+                    grupo.dataset.usadoSessao = expandido ? '1' : '0';
+                    salvarEstadoGrupoSessaoPopup(grupo.id, expandido);
                 }
             };
 
+            /* Hover apenas espia o grupo temporariamente — NUNCA grava como usado na sessão */
             grupo.addEventListener('mouseenter', () => {
                 if (timerFechar) { clearTimeout(timerFechar); timerFechar = 0; }
                 if (!grupo.classList.contains('colapsado')) return;
                 if (timerHover) clearTimeout(timerHover);
                 timerHover = setTimeout(() => {
                     timerHover = 0;
-                    definirExpandido(true, false);
+                    definirExpandido(true, false, false);
                 }, 280);
             });
 
@@ -74,29 +137,55 @@
                 timerFechar = setTimeout(() => {
                     timerFechar = 0;
                     if (!grupo.matches(':hover') && grupo.dataset.fixado !== '1') {
-                        definirExpandido(false, false);
+                        definirExpandido(false, false, false);
                     }
                 }, 160);
             });
 
+            /* Uso real/prático dentro do grupo (clicar botão, mudar switch/select/input) fixa expandido durante toda a sessão! */
+            if (corpo) {
+                const registrarUsoPratico = (ev) => {
+                    const alvo = ev && ev.target;
+                    if (!alvo || typeof alvo.closest !== 'function') return;
+                    if (alvo.closest('.btn-fechar-detalhe-tema')) return;
+                    if (!alvo.closest('button, input, select, label, textarea, a')) return;
+                    if (timerHover) { clearTimeout(timerHover); timerHover = 0; }
+                    if (timerFechar) { clearTimeout(timerFechar); timerFechar = 0; }
+                    definirExpandido(true, true, true);
+                };
+                corpo.addEventListener('click', registrarUsoPratico, true);
+                corpo.addEventListener('change', registrarUsoPratico, true);
+            }
+
             cabecalho.addEventListener('click', (ev) => {
+                const alvoCab = ev && ev.target;
+                /* ROOT-26: Cliques em botões/switch dentro de .grupo-acoes-expandido operam o controle e fixam expandido sem colapsar */
+                if (alvoCab && typeof alvoCab.closest === 'function' && (alvoCab.closest('.grupo-acoes-expandido') || alvoCab.closest('#iconeStatusAutomate'))) {
+                    if (alvoCab.closest('#iconeStatusAutomate')) { ev.stopPropagation(); return; }
+                    ev.stopPropagation();
+                    if (timerHover) { clearTimeout(timerHover); timerHover = 0; }
+                    if (timerFechar) { clearTimeout(timerFechar); timerFechar = 0; }
+                    definirExpandido(true, true, true);
+                    return;
+                }
                 ev.stopPropagation();
                 if (timerHover) { clearTimeout(timerHover); timerHover = 0; }
                 if (timerFechar) { clearTimeout(timerFechar); timerFechar = 0; }
                 const vaiExpandir = grupo.classList.contains('colapsado');
-                definirExpandido(vaiExpandir, true);
+                definirExpandido(vaiExpandir, true, true);
             });
 
             cabecalho.addEventListener('keydown', (ev) => {
                 if (ev.key === 'Enter' || ev.key === ' ') {
                     ev.preventDefault();
                     const vaiExpandir = grupo.classList.contains('colapsado');
-                    definirExpandido(vaiExpandir, true);
+                    definirExpandido(vaiExpandir, true, true);
                 }
             });
         });
     }
 
+    /* Rotina auxiliar: atualizar Icone Botao Barra Automate Popup */
     function atualizarIconeBotaoBarraAutomatePopup(btnRestaurarBarraAutomatePopup, barraVisivel = true) {
         if (!btnRestaurarBarraAutomatePopup) return;
         const visivel = Boolean(barraVisivel);
@@ -141,6 +230,7 @@
         btnRestaurarBarraAutomatePopup.replaceChildren(svg);
     }
 
+    /* Rotina auxiliar: renderizar Seletor Perfis Popup */
     function renderizarSeletorPerfisPopup(selectPerfilPopup, listaPerfis, perfilAtivoId) {
         if (!selectPerfilPopup || !Array.isArray(listaPerfis) || listaPerfis.length === 0) return;
         const atual = String(perfilAtivoId || 'padrao');
@@ -158,6 +248,7 @@
         }
     }
 
+        /* Rotina auxiliar: atualizar Contadores Produtividade Popup */
         function atualizarContadoresProdutividadePopup(rodapeProdutividadeOnline, instanciaProdutividadePopup) {
         if (!rodapeProdutividadeOnline || typeof chrome === 'undefined') return;
         const renderizar = (st, cfgObs = null, nuvemMeta = null, agoraSrv = null) => {
@@ -194,6 +285,7 @@
         }
     }
 
+    /* Rotina auxiliar: enviar Comando Automate Para Aba Ativa */
     function enviarComandoAutomateParaAbaAtiva(atualizarIconeFn, acaoAutomate, fecharPopup = false, aoResponder = null) {
         if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) return;
         chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
@@ -208,7 +300,7 @@
                         restaurarBarra: acaoAutomate !== 'AUTOMATE_PARAR',
                         expandirBarra: acaoAutomate === 'AUTOMATE_ALTERNAR_BARRA' || acaoAutomate === 'AUTOMATE_ABRIR_CFG'
                     }, () => {
-                        chrome.tabs.sendMessage(tabId, { acao: acaoAutomate }, (respRetry) => {
+                        chrome.tabs.sendMessage(tabId, { acao: acaoAutomate }, (respRetry) => { if (chrome.runtime) void chrome.runtime.lastError;
                             if (typeof aoResponder === 'function') aoResponder(respRetry);
                             if (fecharPopup) window.close();
                         });
@@ -230,3 +322,121 @@
         renderizarSeletorPerfisPopup
     });
 })(typeof self !== 'undefined' ? self : this);
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "popup_ui_helpers";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/cfg/popup-ui-helpers.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

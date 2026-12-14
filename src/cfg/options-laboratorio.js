@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/cfg/options-laboratorio.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/options-laboratorio.js
+- Hash: 2e83761adc6fffd9fa8e3a51c4ed2646
+- Sign: 4ef47ecfb68f5dc330d1d588c722499757954c94d55276b7dae10444b4ca0bfa
+- ============================================================================ */
+
+/*
  * MÓDULO: Configurações & Interface - Laboratório Interativo, Console e Auditoria V8
  *
  * @MAPA-IA:
@@ -29,7 +34,7 @@
  *    lê exclusivamente window.__JUSGOV_ULTIMO_CLIPBOARD__ e __ANTERIOR__.
  * 3) AUDITORIA E FUZZING: Limpa painel antes de rodar, exibe barra de progresso
  *    e formata tokens [OK]/[FALHA]/[ERRO]/[AVISO] sem injetar HTML bruto.
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -51,6 +56,7 @@
         FATAL: 60
     });
 
+    /* Classe principal do módulo: OptionsLaboratorio */
     class OptionsLaboratorio {
         #historicoConsole = [];
         #nivelMinimoLog = PRIORIDADES_LOG.WARN;
@@ -68,6 +74,7 @@
         #btnDownloadXMouse = null;
         #btnExecutarAuditoria = null;
         #btnExecutarFuzzing = null;
+        #btnExecutarIntegridade = null;
         #painelResultado = null;
         #btnLimparConsole = null;
         #visorConsole = null;
@@ -85,6 +92,7 @@
             }
         }
 
+        /* Método: instalar Interceptador Console */
         instalarInterceptadorConsole() {
             if (typeof window === 'undefined' || this.#interceptadorInstalado) return;
             this.#interceptadorInstalado = true;
@@ -127,6 +135,7 @@
             });
         }
 
+        /* Método: inicializar */
         inicializar(deps = {}) {
             if (deps && typeof deps.adicionarOuvinteSeguro === 'function') {
                 this.#deps.adicionarOuvinteSeguro = deps.adicionarOuvinteSeguro;
@@ -141,6 +150,7 @@
             this.#btnDownloadXMouse = document.getElementById('btnDownloadXMouse');
             this.#btnExecutarAuditoria = document.getElementById('btnExecutarAuditoriaDebug');
             this.#btnExecutarFuzzing = document.getElementById('btnExecutarFuzzingDebug');
+            this.#btnExecutarIntegridade = document.getElementById('btnExecutarIntegridadeDebug');
             this.#painelResultado = document.getElementById('painelResultadoAuditoria');
             this.#btnLimparConsole = document.getElementById('btnLimparConsole');
             this.#visorConsole = document.getElementById('visorMensagensConsole');
@@ -161,10 +171,12 @@
             this.#registrarEventos();
         }
 
+        /* Método: esta Lendo Manualmente */
         estaLendoManualmente() {
             return this.#leituraManualEmAndamento;
         }
 
+        /* Método privado: formatar Argumento Console */
         #formatarArgumentoConsole(arg) {
             if (arg === null) return 'null';
             if (arg === undefined) return 'undefined';
@@ -175,6 +187,7 @@
             return String(arg);
         }
 
+        /* Método privado: anexar Linha Ao Visor */
         #anexarLinhaAoVisor(prioFormatada, textoMsg) {
             const agora = new Date();
             const pad = (n) => String(n).padStart(2, '0');
@@ -200,6 +213,7 @@
             }
         }
 
+        /* Método privado: registrar Mensagem Console */
         #registrarMensagemConsole(nivelNome, args) {
             const prioChave = String(nivelNome || 'INFO').toUpperCase();
             const valorPrio = PRIORIDADES_LOG[prioChave] || PRIORIDADES_LOG.INFO;
@@ -218,10 +232,12 @@
             this.#anexarLinhaAoVisor(prioChave.toLowerCase(), textoMsg);
         }
 
+        /* Método: registrar Mensagem Direta */
         registrarMensagemDireta(nivelNome, textoMsg) {
             this.#anexarLinhaAoVisor(String(nivelNome || 'INFO').toLowerCase(), textoMsg);
         }
 
+        /* Método: atualizar Cores EBotoes Clipboard */
         atualizarCoresEBotoesClipboard() {
             if (!this.#btnAtualizarPreview) return;
             this.#btnAtualizarPreview.classList.remove('btn-clip-permitido', 'btn-clip-bloqueado');
@@ -231,14 +247,17 @@
             }
         }
 
+        /* Método: atualizar Visual Atencao Switches */
         atualizarVisualAtencaoSwitches() {
             if (this.#lblSwitchColarMeio) this.#lblSwitchColarMeio.classList.remove('slider-atencao');
         }
 
+        /* Método: obter Estado Permissao Clipboard */
         async obterEstadoPermissaoClipboard() {
             return 'granted';
         }
 
+        /* Método privado: formatar Para Visor */
         #formatarParaVisor(origem) {
             if (!origem) {
                 return { html: '<span class="clip-status-vazio">&lt;vazio&gt;</span>', texto: '' };
@@ -264,13 +283,58 @@
             };
         }
 
+        /* Constrói DOM seguro para o visor de clipboard sem usar innerHTML (ADR-028) */
+        #preencherVisorDomSeguro(containerEl, origem) {
+            if (!containerEl) return;
+            const frag = document.createDocumentFragment();
+            if (!origem) {
+                const sp = document.createElement('span');
+                sp.className = 'clip-status-vazio';
+                sp.textContent = '<vazio>';
+                frag.appendChild(sp);
+                containerEl.replaceChildren(frag);
+                return;
+            }
+            const txt = (typeof origem === 'object' && origem) ? (origem.texto || origem.html || '') : String(origem);
+            if (!txt) {
+                const sp = document.createElement('span');
+                sp.className = 'clip-status-vazio';
+                sp.textContent = '<vazio>';
+                frag.appendChild(sp);
+                containerEl.replaceChildren(frag);
+                return;
+            }
+            const criarMarcador = (cls, cor, titulo, simbolo) => {
+                const s = document.createElement('span');
+                s.className = cls;
+                s.style.cssText = `color: ${cor}; font-weight: bold; margin: 0 1px; user-select: none;`;
+                s.title = titulo;
+                s.textContent = simbolo;
+                return s;
+            };
+            const linhas = String(txt).split(/\r?\n/);
+            linhas.forEach((ln, idx) => {
+                const partes = ln.split(/(<br\s*\/?>|<\/?p(?:\s+[^>]*)?>)/gi);
+                partes.forEach((pt) => {
+                    if (!pt) return;
+                    frag.appendChild(document.createTextNode(pt));
+                    if (/^<br\s*\/?>$/i.test(pt)) {
+                        frag.appendChild(criarMarcador('simbolo-quebra-br', '#64748b', 'Quebra de linha <br>', '↵'));
+                    } else if (/^<\/?p(?:\s+[^>]*)?>$/i.test(pt)) {
+                        frag.appendChild(criarMarcador('simbolo-quebra-p', '#818cf8', 'Parágrafo <p>', '¶'));
+                    }
+                });
+                if (idx < linhas.length - 1) {
+                    frag.appendChild(criarMarcador('simbolo-quebra-br', '#64748b', 'Quebra de linha', '↵'));
+                    frag.appendChild(document.createTextNode('\n'));
+                }
+            });
+            containerEl.replaceChildren(frag);
+        }
+
         #renderizarNoVisorClipboard(origemSlot1, origemSlot2) {
-            if (this.#previewSlot1) {
-                this.#previewSlot1.innerHTML = this.#formatarParaVisor(origemSlot1).html;
-            }
-            if (this.#previewSlot2) {
-                this.#previewSlot2.innerHTML = this.#formatarParaVisor(origemSlot2).html;
-            }
+            this.#preencherVisorDomSeguro(this.#previewSlot1, origemSlot1);
+            this.#preencherVisorDomSeguro(this.#previewSlot2, origemSlot2);
         }
 
         #obterSlotClipboardParaVisor(chaveGlobal) {
@@ -328,16 +392,28 @@
             }, delayMs);
         }
 
-        #renderizarRelatorioAuditoriaFormatado(textoBruto) {
-            if (!textoBruto) return '';
-            let seguro = String(textoBruto)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;');
-            seguro = seguro.replace(/\[OK\]/g, '[<span style="color: #10b981; font-weight: bold;">OK</span>]');
-            seguro = seguro.replace(/\[(FALHA|ERRO|ERRO AUDITORIA|ERRO FUZZING)\]/g, '[<span style="color: #ef4444; font-weight: bold;">$1</span>]');
-            seguro = seguro.replace(/\[(AVISO|ALERTA|ATENÇÃO|ATENCAO)\]/g, '[<span style="color: #f59e0b; font-weight: bold;">$1</span>]');
-            return seguro;
+        /* Constrói DOM seguro para o relatório de auditoria sem usar innerHTML (ADR-028) */
+        #renderizarRelatorioAuditoriaDom(textoBruto) {
+            const frag = document.createDocumentFragment();
+            if (!textoBruto) return frag;
+            const rxTag = /\[(OK|FALHA|ERRO|ERRO AUDITORIA|ERRO FUZZING|AVISO|ALERTA|ATENÇÃO|ATENCAO)\]/g;
+            const s = String(textoBruto);
+            let ult = 0;
+            let m;
+            while ((m = rxTag.exec(s)) !== null) {
+                if (m.index > ult) frag.appendChild(document.createTextNode(s.slice(ult, m.index)));
+                const tag = m[1];
+                frag.appendChild(document.createTextNode('['));
+                const sp = document.createElement('span');
+                sp.style.fontWeight = 'bold';
+                sp.style.color = tag === 'OK' ? '#10b981' : (/^(?:AVISO|ALERTA|ATEN)/.test(tag) ? '#f59e0b' : '#ef4444');
+                sp.textContent = tag;
+                frag.appendChild(sp);
+                frag.appendChild(document.createTextNode(']'));
+                ult = m.index + m[0].length;
+            }
+            if (ult < s.length) frag.appendChild(document.createTextNode(s.slice(ult)));
+            return frag;
         }
 
         #exibirStatusCarregamentoAuditoria(mensagem) {
@@ -435,19 +511,21 @@
 
             on(this.#btnExecutarAuditoria, 'click', () => this.#executarBateriaBotao('auditoria'));
             on(this.#btnExecutarFuzzing, 'click', () => this.#executarBateriaBotao('fuzzing'));
+            on(this.#btnExecutarIntegridade, 'click', () => this.#executarBateriaBotao('integridade'));
         }
 
         async #executarBateriaBotao(tipo) {
             const ehFuzz = (tipo === 'fuzzing');
-            const btn = ehFuzz ? this.#btnExecutarFuzzing : this.#btnExecutarAuditoria;
-            const fnAsync = ehFuzz ? window.JusGovExecutarFuzzingAsync : window.JusGovExecutarAuditoriaAsync;
-            const fnSync = ehFuzz ? window.JusGovExecutarFuzzing : window.JusGovExecutarAuditoria;
-            const rotuloOrig = ehFuzz ? 'Fuzzing (1s/T)' : 'Auditoria';
+            const ehInt = (tipo === 'integridade');
+            const btn = ehInt ? this.#btnExecutarIntegridade : (ehFuzz ? this.#btnExecutarFuzzing : this.#btnExecutarAuditoria);
+            const fnAsync = ehInt ? window.JusGovExecutarIntegridadeAsync : (ehFuzz ? window.JusGovExecutarFuzzingAsync : window.JusGovExecutarAuditoriaAsync);
+            const fnSync = ehInt ? null : (ehFuzz ? window.JusGovExecutarFuzzing : window.JusGovExecutarAuditoria);
+            const rotuloOrig = ehInt ? 'Integridade' : (ehFuzz ? 'Teste Aleatório (1s/T)' : 'Verificar Tudo');
 
             if (typeof fnAsync !== 'function' && typeof fnSync !== 'function') {
                 if (this.#painelResultado) {
                     this.#painelResultado.style.display = 'block';
-                    this.#painelResultado.innerHTML = this.#renderizarRelatorioAuditoriaFormatado('[ERRO] Módulo mod-debug.js não carregado.');
+                    this.#painelResultado.replaceChildren(this.#renderizarRelatorioAuditoriaDom('[ERRO] Módulo mod-debug.js não carregado.'));
                 }
                 this.registrarMensagemDireta('ERROR', 'Módulo mod-debug.js não carregado.');
                 return;
@@ -472,7 +550,7 @@
                             this.registrarMensagemDireta('INFO', `${ehFuzz ? 'Fuzzing' : 'Auditoria'} [${Math.round(pct)}%]: ${nome}...`);
                         }
                     };
-                    relatorio = ehFuzz ? await fnAsync(1000, cbProg) : await fnAsync({}, cbProg);
+                    relatorio = ehInt ? await fnAsync(cbProg) : (ehFuzz ? await fnAsync(1000, cbProg) : await fnAsync({}, cbProg));
                 } else {
                     relatorio = ehFuzz
                         ? fnSync(1000)
@@ -486,7 +564,7 @@
                 this.#exibirProgressoConsole(100);
                 if (this.#painelResultado) {
                     this.#painelResultado.style.display = 'block';
-                    this.#painelResultado.innerHTML = this.#renderizarRelatorioAuditoriaFormatado(relatorio.logTexto);
+                    this.#painelResultado.replaceChildren(this.#renderizarRelatorioAuditoriaDom(relatorio.logTexto));
                     this.#painelResultado.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
                 }
                 const resumo = ehFuzz
@@ -499,7 +577,7 @@
                 const msg = err && err.message ? err.message : String(err);
                 if (this.#painelResultado) {
                     this.#painelResultado.style.display = 'block';
-                    this.#painelResultado.innerHTML = this.#renderizarRelatorioAuditoriaFormatado(tag + msg);
+                    this.#painelResultado.replaceChildren(this.#renderizarRelatorioAuditoriaDom(tag + msg));
                 }
                 this.registrarMensagemDireta('ERROR', `Falha: ${msg}`);
             } finally {
@@ -514,3 +592,121 @@
 
     return Object.freeze(OptionsLaboratorio);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "options_laboratorio";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/cfg/options-laboratorio.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

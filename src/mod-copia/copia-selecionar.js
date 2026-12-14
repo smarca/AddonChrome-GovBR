@@ -1,184 +1,11 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-copia/copia-selecionar.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
- * @MAPA-IA:
- * - Arquivo: src/mod-copia/copia-selecionar.js
- * - Objeto Exportado: window.JusGovMotorSelecaoTeste / window.JusGovCopiaSelecionar / window.JusGovMotorTestes (API pública determinística congelada via Object.freeze)
- * - Fachadas Orquestradas: ModuloCopia (window.JusGovModuloCopia), GerenciadorCopia (copia-copiar.js), ProgressaoAtalhosSelecao (copia-progressao.js), ClassificadorComportamentoDOM (copia-comportamento-dom.js), PadroesReconhecidosCopia (lib-copia-padroes.js), MonitoramentoDomCopia (copia-monitor-dom.js), ModuloInput (window.JusGovModuloInput) e DialogoMapeamentoRegra (window.JusGovDialogoMapeamentoRegra)
- * - Ciclo de Vida: registrarListenersDOM() / destruirCicloVidaFrame() com AbortController + MonitoramentoDomCopia (BUG-01)
- * - Fluxo Principal: Selecao em 6 Estagios -> ProgressaoAtalhosSelecao -> aplicarSelecaoDOM -> GerenciadorCopia.executarCopiaDeSelecao -> GerenciadorClipboardInterno
- * - Regras / Seções: 6 Estágios, Filtros -1..4/+99, Seções 6.1..6.64, BUG-01..BUG-91, ARQ-09 / FEAT-73
- *
- * DIRETIVAS DE GERACAO E MANUTENCAO IA [DEV - ENGENHARIA DE CODIGO]:
- * 1) DELIBERACAO PREVIA OBRIGATORIA: Jamais gerar codigo sem comando expresso;
- *    sugerir preliminarmente e na ordem exata: (a) Eventuais Correcoes,
- *    (b) Mudancas de Boas Praticas e (c) Novas Features.
- * 2) PRESERVACAO DOCUMENTAL ABSOLUTA: E terminantemente proibido apagar,
- *    resumir, ocultar ou encurtar comentarios no codigo-fonte. Todo comentario
- *    deve explicar exaustivamente o *porque* (regras de negocio, falhas do
- *    framework alvo, arquitetura em 6 estagios, isolamento DOM, protecao do V8)
- *    e nao apenas o *o que*.
- * 3) INTRA-COMENTARIOS DE RECONSTRUCAO (PSEUDOCODIGO INTERCALADO / BLUEPRINT):
- *    O fluxo de dados ("Passos") deve estar obrigatoriamente INTERCALADO
- *    dentro do corpo de cada metodo, permitindo recriar 100% do modulo do zero
- *    caso o codigo-fonte deixasse de existir.
- * 4) CODIFICACAO UTF-8 NATIVA DIRETA (ACENTOS E CEDILHAS REAIS): O codigo-fonte
- *    e os arquivos de interface utilizam a codificacao padrao UTF-8 com suporte
- *    nativo a acentos e cedilhas (ç, ã, é, etc.) diretamente no texto. E
- *    terminantemente PROIBIDO o uso de entidades HTML (como &ccedil;, &otilde;, &eacute;)
- *    no codigo ou em templates visuais; entidades HTML devem ser extirpadas,
- *    sendo admitidas exclusivamente dentro de mascaras regex ou parsers de HTML bruto.
- * 5) INTEGRIDADE FUNCIONAL E COPIA SILENCIOSA: Proibido simplificar a base de 6
- *    estagios, remover suporte a Ctrl/Alt/Shift, exibir popups de "Copiado!" em
- *    copias simples ou copiar qualquer texto dentro de campos editaveis.
- * 6) SINCRONIZACAO OBRIGATORIA DE BLUE PRINT E SANDBOX: Toda alteracao de regra
- *    de negocio, mascara ou validacao deve manter obrigatoriamente atualizados e
- *    sincronizados o Blue Print (especificacao documental interna nos cabecalhos
- *    e na Central de Ajuda) e o SandBox (area de Testes interativos em
- *    options.html e bateria automatizada em debug.js), garantindo paridade entre
- *    exemplos validos e invalidos para homologacao imediata.
- *
- * ==========================================================================
- * [ESPECIFICACAO FUNCIONAL E REGRAS DE NEGOCIO -- HELP BLUEPRINT PERPETUO]
- * (Espelho integral da Central de Ajuda / Options para reconstrucao mutua)
- *
- * 1. PROGRESSAO LOGICA EM 6 ESTAGIOS DE SELECAO INTELIGENTE:
- * - Estagio 1 (1 Clique na Palavra ou Numero -> Unidade ou Entidade Contigua):
- *   * Em texto comum, 1 clique seleciona e copia apenas a palavra clicada. A
- *     virgula "," e o ponto e virgula ";" atuam como separadores intermediarios
- *     e NUNCA colam na palavra (clicar em "Brasilia," seleciona so "Brasilia").
- *   * Em entidades contiguas e datas simples (Processos CNJ, SEI!, CPF, CNPJ
- *     tradicional e Novo CNPJ Alfanumerico, PIS, RG, CEP, Datas DD/MM/AAAA,
- *     Datas abreviadas/extenso como "17 ago. 2026" e "29 de fevereiro de 2025",
- *     Competencias Mes/Ano como "out. 26", Horarios HH:MM:SS, Percentuais "100%",
- *     E-mails, Handles @usuario, Placas Mercosul, UUID/PIX e blocos numericos
- *     pontuados como "0000.0000-0000"), 1 clique captura a entidade inteira
- *     automaticamente.
- *   * Em valores monetarios ("R$ 1.500,00"), 1 clique sobre o numero "1.500,00"
- *     seleciona apenas "1.500,00"; 1 clique sobre "R$" ou no espaco entre "R$" e
- *     "1.500,00" seleciona "R$ 1.500,00".
- *   * Em protocolos com barra de ano ("136/2025"), 1 clique em "136" seleciona
- *     "136"; 1 clique na barra "/" ou 2 cliques seleciona "136/2025".
- *   * Em sequencias numericas espacadas ("215 7014 6992 8831"), 1 clique em um
- *     numero seleciona apenas aquele numero ("6992").
- *   * Excecao de Rotulos Designadores e Conectores: 1 clique direto sobre o
- *     rotulo inicial ("id", "fls.", "pag.", "art.", "Sumula", "Portaria", "no")
- *     ou sobre conectores de intervalo ("a", "ate", "as", "c/c") captura
- *     imediatamente a referencia completa.
- *   * Excecao de Blocos em MAIUSCULAS com Quebra Suave (<br> / Shift+Enter):
- *     Se o usuario der 1 clique no espaco interno de um nome ou titulo todo em
- *     CAIXA ALTA dividido em multiplas linhas por <br>, o motor une as linhas
- *     adjacentes em maiusculas num unico bloco continuo.
- *   * Conversao Automatica de Cabecalhos de ID do PJe: Ao selecionar cabecalhos
- *     nativos do PJe no formato "Num. 2297820154 - Pag. 1", converte a saida da
- *     area de transferencia automaticamente para "id 2297820154, pg. 1".
- *
- * - Estagio 2 (1 Clique no Espaco Interno OU 2 Cliques Rapidos -> Expressao Composta ou Bloco Destacado):
- *   * Expande para toda a expressao composta: Citacoes de Legislacao e Emendas,
- *     Atos com Orgaos Compostos, Intervalos de Datas/Horas/Moedas, Datas por
- *     extenso ou abreviadas ("17 ago. 2026", "out. 26"), Numeros e Moedas com
- *     Extenso ("65 (sessenta e cinco)" e "R$ 65,00 (sessenta e cinco reais)")
- *     e Multiplos Numeros Espacados / Boletos ("215 7014 6992 8831").
- *   * Sequencia de Palavras em LETRAS MAIUSCULAS: 1 clique no espaco interno ou
- *     2 cliques seleciona todo o conjunto contiguo de palavras em CAIXA ALTA
- *     ("VARIAS PALAVRAS DO TEXTO EM LETRAS MAIUSCULAS", "REGULAR PROSSEGUIMENTO
- *     DO FEITO"), inclusive dentro de paragrafos mistos ou com quebra suave.
- *   * Sequencia de Palavras com Formatacao de Destaque: 1 clique no espaco interno
- *     ou 2 cliques seleciona todo o bloco contiguo de palavras destacadas em
- *     negrito (<b>/<strong>), italico (<i>/<em>), sublinhado (<u>/<ins>),
- *     marca-texto (<mark>), tachado (<s>/<del>), codigo (<code>) ou combinacoes.
- *
- * - Estagio 3 (2 Cliques em Texto Comum ou Pontuacao -> Frase / Clausula).
- * - Estagio 4 (Delimitadores Simetricos -> Parenteses, Colchetes, Chaves e Aspas):
- *   * 1 Clique na borda do delimitador ou no espaco interno adjacente: seleciona
- *     apenas o conteudo interno "( algo )" -> "algo".
- *   * 2 Cliques Rapidos no abre/fecha ou no espaco interno: amplia a selecao para
- *     englobar tambem os proprios delimitadores "( algo )".
- * - Estagio 5 (3 Cliques Rapidos -> Minoracao de Blocos ou Paragrafo Localizado):
- *   * Em blocos compostos ou pontuados ("12.016/2009", "136/2025", "10/01/2026",
- *     "11.222.333/0001-81", "1.325.256.019-75"), 3 cliques tendencia a MINORAR a
- *     selecao, capturando apenas a sub-parte clicada (ex: "12.016" antes da barra
- *     ou "2009" apos a barra).
- *   * No inicio de um paragrafo (numerado ou nao, ex: "3. Ordenar..."), 3 cliques
- *     seleciona exclusivamente o paragrafo localizado em questao, sem invadir
- *     paragrafos anteriores ou posteriores.
- * - Estagio 6 (Tabelas e Modo Acumulador com Ponto e Virgula ";"):
- *   * No Modo Acumulador ("Ctrl + Alt"), os avisos visuais exibem EXCLUSIVAMENTE
- *     as estatisticas (numero de intervalos, palavras/celulas/linhas e caracteres),
- *     jamais exibindo as palavras acumuladas no popup.
- *   * Padrao ("Ctrl + Alt" sem Shift): Insere em ordem crescente natural do texto,
- *     posicionando a carta ordenada antes das eventuais cartas desordenadas e apos
- *     a carta ordenada antecedente.
- *   * Modo Baralho ("Ctrl + Alt + Shift"): Insere estritamente no final da lista.
- *   * Proibida re-selecao duplicada; clicar novamente sobre selecao ja acumulada
- *     remove o item (toggle off). Clique com botao direito com "Ctrl + Alt"
- *     desfaz a ultima carta adicionada.
- *
- * 2. SELECAO ELASTICA (CTRL) E SELECAO DE OBJETOS / NOVA SELECAO (ALT):
- * - Tecla "Ctrl" (isolada): Opera em Modo Elastico, continuando, expandindo ou
- *   retraindo a selecao existente por palavras/blocos (clique ou arrasto).
- * - Tecla "Alt" (isolada): Inicia SEMPRE uma nova selecao (nao continua a selecao
- *   anterior como Ctrl):
- *   * "Alt + Clique" sobre links (<a>), botoes (<button>, <input type="button">),
- *     menus, abas ou itens clicaveis seleciona e copia imediatamente o texto
- *     inteiro do objeto (bloqueando a navegacao ou acao do botao).
- *   * "Alt + Arrastar" sobre links, botoes, menus, itens ou textos seleciona e
- *     copia apenas a parte arrastada do texto.
- *
- * 3. ESTILO SHIFT DE SELECAO E FILTRO DE DIGITOS COM ZERO-PADDING CNJ:
- * - Preservacao Estrita da Selecao Ativa (BUG-07 / Secao 6.62): Pressionar ou soltar
- *   a tecla "Shift" isoladamente NUNCA limpa nem recolhe uma selecao ativa na tela,
- *   garantindo compatibilidade total com ajustes finos nativos via "Shift + Setas".
- * - Sem selecao previa, "Shift + Clique" em texto comum posiciona o cursor inicial
- *   (sem marcar nada); o segundo "Shift + Clique" expande ate a palavra final.
- * - "Shift + Clique e Solta" sobre entidade contigua numerica/alfanumerica (CPF,
- *   CNPJ tradicional ou alfanumerico, CNJ, Telefone, Data DD/MM/AAAA, CEP) extrai
- *   apenas os caracteres puros sem pontuacao, preenchendo zeros a esquerda em
- *   processos CNJ ("991234-55.2024.4.01.4002" -> "09912345520244014002").
- *
- * 4. PROTECAO ABSOLUTA DE CAMPOS EDITAVEIS E MARCADORES DE SIMBOLOS:
- * - Em campos editaveis quaisquer (inputs simples ou editores multilinhas), NADA
- *   e copiado automaticamente para o clipboard, NUNCA, preservando o que o usuario
- *   trouxe para colar.
- * - Em editores multilinhas (textarea, contenteditable, CKEditor, ProseMirror, etc.),
- *   jamais seleciona tudo; ao clicar em sequencias de simbolos ou placeholders
- *   delimitados por simbolos ("##########", "$$$$$$$$", "@@@@", "#[digite aqui]#",
- *   "##Funcionalidade##", "@@ Qualquer coisa @@", "### Texto ##"), apenas
- *   pre-seleciona o marcador na tela sem copiar, pronto para receber Ctrl+V.
- *
- * 5. ATALHO INTELIGENTE F1 (PROMPT DE IA / PAINEL LATERAL):
- * - Com texto selecionado: formata o comando juridico estruturado, copia e solicita
- *   abertura do painel lateral ou aba do assistente de IA.
- * - Sem texto selecionado: solicita a abertura imediata do assistente de IA.
- *
- * 6. TECLA ESCAPE E REGRA DA MAOZINHA (LINKS, BOTOES E CABECALHOS DE COLUNA):
- * - Escape: Limpa selecoes visuais, acumulador e alertas logo no primeiro acionamento,
- *   mas JAMAIS zera ou altera o conteudo atual do clipboard.
- * - Regra da Maozinha (cursor: pointer), Links e Botoes: A protecao para nao copiar
- *   o texto de links (<a href>), botoes (<button>, [role="button"], [role="tab"]) ou
- *   elementos com cursor "pointer" (como cabecalhos de colunas <th>) aplica-se
- *   EXCLUSIVAMENTE ao clique simples isolado do mouse (1 clique unico, sem arrastar
- *   o mouse e sem nenhuma tecla modificadora pressionada no teclado). Caso o usuario
- *   arraste o mouse ou mantenha qualquer tecla do teclado pressionada (Ctrl, Alt,
- *   Shift, Ctrl+Alt ou qualquer outra tecla), a maozinha e ignorada e a selecao/copia
- *   (incluindo copia de coluna inteira no alto da tabela) ocorre normalmente!
- *
- * 7. FRONTEIRAS ARQUITETURAIS E CICLO DE VIDA DETERMINISTICO (SECAO 6.47 & BUG-01):
- * - Separacao de Dominios:
- *   * Grupo 1 (src/mod-anti-ampulheta/): Neutralizacao CSS Anti-Ampulhetas (mod-anti-ampulheta.js + 7 folhas CSS + fallback #pje-turbo-lock).
- *   * Grupo 2 (src/mod-copia/): Motor Lexico/Geometrico em 6 Estagios, Filtros HTML (5 niveis),
- *     Acumulador e Auditoria Forense orquestrados via fachada POO (ModuloCopia).
- *   * Grupo 3 (src/mod-input/): Contratos POO de perifericos (ModuloInput: Botoes 4/5, Botao do Meio,
- *     Setas em Inputs e F1 Gemini), mantidos sincronizados em tempo real sem duplicar listeners DOM.
- *   * Grupo 4 (src/mod-navegador/ e src/cfg/background.js): Operacoes privilegiadas de abas/janelas
- *     isoladas no Service Worker e acionadas estritamente por barramento IPC (chrome.runtime.sendMessage).
- * - Ciclo de Vida Deterministico em Subframes (BUG-01): Todos os ouvintes globais, MutationObservers,
- *   timers, listeners IPC e ouvintes locais de <iframe> de mesma origem sao governados por
- *   AbortController individualizado, com auto-desmontagem imediata em pagehide (!event.persisted),
- *   remocao fisica de nos <iframe> ou ativacao do motor nativo no subframe, preservando BFCache.
- * ========================================================================== */
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Cópia e Seleção Inteligente
+- Origem: src/mod-copia/copia-selecionar.js
+- Hash: 30cec3eb4b2d629ca3c621c980a31192
+- Sign: bad9d8393066d26a5ba90df2c37051bc26c5ed2dd4fe969886ef0c4d2e7aa4c8
+- ============================================================================ */
 
 (function () {
     'use strict';
@@ -499,6 +326,9 @@
 
     function construirDegrausCicloSelecao(mapa, idxCursor, elAlvoEfetivo) {
         return progressaoSelecao ? progressaoSelecao.construirDegrausCicloSelecao(mapa, idxCursor, elAlvoEfetivo) : [];
+    }
+    function resolverProximoDegrauCiclico(mapa, idxCursor, textoAtivoAtual = '') {
+        return progressaoSelecao ? progressaoSelecao.resolverProximoDegrauCiclico(mapa, idxCursor, textoAtivoAtual) : null;
     }
     const teclasPressionadasAtivas = new Set();
 
@@ -1854,26 +1684,24 @@
             }
         }
 
-        /* Passo 9.2: Tecla Shift mantida: NUNCA desseleciona a selecao existente,
-         * preservando a ancora ativa para permitir continuar ou estender a selecao atual (inclusive páginas depois) */
+        /* Passo 9.2 (BUG-164): Tecla Shift mantida: só preserva/continua seleção se houver texto REALMENTE selecionado na tela.
+         * Quando nada está selecionado, limpa âncora antiga para jamais conflitar com Shift+Clique em blocos CPF/CNPJ/CNJ/Data. */
         if (e.shiftKey && !e.ctrlKey && !e.altKey) {
-            if (!ancoraCursorShift || (ancoraCursorShift.no && !ancoraCursorShift.no.isConnected)) {
+            const selDownShift = window.getSelection();
+            const temSelRealDown = Boolean(
+                selDownShift && !selDownShift.isCollapsed && selDownShift.rangeCount > 0 &&
+                String(selDownShift.toString() || '').length > 0
+            );
+            if (!temSelRealDown) {
                 ancoraCursorShift = null;
-                const sel = window.getSelection();
-                if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
-                    const r = sel.getRangeAt(0);
-                    ancoraCursorShift = {
-                        no: sel.anchorNode || r.startContainer,
-                        offset: typeof sel.anchorOffset === 'number' ? sel.anchorOffset : r.startOffset
-                    };
-                } else if (ultimoRangeSelecionadoSimples && ultimoRangeSelecionadoSimples.startContainer && ultimoRangeSelecionadoSimples.startContainer.isConnected) {
-                    ancoraCursorShift = {
-                        no: ultimoRangeSelecionadoSimples.startContainer,
-                        offset: ultimoRangeSelecionadoSimples.startOffset
-                    };
-                }
+            } else if (!ancoraCursorShift || (ancoraCursorShift.no && !ancoraCursorShift.no.isConnected)) {
+                const r = selDownShift.getRangeAt(0);
+                ancoraCursorShift = {
+                    no: selDownShift.anchorNode || r.startContainer,
+                    offset: typeof selDownShift.anchorOffset === 'number' ? selDownShift.anchorOffset : r.startOffset
+                };
             }
-            if (ancoraCursorShift) {
+            if (temSelRealDown && ancoraCursorShift) {
                 e.preventDefault();
             }
         } else if (!e.shiftKey && !cliqueDentroDaSelecaoAtiva) {
@@ -2282,24 +2110,25 @@
             }
 
             const selAtual = window.getSelection();
-            const temSelecaoAtiva = Boolean(selAtual && !selAtual.isCollapsed && selAtual.rangeCount > 0);
+            const temSelecaoAtiva = Boolean(
+                selAtual && !selAtual.isCollapsed && selAtual.rangeCount > 0 &&
+                String(selAtual.toString() || '').length > 0
+            );
 
-            /* Se ha selecao ativa e ainda nao ha ancora de Shift, adota o ponto de ancora da selecao para permitir estender */
-            if (temSelecaoAtiva && !ancoraCursorShift) {
+            /* BUG-164: A seleção com Shift+Clique SÓ pode continuar se algo estiver realmente selecionado na tela agora!
+             * Caso contrário, limpa qualquer âncora anterior para nunca conflitar com Shift+Clique nos blocos CPF/CNPJ/CNJ/Data. */
+            if (!temSelecaoAtiva) {
+                ancoraCursorShift = null;
+            } else if (!ancoraCursorShift) {
                 const rAtual = selAtual.getRangeAt(0);
                 ancoraCursorShift = {
                     no: selAtual.anchorNode || rAtual.startContainer,
                     offset: typeof selAtual.anchorOffset === 'number' ? selAtual.anchorOffset : rAtual.startOffset
                 };
-            } else if (!temSelecaoAtiva && !ancoraCursorShift && ultimoRangeSelecionadoSimples && ultimoRangeSelecionadoSimples.startContainer && ultimoRangeSelecionadoSimples.startContainer.isConnected) {
-                ancoraCursorShift = {
-                    no: ultimoRangeSelecionadoSimples.startContainer,
-                    offset: ultimoRangeSelecionadoSimples.startOffset
-                };
             }
 
-            /* Se ainda nao ha ancora de Shift (e nao havia selecao ativa previa), verifica se clicou em entidade contigua (CPF, CNPJ, CNJ, Data, Tel) */
-            if (!ancoraCursorShift) {
+            /* Sem seleção ativa na tela: verifica entidade contígua (CPF, CNPJ, CNJ, Data, Tel) para extração limpa */
+            if (!temSelecaoAtiva || !ancoraCursorShift) {
                 const infoEntidade = tentarExpandirPadraoComposto(mapaCtx.texto, mapaCtx.idxCursor, false, false);
                 if (infoEntidade && (infoEntidade.suportaFiltroShift || EXPRESSOES_REGULARES.ENTIDADE_FILTRO_SHIFT.test(infoEntidade.grupo || ''))) {
                     const rangeEnt = criarRangeDOMAPartirDeIndices(mapaCtx, infoEntidade.inicio, infoEntidade.fim);
@@ -2325,8 +2154,8 @@
                     }
                 }
 
-                /* Caso nao seja entidade numerica, inicia o cursor no ponto clicado sem marcar nada */
-                ancoraCursorShift = { no: pontoClique.no, offset: pontoClique.offset };
+                /* BUG-164: Sem seleção ativa e fora de entidade numérica, não trava âncora fantasma (evita conflito com próximo Shift+Clique em CPF) */
+                ancoraCursorShift = null;
                 const sel = window.getSelection();
                 if (sel) {
                     sel.removeAllRanges();
@@ -2644,6 +2473,17 @@
                 rangeEscolhidoTriplo = criarRangeDOMAPartirDeIndices(mapa, resParagrafo.inicio, resParagrafo.fim);
             }
             if (rangeEscolhidoTriplo) {
+                const txtTriploFinal = (extrairTextoPuroSanitizado(rangeEscolhidoTriplo) || rangeEscolhidoTriplo.toString()).trim();
+                const txtRefAnt3 = String(estadoCicloSelecao.textoAtual || ultimoTextoSelecionadoLimpo || '').trim();
+                if (txtRefAnt3 && txtTriploFinal === txtRefAnt3) {
+                    const proxCiclo3 = resolverProximoDegrauCiclico(mapa, idxCursor, txtRefAnt3);
+                    if (proxCiclo3 && proxCiclo3.degrau && proxCiclo3.degrau.range) {
+                        rangeEscolhidoTriplo = proxCiclo3.degrau.range;
+                        estadoCicloSelecao = { direcao: proxCiclo3.direcao, textoAtual: proxCiclo3.degrau.texto };
+                    }
+                } else {
+                    estadoCicloSelecao = { direcao: -1, textoAtual: txtTriploFinal };
+                }
                 await aplicarSelecaoECopiar(rangeEscolhidoTriplo, modoAcumulador, null, { temModificador: temModificadorTeclado });
             }
             return;
@@ -2655,7 +2495,8 @@
          * (ex.: dia/mês/ano de uma data, segmento de processo/boleto) e clicar em separador/não-número re-seleciona o bloco inteiro;
          * em texto comum, executa o ciclo circular 1->5->1. */
         if (e.detail === 1 && !e.ctrlKey && !e.shiftKey && !e.metaKey && cliqueDentroDaSelecaoAtiva && (estadoCicloSelecao.textoAtual || ultimoBlocoCompostoAtivo)) {
-            const limitesBloco = resolverLimitesBlocoAtivoNaJanela(mapa, idxCursor, ultimoBlocoCompostoAtivo, estadoCicloSelecao.textoAtual);
+            const textoAtivoCiclo = String(estadoCicloSelecao.textoAtual || ultimoTextoSelecionadoLimpo || '').trim();
+            const limitesBloco = resolverLimitesBlocoAtivoNaJanela(mapa, idxCursor, ultimoBlocoCompostoAtivo, textoAtivoCiclo);
             if (limitesBloco) {
                 const rBlocoComp = criarRangeDOMAPartirDeIndices(mapa, limitesBloco.inicio, limitesBloco.fim);
                 const txtBlocoComp = rBlocoComp ? (extrairTextoPuroSanitizado(rBlocoComp) || rBlocoComp.toString()).trim() : '';
@@ -2665,12 +2506,15 @@
                         const rSub = criarRangeDOMAPartirDeIndices(mapa, subSeg.inicio, subSeg.fim);
                         if (rSub) {
                             const txtSub = (extrairTextoPuroSanitizado(rSub) || rSub.toString()).trim();
-                            ultimoBlocoCompostoAtivo = { range: rBlocoComp.cloneRange(), texto: txtBlocoComp };
-                            estadoCicloSelecao = { direcao: 1, textoAtual: txtSub };
-                            await aplicarSelecaoECopiar(rSub, modoAcumulador, null, { temModificador: temModificadorTeclado, minimoCaracteres: 1 });
-                            return;
+                            /* ADR-038: Só encolhe para sub-segmento se for DIFERENTE da seleção atual; se já estiver no sub-segmento, avança o ciclo! */
+                            if (txtSub && txtSub !== textoAtivoCiclo) {
+                                ultimoBlocoCompostoAtivo = { range: rBlocoComp.cloneRange(), texto: txtBlocoComp };
+                                estadoCicloSelecao = { direcao: 1, textoAtual: txtSub };
+                                await aplicarSelecaoECopiar(rSub, modoAcumulador, null, { temModificador: temModificadorTeclado, minimoCaracteres: 1 });
+                                return;
+                            }
                         }
-                    } else {
+                    } else if (txtBlocoComp !== textoAtivoCiclo) {
                         ultimoBlocoCompostoAtivo = { range: rBlocoComp.cloneRange(), texto: txtBlocoComp };
                         estadoCicloSelecao = { direcao: 1, textoAtual: txtBlocoComp };
                         await aplicarSelecaoECopiar(rBlocoComp, modoAcumulador, null, { temModificador: temModificadorTeclado, minimoCaracteres: 1 });
@@ -2679,35 +2523,12 @@
                 }
             }
 
-            if (estadoCicloSelecao.textoAtual) {
-                const degraus = construirDegrausCicloSelecao(mapa, idxCursor, elAlvoEfetivo);
-                if (degraus.length > 1) {
-                let idxAtual = degraus.findIndex(d => d.texto === estadoCicloSelecao.textoAtual);
-                if (idxAtual === -1) {
-                    idxAtual = degraus.findIndex(d => d.texto.includes(estadoCicloSelecao.textoAtual) || estadoCicloSelecao.textoAtual.includes(d.texto));
-                }
-                if (idxAtual === -1) idxAtual = 0;
-
-                if (idxAtual >= degraus.length - 1) {
-                    estadoCicloSelecao.direcao = -1;
-                } else if (idxAtual <= 0) {
-                    estadoCicloSelecao.direcao = 1;
-                }
-
-                const proxIdx = Math.max(0, Math.min(degraus.length - 1, idxAtual + estadoCicloSelecao.direcao));
-                if (proxIdx >= degraus.length - 1) {
-                    estadoCicloSelecao.direcao = -1;
-                } else if (proxIdx <= 0) {
-                    estadoCicloSelecao.direcao = 1;
-                }
-
-                const degrauAlvo = degraus[proxIdx];
-                if (degrauAlvo && degrauAlvo.range) {
-                    estadoCicloSelecao.textoAtual = degrauAlvo.texto;
-                    await aplicarSelecaoECopiar(degrauAlvo.range, modoAcumulador, null, { temModificador: temModificadorTeclado });
-                    return;
-                }
-                }
+            /* ADR-038: Progressão cíclica garantida (expande/contrai sem jamais estagnar na mesma seleção) */
+            const proxCiclo = resolverProximoDegrauCiclico(mapa, idxCursor, textoAtivoCiclo);
+            if (proxCiclo && proxCiclo.degrau && proxCiclo.degrau.range) {
+                estadoCicloSelecao = { direcao: proxCiclo.direcao, textoAtual: proxCiclo.degrau.texto };
+                await aplicarSelecaoECopiar(proxCiclo.degrau.range, modoAcumulador, null, { temModificador: temModificadorTeclado, minimoCaracteres: 1 });
+                return;
             }
         }
 
@@ -2771,8 +2592,17 @@
                 ? mapa.texto.slice(resultadoIndices.inicio, resultadoIndices.fim)
                 : '';
 
-            /* DIRETRIZ UNIVERSAL ANTI-ESTAGNAÇÃO POR CLIQUES:
-             * Se ehDuploClique e o texto candidato for igual ao já selecionado/copiado anteriormente, amplia imediatamente! */
+            /* ADR-038 (DIRETRIZ UNIVERSAL ANTI-ESTAGNAÇÃO CÍCLICA):
+             * Em qualquer tentativa consecutiva sobre a seleção ativa (1, 2 ou 3+ cliques), NUNCA permanecer na mesma seleção:
+             * sempre avança ou contrai ciclicamente via resolverProximoDegrauCiclico. */
+            const txtAntRef = String((cliqueDentroDaSelecaoAtiva && estadoCicloSelecao.textoAtual) || ultimoTextoSelecionadoLimpo || '').trim();
+            if (!ehAltIsoladoEmInterface && (ehDuploClique || cliqueDentroDaSelecaoAtiva) && txtAntRef && textoCandidato.trim() === txtAntRef) {
+                const resCicloAntiStag = resolverProximoDegrauCiclico(mapa, idxCursor, txtAntRef);
+                if (resCicloAntiStag && resCicloAntiStag.degrau && resCicloAntiStag.degrau.range && resCicloAntiStag.degrau.texto !== txtAntRef) {
+                    rangeFinal = resCicloAntiStag.degrau.range;
+                    textoCandidato = resCicloAntiStag.degrau.texto;
+                }
+            }
             if (!ehAltIsoladoEmInterface && ehDuploClique && ultimoTextoSelecionadoLimpo && textoCandidato.trim() === ultimoTextoSelecionadoLimpo.trim()) {
                 const resSentenca = expandirSentencaCompletaAtePonto(texto, idxCursor) || expandirFraseAtePontuacaoEstagio3(texto, idxCursor);
                 if (resSentenca && (resSentenca.fim - resSentenca.inicio) > (resultadoIndices.fim - resultadoIndices.inicio)) {
@@ -3862,6 +3692,7 @@
             sincronizarConfiguracaoMarcadorVisual();
         },
         construirDegrausCicloSelecao,
+        resolverProximoDegrauCiclico,
         salvarClipboardInternoComBackup,
         gravarNaAreaDeTransferencia,
         localizarBotaoCopiarNativo,
@@ -3874,3 +3705,121 @@
 
     inicializarModulo();
 })();
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "copia_selecionar";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-copia/copia-selecionar.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

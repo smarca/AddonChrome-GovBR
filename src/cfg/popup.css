@@ -1,3 +1,12 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/popup.css
+- Hash: 070d5ef571befc8c2eb26fe2f78d1cc6
+- Sign: b0566638b9ea04bf485c67818356cdf883ecad23ec3296b8617d479f4f5f3b41
+- ============================================================================ */
+
 @charset "UTF-8";
 /* ==========================================================================
  * ARQUIVO: src/cfg/popup.css
@@ -376,8 +385,8 @@ main {
 .switch {
     position: relative;
     display: inline-block;
-    width: 36px;
-    height: 19px;
+    width: 28px;
+    height: 15px;
     flex-shrink: 0;
 }
 
@@ -395,19 +404,19 @@ main {
     right: 0;
     bottom: 0;
     background-color: var(--borda-padrao);
-    transition: 0.2s;
-    border-radius: 19px;
+    transition: 0.18s;
+    border-radius: 15px;
 }
 
 .slider:before {
     position: absolute;
     content: "";
-    height: 13px;
-    width: 13px;
-    left: 3px;
-    bottom: 3px;
+    height: 11px;
+    width: 11px;
+    left: 2px;
+    bottom: 2px;
     background-color: #ffffff;
-    transition: 0.2s;
+    transition: 0.18s;
     border-radius: 50%;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
@@ -417,7 +426,7 @@ input:checked + .slider {
 }
 
 input:checked + .slider:before {
-    transform: translateX(17px);
+    transform: translateX(13px);
 }
 
 footer {
@@ -493,4 +502,30 @@ footer {
     border-color: var(--azul-primario, #2563eb);
     color: var(--azul-primario, #2563eb);
     font-weight: 700;
+}
+
+/* ADR-087 / ROOT-26: Botões de controle dentro do cabeçalho do grupo colapsável (visíveis apenas quando expandido) */
+.grupo-acoes-expandido {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+.grupo-colapsavel.colapsado .grupo-acoes-expandido {
+    display: none !important;
+}
+.grupo-colapsavel:not(.colapsado) .grupo-status-colapsado {
+    display: none !important;
+}
+#iconeStatusAutomate.clicavel-fechar {
+    cursor: pointer;
+}
+#iconeStatusAutomate.clicavel-fechar:hover {
+    filter: brightness(1.18);
+    transform: scale(1.08);
+}
+.grupo-cabecalho .switch {
+    transform: scale(0.86);
+    transform-origin: right center;
+    margin-left: 1px;
 }

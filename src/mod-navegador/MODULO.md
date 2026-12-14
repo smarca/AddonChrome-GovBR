@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Gerenciador de Guias e Navegador
+- Origem: src/mod-navegador/MODULO.md
+- Hash: 82ed6f72ad1cf734f57687fdfa7594f5
+- Sign: de5ae1cc0a07395c4754460093f1d329536124865a67a35444d1d0d07c6ef2b1
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/mod-navegador
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.

@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-fullscreen/mod-fullscreen.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Modo Tela Cheia
+- Origem: src/mod-fullscreen/mod-fullscreen.js
+- Hash: bddcb3fff3efb8c8ac4ee01fbb528c03
+- Sign: 5ee177e3ca1d6f58c92f1ef37a406c42c34ca8985bc7da9820cb419ef84cd4fd
+- ============================================================================ */
+
+/*
  * MÓDULO: mod-fullscreen - Personalização Completa do Modo Tela Cheia (F11) / Quiosque
  *
  * @MAPA-IA:
@@ -13,7 +18,7 @@
  *   ocultação automática em reprodução de vídeo/mídia, tema claro/escuro sincronizado e atalho Alt+T.
  * - Isolamento: 100% independente; pode ser removido sem afetar nenhum outro módulo.
  * - Regras / Seções: ENG-00 (POO extends BaseModulo), ENG-01 (Isolamento), FEAT-109 (Seção 6.293)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -55,6 +60,7 @@
         fsFavoritosLista: []
     });
 
+    /* Rotina auxiliar: criar El */
     function criarEl(tag, estilos, texto) {
         const e = document.createElement(tag);
         if (estilos) Object.assign(e.style, estilos);
@@ -62,6 +68,7 @@
         return e;
     }
 
+    /* Classe principal do módulo: JusGovModuloFullscreen */
     class JusGovModuloFullscreen extends Base {
         static get PADROES() {
             return PADROES_FULLSCREEN;
@@ -86,6 +93,7 @@
             this._timerAtualizar = null;
         }
 
+        /* Método: inicializar */
         inicializar() {
             if (typeof window === 'undefined' || window !== window.top || typeof document === 'undefined') return false;
             if (window.__jusgovFullscreenInstancia) return true;
@@ -98,6 +106,7 @@
             return true;
         }
 
+        /* Método: destruir */
         destruir() {
             if (this._timerAtualizar) { clearInterval(this._timerAtualizar); this._timerAtualizar = null; }
             if (this._onKeyDown) document.removeEventListener('keydown', this._onKeyDown, true);
@@ -108,6 +117,7 @@
             return true;
         }
 
+        /* Método: carregar Config */
         _carregarConfig(cb) {
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
                 chrome.storage.local.get(Object.keys(PADROES_FULLSCREEN), (st) => {
@@ -121,12 +131,14 @@
             }
         }
 
+        /* Método: esta Em Tela Cheia */
         _estaEmTelaCheia() {
             if (typeof window === 'undefined' || typeof screen === 'undefined') return false;
             if (document.fullscreenElement) return true;
             return Math.abs(window.innerHeight - screen.height) <= 4 && Math.abs(window.innerWidth - screen.width) <= 4;
         }
 
+        /* Método: ha Video Em Reproducao */
         _haVideoEmReproducao() {
             if (!this.cfg.fsOcultarEmMidia) return false;
             if (document.fullscreenElement && document.fullscreenElement.querySelector && document.fullscreenElement.querySelector('video')) return true;
@@ -138,6 +150,7 @@
             return false;
         }
 
+        /* Método: vincular Eventos Globais */
         _vincularEventosGlobais() {
             this._onKeyDown = (ev) => {
                 const atalho = String(this.cfg.fsAtalhoAlternar || 'Alt+T').toLowerCase();
@@ -169,12 +182,14 @@
             }
         }
 
+        /* Método: alternar Visibilidade */
         alternarVisibilidade() {
             this.visivelForcado = this.visivelForcado === true ? false : true;
             this._sincronizarInterface();
             return this.visivelForcado;
         }
 
+        /* Método: ipc */
         _ipc(acao, payload = {}) {
             return new Promise((res) => {
                 if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) { res(null); return; }
@@ -185,6 +200,7 @@
             });
         }
 
+        /* Método: atualizar Dados Abas */
         async _atualizarDadosAbas() {
             const resp = await this._ipc('FULLSCREEN_LISTAR_ABAS');
             if (resp && resp.sucesso) {
@@ -194,6 +210,7 @@
             }
         }
 
+        /* Método: sincronizar Interface */
         _sincronizarInterface() {
             if (!this.cfg.fsModuloAtivo) {
                 if (this.host) this.host.style.display = 'none';
@@ -348,16 +365,16 @@
                             m.appendChild(b);
                         };
                         addOp('🤖 ▶ Iniciar Automação nesta Guia (+Filhas)', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'guia_mestre', iniciarAgora: true }, () => { });
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'guia_mestre', iniciarAgora: true }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                         }, '#5eead4');
                         addOp('🌐 Iniciar Automação Global (Browser)', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'global_browser', iniciarAgora: true }, () => { });
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'global_browser', iniciarAgora: true }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                         }, '#93c5fd');
                         addOp('⏹ Parar Automação nesta Guia', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', tabId: aba.id }, () => { });
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', tabId: aba.id }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                         }, '#fca5a5');
                         addOp('⚡ Abrir Studio de Automação', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_STUDIO' }, () => { });
+                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_STUDIO' }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                         }, '#e9d5ff');
                         addOp(aba.pinned ? '📌 Desafixar Guia' : '📌 Fixar Guia', () => this._ipc('FULLSCREEN_FIXAR_ABA', { tabId: aba.id, pinned: !aba.pinned }).then(() => this._atualizarDadosAbas()));
                         addOp('✕ Fechar Guia', () => this._ipc('FULLSCREEN_FECHAR_ABA', { tabId: aba.id }).then(() => this._atualizarDadosAbas()), '#f87171');
@@ -417,3 +434,121 @@
     Object.freeze(JusGovModuloFullscreen.prototype);
     return JusGovModuloFullscreen;
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "mod_fullscreen";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-fullscreen/mod-fullscreen.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

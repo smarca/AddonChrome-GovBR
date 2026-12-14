@@ -1,0 +1,99 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-dialogos.css
+- Hash: 88012dafe2e6d300bbdef0a198a835ed
+- Sign: c4b330cd3ec35c4a6d83a110ab107889ee915e400fcc58452999708e0e560dcd
+- ============================================================================ */
+
+@charset "UTF-8";
+/*
+ * @MAPA-IA:
+ * - Arquivo: src/mod-automate/automate-dialogos.css
+ * - Responsabilidade: Folha de estilos externa dos diálogos declarativos nativos (Shadow DOM)
+ *   do módulo de Automação, respeitando tema claro/escuro do navegador (ADR-028 / ARQ-49).
+ */
+
+:host, .jg-dlg-backdrop {
+    color-scheme: light dark;
+    --dlg-bg: #ffffff; --dlg-surface: #f8f9fa; --dlg-input: #ffffff;
+    --dlg-fg: #202124; --dlg-muted: #5f6368; --dlg-border: #dadce0;
+    --dlg-primary: #1a73e8; --dlg-primary-hover: #1557b0; --dlg-primary-fg: #ffffff;
+    --dlg-btn-bg: #f1f3f4; --dlg-btn-hover: #e8eaed; --dlg-shadow: 0 10px 28px rgba(0,0,0,0.28);
+}
+@media (prefers-color-scheme: dark) {
+    :host, .jg-dlg-backdrop {
+        --dlg-bg: #292a2d; --dlg-surface: #202124; --dlg-input: #202124;
+        --dlg-fg: #e8eaed; --dlg-muted: #9aa0a6; --dlg-border: #3c4043;
+        --dlg-primary: #8ab4f8; --dlg-primary-hover: #aecbfa; --dlg-primary-fg: #202124;
+        --dlg-btn-bg: #35363a; --dlg-btn-hover: #3c4043; --dlg-shadow: 0 12px 32px rgba(0,0,0,0.58);
+    }
+}
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--dlg-border) transparent; }
+*::-webkit-scrollbar { width: 5px; height: 5px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--dlg-border); border-radius: 999px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--dlg-muted); }
+*::-webkit-scrollbar-button { display: none !important; width: 0 !important; height: 0 !important; }
+*::-webkit-scrollbar-corner { background: transparent; }
+.jg-dlg-backdrop {
+    position: fixed; inset: 0; width: 100vw; height: 100vh;
+    background: rgba(2, 6, 23, 0.52); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center;
+    padding: 6px; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 11px; line-height: 1.25; color: var(--dlg-fg);
+}
+.jg-dlg-card {
+    background: var(--dlg-bg); color: var(--dlg-fg); border: 1px solid var(--dlg-border);
+    border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.38); width: min(396px, 95vw);
+    max-height: min(92vh, calc(100vh - 12px)); display: flex; flex-direction: column;
+    overflow: hidden; position: relative;
+}
+.jg-dlg-header {
+    background: var(--dlg-surface); color: var(--dlg-fg); border-bottom: 1px solid var(--dlg-border);
+    padding: 8px 12px; font-size: 12.5px; font-weight: 700; display: flex; align-items: center;
+    justify-content: space-between; gap: 6px; cursor: move; user-select: none; flex-shrink: 0;
+}
+.jg-dlg-close {
+    background: transparent; border: none; color: var(--dlg-muted); font-size: 15px;
+    line-height: 1; padding: 1px 5px; border-radius: 4px; cursor: pointer;
+}
+.jg-dlg-close:hover { background: var(--dlg-btn-hover); color: var(--dlg-fg); }
+.jg-dlg-body {
+    padding: 10px 12px; overflow-y: auto; flex: 1 1 auto; display: flex;
+    flex-direction: column; gap: 3px; background: var(--dlg-bg);
+}
+.jg-dlg-footer {
+    padding: 8px 12px; background: var(--dlg-surface); border-top: 1px solid var(--dlg-border);
+    display: flex; justify-content: flex-end; gap: 6px; flex-shrink: 0;
+}
+.jg-dlg-sec { font-size: 10.5px; font-weight: 600; color: var(--dlg-muted); margin: 2px 0 1px 0; }
+.jg-dlg-sep { height: 1px; background: var(--dlg-border); margin: 2px 0; flex-shrink: 0; }
+.jg-dlg-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; align-items: center; }
+.jg-dlg-chk {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 400;
+    color: var(--dlg-fg); cursor: pointer; margin: 0; padding: 1px 0; line-height: 1.2;
+    user-select: none; min-width: 0;
+}
+.jg-dlg-chk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jg-dlg-chk input[type="checkbox"], .jg-dlg-chk input[type="radio"] {
+    margin: 0; width: 12.5px; height: 12.5px; accent-color: var(--dlg-primary); cursor: pointer; flex-shrink: 0;
+}
+.jg-dlg-input, .jg-dlg-select, .jg-dlg-textarea {
+    width: 100%; padding: 2.5px 6px; min-height: 23px; border: 1px solid var(--dlg-border);
+    border-radius: 4px; background: var(--dlg-input); color: var(--dlg-fg);
+    font-family: inherit; font-size: 11px; outline: none;
+}
+.jg-dlg-select { cursor: pointer; }
+.jg-dlg-input:focus, .jg-dlg-select:focus, .jg-dlg-textarea:focus { border-color: var(--dlg-primary); box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.22); }
+.jg-dlg-btn {
+    padding: 5px 12px; min-height: 28px; border-radius: 6px; transition: background 0.14s ease, border-color 0.14s ease; border: 1px solid var(--dlg-border);
+    background: var(--dlg-btn-bg); color: var(--dlg-fg); font-family: inherit;
+    font-size: 11px; font-weight: 500; text-transform: none; cursor: pointer;
+}
+.jg-dlg-btn:hover { background: var(--dlg-btn-hover); }
+.jg-dlg-btn-primary {
+    background: var(--dlg-primary); border-color: var(--dlg-primary);
+    color: var(--dlg-primary-fg); font-weight: 600;
+}
+.jg-dlg-btn-primary:hover { background: var(--dlg-primary-hover); }

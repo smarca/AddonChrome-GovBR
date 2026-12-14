@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-XPath/xpath-inspetor-ui.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Inspetor XPath e Estilos
+- Origem: src/mod-XPath/xpath-inspetor-ui.js
+- Hash: ddeaee60b2118e1d51efc81aaa8a9b91
+- Sign: 5c99e007d1c68fc70e83794175c1277c3ee2aa26e5f79ecfa11ae56a6a18c8f1
+- ============================================================================ */
+
+/*
  * MÓDULO: MOD-XPATH - Painel Flutuante de Inspeção DOM em Tempo Real Multi-Frame
  *
  * @MAPA-IA:
@@ -10,7 +15,7 @@
  * - Classe Exportada: XPathInspetorUi (self.JusGovXPathInspetorUi) extends BaseModulo
  * - Métodos Públicos: _p_obterContextoRaizUi, ocultarInspetorTempoReal, notificarOutrosFramesOcultarInspetor, _p_obterDominioCompletoUrl, atualizarInspetorTempoReal, static instalarEm(proto)
  * - Regras / Seções: ENG-00 (POO: Herança extends BaseModulo, SRP), ARQ-10 (Seção 6.259)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -75,7 +80,7 @@
                     break;
                 }
             }
-            const docUi = (w && w.document && w.document.body) ? w.document : docLocal;
+            const docUi = (w && w.document && (w.document.documentElement || w.document.body)) ? w.document : docLocal;
             const winUi = w || winLocal;
             return { docUi, winUi, offsetX: ox, offsetY: oy };
         }
@@ -317,7 +322,7 @@
                 };
                 painel.addEventListener('mouseenter', fecharAoPassarMouse);
             }
-            if (!painel.isConnected) docUi.body.appendChild(painel);
+            if (!painel.isConnected) (docUi.documentElement || docUi.body).appendChild(painel);
             if (typeof painel.showPopover === 'function') {
                 try { if (!painel.matches || !painel.matches(':popover-open')) painel.showPopover(); } catch (_) { }
             }
@@ -482,6 +487,90 @@
                 diag.trilha.push({ passo, descricao, tipo, parou, observacao, decisivo: true });
             };
 
+            let classificado = false;
+
+            /* === NIVEL 1 (Prioridade Maxima): Regras CSS/XPath Estruturais (JSON / Usuario) === */
+            try {
+                const detRegra = (typeof this.obterDiagnosticoRegraDetalhado === 'function')
+                    ? this.obterDiagnosticoRegraDetalhado(base, false)
+                    : null;
+                if (detRegra && detRegra.tipo) {
+                    diag.tipo = detRegra.tipo;
+                    diag.origem = detRegra.origem || 'Regra CSS/XPath (JSON)';
+                    diag.rotuloDetalhe = detRegra.rotuloDetalhe || 'Seletor';
+                    diag.detalhe = detRegra.detalhe || detRegra.expressao || detRegra.tipo;
+                    diag.observacao = detRegra.observacao || '';
+                    registrarEtapa('1. Regra CSS/JSON', diag.detalhe, diag.tipo, !detRegra.continuarProxima, diag.observacao);
+                    classificado = true;
+                    if (!detRegra.continuarProxima && (diag.tipo === 'editavel' || diag.tipo === 'interface')) {
+                        return diag;
+                    }
+                }
+            } catch (_) { }
+
+            /* === NIVEL 2: Deteccao Automatica (Controles nativos, formularios e heuristicas DOM) === */
+            if (!classificado || diag.tipo === 'textual' || diag.tipo === 'flexivel' || diag.tipo === 'semiflexivel') {
+                try {
+                    const seletorControle = 'label, input, select, textarea, button, option, fieldset, legend, [role="checkbox"], [role="radio"], [role="switch"], [role="button"]';
+                    const tagB = (base.tagName || '').toUpperCase();
+                    if (typeof base.matches === 'function' && base.matches(seletorControle)) {
+                        const ehEd = Boolean(
+                            (typeof this._p_ehCampoEditavelFn === 'function' && this._p_ehCampoEditavelFn(base)) ||
+                            tagB === 'TEXTAREA' ||
+                            (tagB === 'INPUT' && !['button', 'submit', 'reset', 'checkbox', 'radio', 'file', 'image', 'range', 'color', 'hidden'].includes((base.type || '').toLowerCase()) && !base.readOnly && !base.disabled)
+                        );
+                        diag.tipo = ehEd ? 'editavel' : 'interface';
+                        diag.origem = 'Detecção Automática';
+                        diag.rotuloDetalhe = 'Elemento UI';
+                        diag.detalhe = `<${tagB.toLowerCase()}>`;
+                        registrarEtapa('2. Detecção automática', `controle <${tagB.toLowerCase()}>`, diag.tipo, false);
+                        classificado = true;
+                    } else {
+                        const stExtra = (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function')
+                            ? window.getComputedStyle(base) : null;
+                        const us = stExtra ? (stExtra.userSelect || stExtra.webkitUserSelect) : '';
+                        const tabIdx = base.getAttribute ? base.getAttribute('tabindex') : null;
+                        if (us === 'none') {
+                            diag.tipo = 'interface';
+                            diag.origem = 'Detecção Automática';
+                            diag.rotuloDetalhe = 'Heurística';
+                            diag.detalhe = 'user-select: none';
+                            registrarEtapa('2. Detecção automática', 'user-select: none', 'interface', false);
+                            classificado = true;
+                        } else if (tabIdx === '0') {
+                            diag.tipo = 'interface';
+                            diag.origem = 'Detecção Automática';
+                            diag.rotuloDetalhe = 'Heurística';
+                            diag.detalhe = 'tabindex="0"';
+                            registrarEtapa('2. Detecção automática', 'tabindex="0"', 'interface', false);
+                            classificado = true;
+                        } else {
+                            const ehTagDoc = (typeof TAGS_DOCUMENTAIS_SEMPRE_LEITURA !== 'undefined') && TAGS_DOCUMENTAIS_SEMPRE_LEITURA.has(tagB);
+                            const ehEdDireto = Boolean(
+                                (typeof this._p_ehCampoEditavelFn === 'function' && this._p_ehCampoEditavelFn(base)) ||
+                                base.isContentEditable
+                            );
+                            if (ehEdDireto) {
+                                diag.tipo = 'editavel';
+                                diag.origem = 'Detecção Automática';
+                                diag.rotuloDetalhe = 'Edição';
+                                diag.detalhe = `<${tagB.toLowerCase()}> editável`;
+                                registrarEtapa('2. Detecção automática', `campo editável <${tagB.toLowerCase()}>`, 'editavel', false);
+                                classificado = true;
+                            } else if (!classificado && !ehTagDoc && typeof this._p_temTextoDiretoVisivel === 'function' && !this._p_temTextoDiretoVisivel(base)) {
+                                diag.tipo = 'flexivel';
+                                diag.origem = 'Detecção Automática';
+                                diag.rotuloDetalhe = 'Estrutural';
+                                diag.detalhe = `<${tagB.toLowerCase()}> sem texto direto`;
+                                registrarEtapa('2. Detecção automática', `estrutural <${tagB.toLowerCase()}>`, 'flexivel', false);
+                                classificado = true;
+                            }
+                        }
+                    }
+                } catch (_) { }
+            }
+
+            /* === PENULTIMO NIVEL: Cursor do Mouse Inteligente === */
             if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
                 try {
                     const cur = window.getComputedStyle(base).cursor;
@@ -494,177 +583,50 @@
                             (tagCur === 'INPUT' && !base.readOnly && !base.disabled)
                         );
                         const tipoCursorTexto = ehEditavelCursor ? 'editavel' : 'textual';
-                        diag.tipo = tipoCursorTexto;
-                        diag.origem = 'Cursor do Mouse';
-                        diag.rotuloDetalhe = 'Cursor CSS';
-                        diag.detalhe = `cursor: ${cur} (${ehEditavelCursor ? 'edição' : 'leitura'})`;
-                        registrarEtapa('1. Mouse', `cursor: ${cur} (${ehEditavelCursor ? 'edição' : 'leitura'})`, tipoCursorTexto, false);
-                    } else if (cur === 'default' || cur === 'arrow' || cur === 'context-menu') {
-                        diag.tipo = 'semiflexivel';
-                        diag.origem = 'Cursor do Mouse';
-                        diag.rotuloDetalhe = 'Cursor CSS';
-                        diag.detalhe = `cursor: ${cur}`;
-                        registrarEtapa('1. Mouse', `cursor: ${cur}`, 'semiflexivel', false);
+                        if (!classificado || diag.tipo === 'flexivel' || diag.tipo === 'semiflexivel' || ehEditavelCursor) {
+                            diag.tipo = tipoCursorTexto;
+                            diag.origem = 'Cursor do Mouse';
+                            diag.rotuloDetalhe = 'Cursor CSS';
+                            diag.detalhe = `cursor: ${cur} (${ehEditavelCursor ? 'edição' : 'leitura'})`;
+                            registrarEtapa('3. Cursor do Mouse', diag.detalhe, tipoCursorTexto, false);
+                            classificado = true;
+                        }
                     } else if (cur === 'pointer' || cur === 'not-allowed' || cur === 'grabbing' || cur === 'grab' || cur === 'progress' || cur === 'help') {
-                        diag.tipo = 'interface';
+                        if (diag.tipo !== 'editavel') {
+                            diag.tipo = 'interface';
+                            diag.origem = 'Cursor do Mouse';
+                            diag.rotuloDetalhe = 'Cursor CSS';
+                            diag.detalhe = `cursor: ${cur}`;
+                            registrarEtapa('3. Cursor do Mouse', `cursor: ${cur}`, 'interface', false);
+                            classificado = true;
+                        }
+                    } else if ((cur === 'default' || cur === 'arrow' || cur === 'context-menu') && !classificado) {
+                        /* Cursor padrao respeita niveis anteriores; atua apenas como fallback neutro */
+                        diag.tipo = 'flexivel';
                         diag.origem = 'Cursor do Mouse';
                         diag.rotuloDetalhe = 'Cursor CSS';
-                        diag.detalhe = `cursor: ${cur}`;
-                        registrarEtapa('1. Mouse', `cursor: ${cur}`, 'interface', false);
+                        diag.detalhe = `cursor: ${cur} (fallback)`;
+                        registrarEtapa('3. Cursor do Mouse', `cursor: ${cur}`, 'flexivel', false);
                     }
                 } catch (_) { }
             }
 
-            const motivoEvento = this.temEventosAssociadosAoObjeto(base);
-            if (motivoEvento) {
-                diag.tipo = 'interface';
-                diag.origem = 'Eventos / Controle';
-                diag.rotuloDetalhe = 'Gatilho';
-                diag.detalhe = motivoEvento;
-                registrarEtapa('2. Evento JS', motivoEvento, 'interface', false);
-            }
-
-            if (diag.tipo !== 'interface') {
-                /* BUG-66: Rótulos (<label>), controles nativos e células/contêineres de formulário/tabela cujo conteúdo
-                 * pertence a <label>/controles (ex.: espaço vazio à direita ou logo abaixo do <label>) devem ser
-                 * classificados como 'interface' ("elemento central"), nunca como 'textual'. */
-                try {
-                    const seletorControle = 'label, input, select, textarea, button, option, fieldset, legend, [role="checkbox"], [role="radio"], [role="switch"], [role="button"]';
-                    const tagB = (base.tagName || '').toUpperCase();
-                    if (typeof base.matches === 'function' && base.matches(seletorControle)) {
-                        diag.tipo = 'interface';
-                        diag.origem = 'Controle / Rótulo';
-                        diag.rotuloDetalhe = 'Elemento UI';
-                        diag.detalhe = `<${tagB.toLowerCase()}>`;
-                        registrarEtapa('3. Detecção automática', `controle/rótulo <${tagB.toLowerCase()}>`, 'interface', false);
-                    } else if (
-                        !['P', 'ARTICLE', 'BLOCKQUOTE', 'PRE', 'CODE', 'BODY', 'HTML', 'MAIN'].includes(tagB) &&
-                        typeof base.querySelector === 'function' &&
-                        base.querySelector('label, input, select, textarea, [role="checkbox"], [role="radio"], [role="switch"]')
-                    ) {
-                        const temParagrafoLeitura = Boolean(base.querySelector('p, article, blockquote, pre'));
-                        if (!temParagrafoLeitura) {
-                            const txtForaControles = (() => {
-                                let soma = 0;
-                                const children = base.childNodes || [];
-                                for (let c = 0; c < children.length; c++) {
-                                    const ch = children[c];
-                                    if (!ch) continue;
-                                    if (ch.nodeType === Node.TEXT_NODE) {
-                                        soma += (ch.nodeValue || '').trim().length;
-                                    } else if (ch.nodeType === Node.ELEMENT_NODE && typeof ch.matches === 'function' && !ch.matches(seletorControle + ', a[href], br')) {
-                                        if (!ch.querySelector || !ch.querySelector(seletorControle)) {
-                                            soma += (ch.textContent || '').trim().length;
-                                        }
-                                    }
-                                }
-                                return soma;
-                            })();
-                            if (txtForaControles < 25) {
-                                diag.tipo = 'interface';
-                                diag.origem = 'Contêiner de Formulário';
-                                diag.rotuloDetalhe = 'Layout UI';
-                                diag.detalhe = `<${tagB.toLowerCase()}> com controles/rótulos`;
-                                registrarEtapa('3. Detecção automática', `entorno de formulário em <${tagB.toLowerCase()}>`, 'interface', false);
-                            }
-                        }
-                    }
-                } catch (_) { }
-            }
-
-            if (diag.tipo !== 'interface') {
-                try {
-                    const stExtra = (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function')
-                        ? window.getComputedStyle(base)
-                        : null;
-                    const us = stExtra ? (stExtra.userSelect || stExtra.webkitUserSelect) : '';
-                    const tabIdx = base.getAttribute ? base.getAttribute('tabindex') : null;
-                    if (us === 'none') {
-                        diag.tipo = 'interface';
-                        diag.origem = 'Regra do navegador';
-                        diag.rotuloDetalhe = 'Heurística';
-                        diag.detalhe = 'user-select: none';
-                        registrarEtapa('3. Detecção automática', 'user-select: none', 'interface', false);
-                    } else if (tabIdx === '0') {
-                        diag.tipo = 'interface';
-                        diag.origem = 'Regra do navegador';
-                        diag.rotuloDetalhe = 'Heurística';
-                        diag.detalhe = 'tabindex="0"';
-                        registrarEtapa('3. Detecção automática', 'tabindex="0"', 'interface', false);
-                    } else {
-                        const tagB = (base.tagName || '').toUpperCase();
-                        const ehParagrafo = tagB === 'P' || tagB === 'ARTICLE' || tagB === 'BLOCKQUOTE';
-                        const ehTagDocumentalSemTextoDireto = TAGS_DOCUMENTAIS_SEMPRE_LEITURA.has(tagB);
-                        const ehEditavelDireto = Boolean(
-                            (typeof this._p_ehCampoEditavelFn === 'function' && this._p_ehCampoEditavelFn(base)) ||
-                            (typeof base.matches === 'function' && base.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"]), rich-textarea, [role="textbox"], [role="searchbox"]'))
-                        );
-                        if (!ehEditavelDireto && !ehTagDocumentalSemTextoDireto && !this._p_temTextoDiretoVisivel(base)) {
-                            diag.tipo = 'interface';
-                            diag.origem = 'Detecção estrutural';
-                            diag.rotuloDetalhe = 'Sem Texto Direto';
-                            diag.detalhe = `<${tagB.toLowerCase()}> apenas estrutural/propriedades`;
-                            registrarEtapa('3. Detecção automática', `sem texto direto <${tagB.toLowerCase()}>`, 'interface', false);
-                        } else {
-                            const txt = (base.textContent || '').trim();
-                            if (!ehParagrafo && txt.length > 0 && txt.length <= 80 && !txt.includes('\n')) {
-                                const temMascara = /\b(\d{2}\/\d{2}\/\d{4}|\d{2}:\d{2}(?::\d{2})?|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})\b/.test(txt);
-                                if (temMascara) {
-                                    diag.tipo = 'semiflexivel';
-                                    diag.origem = 'Regra do navegador';
-                                    diag.rotuloDetalhe = 'Heurística';
-                                    diag.detalhe = 'Texto curto com máscara forense';
-                                    registrarEtapa('3. Detecção automática', 'máscara forense curta', 'semiflexivel', false);
-                                }
-                            } else if (txt.length > 100) {
-                                diag.tipo = 'textual';
-                                diag.origem = 'Regra do navegador';
-                                diag.rotuloDetalhe = 'Heurística';
-                                diag.detalhe = `Bloco de texto longo (${txt.length} chars)`;
-                                registrarEtapa('3. Detecção automática', `texto longo (${txt.length} chars)`, 'textual', false);
-                            }
-                        }
-                    }
-                } catch (_) { }
-            }
-
-            const regraDetalhe = this.obterDiagnosticoRegraDetalhado(base);
-            if (regraDetalhe) {
-                const ehProtecaoSemTextoDiretoBasico = (
-                    diag.tipo === 'interface' &&
-                    diag.rotuloDetalhe === 'Sem Texto Direto' &&
-                    regraDetalhe.origem === 'Regra Interna' &&
-                    regraDetalhe.tipo === 'textual' &&
-                    !/pdf|cke_editable|textLayer|downloadBinario/i.test(String(regraDetalhe.regra || ''))
-                );
-                const rebaixadoPorRegraInterna = (
-                    (
-                        diag.tipo === 'interface' &&
-                        (diag.origem === 'Contêiner de Formulário' || diag.origem === 'Controle / Rótulo') &&
-                        regraDetalhe.origem === 'Regra Interna' &&
-                        regraDetalhe.tipo === 'textual'
-                    ) ||
-                    ehProtecaoSemTextoDiretoBasico
-                );
-                if (!rebaixadoPorRegraInterna) {
-                    diag.tipo = regraDetalhe.tipo;
-                    diag.origem = regraDetalhe.origem;
-                    diag.rotuloDetalhe = 'Regra';
-                    diag.detalhe = `${regraDetalhe.tipoSeletor ? '[' + regraDetalhe.tipoSeletor + '] ' : ''}${regraDetalhe.regra}`;
-                    diag.observacao = regraDetalhe.observacao || '';
-                    const listaHist = Array.isArray(regraDetalhe.historico) && regraDetalhe.historico.length > 0
-                        ? regraDetalhe.historico
-                        : [regraDetalhe];
-                    for (let h = 0; h < listaHist.length; h++) {
-                        const itemH = listaHist[h];
-                        const prefixoSel = itemH.tipoSeletor ? `[${itemH.tipoSeletor}] ` : '';
-                        registrarEtapa(`4. ${itemH.origem}`, `${prefixoSel}${itemH.regra}`, itemH.tipo, Boolean(itemH.parou), itemH.observacao || '');
-                    }
+            /* === ULTIMO NIVEL: Eventos de Mouse e Teclado (Elemento e Pai Imediato) === */
+            if (diag.tipo !== 'editavel' && diag.tipo !== 'interface') {
+                const motivoEvento = (typeof this.temEventosAssociadosAoObjeto === 'function')
+                    ? this.temEventosAssociadosAoObjeto(base)
+                    : null;
+                if (motivoEvento) {
+                    diag.tipo = 'interface';
+                    diag.origem = 'Eventos Mouse/Teclado';
+                    diag.rotuloDetalhe = 'Gatilho';
+                    diag.detalhe = motivoEvento;
+                    registrarEtapa('4. Eventos Mouse/Teclado', motivoEvento, 'interface', false);
                 }
             }
 
             if (diag.trilha.length === 0) {
-                diag.trilha.push({ passo: '0. Padrão', descricao: '', tipo: 'textual', parou: false, observacao: '', decisivo: true });
+                registrarEtapa('0. Padrão', 'Textual', diag.tipo, false);
             }
             return diag;
         }
@@ -673,3 +635,121 @@
     Object.freeze(XPathInspetorUi.prototype);
     return Object.freeze(XPathInspetorUi);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "xpath_inspetor_ui";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-XPath/xpath-inspetor-ui.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

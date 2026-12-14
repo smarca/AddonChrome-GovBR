@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/lib/lib-injecao.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Biblioteca Core
+- Origem: src/lib/lib-injecao.js
+- Hash: b4fa043169a4a36c94294bf46f6357dc
+- Sign: dd40f493d6753d45db0ac27a65003bfd7e40ae08b9448424e050cd4f8b1f75fb
+- ============================================================================ */
+
+/*
  * BIBLIOTECA: JusGovBR Libs - Biblioteca de Gerenciamento, Registro e Injeção de Scripts/CSS
  *
  * @MAPA-IA:
@@ -23,7 +28,7 @@
  * 2) PREVENÇÃO DE CONCORRÊNCIA E RACE CONDITIONS:
  *    Mantém fila sequencial determinística de promessas para prevenir erros de "Duplicate script ID"
  *    no motor Chromium durante múltiplos eventos simultâneos de storage e ciclo de vida.
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -40,6 +45,7 @@
     const ARQUIVOS_NUCLEO_MODULO_COPIA = Object.freeze([
         'src/cfg/cfg-defaults.js',
         'src/lib/lib-base-modulo.js',
+        'src/lib/lib-registro-modulos.js',
         'src/lib-constantes/lib-constantes-catalogo.js',
         'src/lib-constantes/lib-constantes.js',
         'src/lib-verificadores/lib-verificadores-docs.js',
@@ -107,15 +113,56 @@
 
     /* Grupo Automação PJe (Isolado e Opcional) - Submódulos POO declarativos XPath/CSS/PAD-Custom, Espera, Diálogos e Motor de Fluxo */
     const ARQUIVOS_MODULO_AUTOMATE = Object.freeze([
+        'src/mod-automate/runtime/nucleo-failback-ci.js',
+        'src/mod-automate/runtime/web-dom-moderno.js',
+        'src/mod-automate/runtime/observador-objetos-reativo.js',
+        'src/mod-automate/runtime/self-healing-locators.js',
         'src/lib-seletor/lib-seletor-pad.js',
         'src/lib-seletor/lib-seletor.js',
+        'src/mod-automate/compiler/avaliador-jsts.js',
+        'src/mod-automate/compiler/diff-patcher.js',
+        'src/mod-automate/compiler/normalizador-sintaxe.js',
+        'src/mod-automate/runtime/automatos-statechart.js',
+        'src/mod-automate/runtime/signals-reativos.js',
+                'src/mod-automate/runtime/paradigmas-reativo-funcional.js',
+        'src/mod-automate/compiler/lexer.js',
+        'src/mod-automate/compiler/ast.js',
+        'src/mod-automate/compiler/parser.js',
+        'src/mod-automate/compiler/semantico.js',
+        'src/mod-automate/compiler/tipos.js',
+        'src/mod-automate/compiler/ffi-bindings.js',
+        'src/mod-automate/compiler/linker-loader.js',
+        'src/mod-automate/compiler/frontend-powerfx.js',
+        'src/mod-automate/compiler/otimizador.js',
+        'src/mod-automate/compiler/parser-js-estree.js',
+                'src/mod-automate/compiler/parser-pascal-canonico.js',
+                'src/mod-automate/compiler/adaptador-estree.js',
+                'src/mod-automate/compiler/ir-ast-normalizada.js',
+        'src/mod-automate/compiler/transpilador-ast-js.js',
+        'src/mod-automate/runtime/observabilidade-otel.js',
+        'src/mod-automate/runtime/replay-debugger.js',
+        'src/mod-automate/runtime/stdlib-crypto-ambiente.js',
+                'src/mod-automate/runtime/pipe-engine.js',
+                'src/mod-automate/runtime/pipe-engine-async.js',
+                'src/mod-automate/runtime/web-resilient-engine.js',
+                'src/mod-automate/runtime/barramento-protocolo.js',
+                'src/mod-automate/runtime/interpretador-ast.js',
+        'src/mod-automate/runtime/ponte-wit-webidl.js',
         'src/mod-automate/automate-espera.js',
         'src/mod-automate/automate-dialogos.js',
+        'src/mod-automate/runtime/coordenador-paralelo-mestre-escravo.js',
+            'src/mod-automate/runtime/sincronizacao-web.js',
+        'src/mod-automate/compiler/auditor-parser-profundo.js',
+        'src/mod-automate/compiler/analisador-cfg-ssa.js',
+        'src/mod-automate/runtime/orquestrador-isolates.js',
+        'src/mod-automate/compiler/intermediador-linguagem.js',
+            'src/mod-automate/compiler/pipeline-linguagem.js',
         'src/mod-automate/automate-parser-md.js',
         'src/mod-automate/automate-fluxo-tarefas.js',
         'src/mod-automate/automate-fluxo-movimentos.js',
         'src/mod-automate/automate-motor-fluxo.js',
         'src/mod-automate/automate-contextos.js',
+        'src/mod-automate/automate-monitor-painel-ui.js',
         'src/mod-automate/automate-barra-pje.js',
         'src/mod-automate/mod-automate.js'
     ]);
@@ -133,7 +180,12 @@
     ]);
 
     const ARQUIVOS_PROTECAO_MAIN = Object.freeze([
-        'src/mod-copia/copia-protecao-main.js'
+        'src/mod-copia/copia-protecao-main.js',
+        'src/mod-automate/runtime/observador-rede-rota-main.js'
+    ]);
+
+    const ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN = Object.freeze([
+        'src/mod-automate/runtime/observador-rede-rota-main.js'
     ]);
 
     const ARQUIVOS_MODULO_CSS_PJE = Object.freeze([
@@ -399,7 +451,17 @@
                             }).catch(() => { });
                         }
                     } else if (config.automatePjeAtivo) {
-                        const autoExistentes = await this.filtrarArquivosExistentes(ARQUIVOS_MODULO_AUTOMATE, apiChrome);
+                        const [autoExistentes, obsMainExistentes] = await Promise.all([
+                            this.filtrarArquivosExistentes(ARQUIVOS_MODULO_AUTOMATE, apiChrome),
+                            this.filtrarArquivosExistentes(ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN, apiChrome)
+                        ]);
+                        if (obsMainExistentes.length > 0) {
+                            apiChrome.scripting.executeScript({
+                                target: { tabId: tab.id, allFrames: true },
+                                files: obsMainExistentes,
+                                world: 'MAIN'
+                            }).catch(() => { });
+                        }
                         if (autoExistentes.length > 0) {
                             apiChrome.scripting.executeScript({
                                 target: { tabId: tab.id, allFrames: true },
@@ -611,3 +673,121 @@
     Object.freeze(JusGovInjecaoScripts.prototype);
     return Object.freeze(JusGovInjecaoScripts);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "lib_injecao";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/lib/lib-injecao.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

@@ -1,6 +1,12 @@
 /* ============================================================================
- * Addon: JusGovBR - Seleção/Cópia Inteligente
- * ============================================================================ */
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/perfis.json
+- Hash: 569c111bd3f1bcf8f494810f249ab201
+- Sign: 61bc19ae503e19e7a397fdceb4059ab9c581144d80843289b6a0d47b1ef608a1
+- ============================================================================ */
+
 {
   "versaoEsquema": 1,
   "perfilPadraoId": "padrao",
@@ -51,7 +57,7 @@
     "modoExibicaoValidacao": "sempre",
     "posicaoAvisosValidacao": "abaixo",
     "tempoExibicaoAlertaMs": -1,
-    "tempoFlashBorderMs": -1,
+    "tempoFlashBorderMs": 0,
     "corFlashBorder": "#0d9488",
     "tipoContornoFlashBorder": "solido",
     "marcadorConteudoColadoAtivo": true,
@@ -62,13 +68,13 @@
     "estiloBadgeMarcadorColado": "sobrescrito",
     "tipoContornoMarcadorColado": "solido",
     "minimoCaracteresInterface": 0,
-    "modoRetirarSelecao": "com_flash",
+    "modoRetirarSelecao": "nenhuma",
     "separadorAcumulador": ";",
     "incluirSeparadorFinalAcumulador": true,
     "separadorTabelas": ";",
     "modoShiftCnj": "20digitos",
     "atalhoF1GeminiAtivo": true,
-    "promptF1Gemini": "'{{TEXTO}}' :  [SE_NORMATIVO] Transcrever os normativos aplicaveis; [SE_TEXTO_COMUM] Identificar e transcrever de forma condensada as leis aplicaveis ao caso e aplica-las a frase; Explicar de forma sucinta e bem condensada; Apontar jurisprudencias superiores a respeito;",
+    "promptF1Gemini": "'{{TEXTO}}' : [SE_NORMATIVO] Transcrever os normativos aplicáveis; [SE_TEXTO_COMUM] Identificar e transcrever de forma condensada as leis aplicáveis, jurisprudência dominante e conceitos essenciais com explicação didática e direta.",
     "autoLimpezaCacheCookiesAtiva": true,
     "autoLimpezaIdade": "7d",
     "tempoTrabalhoCorridoAtivo": false,

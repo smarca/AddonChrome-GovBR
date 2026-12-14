@@ -1,0 +1,1587 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/automate-studio-catalogo.json
+- Hash: 8ab601e597cf33c519af4928193016d2
+- Sign: cfc10710e0ce406297b0af22d8e267780b7f97f7ebc66c08cd79beb57b6bb052
+- ============================================================================ */
+
+{
+  "acoes": [
+    {
+      "acao": "SET_STATUS",
+      "icone": "📡",
+      "cor": "#34d399",
+      "tag": "STATUS",
+      "rotuloCurto": "Status na Barra",
+      "rotulo": "Exibir Status / Substatus na Barra"
+    },
+    {
+      "acao": "CLICK",
+      "icone": "🖱️",
+      "cor": "#60a5fa",
+      "tag": "CLICK",
+      "rotuloCurto": "Clicar Objeto",
+      "rotulo": "Clicar / Ativar Objeto da Página"
+    },
+    {
+      "acao": "CLICK_IF_UNCHECKED",
+      "icone": "☑️",
+      "cor": "#60a5fa",
+      "tag": "CHECK",
+      "rotuloCurto": "Marcar Checkbox",
+      "rotulo": "Marcar Checkbox se Desmarcado"
+    },
+    {
+      "acao": "POPULATE_TEXT",
+      "icone": "✏️",
+      "cor": "#facc15",
+      "tag": "INPUT",
+      "rotuloCurto": "Preencher Texto",
+      "rotulo": "Preencher Campo de Texto"
+    },
+    {
+      "acao": "GET_ELEMENT_DETAIL",
+      "icone": "🔍",
+      "cor": "#38bdf8",
+      "tag": "READ",
+      "rotuloCurto": "Ler Elemento",
+      "rotulo": "Ler Texto / Atributo de Objeto"
+    },
+    {
+      "acao": "WAIT_ELEMENT",
+      "icone": "⏳",
+      "cor": "#94a3b8",
+      "tag": "WAIT+",
+      "rotuloCurto": "Aguardar Aparecer",
+      "rotulo": "Aguardar Objeto Aparecer"
+    },
+    {
+      "acao": "WAIT_NOT_ELEMENT",
+      "icone": "⏳",
+      "cor": "#94a3b8",
+      "tag": "WAIT-",
+      "rotuloCurto": "Aguardar Sumir",
+      "rotulo": "Aguardar Objeto Sumir (Ampulheta)"
+    },
+    {
+      "acao": "WAIT_MS",
+      "icone": "⏱️",
+      "cor": "#94a3b8",
+      "tag": "DELAY",
+      "rotuloCurto": "Pausa (ms)",
+      "rotulo": "Aguardar Tempo (ms)"
+    },
+    {
+      "acao": "IF_CONDITION",
+      "icone": "🔀",
+      "cor": "#c084fc",
+      "tag": "IF",
+      "rotuloCurto": "Decisão Se/Senão",
+      "rotulo": "Condição Se / Senão (Bloco)"
+    },
+    {
+      "acao": "LOOP_WHILE",
+      "icone": "🔁",
+      "cor": "#fb923c",
+      "tag": "WHILE",
+      "rotuloCurto": "Laço Enquanto",
+      "rotulo": "Loop Enquanto com Limite (Bloco)"
+    },
+    {
+      "acao": "LOOP_FOREACH",
+      "icone": "🔁",
+      "cor": "#fb923c",
+      "tag": "FOREACH",
+      "rotuloCurto": "Para Cada",
+      "rotulo": "Loop Para Cada Item (Bloco)"
+    },
+    {
+      "acao": "TAB_CHECK_MATCH",
+      "icone": "🗂️",
+      "cor": "#2dd4bf",
+      "tag": "TAB?",
+      "rotuloCurto": "Confirmar Guia DOM",
+      "rotulo": "Confirmar Objeto DOM em Outra Guia"
+    },
+    {
+      "acao": "TAB_ACTION_MATCH",
+      "icone": "⚡",
+      "cor": "#2dd4bf",
+      "tag": "TAB!",
+      "rotuloCurto": "Agir em Guia DOM",
+      "rotulo": "Agir / Preencher / Fechar Guia por DOM"
+    },
+    {
+      "acao": "MSGBOX",
+      "icone": "💬",
+      "cor": "#38bdf8",
+      "tag": "MSGBOX",
+      "rotuloCurto": "MsgBox",
+      "rotulo": "MsgBox (Popup Alerta / Confirmação JS)"
+    },
+    {
+      "acao": "SET_VAR",
+      "icone": "🔢",
+      "cor": "#a3e635",
+      "tag": "VAR",
+      "rotuloCurto": "Definir Variável",
+      "rotulo": "Definir ou Atualizar Variável do Contexto"
+    },
+    {
+      "acao": "BIND_VAR_DOM",
+      "icone": "🔗",
+      "cor": "#22d3ee",
+      "tag": "BIND",
+      "rotuloCurto": "Vincular Var <-> DOM",
+      "rotulo": "Associar Variável a Objeto DOM e Eventos"
+    },
+    {
+      "acao": "GLOBAL_GET",
+      "icone": "🌐",
+      "cor": "#f59e0b",
+      "tag": "G.GET",
+      "rotuloCurto": "Ler Global Pré-Def",
+      "rotulo": "Ler Variável Global Pré-Definida (c/ Semáforo)"
+    },
+    {
+      "acao": "GLOBAL_SET",
+      "icone": "🌐",
+      "cor": "#f59e0b",
+      "tag": "G.SET",
+      "rotuloCurto": "Gravar Global Pré-Def",
+      "rotulo": "Gravar Variável Global Pré-Definida (c/ Semáforo)"
+    },
+    {
+      "acao": "SEMAPHORE_ACQUIRE",
+      "icone": "🚦",
+      "cor": "#ef4444",
+      "tag": "LOCK",
+      "rotuloCurto": "Adquirir Semáforo",
+      "rotulo": "Adquirir Semáforo Multi-Processo (Mutex/N)"
+    },
+    {
+      "acao": "SEMAPHORE_RELEASE",
+      "icone": "🟢",
+      "cor": "#22c55e",
+      "tag": "UNLOCK",
+      "rotuloCurto": "Liberar Semáforo",
+      "rotulo": "Liberar Semáforo Multi-Processo"
+    },
+    {
+      "acao": "SEMAPHORE_DELEGATE",
+      "icone": "🪪",
+      "cor": "#a855f7",
+      "tag": "DELEG",
+      "rotuloCurto": "Delegar Token Semáforo",
+      "rotulo": "Substabelecer Permissão de Semáforo por Token"
+    },
+    {
+      "acao": "SEMAPHORE_REVOKE",
+      "icone": "🚫",
+      "cor": "#f43f5e",
+      "tag": "REVOG",
+      "rotuloCurto": "Revogar Delegação",
+      "rotulo": "Revogar Token Delegado (Com Reserva)"
+    },
+    {
+      "acao": "REGEX_PARSE",
+      "icone": "🧬",
+      "cor": "#f472b6",
+      "tag": "REGEX",
+      "rotuloCurto": "Extrair Regex",
+      "rotulo": "Extrair Grupo via Expressão Regular"
+    },
+    {
+      "acao": "REGEX_REPLACE",
+      "icone": "🧬",
+      "cor": "#f472b6",
+      "tag": "REPL",
+      "rotuloCurto": "Substituir Regex",
+      "rotulo": "Substituir Texto via Regex"
+    },
+    {
+      "acao": "CALL_SUBFLOW",
+      "icone": "🧩",
+      "cor": "#818cf8",
+      "tag": "CALL",
+      "rotuloCurto": "Chamar Sub (Int/Ext)",
+      "rotulo": "Chamar Sub-rotina Interna ou Externa (c/ Args e Retorno)"
+    },
+    {
+      "acao": "CALL_PATH",
+      "icone": "🧭",
+      "cor": "#38bdf8",
+      "tag": "PATH()",
+      "rotuloCurto": "Caminho Pontuado (abc.x.y())",
+      "rotulo": "Chamar Método/Ação em Caminho Hierárquico (Página.Janela.Objeto.acao())"
+    },
+    {
+      "acao": "CALL_EVENT",
+      "icone": "🔔",
+      "cor": "#34d399",
+      "tag": "EVENT",
+      "rotuloCurto": "Disparar Evento",
+      "rotulo": "Disparar Evento (Executar seus Comandos)"
+    },
+    {
+      "acao": "RETRY_BLOCK",
+      "icone": "🔁",
+      "cor": "#f59e0b",
+      "tag": "RETRY",
+      "rotuloCurto": "Bloco Retry",
+      "rotulo": "Repetir Bloco em Caso de Erro (Espera Progressiva)"
+    },
+    {
+      "acao": "TAB_SCOPE",
+      "icone": "🗂️",
+      "cor": "#2dd4bf",
+      "tag": "TAB.ON",
+      "rotuloCurto": "Escopo de Guia",
+      "rotulo": "Executar Bloco no Escopo de uma Guia (tab.on)"
+    },
+    {
+      "acao": "ONCE_PER_KEY",
+      "icone": "🔑",
+      "cor": "#38bdf8",
+      "tag": "ONCE",
+      "rotuloCurto": "Executar 1x por Chave",
+      "rotulo": "Executar Bloco Apenas 1x por Chave Única"
+    },
+    {
+      "acao": "THROW_ERROR",
+      "icone": "💥",
+      "cor": "#ef4444",
+      "tag": "THROW",
+      "rotuloCurto": "Lançar Erro",
+      "rotulo": "Lançar Exceção (capturável por Try/Catch)"
+    },
+    {
+      "acao": "RETURN",
+      "icone": "↩️",
+      "cor": "#a78bfa",
+      "tag": "RETURN",
+      "rotuloCurto": "Retornar Valor",
+      "rotulo": "Encerrar Sub-rotina e Retornar Valor"
+    },
+    {
+      "acao": "TRY_CATCH",
+      "icone": "🛡️",
+      "cor": "#10b981",
+      "tag": "TRY",
+      "rotuloCurto": "Try / Catch (Continuar se Falhar)",
+      "rotulo": "Bloco Protegido Tentar / Capturar Exceção"
+    },
+    {
+      "acao": "PARALLEL",
+      "icone": "⚡",
+      "cor": "#f59e0b",
+      "tag": "PARAL",
+      "rotuloCurto": "Paralelo (Multi-Ramo)",
+      "rotulo": "Executar Múltiplos Ramos Simultaneamente"
+    },
+    {
+      "acao": "READ_SUBTELA_STATES",
+      "icone": "🧭",
+      "cor": "#38bdf8",
+      "tag": "ESTADOS",
+      "rotuloCurto": "Ler Estados Subtela",
+      "rotulo": "Ler Estados Declarativos da Subtela"
+    },
+    {
+      "acao": "EVAL_EXPRESSION",
+      "icone": "ƒx",
+      "cor": "#a3e635",
+      "tag": "EXPR",
+      "rotuloCurto": "Expressão JS/TS ($A = Z() = H())",
+      "rotulo": "Avaliar Expressão JS/TS / Condição / Função"
+    },
+    {
+      "acao": "LOOP_DO_WHILE",
+      "icone": "🔁",
+      "cor": "#fb923c",
+      "tag": "DO..WH",
+      "rotuloCurto": "Laço Do..While",
+      "rotulo": "Loop Fazer..Enquanto (executa ao menos 1x)"
+    },
+    {
+      "acao": "CODE_BLOCK",
+      "icone": "🧩",
+      "cor": "#38bdf8",
+      "tag": "CODE",
+      "rotuloCurto": "Bloco JS/TS (code)",
+      "rotulo": "Bloco Avançado JS/TS (?. ?? => destructuring)"
+    },
+    {
+      "acao": "TAB_EXISTS",
+      "icone": "🗂️",
+      "cor": "#2dd4bf",
+      "tag": "TAB?",
+      "rotuloCurto": "Guia Existe?",
+      "rotulo": "Verificar Existência de Guia/Aba por URL/Título"
+    },
+    {
+      "acao": "TAB_READ",
+      "icone": "📖",
+      "cor": "#2dd4bf",
+      "tag": "TAB.R",
+      "rotuloCurto": "Ler de Outra Guia",
+      "rotulo": "Ler Texto/Valor de @Objeto em Outra Guia para $Variavel"
+    },
+    {
+      "acao": "FALLBACK_CHAIN",
+      "icone": "🛟",
+      "cor": "#f59e0b",
+      "tag": "FAILBK",
+      "rotuloCurto": "Cadeia Failback",
+      "rotulo": "Cadeia de Contingência Prioritária (fallback { } or { })"
+    },
+    {
+      "acao": "WINDOW_EXISTS",
+      "icone": "🪟",
+      "cor": "#2dd4bf",
+      "tag": "WIN?",
+      "rotuloCurto": "Janela # Existe?",
+      "rotulo": "Verificar Existência de Janela / Subtela (#Janela)"
+    },
+    {
+      "acao": "DOM_WATCH_OBJECT",
+      "icone": "👁️",
+      "cor": "#22d3ee",
+      "tag": "WATCH",
+      "rotuloCurto": "Observar @Obj",
+      "rotulo": "Observar @Objeto (2 Níveis Zero-Polling + Auto-Refresh $Var)"
+    },
+    {
+      "acao": "DOM_WAIT_AND_SYNC",
+      "icone": "⚡",
+      "cor": "#22d3ee",
+      "tag": "SYNC",
+      "rotuloCurto": "Aguardar+Sync @Obj",
+      "rotulo": "Aguardar @Objeto e Sincronizar $Variavel"
+    },
+    {
+      "acao": "DOM_REFRESH_BINDINGS",
+      "icone": "🔄",
+      "cor": "#22d3ee",
+      "tag": "REFR",
+      "rotuloCurto": "Refresh Vínculos",
+      "rotulo": "Forçar Refresh das Variáveis Vinculadas"
+    },
+    {
+      "acao": "WEB_POINTER_CLICK",
+      "icone": "🖱️",
+      "cor": "#60a5fa",
+      "tag": "P.CLK",
+      "rotuloCurto": "Clique Realista",
+      "rotulo": "Clique PointerEvent + MouseEvent (composed: true)"
+    },
+    {
+      "acao": "WEB_SHADOW",
+      "icone": "🌑",
+      "cor": "#a78bfa",
+      "tag": "SHDW",
+      "rotuloCurto": "Shadow DOM",
+      "rotulo": "Consultar Elemento em Shadow DOM (host >>> sel)"
+    },
+    {
+      "acao": "WEB_RECT",
+      "icone": "📐",
+      "cor": "#38bdf8",
+      "tag": "RECT",
+      "rotuloCurto": "DOMRect / Visível",
+      "rotulo": "Ler Posição, Visibilidade ou Sobreposição de @Objeto"
+    },
+    {
+      "acao": "WEB_DATASET",
+      "icone": "🏷️",
+      "cor": "#facc15",
+      "tag": "DATA*",
+      "rotuloCurto": "Dataset (data-*)",
+      "rotulo": "Ler ou Gravar Atributo data-* via dataset"
+    },
+    {
+      "acao": "FSM_TRANSITION",
+      "icone": "🔀",
+      "cor": "#c084fc",
+      "tag": "FSM",
+      "rotuloCurto": "Transição FSM",
+      "rotulo": "Disparar Transição em Statechart (FSM)"
+    },
+    {
+      "acao": "SIGNAL_SET",
+      "icone": "⚡",
+      "cor": "#c4b5fd",
+      "tag": "SIG",
+      "rotuloCurto": "Atualizar Signal",
+      "rotulo": "Atualizar Signal Reativo (FRP)"
+    },
+    {
+      "acao": "VAR_INC",
+      "icone": "📈",
+      "cor": "#a3e635",
+      "tag": "INC",
+      "rotuloCurto": "Aumentar Variável",
+      "rotulo": "Incrementar Variável Numérica"
+    },
+    {
+      "acao": "VAR_DEC",
+      "icone": "📉",
+      "cor": "#a3e635",
+      "tag": "DEC",
+      "rotuloCurto": "Diminuir Variável",
+      "rotulo": "Decrementar Variável Numérica"
+    },
+    {
+      "acao": "LIST_CREATE",
+      "icone": "📋",
+      "cor": "#38bdf8",
+      "tag": "LIST+",
+      "rotuloCurto": "Criar Lista",
+      "rotulo": "Criar Nova Lista Vazia"
+    },
+    {
+      "acao": "LIST_ADD",
+      "icone": "➕",
+      "cor": "#38bdf8",
+      "tag": "L.ADD",
+      "rotuloCurto": "Adicionar à Lista",
+      "rotulo": "Adicionar Item à Lista"
+    },
+    {
+      "acao": "LIST_REMOVE",
+      "icone": "➖",
+      "cor": "#38bdf8",
+      "tag": "L.REM",
+      "rotuloCurto": "Remover da Lista",
+      "rotulo": "Remover Item da Lista"
+    },
+    {
+      "acao": "LIST_SORT",
+      "icone": "⇅",
+      "cor": "#38bdf8",
+      "tag": "L.SORT",
+      "rotuloCurto": "Classificar Lista",
+      "rotulo": "Ordenar Lista Alfabeticamente"
+    },
+    {
+      "acao": "LIST_UNIQUE",
+      "icone": "✨",
+      "cor": "#38bdf8",
+      "tag": "L.UNIQ",
+      "rotuloCurto": "Remover Duplicados",
+      "rotulo": "Remover Itens Duplicados da Lista"
+    },
+    {
+      "acao": "LIST_FILTER",
+      "icone": "🔎",
+      "cor": "#38bdf8",
+      "tag": "L.FILT",
+      "rotuloCurto": "Filtrar Lista",
+      "rotulo": "Filtrar Itens da Lista por Termo"
+    },
+    {
+      "acao": "TABLE_LOOKUP",
+      "icone": "📊",
+      "cor": "#2dd4bf",
+      "tag": "LOOKUP",
+      "rotuloCurto": "Consultar Tabela",
+      "rotulo": "Consultar Linha na Matriz / Tabela de Dados"
+    },
+    {
+      "acao": "JSON_PARSE",
+      "icone": "{}",
+      "cor": "#facc15",
+      "tag": "J.PARSE",
+      "rotuloCurto": "JSON -> Objeto",
+      "rotulo": "Converter JSON em Objeto"
+    },
+    {
+      "acao": "JSON_STRINGIFY",
+      "icone": "{}",
+      "cor": "#facc15",
+      "tag": "J.STR",
+      "rotuloCurto": "Objeto -> JSON",
+      "rotulo": "Converter Objeto em Texto JSON"
+    },
+    {
+      "acao": "SWITCH",
+      "icone": "🎛️",
+      "cor": "#c084fc",
+      "tag": "SWITCH",
+      "rotuloCurto": "Switch / Case",
+      "rotulo": "Seleção Múltipla Switch / Case / Default"
+    },
+    {
+      "acao": "LOOP_RANGE",
+      "icone": "🔢",
+      "cor": "#fb923c",
+      "tag": "RANGE",
+      "rotuloCurto": "Loop Numérico",
+      "rotulo": "Loop de Índice De/Até/Passo"
+    },
+    {
+      "acao": "BREAK",
+      "icone": "⏹️",
+      "cor": "#fb923c",
+      "tag": "BREAK",
+      "rotuloCurto": "Sair do Loop",
+      "rotulo": "Interromper Loop Atual (Break)"
+    },
+    {
+      "acao": "CONTINUE",
+      "icone": "⏭️",
+      "cor": "#fb923c",
+      "tag": "NEXT",
+      "rotuloCurto": "Próximo Loop",
+      "rotulo": "Avançar para Próxima Iteração (Continue)"
+    },
+    {
+      "acao": "GROUP",
+      "icone": "📦",
+      "cor": "#94a3b8",
+      "tag": "BLOCK",
+      "rotuloCurto": "Bloco",
+      "rotulo": "Bloco Organizacional de Instruções"
+    },
+    {
+      "acao": "COMMENT",
+      "icone": "💬",
+      "cor": "#64748b",
+      "tag": "REM",
+      "rotuloCurto": "Comentário",
+      "rotulo": "Comentário Documental no Fluxo"
+    },
+    {
+      "acao": "REGION",
+      "icone": "📁",
+      "cor": "#64748b",
+      "tag": "REGION",
+      "rotuloCurto": "Região Dobrável",
+      "rotulo": "Agrupar Passos em Região Nomeada"
+    },
+    {
+      "acao": "ERROR_BLOCK",
+      "icone": "🛡️",
+      "cor": "#10b981",
+      "tag": "ERR.BLK",
+      "rotuloCurto": "Erro no Bloco",
+      "rotulo": "Bloco Protegido com Política de Erro"
+    },
+    {
+      "acao": "STOP_FLOW",
+      "icone": "🛑",
+      "cor": "#ef4444",
+      "tag": "STOP",
+      "rotuloCurto": "Parar Fluxo",
+      "rotulo": "Interromper Execução do Fluxo"
+    },
+    {
+      "acao": "DIALOG_MESSAGE",
+      "icone": "💬",
+      "cor": "#60a5fa",
+      "tag": "DLG.MSG",
+      "rotuloCurto": "Diálogo Mensagem",
+      "rotulo": "Exibir Diálogo de Mensagem c/ Timeout"
+    },
+    {
+      "acao": "DIALOG_INPUT",
+      "icone": "⌨️",
+      "cor": "#60a5fa",
+      "tag": "DLG.IN",
+      "rotuloCurto": "Diálogo Entrada",
+      "rotulo": "Solicitar Valor ao Usuário"
+    },
+    {
+      "acao": "DIALOG_SELECT_LIST",
+      "icone": "📜",
+      "cor": "#60a5fa",
+      "tag": "DLG.LST",
+      "rotuloCurto": "Diálogo Lista",
+      "rotulo": "Escolher Opção de Lista Interativa"
+    },
+    {
+      "acao": "DIALOG_FORM",
+      "icone": "⚙️",
+      "cor": "#60a5fa",
+      "tag": "DLG.CFG",
+      "rotuloCurto": "Diálogo Formulário",
+      "rotulo": "Formulário de Parâmetros da Automação"
+    },
+    {
+      "acao": "HOVER_ELEMENT",
+      "icone": "👆",
+      "cor": "#60a5fa",
+      "tag": "HOVER",
+      "rotuloCurto": "Passar Mouse",
+      "rotulo": "Passar Mouse sobre Objeto Web"
+    },
+    {
+      "acao": "CLICK_LINK",
+      "icone": "🔗",
+      "cor": "#60a5fa",
+      "tag": "LINK",
+      "rotuloCurto": "Clicar Link/Menu",
+      "rotulo": "Clicar em Link ou Item de Menu por Texto"
+    },
+    {
+      "acao": "SEND_KEYS",
+      "icone": "⌨️",
+      "cor": "#facc15",
+      "tag": "KEYS",
+      "rotuloCurto": "Enviar Tecla",
+      "rotulo": "Disparar Tecla no Elemento Focado"
+    },
+    {
+      "acao": "WAIT_WEB_CONTENT",
+      "icone": "⏳",
+      "cor": "#94a3b8",
+      "tag": "WAIT.PG",
+      "rotuloCurto": "Aguardar Conteúdo",
+      "rotulo": "Aguardar Objeto ou Texto na Página Web"
+    },
+    {
+      "acao": "IF_WEB_CONTAINS",
+      "icone": "🔎",
+      "cor": "#c084fc",
+      "tag": "WEB?",
+      "rotuloCurto": "Se Página Contiver",
+      "rotulo": "Verificar se Página Contém Objeto ou Texto"
+    },
+    {
+      "acao": "NAVIGATE_URL",
+      "icone": "🌐",
+      "cor": "#2dd4bf",
+      "tag": "GOTO.URL",
+      "rotuloCurto": "Acessar URL",
+      "rotulo": "Navegar para Endereço Web"
+    },
+    {
+      "acao": "COMPUTE_DATE_OFFSET",
+      "icone": "📅",
+      "cor": "#a3e635",
+      "tag": "DATA+",
+      "rotuloCurto": "Somar Dias Data",
+      "rotulo": "Calcular Data com Deslocamento de Dias"
+    },
+    {
+      "acao": "WEB_READ_ALL",
+      "icone": "📑",
+      "cor": "#38bdf8",
+      "tag": "READ*",
+      "rotuloCurto": "Ler Lista DOM",
+      "rotulo": "Ler Texto/Atributo de Todos os Elementos"
+    },
+    {
+      "acao": "WEB_CLICK_MATCHING",
+      "icone": "🎯",
+      "cor": "#60a5fa",
+      "tag": "CLK*",
+      "rotuloCurto": "Clicar por Regex",
+      "rotulo": "Clicar Todos Elementos que Casam Regex"
+    },
+    {
+      "acao": "DIALOG_DATE",
+      "icone": "📅",
+      "cor": "#60a5fa",
+      "tag": "DLG.DT",
+      "rotuloCurto": "Diálogo Data",
+      "rotulo": "Caixa de Seleção de Data Compacta"
+    },
+    {
+      "acao": "CLIPBOARD_GET",
+      "icone": "📋",
+      "cor": "#f472b6",
+      "tag": "CLIP.R",
+      "rotuloCurto": "Ler Clipboard",
+      "rotulo": "Obter Texto da Área de Transferência"
+    },
+    {
+      "acao": "CLIPBOARD_SET",
+      "icone": "📋",
+      "cor": "#f472b6",
+      "tag": "CLIP.W",
+      "rotuloCurto": "Gravar Clipboard",
+      "rotulo": "Definir Texto na Área de Transferência"
+    },
+    {
+      "acao": "CLIPBOARD_CLEAR",
+      "icone": "🧹",
+      "cor": "#f472b6",
+      "tag": "CLIP.C",
+      "rotuloCurto": "Limpar Clipboard",
+      "rotulo": "Limpar Área de Transferência"
+    },
+    {
+      "acao": "BROWSER_ACTION",
+      "icone": "🌐",
+      "cor": "#38bdf8",
+      "tag": "BROWSER",
+      "rotuloCurto": "Função Browser",
+      "rotulo": "Ação / Leitura Específica do Browser"
+    },
+    {
+      "acao": "MATRIX_OP",
+      "icone": "🧊",
+      "cor": "#2dd4bf",
+      "tag": "MATRIX",
+      "rotuloCurto": "Matriz Nomeada/ND",
+      "rotulo": "Criar / Ler / Gravar Matriz Nomeada ou N-Dimensional"
+    },
+    {
+      "acao": "DISPATCH_ACTION",
+      "icone": "📨",
+      "cor": "#818cf8",
+      "tag": "IPC",
+      "rotuloCurto": "Mensagem SW",
+      "rotulo": "Enviar Comando ao Background SW"
+    },
+    {
+      "acao": "AGUARDAR_ABERTURA_JANELA",
+      "icone": "🪟",
+      "cor": "#2dd4bf",
+      "tag": "WAIT.WIN",
+      "rotuloCurto": "Aguardar Janela",
+      "rotulo": "Aguardar Abertura de Nova Janela/Guia"
+    },
+    {
+      "acao": "AGUARDAR_CARREGAMENTO_PAGINA",
+      "icone": "⏳",
+      "cor": "#34d399",
+      "tag": "WAIT.LD",
+      "rotuloCurto": "Aguardar Página",
+      "rotulo": "Aguardar Carregamento e Estabilização da Página"
+    },
+    {
+      "acao": "AGUARDAR_ELEMENTOS",
+      "icone": "⏳",
+      "cor": "#38bdf8",
+      "tag": "WAIT.EL*",
+      "rotuloCurto": "Aguardar Elementos",
+      "rotulo": "Aguardar Um ou Mais @Objetos Estabilizarem"
+    },
+    {
+      "acao": "ATTACH_TAB",
+      "icone": "🔗",
+      "cor": "#2dd4bf",
+      "tag": "TAB.ATT",
+      "rotuloCurto": "Anexar Guia",
+      "rotulo": "Anexar Contexto a Guia Existente"
+    },
+    {
+      "acao": "CLICK_DOWNLOAD",
+      "icone": "⬇️",
+      "cor": "#60a5fa",
+      "tag": "DL.CLK",
+      "rotuloCurto": "Clicar Download",
+      "rotulo": "Clicar em Link/Botão de Download"
+    },
+    {
+      "acao": "CLOSE_TAB",
+      "icone": "✖️",
+      "cor": "#f87171",
+      "tag": "TAB-",
+      "rotuloCurto": "Fechar Guia",
+      "rotulo": "Fechar Guia Específica"
+    },
+    {
+      "acao": "CONST_SET",
+      "icone": "💎",
+      "cor": "#f472b6",
+      "tag": "CONST",
+      "rotuloCurto": "Definir Constante",
+      "rotulo": "Declarar Constante Imutável no Runtime (const.set)"
+    },
+    {
+      "acao": "CREATE_TAB",
+      "icone": "➕",
+      "cor": "#2dd4bf",
+      "tag": "TAB+",
+      "rotuloCurto": "Criar Guia",
+      "rotulo": "Criar Nova Guia no Navegador"
+    },
+    {
+      "acao": "DOM_UNWATCH_OBJECT",
+      "icone": "🙈",
+      "cor": "#94a3b8",
+      "tag": "UNWATCH",
+      "rotuloCurto": "Parar Observação",
+      "rotulo": "Encerrar Observação Reativa de @Objeto"
+    },
+    {
+      "acao": "DOM_WAIT_CHANGE",
+      "icone": "⏳",
+      "cor": "#22d3ee",
+      "tag": "WAIT.CH",
+      "rotuloCurto": "Aguardar Mudança",
+      "rotulo": "Aguardar Alteração de Texto/Atributo em @Objeto"
+    },
+    {
+      "acao": "DOM_WEAK_META",
+      "icone": "🏷️",
+      "cor": "#22d3ee",
+      "tag": "META",
+      "rotuloCurto": "Metadado DOM",
+      "rotulo": "Marcar/Consultar Metadado WeakMap em Elemento DOM"
+    },
+    {
+      "acao": "EVENT_EMIT",
+      "icone": "🔔",
+      "cor": "#34d399",
+      "tag": "EV.EMIT",
+      "rotuloCurto": "Emitir Evento",
+      "rotulo": "Emitir Evento Interno no Barramento de Espera"
+    },
+    {
+      "acao": "EVENT_WAIT",
+      "icone": "⏳",
+      "cor": "#34d399",
+      "tag": "EV.WAIT",
+      "rotuloCurto": "Aguardar Evento",
+      "rotulo": "Aguardar Disparo de Evento Interno"
+    },
+    {
+      "acao": "EXIT_SUBFLOW",
+      "icone": "↩️",
+      "cor": "#a78bfa",
+      "tag": "EXIT",
+      "rotuloCurto": "Sair Subfluxo",
+      "rotulo": "Encerrar Sub-rotina Atual"
+    },
+    {
+      "acao": "FN_TRANSFORM",
+      "icone": "λ",
+      "cor": "#c084fc",
+      "tag": "FN",
+      "rotuloCurto": "Transformar Lista",
+      "rotulo": "Pipeline Funcional (filter/map/reduce/sortBy)"
+    },
+    {
+      "acao": "FSM_DEFINE",
+      "icone": "🔀",
+      "cor": "#c084fc",
+      "tag": "FSM.DEF",
+      "rotuloCurto": "Definir FSM",
+      "rotulo": "Declarar Máquina de Estados Finitos (Statechart)"
+    },
+    {
+      "acao": "FSM_STATE",
+      "icone": "🔀",
+      "cor": "#c084fc",
+      "tag": "FSM.ST",
+      "rotuloCurto": "Ler Estado FSM",
+      "rotulo": "Consultar Estado Atual da Máquina de Estados"
+    },
+    {
+      "acao": "GET_LAST_ERROR",
+      "icone": "⚠️",
+      "cor": "#f87171",
+      "tag": "ERR.LST",
+      "rotuloCurto": "Último Erro",
+      "rotulo": "Obter Último Erro Capturado na Sessão"
+    },
+    {
+      "acao": "GOTO",
+      "icone": "↪️",
+      "cor": "#94a3b8",
+      "tag": "GOTO",
+      "rotuloCurto": "Saltar para Rótulo",
+      "rotulo": "Salto Incondicional para Rótulo (Label)"
+    },
+    {
+      "acao": "IF_STOP_REQUESTED",
+      "icone": "🛑",
+      "cor": "#94a3b8",
+      "tag": "CHK.STP",
+      "rotuloCurto": "Checar Parada",
+      "rotulo": "Verificar se Parada Foi Solicitada (checkStop)"
+    },
+    {
+      "acao": "LABEL",
+      "icone": "🏷️",
+      "cor": "#94a3b8",
+      "tag": "LABEL",
+      "rotuloCurto": "Rótulo",
+      "rotulo": "Marcador de Destino para Salto"
+    },
+    {
+      "acao": "LIST_CLEAR",
+      "icone": "🧹",
+      "cor": "#38bdf8",
+      "tag": "L.CLR",
+      "rotuloCurto": "Limpar Lista",
+      "rotulo": "Esvaziar Lista"
+    },
+    {
+      "acao": "LIST_COMMON",
+      "icone": "∩",
+      "cor": "#38bdf8",
+      "tag": "L.COM",
+      "rotuloCurto": "Interseção Listas",
+      "rotulo": "Itens Comuns Entre Duas Listas"
+    },
+    {
+      "acao": "LIST_MERGE",
+      "icone": "🔗",
+      "cor": "#38bdf8",
+      "tag": "L.MRG",
+      "rotuloCurto": "Mesclar Listas",
+      "rotulo": "Unir Duas Listas"
+    },
+    {
+      "acao": "LIST_REVERSE",
+      "icone": "🔁",
+      "cor": "#38bdf8",
+      "tag": "L.REV",
+      "rotuloCurto": "Inverter Lista",
+      "rotulo": "Inverter Ordem dos Itens da Lista"
+    },
+    {
+      "acao": "LIST_SHUFFLE",
+      "icone": "🔀",
+      "cor": "#38bdf8",
+      "tag": "L.SHF",
+      "rotuloCurto": "Embaralhar Lista",
+      "rotulo": "Embaralhar Itens da Lista"
+    },
+    {
+      "acao": "LIST_SUBTRACT",
+      "icone": "➖",
+      "cor": "#38bdf8",
+      "tag": "L.SUB",
+      "rotuloCurto": "Subtrair Listas",
+      "rotulo": "Remover Itens de Lista B da Lista A"
+    },
+    {
+      "acao": "MATH_RANDOM",
+      "icone": "🎲",
+      "cor": "#a3e635",
+      "tag": "RAND",
+      "rotuloCurto": "Número Aleatório",
+      "rotulo": "Gerar Número Aleatório"
+    },
+    {
+      "acao": "MATH_TRUNC",
+      "icone": "🔢",
+      "cor": "#a3e635",
+      "tag": "TRUNC",
+      "rotuloCurto": "Truncar Número",
+      "rotulo": "Extrair Parte Inteira de Número"
+    },
+    {
+      "acao": "NET_AFTER_ACTION",
+      "icone": "🌐",
+      "cor": "#34d399",
+      "tag": "NET.ACT",
+      "rotuloCurto": "Ação + Rede",
+      "rotulo": "Executar Ação e Aguardar Resposta de Rede"
+    },
+    {
+      "acao": "WEB_SMART_CLICK",
+      "icone": "🎯",
+      "cor": "#38bdf8",
+      "tag": "SM.CLK",
+      "rotuloCurto": "Clique Resiliente",
+      "rotulo": "Clique Web Resiliente (AJAX Guard + Localizador 7 Níveis + Multi-Iframe)"
+    },
+    {
+      "acao": "WEB_SMART_FILL",
+      "icone": "✏️",
+      "cor": "#facc15",
+      "tag": "SM.FIL",
+      "rotuloCurto": "Preencher Resiliente",
+      "rotulo": "Preenchimento Web Resiliente (Setter Nativo + AJAX Guard)"
+    },
+    {
+      "acao": "WEB_LOCATE",
+      "icone": "🔎",
+      "cor": "#22d3ee",
+      "tag": "LOCATE",
+      "rotuloCurto": "Localizar 7 Níveis",
+      "rotulo": "Localizador Web Resiliente 7 Níveis (Sufixo ID + Unicidade)"
+    },
+    {
+      "acao": "WEB_SMART_SELECT",
+      "icone": "🎛️",
+      "cor": "#38bdf8",
+      "tag": "SM.SEL",
+      "rotuloCurto": "Selecionar Resiliente",
+      "rotulo": "Seleção Web Resiliente em Dropdown/Select"
+    },
+    {
+      "acao": "WEB_WAIT_READY",
+      "icone": "⏳",
+      "cor": "#34d399",
+      "tag": "RDY.W",
+      "rotuloCurto": "Aguardar AJAX/Overlays",
+      "rotulo": "Aguardar Página Livre de Overlays/Spinners e Filas AJAX"
+    },
+    {
+      "acao": "SCHEMA_VALIDATE",
+      "icone": "✅",
+      "cor": "#34d399",
+      "tag": "SCHEMA",
+      "rotuloCurto": "Validar Esquema",
+      "rotulo": "Validar Dados Contra Esquema Declarativo"
+    },
+    {
+      "acao": "SCOPE_CANCEL",
+      "icone": "🛑",
+      "cor": "#f87171",
+      "tag": "SC.CANC",
+      "rotuloCurto": "Cancelar Escopo",
+      "rotulo": "Cancelar Esperas Pendentes por Padrão de Escopo"
+    },
+    {
+      "acao": "SIGNAL_GET",
+      "icone": "⚡",
+      "cor": "#c4b5fd",
+      "tag": "SIG.GET",
+      "rotuloCurto": "Ler Signal",
+      "rotulo": "Consultar Valor de Signal Reativo"
+    },
+    {
+      "acao": "SYNC_BARRIER",
+      "icone": "🚧",
+      "cor": "#34d399",
+      "tag": "S.BAR",
+      "rotuloCurto": "Barreira Paralela",
+      "rotulo": "Sincronizar N Ramos Paralelos em Barreira"
+    },
+    {
+      "acao": "SYNC_DOM_STABLE",
+      "icone": "🧬",
+      "cor": "#34d399",
+      "tag": "S.DOM",
+      "rotuloCurto": "Sync DOM Estável",
+      "rotulo": "Aguardar Estabilização de Mutações DOM"
+    },
+    {
+      "acao": "SYNC_IN_VIEWPORT",
+      "icone": "👁️",
+      "cor": "#34d399",
+      "tag": "S.VIEW",
+      "rotuloCurto": "Sync Viewport",
+      "rotulo": "Aguardar Elemento Visível na Viewport"
+    },
+    {
+      "acao": "SYNC_LATCH",
+      "icone": "🔒",
+      "cor": "#34d399",
+      "tag": "S.LATCH",
+      "rotuloCurto": "CountDown Latch",
+      "rotulo": "Controle de Sincronização CountDownLatch"
+    },
+    {
+      "acao": "SYNC_NET_IDLE",
+      "icone": "🌐",
+      "cor": "#34d399",
+      "tag": "S.NET",
+      "rotuloCurto": "Sync Rede Ociosa",
+      "rotulo": "Aguardar Rede Ociosa (Network Idle)"
+    },
+    {
+      "acao": "SYNC_NET_WAIT",
+      "icone": "🌐",
+      "cor": "#34d399",
+      "tag": "S.REQ",
+      "rotuloCurto": "Sync Requisição",
+      "rotulo": "Aguardar Requisição Fetch/XHR Específica"
+    },
+    {
+      "acao": "SYNC_QUEUE",
+      "icone": "📥",
+      "cor": "#34d399",
+      "tag": "S.QUEUE",
+      "rotuloCurto": "Fila Sync",
+      "rotulo": "Operação em Fila Sincronizada (Push/Pop/Size)"
+    },
+    {
+      "acao": "SYNC_RATE_LIMIT",
+      "icone": "⏱️",
+      "cor": "#34d399",
+      "tag": "S.RATE",
+      "rotuloCurto": "Throttle/Debounce",
+      "rotulo": "Aplicar Controle de Frequência (Throttle/Debounce)"
+    },
+    {
+      "acao": "SYNC_ROUTE_WAIT",
+      "icone": "🧭",
+      "cor": "#34d399",
+      "tag": "S.ROUTE",
+      "rotuloCurto": "Sync Rota SPA",
+      "rotulo": "Aguardar Mudança de Rota SPA"
+    },
+    {
+      "acao": "SYNC_SIGNAL",
+      "icone": "📡",
+      "cor": "#34d399",
+      "tag": "S.SIG",
+      "rotuloCurto": "Emitir Sinal Sync",
+      "rotulo": "Emitir Sinal de Sincronização Entre Ramos"
+    },
+    {
+      "acao": "SYNC_WAIT_SIGNAL",
+      "icone": "📡",
+      "cor": "#34d399",
+      "tag": "S.WSIG",
+      "rotuloCurto": "Aguardar Sinal Sync",
+      "rotulo": "Aguardar Sinal de Sincronização"
+    },
+    {
+      "acao": "SYNC_WAIT_STATE",
+      "icone": "🧭",
+      "cor": "#34d399",
+      "tag": "S.STATE",
+      "rotuloCurto": "Sync Estado",
+      "rotulo": "Definir ou Aguardar Chave de Estado Compartilhado"
+    },
+    {
+      "acao": "TABLE_ADD",
+      "icone": "➕",
+      "cor": "#2dd4bf",
+      "tag": "TBL+",
+      "rotuloCurto": "Adicionar na Tabela",
+      "rotulo": "Inserir Registro em Matriz/Tabela 2D"
+    },
+    {
+      "acao": "TAB_CLOSE",
+      "icone": "✖️",
+      "cor": "#f87171",
+      "tag": "TAB.CLS",
+      "rotuloCurto": "Fechar Guia (#Win)",
+      "rotulo": "Fechar Guia(s) Filha(s) por #Win ou Padrão de URL"
+    },
+    {
+      "acao": "TAB_FOCUS",
+      "icone": "🎯",
+      "cor": "#2dd4bf",
+      "tag": "TAB.FOC",
+      "rotuloCurto": "Focar Guia",
+      "rotulo": "Ativar/Focar Guia ou Voltar para Guia Anterior"
+    },
+    {
+      "acao": "TAB_HAS_OBJECT",
+      "icone": "🔎",
+      "cor": "#2dd4bf",
+      "tag": "TAB.OBJ?",
+      "rotuloCurto": "Objeto na Guia?",
+      "rotulo": "Verificar Existência de @Objeto em Guia/Subframe Externo"
+    },
+    {
+      "acao": "TAB_IS_BLANK",
+      "icone": "📄",
+      "cor": "#f59e0b",
+      "tag": "BLANK?",
+      "rotuloCurto": "Guia em Branco?",
+      "rotulo": "Verificar se Guia/Subframe Está em Branco ou Página de Erro"
+    },
+    {
+      "acao": "TAB_OPEN",
+      "icone": "🌐",
+      "cor": "#2dd4bf",
+      "tag": "TAB.OPN",
+      "rotuloCurto": "Abrir Nova Guia",
+      "rotulo": "Abrir Nova Guia por URL (Chrome Tabs API)"
+    },
+    {
+      "acao": "TAB_READ_ALL",
+      "icone": "📑",
+      "cor": "#2dd4bf",
+      "tag": "TAB.R*",
+      "rotuloCurto": "Ler Todos de Guia",
+      "rotulo": "Ler Lista Completa de @Objetos em Guia Externa"
+    },
+    {
+      "acao": "TAB_STATE",
+      "icone": "🪟",
+      "cor": "#2dd4bf",
+      "tag": "TAB.ST",
+      "rotuloCurto": "Estado da Guia",
+      "rotulo": "Inspecionar Estado Completo de Guia/Janela (#Win) e Subframe"
+    },
+    {
+      "acao": "TAB_VERIFY",
+      "icone": "✅",
+      "cor": "#10b981",
+      "tag": "TAB.VER",
+      "rotuloCurto": "Verificar Guia (#Win)",
+      "rotulo": "Validar Guia Aberta, Carregada, Não em Branco, @Objeto e Processo Exigido"
+    },
+    {
+      "acao": "TAB_WAIT_CLOSE",
+      "icone": "⏳",
+      "cor": "#2dd4bf",
+      "tag": "TAB.WCL",
+      "rotuloCurto": "Aguardar Fechar Guia",
+      "rotulo": "Aguardar Fechamento de Guia Externa"
+    },
+    {
+      "acao": "TAB_WAIT_FOCUS",
+      "icone": "👁️",
+      "cor": "#2dd4bf",
+      "tag": "TAB.WFOC",
+      "rotuloCurto": "Aguardar Foco Guia",
+      "rotulo": "Aguardar Usuário Retornar o Foco para Esta Guia"
+    },
+    {
+      "acao": "TAB_WAIT_LOADED",
+      "icone": "⏳",
+      "cor": "#2dd4bf",
+      "tag": "TAB.LD",
+      "rotuloCurto": "Aguardar Carga Guia",
+      "rotulo": "Aguardar Término de Carregamento da Guia/Documento (Não em Branco)"
+    },
+    {
+      "acao": "TAB_WAIT_OBJECT",
+      "icone": "⏳",
+      "cor": "#2dd4bf",
+      "tag": "TAB.WOBJ",
+      "rotuloCurto": "Aguardar @Obj na Guia",
+      "rotulo": "Aguardar Presença de @Objeto em Guia/Subframe Externo"
+    },
+    {
+      "acao": "UI_ENSURE_CLOSED",
+      "icone": "⚡",
+      "cor": "#38bdf8",
+      "tag": "UI_ENSUR",
+      "rotuloCurto": "UI_ENSURE_CLOSED",
+      "rotulo": "UI_ENSURE_CLOSED"
+    },
+    {
+      "acao": "UI_ENSURE_OPEN",
+      "icone": "⚡",
+      "cor": "#38bdf8",
+      "tag": "UI_ENSUR",
+      "rotuloCurto": "UI_ENSURE_OPEN",
+      "rotulo": "UI_ENSURE_OPEN"
+    },
+    {
+      "acao": "VAR_DESTROY",
+      "icone": "🗑️",
+      "cor": "#f87171",
+      "tag": "UNSET",
+      "rotuloCurto": "Destruir Variável",
+      "rotulo": "Remover Variável Mutável da Memória (var.destroy)"
+    },
+    {
+      "acao": "WEB_CLICK_FIRST_VISIBLE",
+      "icone": "🖱️",
+      "cor": "#60a5fa",
+      "tag": "CLK.VIS",
+      "rotuloCurto": "Clicar 1º Visível",
+      "rotulo": "Clicar no Primeiro Elemento Visível na Viewport"
+    },
+    {
+      "acao": "WEB_CLICK_TEXT",
+      "icone": "🔗",
+      "cor": "#60a5fa",
+      "tag": "CLK.TXT",
+      "rotuloCurto": "Clicar por Texto",
+      "rotulo": "Clicar em Item/Link por Texto em Cascata"
+    },
+    {
+      "acao": "WEB_DISPATCH",
+      "icone": "⚡",
+      "cor": "#facc15",
+      "tag": "DISP",
+      "rotuloCurto": "Disparar Evento DOM",
+      "rotulo": "Disparar Evento DOM Customizado/Nativo"
+    },
+    {
+      "acao": "WEB_IN_FRAME",
+      "icone": "🖼️",
+      "cor": "#38bdf8",
+      "tag": "IFRAME",
+      "rotuloCurto": "Agir em Iframe",
+      "rotulo": "Consultar/Agir em Elemento Dentro de Iframe"
+    },
+    {
+      "acao": "WEB_READ_FIRST_VISIBLE",
+      "icone": "🔍",
+      "cor": "#38bdf8",
+      "tag": "RD.VIS",
+      "rotuloCurto": "Ler 1º Visível",
+      "rotulo": "Ler Primeiro Elemento Visível na Viewport"
+    }
+  ],
+  "gatilhos": [
+    {
+      "valor": "ao_abrir_pagina",
+      "rotulo": "⚡ Ao abrir página da rota"
+    },
+    {
+      "valor": "ao_carregar_frame",
+      "rotulo": "🪟 Ao carregar frame ou iframe"
+    },
+    {
+      "valor": "ao_carregar_parte",
+      "rotulo": "📦 Ao carregar div / parte da página"
+    },
+    {
+      "valor": "ao_existir_objeto",
+      "rotulo": "🧩 Ao objeto aparecer (ou conter nº)"
+    },
+    {
+      "valor": "ao_ocultar_objeto",
+      "rotulo": "👻 Ao objeto desaparecer"
+    },
+    {
+      "valor": "ao_evento_objeto",
+      "rotulo": "🖱️ Ao clicar / alterar objeto"
+    },
+    {
+      "valor": "ao_mudar_titulo",
+      "rotulo": "🏷️ Ao mudar título da página"
+    },
+    {
+      "valor": "ao_mutar_dom",
+      "rotulo": "🧬 Ao mutar DOM / conteúdo"
+    },
+    {
+      "valor": "ao_selecionar_processo",
+      "rotulo": "⚡ Ao selecionar novo item / registro"
+    },
+    {
+      "valor": "ao_carregar_frame_tarefa",
+      "rotulo": "🪟 Ao carregar subframe / área dinâmica"
+    },
+    {
+      "valor": "ciclo_continuo",
+      "rotulo": "🔄 Ciclo contínuo"
+    },
+    {
+      "valor": "manual",
+      "rotulo": "📜 Subfluxo / Chamada Manual"
+    }
+  ],
+  "eventosJanela": [
+    {
+      "id": "abertura",
+      "rotulo": "📂 Abertura (Load / Entrada na Rota)",
+      "observer": "load/route"
+    },
+    {
+      "id": "pre_fechamento",
+      "rotulo": "🚪 Pré-fechamento (Antes de Fechar / BeforeUnload)",
+      "observer": "beforeunload/pagehide"
+    },
+    {
+      "id": "fechamento",
+      "rotulo": "❌ Fechamento (Unload / Saída da Rota)",
+      "observer": "unload/route_exit"
+    },
+    {
+      "id": "refresh",
+      "rotulo": "🔄 Refresh (Recarregamento)",
+      "observer": "navigation.reload"
+    },
+    {
+      "id": "mudanca_conteudo",
+      "rotulo": "🧬 Mudança de Conteúdo (MutationObserver)",
+      "observer": "MutationObserver"
+    },
+    {
+      "id": "navegacao",
+      "rotulo": "🧭 Navegação (Mudança de URL / Hash)",
+      "observer": "hashchange/popstate"
+    },
+    {
+      "id": "mudanca_titulo",
+      "rotulo": "🏷️ Mudança de Título",
+      "observer": "title_observer"
+    },
+    {
+      "id": "foco",
+      "rotulo": "🎯 Foco (Focus na Janela)",
+      "observer": "window.focus"
+    },
+    {
+      "id": "perda_foco",
+      "rotulo": "💤 Perda de Foco (Blur na Janela)",
+      "observer": "window.blur"
+    },
+    {
+      "id": "visibilidade",
+      "rotulo": "👁️ Visibilidade da Aba (VisibilityChange)",
+      "observer": "visibilitychange"
+    },
+    {
+      "id": "redimensionar",
+      "rotulo": "📐 Redimensionamento (Resize)",
+      "observer": "window.resize"
+    },
+    {
+      "id": "carregar_frame",
+      "rotulo": "🪟 Carregamento de Frame / Iframe",
+      "observer": "iframe.load"
+    },
+    {
+      "id": "ciclo_continuo",
+      "rotulo": "🔄 Ciclo Contínuo (Polling)",
+      "observer": "interval"
+    }
+  ],
+  "eventosObjeto": [
+    {
+      "id": "criacao",
+      "rotulo": "✨ Ao aparecer na página",
+      "observer": "MutationObserver:appear"
+    },
+    {
+      "id": "remocao",
+      "rotulo": "👻 Ao desaparecer da página",
+      "observer": "MutationObserver:disappear"
+    },
+    {
+      "id": "click",
+      "rotulo": "🖱️ Clique (Click)",
+      "observer": "DOM:click"
+    },
+    {
+      "id": "dblclick",
+      "rotulo": "🖱️ Duplo Clique (DblClick)",
+      "observer": "DOM:dblclick"
+    },
+    {
+      "id": "contextmenu",
+      "rotulo": "📋 Botão Direito (ContextMenu)",
+      "observer": "DOM:contextmenu"
+    },
+    {
+      "id": "mudanca_conteudo",
+      "rotulo": "🧬 Mudança de Conteúdo / Texto",
+      "observer": "MutationObserver:text"
+    },
+    {
+      "id": "mudanca_atributo",
+      "rotulo": "🏷️ Mudança de Atributo / Classe",
+      "observer": "MutationObserver:attr"
+    },
+    {
+      "id": "change",
+      "rotulo": "📝 Alteração de Valor (Change)",
+      "observer": "DOM:change"
+    },
+    {
+      "id": "input",
+      "rotulo": "⌨️ Digitação (Input)",
+      "observer": "DOM:input"
+    },
+    {
+      "id": "focus",
+      "rotulo": "🎯 Foco (Focus)",
+      "observer": "DOM:focus"
+    },
+    {
+      "id": "blur",
+      "rotulo": "💤 Perda de Foco (Blur)",
+      "observer": "DOM:blur"
+    },
+    {
+      "id": "mouseover",
+      "rotulo": "👆 Passar o Mouse (Hover / MouseOver)",
+      "observer": "DOM:mouseover"
+    },
+    {
+      "id": "keydown",
+      "rotulo": "⌨️ Tecla Pressionada (KeyDown)",
+      "observer": "DOM:keydown"
+    },
+    {
+      "id": "keyup",
+      "rotulo": "⌨️ Tecla Solta (KeyUp)",
+      "observer": "DOM:keyup"
+    },
+    {
+      "id": "submit",
+      "rotulo": "📨 Envio de Formulário (Submit)",
+      "observer": "DOM:submit"
+    },
+    {
+      "id": "habilitado",
+      "rotulo": "🔓 Ficou Habilitado (!disabled)",
+      "observer": "StateObserver:enabled"
+    },
+    {
+      "id": "desabilitado",
+      "rotulo": "🔒 Ficou Desabilitado (disabled)",
+      "observer": "StateObserver:disabled"
+    },
+    {
+      "id": "visivel",
+      "rotulo": "👁️ Ficou Visível (Visible)",
+      "observer": "StateObserver:visible"
+    },
+    {
+      "id": "oculto",
+      "rotulo": "🙈 Ficou Oculto (Hidden)",
+      "observer": "StateObserver:hidden"
+    },
+    {
+      "id": "contem_numero",
+      "rotulo": "🔢 Objeto Contém Número",
+      "observer": "StateObserver:hasNumber"
+    }
+  ],
+  "operadores": [
+    "igual",
+    "diferente",
+    "contem",
+    "maior",
+    "menor",
+    "truthy",
+    "falsy",
+    "existeElemento",
+    "naoExisteElemento",
+    "paginaContemTexto",
+    "paginaNaoContemTexto"
+  ],
+  "contratosPadraoCampos": {
+    "uid": {
+      "padrao": "^[A-Za-zÀ-ÿ0-9_.-]+$",
+      "descricaoPt": "Identificador único sem espaços."
+    },
+    "sigilo_var": {
+      "padrao": "^(?:\\$\\$_?|\\$__?|\\$_?|&_)?[A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ0-9_.]*$",
+      "descricaoPt": "Nome de variável ou constante válida."
+    },
+    "seletor_css_xpath": {
+      "validador": "querySelector|document.evaluate",
+      "descricaoPt": "Seletor CSS ou XPath sintaticamente válido."
+    },
+    "regex": {
+      "validador": "RegExp",
+      "descricaoPt": "Expressão regular compilável sem SyntaxError."
+    },
+    "json": {
+      "validador": "JSON.parse",
+      "descricaoPt": "JSON estritamente válido."
+    },
+    "timeout_ms": {
+      "tipo": "int",
+      "min": 0,
+      "max": 600000,
+      "alertaAcimaDe": 120000,
+      "descricaoPt": "Tempo em milissegundos dentro da faixa segura."
+    },
+    "url_padrao": {
+      "bloqueiaEsquemas": [
+        "javascript:",
+        "vbscript:",
+        "data:"
+      ],
+      "descricaoPt": "URL ou padrão de rota sem espaços nem esquemas inseguros."
+    },
+    "expressao_pipe": {
+      "validador": "catalogo-funcoes-pipe.json",
+      "descricaoPt": "Pipeline validado contra o catálogo SSOT de 592 funções (en_US / pt_BR)."
+    },
+    "expressao_marca": {
+      "bloqueiaRoot00": true,
+      "delimitadoresBalanceados": true,
+      "descricaoPt": "Expressão balanceada e 100% livre de eval/new Function (ROOT-00)."
+    }
+  }
+}

@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Produtividade e Pomodoro
+- Origem: src/mod-produt/MODULO.md
+- Hash: 29532a97d188ab5b7dda6ba8dde92dc4
+- Sign: 9d361fb85a8a452745c66852abe9938dd8e9577220ed6d106c66d192b972aa31
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/mod-produt
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.

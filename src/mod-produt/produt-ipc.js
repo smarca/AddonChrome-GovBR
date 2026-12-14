@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-produt/produt-ipc.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Produtividade e Pomodoro
+- Origem: src/mod-produt/produt-ipc.js
+- Hash: 1687a26060ee82433c29dac094b4882d
+- Sign: 2e2f5170a6d7e203777bd6f908da8aad29877772695675ddac215ed864fa194d
+- ============================================================================ */
+
+/*
  * MÓDULO: Produtividade - Roteador IPC do Service Worker e Áudio Offscreen
  *
  * @MAPA-IA:
@@ -19,7 +24,7 @@
  *    pertencentes ao módulo de Produtividade & Pomodoro (incluindo TOCAR_BEEP_POMODORO
  *    via chrome.offscreen, snapshots, pausa/adiantamento, barra global e painel IA F1),
  *    mantendo `src/cfg/background.js` restrito à associação de eventos.
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -93,46 +98,16 @@
                 return { ok: true, deduplicado: true };
             }
             this.#ultimoBeepOffscreenTs = agoraBeep;
-            if (!chromeApi || !chromeApi.offscreen || typeof chromeApi.offscreen.createDocument !== 'function') {
-                return { ok: false, motivo: 'offscreen_indisponivel' };
-            }
-            const urlOffscreen = chromeApi.runtime.getURL('src/mod-produt/produt-audio-offscreen.html');
-            let jaExiste = false;
-            try {
-                if (typeof chromeApi.runtime.getContexts === 'function') {
-                    const ctxs = await chromeApi.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'], documentUrls: [urlOffscreen] });
-                    jaExiste = Array.isArray(ctxs) && ctxs.length > 0;
-                } else if (typeof chromeApi.offscreen.hasDocument === 'function') {
-                    jaExiste = await chromeApi.offscreen.hasDocument();
-                }
-            } catch (_) { }
-            if (!jaExiste) {
-                try {
-                    await chromeApi.offscreen.createDocument({
-                        url: 'src/mod-produt/produt-audio-offscreen.html',
-                        reasons: ['AUDIO_PLAYBACK'],
-                        justification: 'Reproduzir beeps audíveis de conclusão do Pomodoro (estilo PC Speaker) sem bloqueio de Autoplay.'
-                    });
-                } catch (_) { }
-            }
-            try {
-                const respOff = await new Promise((resolve) => {
-                    chromeApi.runtime.sendMessage({
-                        acao: 'OFFSCREEN_TOCAR_BEEP_POMODORO',
-                        intensidade: intensidade || 'suave',
-                        padraoAlarme: padraoAlarme || 'BEEP_CURTO'
-                    }, (r) => {
-                        if (chromeApi.runtime && chromeApi.runtime.lastError) {
-                            resolve({ ok: false });
-                            return;
-                        }
-                        resolve(r || { ok: false });
-                    });
-                });
+            /* ADR-059: Delega ao Host Offscreen Unificado Modular (src/lib/lib-offscreen.js), ativado sob demanda sem conflito */
+            const mgrOff = (typeof self !== 'undefined' && self.instanciaOffscreen) || null;
+            if (mgrOff && typeof mgrOff.enviarParaModulo === 'function') {
+                const respOff = await mgrOff.enviarParaModulo('pomodoro', 'OFFSCREEN_TOCAR_BEEP_POMODORO', {
+                    intensidade: intensidade || 'suave',
+                    padraoAlarme: padraoAlarme || 'BEEP_CURTO'
+                }, chromeApi);
                 return { ok: Boolean(respOff && respOff.ok) };
-            } catch (_) {
-                return { ok: false };
             }
+            return { ok: false, motivo: 'offscreen_manager_indisponivel' };
         }
 
         async montarPayloadStatusTrabalho(senderMsg, executarReconciliacao = true, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
@@ -410,3 +385,121 @@
     Object.freeze(ProdutIpcRouter.prototype);
     return Object.freeze(ProdutIpcRouter);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "produt_ipc";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-produt/produt-ipc.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

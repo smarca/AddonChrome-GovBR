@@ -1,0 +1,28 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Núcleo Base (Offscreen Unificado Modular)
+- Origem: src/cfg/offscreen.html
+- Hash: 45e3e1c29607a00ad2831819924b1fc1
+- Sign: 502760cdb91ebcff37185eaaae1d2db6bc0ea44e28a80e7f3ef7e20ddb5156ee
+- ============================================================================ -->
+
+<!DOCTYPE html>
+<!--
+ * @MAPA-IA:
+ * - Arquivo: src/cfg/offscreen.html
+ * - Responsabilidade: Host único do Offscreen Document do addon (ativado sob demanda),
+ *   carregando sob demanda os submódulos autorizados (Pomodoro Áudio, Automate CSP-Safe etc.)
+ *   sem conflito com o limite de 1 Offscreen por extensão no Chrome MV3.
+ * - Referências: ROOT-00 (Prioridade -99), ROOT-22 (Safe-Delete), ADR-059, ARQ-90.
+-->
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>JusGovBR Offscreen Host Modular</title>
+</head>
+<body>
+    <canvas id="offscreen-canvas" style="display:none;"></canvas>
+    <script src="offscreen.js"></script>
+</body>
+</html>

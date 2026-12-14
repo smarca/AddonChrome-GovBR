@@ -1,3 +1,12 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/catalogo-elementos-sistemas.json
+- Hash: 6d78bb751515a49a6c2d15e211147320
+- Sign: 95b29889fb8f5b8b79d830b1994cfa62d4ec7445790de2737bf5fdaa0fe4e75a
+- ============================================================================ */
+
 {
   "versaoEsquema": 2,
   "descricao": "Catálogo unificado de modos comportamentais de elementos (Interface, SemiFlexível, Textual e Editável) com URLs aplicáveis",

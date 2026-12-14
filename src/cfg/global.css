@@ -1,3 +1,12 @@
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/global.css
+- Hash: 6d65331bd6a5a37fcc8324648ed93536
+- Sign: e42272a892b13f029a1c88e69396be3293eb064f2baf60b0925815a31fadb5cf
+- ============================================================================ */
+
 @charset "UTF-8";
 /* ==========================================================================
  * ARQUIVO: src/cfg/global.css
@@ -505,3 +514,121 @@ a {
 ::-webkit-scrollbar-corner {
     background: transparent;
 }
+
+/* ADR-027: Modernização Visual Global — transições suaves, focus-visible acessível e scrollbars refinadas */
+button, select, input, textarea {
+    transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
+}
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--azul-primario, #1a73e8);
+    outline-offset: 1px;
+}
+.btn {
+    border-radius: 6px !important;
+}
+.btn:active:not(:disabled) {
+    transform: translateY(0.5px);
+}
+
+/* ADR-028: Classes Utilitárias Padronizadas (substituem style="" inline nos fragmentos opcoes.html) */
+.jg-card-beta { border-left: 4px solid var(--amarelo-alerta); }
+.jg-alerta-beta {
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: var(--amarelo-fundo);
+    border: 1px solid var(--amarelo-alerta);
+    color: var(--amarelo-texto);
+    font-size: 12px;
+    line-height: 1.45;
+}
+.jg-subcard {
+    background: var(--fundo-subcartao);
+    border: 1px solid var(--borda-suave);
+    border-radius: 7px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+}
+.jg-subcard-col {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+}
+.jg-subcard-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+}
+.jg-badge-beta {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--amarelo-fundo);
+    color: var(--amarelo-texto);
+    border: 1px solid var(--amarelo-alerta);
+    font-size: 10.5px;
+    font-weight: 800;
+}
+.jg-grid-pilares {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 6px;
+    font-size: 11.5px;
+}
+.jg-pilar-card {
+    padding: 6px 8px;
+    border-radius: 5px;
+    background: var(--fundo-cartao);
+    border: 1px solid var(--borda-suave);
+}
+.jg-barra-metrica {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 5px 9px;
+    border-radius: 5px;
+    background: var(--fundo-cartao);
+    border: 1px solid var(--borda-suave);
+    font-size: 11px;
+}
+.jg-monitor-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+.jg-monitor-col {
+    background: var(--fundo-cartao);
+    border: 1px solid var(--borda-suave);
+    border-radius: 5px;
+    padding: 8px;
+}
+.jg-monitor-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 11.5px;
+}
+.jg-check-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--borda-suave);
+    background: var(--fundo-cartao);
+}
+.jg-btn-compacto { padding: 4px 9px; font-size: 11.5px; white-space: nowrap; }
+.jg-select-compacto { min-width: 195px; font-size: 11.5px; }
+.jg-flex-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.jg-flex-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; flex-wrap: wrap; }
+.jg-txt-ok { font-weight: 700; color: var(--verde-sucesso); }
+.jg-txt-info { font-weight: 700; color: var(--azul-primario); }
+.jg-txt-muted { color: var(--texto-secundario); }
+.jg-txt-vazio { color: var(--texto-secundario); font-style: italic; }

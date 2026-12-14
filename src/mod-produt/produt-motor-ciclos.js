@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-produt/produt-motor-ciclos.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Produtividade e Pomodoro
+- Origem: src/mod-produt/produt-motor-ciclos.js
+- Hash: 2fcec99dc6c3a900a3b4964edceab386
+- Sign: 72c9436f73ffe2f803809cc7ad91d09e6bd77747bdebf11ce29a2c8b25dc8c4c
+- ============================================================================ */
+
+/*
  * MÓDULO: Produtividade - Motor de Ciclos, Proteção 25%, Acréscimo Contínuo e Reconciliação Ao Vivo
  *
  * @MAPA-IA:
@@ -10,7 +15,7 @@
  * - Classe Exportada: ProdutMotorCiclos (self.JusGovProdutMotorCiclos) extends BaseModulo
  * - Métodos Públicos: avancarMinutoEstadoTrabalho, _aplicarProtecaoEDeslocamentoPausaMaior, _calcularAcrescimoExcessoTrabalhoMs, iniciarFaseDescansoPomodoro, reconciliarEstadoPomodoroAoVivo, construirSnapshotExternoPomodoro, avancarMinutoPomodoro, static instalarEm(proto)
  * - Regras / Seções: ENG-00 (POO: Herança extends BaseModulo, SRP), ARQ-10 (Seção 6.259)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -59,7 +64,50 @@
          * @param {Object} [config]
          * @returns {Object}
          */
-        avancarMinutoEstadoTrabalho(estado, agora = Date.now(), config = {}) {
+        /**
+         * Frente 6: Avalia disparo do estalo sonoro curto ('ESTALO_FOLGA' - som 'tec'):
+         * - 1 estalo em -30s antes da necessidade de folga;
+         * - 1 estalo em 0s (momento exato de iniciar a folga);
+         * - 1 estalo a cada 5 minutos (300000 ms) enquanto perdurar a necessidade de folga.
+         */
+        avaliarEstaloSonoroFolga(estado, agora = Date.now()) {
+            if (!estado || typeof estado !== 'object') return { deveTocar: false, motivo: '', padraoAlarme: 'ESTALO_FOLGA' };
+            const fimPrevistoMs = Number(estado.pomodoroFaseFimPrevistoTs || 0);
+            const emFoco = estado.pomodoroFase === 'foco';
+            const precisaFolga = Boolean(
+                estado.pomodoroDescansoPendente ||
+                Number(estado.necessidadePausaMs || 0) > 0 ||
+                (emFoco && fimPrevistoMs > 0 && agora >= fimPrevistoMs)
+            );
+            const restanteMs = (emFoco && fimPrevistoMs > 0) ? (fimPrevistoMs - agora) : -1;
+            if (emFoco && restanteMs > 0 && restanteMs <= 30000) {
+                const chavePrev = `pre30_${fimPrevistoMs}`;
+                if (estado._ultimoEstaloFolgaChave !== chavePrev) {
+                    estado._ultimoEstaloFolgaChave = chavePrev;
+                    estado._ultimoEstaloFolgaTs = agora;
+                    return { deveTocar: true, motivo: 'menos_30s', padraoAlarme: 'ESTALO_FOLGA' };
+                }
+            }
+            if (precisaFolga) {
+                const chaveZero = `zero_${fimPrevistoMs || 'pend'}`;
+                if (estado._ultimoEstaloFolgaChave !== chaveZero && !String(estado._ultimoEstaloFolgaChave || '').startsWith('rep5m_')) {
+                    estado._ultimoEstaloFolgaChave = chaveZero;
+                    estado._ultimoEstaloFolgaTs = agora;
+                    return { deveTocar: true, motivo: 'zero_s', padraoAlarme: 'ESTALO_FOLGA' };
+                }
+                const ultimoTs = Number(estado._ultimoEstaloFolgaTs || 0);
+                if (ultimoTs > 0 && (agora - ultimoTs) >= 300000) {
+                    estado._ultimoEstaloFolgaChave = `rep5m_${Math.floor(agora / 300000)}`;
+                    estado._ultimoEstaloFolgaTs = agora;
+                    return { deveTocar: true, motivo: 'repeticao_5min', padraoAlarme: 'ESTALO_FOLGA' };
+                }
+            } else {
+                estado._ultimoEstaloFolgaChave = '';
+            }
+            return { deveTocar: false, motivo: '', padraoAlarme: 'ESTALO_FOLGA' };
+        }
+
+                avancarMinutoEstadoTrabalho(estado, agora = Date.now(), config = {}) {
             const TEMPO_MINIMO_PAUSA_MS = 5 * 60 * 1000;
             const msDesdeAtividade = Math.max(0, agora - Number(estado.ultimaAtividadeTs || 0));
             const usuarioAtivoNaJanela = msDesdeAtividade < TEMPO_MINIMO_PAUSA_MS;
@@ -452,7 +500,8 @@
                 estado.pomodoroDescansoPendente ||
                 Number(estado.necessidadePausaMs || 0) > 0
             );
-            const limiarIdleFocoMin = temDeficitDescanso ? 1 : 5;
+            /* Frente 6: Limiar de idle unificado em 3 min com pendencias e 5 min sem pendencias */
+            const limiarIdleFocoMin = temDeficitDescanso ? 3 : 5;
             const limiarIdleFocoMs = limiarIdleFocoMin * 60000;
 
             const limiarAtivoDescMin = 2;
@@ -654,3 +703,121 @@
     Object.freeze(ProdutMotorCiclos.prototype);
     return Object.freeze(ProdutMotorCiclos);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "produt_motor_ciclos";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-produt/produt-motor-ciclos.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

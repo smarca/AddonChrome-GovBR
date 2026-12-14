@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-XPath/options-mapeamento.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Inspetor XPath e Estilos
+- Origem: src/mod-XPath/options-mapeamento.js
+- Hash: 394977d39b90dad4f176132c1f27a0ef
+- Sign: 0906d9b4be900e7420466169511bf28de0a052f7b51e0924ad7afeda623183fd
+- ============================================================================ */
+
+/*
  * MÓDULO: Configurações & Interface - Mapeamento Manual Avançado (XPath / CSS)
  *
  * @MAPA-IA:
@@ -27,7 +32,7 @@
  *    além de auto-toggle de 'continuarProxima' quando tipo muda para 'textual'.
  * 3) SOMENTE LEITURA NA ABA INTERNAS: Carrega src/cfg/interface.json via fetch
  *    e renderiza as regras internas desabilitando edição/exclusão.
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -46,6 +51,7 @@
         'XPATH'
     ]);
 
+    /* Classe principal do módulo: OptionsMapeamento */
     class OptionsMapeamento {
         #regras = [];
         #inicializado = false;
@@ -70,6 +76,7 @@
         #ajudaEstilosTemas = null;
         #painelEstilosTemas = null;
 
+        /* Método: inicializar */
         inicializar(deps = {}) {
             if (deps && typeof deps.adicionarOuvinteSeguro === 'function') {
                 this.#deps.adicionarOuvinteSeguro = deps.adicionarOuvinteSeguro;
@@ -98,10 +105,12 @@
             this.#aplicarEstiloAbaAtiva('usuario');
         }
 
+        /* Método: obter Regras Atuais */
         obterRegrasAtuais() {
             return Array.isArray(this.#regras) ? this.#regras : [...PADROES_FABRICA_REGRAS_MAPEAMENTO];
         }
 
+        /* Método: adicionar Regras ESalvar */
         adicionarRegrasESalvar(regrasNovas) {
             if (!Array.isArray(regrasNovas) || regrasNovas.length === 0) return false;
             let adicionou = false;
@@ -117,6 +126,7 @@
             return true;
         }
 
+        /* Método: normalizar Expressao Atributo */
         normalizarExpressaoAtributo(expressao, tipoSeletor = '') {
             if (typeof expressao !== 'string') return '';
             let expr = expressao.trim();
@@ -136,6 +146,7 @@
             return expr;
         }
 
+        /* Método: validar Expressao Seletor */
         validarExpressaoSeletor(expressao, tipoSeletor = '') {
             if (typeof expressao !== 'string' || !expressao.trim()) return true;
             const expr = this.normalizarExpressaoAtributo(expressao, tipoSeletor);
@@ -171,6 +182,7 @@
             }
         }
 
+        /* Método: normalizar Tipo Seletor Rotulo */
         normalizarTipoSeletorRotulo(regra) {
             if (regra && regra.tipoSeletor && typeof regra.tipoSeletor === 'string') {
                 const up = regra.tipoSeletor.toUpperCase();
@@ -182,6 +194,7 @@
             return 'CSS';
         }
 
+        /* Método: marcar Alteracoes Pendentes */
         marcarAlteracoesPendentes(pendente) {
             if (!this.#btnSalvar) return;
             const icone = document.createElement('span');
@@ -190,6 +203,7 @@
             this.#btnSalvar.style.borderColor = pendente ? '#f59e0b' : '';
         }
 
+        /* Método: renderizar Lista */
         renderizarLista(regras, somenteLeitura = false) {
             if (!this.#containerLista) return;
             const listaRenderizar = Array.isArray(regras) ? [...regras] : [...PADROES_FABRICA_REGRAS_MAPEAMENTO];
@@ -218,6 +232,7 @@
             });
         }
 
+        /* Método privado: criar Item Regra DOM */
         #criarItemRegraDOM(regra, idx, somenteLeitura, estadoDrag) {
             const item = document.createElement('div');
             item.className = 'item-regra-mapeamento';
@@ -423,6 +438,7 @@
             return item;
         }
 
+        /* Método privado: aplicar Estilo Aba Ativa */
         #aplicarEstiloAbaAtiva(aba) {
             const configs = [
                 { id: 'usuario', el: this.#tabUsuario, corBorda: '#38bdf8', corTxt: '#38bdf8' },
@@ -458,6 +474,7 @@
             });
         }
 
+        /* Método privado: renderizar Painel Estilos Temas */
         async #renderizarPainelEstilosTemas() {
             if (!this.#containerLista) return;
             if (!this.#painelEstilosTemas && typeof window !== 'undefined' && typeof window.JusGovOptionsEstilosTemas === 'function') {
@@ -709,3 +726,121 @@
 
     return Object.freeze(OptionsMapeamento);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "options_mapeamento";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-XPath/options-mapeamento.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

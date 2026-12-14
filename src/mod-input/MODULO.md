@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Teclado e Mouse
+- Origem: src/mod-input/MODULO.md
+- Hash: 5ec9a562a46ba74a3afd4ffc9b80681d
+- Sign: 7a132f7c4a81d87adfe3aa7b536bb1f8554d13eeddb78a4be4259af7cd59fb3f
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/mod-input
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.

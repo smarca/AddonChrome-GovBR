@@ -1,6 +1,12 @@
 /* ============================================================================
- * Addon: JusGovBR - Seleção/Cópia Inteligente
- * ============================================================================ */
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/regras-sistema.json
+- Hash: cc88adda790aa747f7e631023f5e596a
+- Sign: 5f0970ceabd7296d8151d6040d743f6b25d4deac99e7b152e8a3a42e37cd572c
+- ============================================================================ */
+
 {
   "versaoEsquema": 1,
   "niveisFiltroHtml": {

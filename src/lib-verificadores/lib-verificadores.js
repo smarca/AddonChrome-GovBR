@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/lib-verificadores/lib-verificadores.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Biblioteca de Verificadores Matemáticos
+- Origem: src/lib-verificadores/lib-verificadores.js
+- Hash: c28150cb0558a984f3760807e7007bff
+- Sign: 88f3ac768001977df7643db153a77a52269e0c40fe6ea58d7844b4b704de4f39
+- ============================================================================ */
+
+/*
  * BIBLIOTECA: JusGovBR Libs - Biblioteca Matemática de Verificação de Documentos e Datas
  *
  * @MAPA-IA:
@@ -29,7 +34,7 @@
  * 3) RESILIÊNCIA E DEPENDÊNCIAS DEFENSIVAS:
  *    Acessa de forma segura as tabelas e expressões regulares de JusGovConstantes com fallbacks
  *    locais embutidos para execução isolada em qualquer contexto.
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -103,7 +108,7 @@
             .map(m => `- ${m.replace(/&[a-zA-Z0-9#]+;/g, '')}`)
             .join('\n');
 
-        const cabecalhoHtml = `<div style="margin-bottom:3px;color:#7c2d12;"><b>[${tituloHtml}]:</b> <u style="text-decoration:underline;font-weight:700;">${escaparTextoHtml(dadoLimpo)}</u> <span style="text-decoration:none;font-weight:700;color:#dc2626;">✗</span></div>`;
+        const cabecalhoHtml = `<div style="margin-bottom:3px;color:#7c2d12;"><b>[${tituloHtml}]:</b> <u style="text-decoration:underline;font-weight:400;">${escaparTextoHtml(dadoLimpo)}</u> <span style="text-decoration:none;font-weight:700;color:#dc2626;">✗</span></div>`;
         const corpoHtml = `<div style="font-size:11.5px;font-weight:600;color:#9a3412;line-height:1.35;padding-left:1px;">${linhasHtml}</div>`;
         const htmlCompleto = `${cabecalhoHtml}${corpoHtml}`;
         const msgTexto = `[${tituloPuro}]: ${dadoLimpo} ✗\n${linhasTexto}`;
@@ -132,8 +137,9 @@
         const corCabecalho = ehFimDeSemana ? '#0284c7' : '#15803d';
         const corSubtitulo = ehFimDeSemana ? '#075985' : '#166534';
         const linhasSub = subLimpo.split('\n').map(l => l.trim()).filter(Boolean);
-        const subFormatadoHtml = linhasSub.map(l => `<div>${escaparTextoHtml(l)}</div>`).join('');
-        const cabecalhoHtml = `<div style="margin-bottom:3px;color:${corCabecalho};"><b>[${escaparTextoHtml(tipo)}]:</b> ${rotuloDoc}<u style="text-decoration:underline;font-weight:700;">${escaparTextoHtml(dadoLimpo)}</u> <span style="text-decoration:none;font-weight:700;">✓</span></div>`;
+        const linhasHtmlExtra = Array.isArray(detalhes && detalhes.linhasHtmlExtra) ? detalhes.linhasHtmlExtra : [];
+        const subFormatadoHtml = linhasSub.map(l => `<div>${escaparTextoHtml(l)}</div>`).join('') + linhasHtmlExtra.join('');
+        const cabecalhoHtml = `<div style="margin-bottom:3px;color:${corCabecalho};"><b>[${escaparTextoHtml(tipo)}]:</b> ${rotuloDoc}<u style="text-decoration:underline;font-weight:400;">${escaparTextoHtml(dadoLimpo)}</u> <span style="text-decoration:none;font-weight:700;">✓</span></div>`;
         const corpoHtml = `<div style="font-size:11.5px;font-weight:600;color:${corSubtitulo};line-height:1.35;padding-left:1px;">${subFormatadoHtml}</div>`;
         const htmlCompleto = `${cabecalhoHtml}${corpoHtml}`;
         const msgTexto = `[${tipo}]: ${tituloDoc ? tituloDoc + ' ' : ''}${dadoLimpo} ✓\n${subLimpo}`;
@@ -165,7 +171,7 @@
         const linhasHtml = listaValidacoes.map(item => {
             const rotuloCalculo = escaparTextoHtml(item.tipoCalculo || 'Mod11');
             const valorExibicao = escaparTextoHtml(item.valorFormatado || dadoLimpo);
-            return `<div style="margin-bottom:2px;line-height:1.35;"><b>[${rotuloCalculo}]:</b> <u style="text-decoration:underline;font-weight:700;">${valorExibicao}</u> <span style="text-decoration:none;font-weight:700;color:#16a34a;">✓</span></div>`;
+            return `<div style="margin-bottom:2px;line-height:1.35;"><b>[${rotuloCalculo}]:</b> <u style="text-decoration:underline;font-weight:400;">${valorExibicao}</u> <span style="text-decoration:none;font-weight:700;color:#16a34a;">✓</span></div>`;
         }).join('');
 
         const linhasTexto = listaValidacoes.map(item => {
@@ -366,9 +372,43 @@
                 ? `${dataPadronizada} ${String(matchHoraInterno[1]).padStart(2, '0')}:${matchHoraInterno[2]}${matchHoraInterno[3] ? ':' + matchHoraInterno[3] : ''}`
                 : dataPadronizada;
 
+            /* Frente 5: 3a linha de saldo de dias e decomposicao (+Xd/-Xd (Yd, Zm, Wa)), sem dia da semana redundante na 1a linha */
+            const diffDiasSaldo = Math.round((dataObjZeroHora.getTime() - hojeLocal.getTime()) / 86400000);
+            let linhaSaldoTexto = 'Hoje (0d)';
+            let linhaSaldoHtml = '<div style="margin-top:2px;font-weight:600;color:#475569;">Hoje (0d)</div>';
+            if (diffDiasSaldo !== 0) {
+                const futuro = diffDiasSaldo > 0;
+                const sinal = futuro ? '+' : '-';
+                const corSinal = futuro ? '#2563eb' : '#dc2626';
+                const dIni = futuro ? new Date(hojeLocal.getTime()) : new Date(dataObjZeroHora.getTime());
+                const dFim = futuro ? new Date(dataObjZeroHora.getTime()) : new Date(hojeLocal.getTime());
+                let anos = dFim.getFullYear() - dIni.getFullYear();
+                let meses = dFim.getMonth() - dIni.getMonth();
+                let diasR = dFim.getDate() - dIni.getDate();
+                if (diasR < 0) {
+                    meses -= 1;
+                    diasR += new Date(dFim.getFullYear(), dFim.getMonth(), 0).getDate();
+                }
+                if (meses < 0) {
+                    anos -= 1;
+                    meses += 12;
+                }
+                const partes = [];
+                if (diasR > 0) partes.push(`${diasR}d`);
+                if (meses > 0) partes.push(`${meses}m`);
+                if (anos > 0) partes.push(`${anos}a`);
+                const temDecomp = (meses > 0 || anos > 0) && partes.length > 0;
+                const absD = Math.abs(diffDiasSaldo);
+                linhaSaldoTexto = temDecomp ? `${sinal}${absD}d (${partes.join(', ')})` : `${sinal}${absD}d`;
+                const parenHtml = temDecomp
+                    ? ` <span style="color:${corSinal};font-weight:700;">(</span><span>${partes.join(', ')}</span><span style="color:${corSinal};font-weight:700;">)</span>`
+                    : '';
+                linhaSaldoHtml = `<div style="margin-top:2px;font-weight:600;"><span style="color:${corSinal};font-weight:700;">${sinal}</span><span>${absD}d</span>${parenHtml}</div>`;
+            }
+
             return formatarRespostaWiki(
                 tipoFinal,
-                nomeDiaSemana,
+                '',
                 valorWikiPadronizado,
                 descDia,
                 {
@@ -380,6 +420,9 @@
                     ehFimDeSemana: ehFimDeSemana,
                     ehDiaUtil: !ehFimDeSemana,
                     ehDataFutura: ehDataFutura,
+                    diffDias: diffDiasSaldo,
+                    saldoTexto: linhaSaldoTexto,
+                    linhasHtmlExtra: [linhaSaldoHtml],
                     horario: matchHoraInterno ? matchHoraInterno[0].trim() : null
                 }
             );
@@ -443,4 +486,120 @@
     return Object.freeze(JusGovVerificadores);
 }));
 
-
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "lib_verificadores";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/lib-verificadores/lib-verificadores.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

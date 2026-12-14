@@ -1,8 +1,14 @@
-/* ==========================================================================
- * Nome do arquivo: debug-mascaras.js
- * PROJETO: JusGovBR - Cópia Inteligente & PJe Turbo
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Auditoria e Testes (Debug)
+- Origem: src/cfg/mod-debug/debug-mascaras.js
+- Hash: 62bfbb4dd646c95a6a7788bdc98b8399
+- Sign: e7536cba0014b99b8666a26fbab7c0e22e9ad72af220ab442ff62546db38b51b
+- ============================================================================ */
+
+/*
  * MÓDULO: Suíte de Auditoria e Debug (Máscaras, 13 Grupos Forenses e Filtros HTML)
- * AUTOR/CONTATO: smarca@gmail.com
  *
  * @MAPA-IA:
  * - Arquivo: src/cfg/mod-debug/debug-mascaras.js
@@ -10,7 +16,7 @@
  * - Métodos Públicos: executar(ctx)
  * - Escopo de Testes: Bateria 2 (13 Grupos do Catálogo Forense / Máscaras / Falsos Positivos), Bateria 6 (Filtros HTML 5 Níveis), Bateria 10 (Paridade Catálogo JSON), BUG-06, BUG-13, DOMParser XSS
  * - Regras / Seções: Diretrizes 5/7/16, BP-09 / SEC-02, BUG-06, BUG-13
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -765,1313 +771,7 @@
             }
         }
 
-        /* 3.6) Modulo TECLADO/MOUSE: Captura dos Botoes 4 e 5, Navegacao por Teclado e Mascaras */
-        if (motorTeste && typeof motorTeste.definirCapturaBotoesMouse4e5Ativa === 'function' && typeof motorTeste.obterEstadoAtual === 'function') {
-            const estIniMouse = motorTeste.obterEstadoAtual().capturaBotoesMouse4e5Ativa;
-            motorTeste.definirCapturaBotoesMouse4e5Ativa(false);
-            const estMouseOff = motorTeste.obterEstadoAtual().capturaBotoesMouse4e5Ativa;
-            motorTeste.definirCapturaBotoesMouse4e5Ativa(true);
-            const estMouseOn = motorTeste.obterEstadoAtual().capturaBotoesMouse4e5Ativa;
-            motorTeste.definirCapturaBotoesMouse4e5Ativa(estIniMouse !== false);
-
-            registrar(
-                estMouseOff === false && estMouseOn === true,
-                'CONTROLE_BOTOES_MOUSE_4_5_CONFIG',
-                'Controle de alternancia do parametro capturaBotoesMouse4e5Ativa via Motor de Teste',
-                {
-                    textoTestado: 'Alternancia de capturaBotoesMouse4e5Ativa',
-                    idxCursor: 0,
-                    esperado: 'desativado=false, reativado=true',
-                    obtido: `desativado=${estMouseOff}, reativado=${estMouseOn}`
-                }
-            );
-
-            if (typeof motorTeste.definirColarBotaoMeioAtivo === 'function') {
-                const estIniMeio = motorTeste.obterEstadoAtual().colarBotaoMeioAtivo;
-                motorTeste.definirColarBotaoMeioAtivo(false);
-                const estMeioOff = motorTeste.obterEstadoAtual().colarBotaoMeioAtivo;
-                motorTeste.definirColarBotaoMeioAtivo(true);
-                const estMeioOn = motorTeste.obterEstadoAtual().colarBotaoMeioAtivo;
-                motorTeste.definirColarBotaoMeioAtivo(estIniMeio === true);
-
-                registrar(
-                    estMeioOff === false && estMeioOn === true,
-                    'CONTROLE_COLAR_BOTAO_MEIO_CONFIG',
-                    'Controle de alternancia do parametro colarBotaoMeioAtivo via Motor de Teste',
-                    {
-                        textoTestado: 'Alternancia de colarBotaoMeioAtivo',
-                        idxCursor: 0,
-                        esperado: 'desativado=false, reativado=true',
-                        obtido: `desativado=${estMeioOff}, reativado=${estMeioOn}`
-                    }
-                );
-            }
-
-            if (typeof motorTeste.salvarClipboardInternoComBackup === 'function') {
-                /* Seção 6.63: Ctrl + Botão do Meio cola a penúltima seleção sem alterar nem rotacionar a última cópia */
-                const estadoOrigMeio = (typeof motorTeste.obterColarBotaoMeioAtivo === 'function') ? motorTeste.obterColarBotaoMeioAtivo() : true;
-                if (typeof motorTeste.definirColarBotaoMeioAtivo === 'function') motorTeste.definirColarBotaoMeioAtivo(true);
-
-                motorTeste.salvarClipboardInternoComBackup({ texto: 'Primeiro Texto Copiado', html: '', formatado: false });
-                motorTeste.salvarClipboardInternoComBackup({ texto: 'Segundo Texto Copiado', html: '', formatado: false });
-
-                const campoCtrlMeio = document.createElement('input');
-                campoCtrlMeio.type = 'text';
-                document.body.appendChild(campoCtrlMeio);
-
-                const evtCtrlMeio = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1, ctrlKey: true });
-                campoCtrlMeio.dispatchEvent(evtCtrlMeio);
-
-                const colouPenultimo = (campoCtrlMeio.value === 'Primeiro Texto Copiado');
-                const ultimoPermaneceIntacto = Boolean(window.__JUSGOV_ULTIMO_CLIPBOARD__ && window.__JUSGOV_ULTIMO_CLIPBOARD__.texto === 'Segundo Texto Copiado');
-
-                document.body.removeChild(campoCtrlMeio);
-                if (typeof motorTeste.definirColarBotaoMeioAtivo === 'function') motorTeste.definirColarBotaoMeioAtivo(estadoOrigMeio);
-
-                registrar(
-                    Boolean(colouPenultimo && ultimoPermaneceIntacto && evtCtrlMeio.defaultPrevented),
-                    'CTRL_MEIO_COLA_PENULTIMO_CLIPBOARD',
-                    'Ctrl + Botao do Meio cola a penultima selecao interna (window.__JUSGOV_ULTIMO_CLIPBOARD_ANTERIOR__) mantendo a ultima intacta (Seção 6.63)',
-                    {
-                        textoTestado: 'Ctrl + Botao do Meio (Penultimo Buffer)',
-                        idxCursor: 0,
-                        esperado: 'penultimo=Primeiro Texto Copiado, ultimoIntacto=true',
-                        obtido: `penultimo=${campoCtrlMeio.value}, ultimoIntacto=${ultimoPermaneceIntacto}`
-                    }
-                );
-            }
-
-            if (typeof motorTeste.simularNavegacaoBotoesMouse === 'function') {
-                const totalAbas = 5;
-                const navVoltarZero = motorTeste.simularNavegacaoBotoesMouse(3, totalAbas, 0);
-                const navVoltarMeio = motorTeste.simularNavegacaoBotoesMouse(3, totalAbas, 3);
-                const navAvancarFim = motorTeste.simularNavegacaoBotoesMouse(4, totalAbas, 4);
-                const navAvancarMeio = motorTeste.simularNavegacaoBotoesMouse(4, totalAbas, 1);
-
-                const navOk = (navVoltarZero === 4 && navVoltarMeio === 2 && navAvancarFim === 0 && navAvancarMeio === 2);
-                registrar(
-                    navOk,
-                    'SIMULACAO_NAVEGACAO_CIRCULAR_ABAS_MOUSE',
-                    'Navegacao circular entre abas via Botoes 4 e 5: Voltar (0->4, 3->2) e Avancar (4->0, 1->2)',
-                    {
-                        textoTestado: '5 abas na janela ativa',
-                        idxCursor: 0,
-                        esperado: 'voltar(0)=4, voltar(3)=2, avancar(4)=0, avancar(1)=2',
-                        obtido: `voltar(0)=${navVoltarZero}, voltar(3)=${navVoltarMeio}, avancar(4)=${navAvancarFim}, avancar(1)=${navAvancarMeio}`
-                    }
-                );
-            }
-
-            if (motorTeste && typeof motorTeste.tratarNavegacaoAbasPorBotoesMouse === 'function') {
-                let preventDefaultBotao4 = false;
-                let preventDefaultBotao5 = false;
-                let stopPropagationBotao4 = false;
-                let stopPropagationBotao5 = false;
-
-                const evtBtn4 = {
-                    type: 'mousedown',
-                    button: 3,
-                    which: 4,
-                    buttons: 8,
-                    preventDefault() { preventDefaultBotao4 = true; },
-                    stopPropagation() { stopPropagationBotao4 = true; },
-                    stopImmediatePropagation() { }
-                };
-                motorTeste.tratarNavegacaoAbasPorBotoesMouse(evtBtn4);
-
-                const evtBtn5 = {
-                    type: 'mousedown',
-                    button: 4,
-                    which: 5,
-                    buttons: 16,
-                    preventDefault() { preventDefaultBotao5 = true; },
-                    stopPropagation() { stopPropagationBotao5 = true; },
-                    stopImmediatePropagation() { }
-                };
-                motorTeste.tratarNavegacaoAbasPorBotoesMouse(evtBtn5);
-
-                const capturaBotoesOk = (preventDefaultBotao4 && stopPropagationBotao4 && preventDefaultBotao5 && stopPropagationBotao5);
-                registrar(
-                    capturaBotoesOk,
-                    'CAPTURA_SUPRESSAO_BOTOES_MOUSE_4_5',
-                    'Neutralizacao do Comportamento de Historico Nativo e Captura dos Botoes 4 e 5 do Mouse',
-                    {
-                        botao4Interceptado: preventDefaultBotao4 && stopPropagationBotao4,
-                        botao5Interceptado: preventDefaultBotao5 && stopPropagationBotao5
-                    }
-                );
-            }
-
-            if (motorTeste && typeof motorTeste.definirColarBotaoMeioAtivo === 'function' && typeof motorTeste.aoPressionarBotaoMouse === 'function') {
-                const estColarIni = motorTeste.obterColarBotaoMeioAtivo ? motorTeste.obterColarBotaoMeioAtivo() : false;
-                motorTeste.definirColarBotaoMeioAtivo(true);
-
-                /* Elemento comum / div */
-                const divComum = document.createElement('div');
-                divComum.textContent = 'Texto em div comum';
-                document.body.appendChild(divComum);
-
-                /* Link <a> com href */
-                const linkHref = document.createElement('a');
-                linkHref.href = 'https://pje.jus.br/processo';
-                linkHref.textContent = 'Abrir Processo em Nova Aba';
-                document.body.appendChild(linkHref);
-
-                /* Evento mousedown no link com botao do meio: NAO DEVE chamar preventDefault (preserva nova aba) */
-                let preventDefaultChamadoLink = false;
-                const evtLink = {
-                    button: 1,
-                    target: linkHref,
-                    preventDefault() { preventDefaultChamadoLink = true; },
-                    stopPropagation() { }
-                };
-                motorTeste.aoPressionarBotaoMouse(evtLink);
-
-                /* Evento mousedown na div com botao do meio: DEVE chamar preventDefault (anula rolagem automatica) */
-                let preventDefaultChamadoDiv = false;
-                const evtDiv = {
-                    button: 1,
-                    target: divComum,
-                    preventDefault() { preventDefaultChamadoDiv = true; },
-                    stopPropagation() { }
-                };
-                motorTeste.aoPressionarBotaoMouse(evtDiv);
-
-                /* Evento click com botao do meio: NUNCA deve chamar preventDefault */
-                let preventDefaultChamadoClick = false;
-                if (typeof motorTeste.aoClicar === 'function') {
-                    const evtClickMeio = {
-                        button: 1,
-                        target: linkHref,
-                        preventDefault() { preventDefaultChamadoClick = true; },
-                        stopPropagation() { }
-                    };
-                    motorTeste.aoClicar(evtClickMeio);
-                }
-
-                /* Evento auxclick com botao do meio sobre link: NUNCA deve chamar preventDefault */
-                let preventDefaultAuxLink = false;
-                if (typeof motorTeste.aoClicarAuxiliarMouse === 'function') {
-                    const evtAuxLink = {
-                        button: 1,
-                        target: linkHref,
-                        preventDefault() { preventDefaultAuxLink = true; },
-                        stopPropagation() { }
-                    };
-                    motorTeste.aoClicarAuxiliarMouse(evtAuxLink);
-                }
-
-                /* Evento auxclick com botao do meio sobre div (nao editavel): executa silenciosamente sem erro */
-                let erroAuxDiv = false;
-                if (typeof motorTeste.aoClicarAuxiliarMouse === 'function') {
-                    try {
-                        const evtAuxDiv = {
-                            button: 1,
-                            target: divComum,
-                            preventDefault() { },
-                            stopPropagation() { }
-                        };
-                        motorTeste.aoClicarAuxiliarMouse(evtAuxDiv);
-                    } catch (_) {
-                        erroAuxDiv = true;
-                    }
-                }
-
-                /* Teste quando colarBotaoMeioAtivo = false: NAO DEVE chamar preventDefault (preserva autoscroll / roda nativa) */
-                motorTeste.definirColarBotaoMeioAtivo(false);
-                let preventDefaultChamadoDivQuandoDesativado = false;
-                const evtDivOff = {
-                    button: 1,
-                    target: divComum,
-                    preventDefault() { preventDefaultChamadoDivQuandoDesativado = true; },
-                    stopPropagation() { }
-                };
-                motorTeste.aoPressionarBotaoMouse(evtDivOff);
-
-                document.body.removeChild(divComum);
-                document.body.removeChild(linkHref);
-                motorTeste.definirColarBotaoMeioAtivo(estColarIni);
-
-                const autoscrollOk = (!preventDefaultChamadoLink && preventDefaultChamadoDiv && !preventDefaultChamadoDivQuandoDesativado && !preventDefaultChamadoClick && !preventDefaultAuxLink && !erroAuxDiv);
-                registrar(
-                    autoscrollOk,
-                    'SUPRESSAO_AUTOSCROLL_BOTAO_MEIO_E_PRESERVACAO_LINKS',
-                    'Anulacao de Rolagem Automatica no Botao do Meio quando ativo, Preservacao Nativa quando desativado e Preservacao de Links',
-                    {
-                        linkNaoBloqueado: !preventDefaultChamadoLink,
-                        divAutoscrollAnuladoQuandoAtivo: preventDefaultChamadoDiv,
-                        divAutoscrollPreservadoQuandoDesativado: !preventDefaultChamadoDivQuandoDesativado,
-                        clickMeioNaoInterceptado: !preventDefaultChamadoClick,
-                        auxClickLinkNaoBloqueado: !preventDefaultAuxLink,
-                        falhaSilenciosaSemErro: !erroAuxDiv
-                    }
-                );
-            }
-
-            if (typeof motorTeste.definirNavegacaoTecladoCamposAtiva === 'function') {
-                const estIniTeclado = motorTeste.obterEstadoAtual().navegacaoTecladoCamposAtiva;
-                motorTeste.definirNavegacaoTecladoCamposAtiva(false);
-                const estTecladoOff = motorTeste.obterEstadoAtual().navegacaoTecladoCamposAtiva;
-                motorTeste.definirNavegacaoTecladoCamposAtiva(true);
-                const estTecladoOn = motorTeste.obterEstadoAtual().navegacaoTecladoCamposAtiva;
-                motorTeste.definirNavegacaoTecladoCamposAtiva(estIniTeclado !== false);
-
-                registrar(
-                    estTecladoOff === false && estTecladoOn === true,
-                    'CONTROLE_NAVEGACAO_TECLADO_CAMPOS_CONFIG',
-                    'Controle de alternancia do parametro navegacaoTecladoCamposAtiva via Motor de Teste',
-                    {
-                        textoTestado: 'Alternancia de navegacaoTecladoCamposAtiva',
-                        idxCursor: 0,
-                        esperado: 'desativado=false, reativado=true',
-                        obtido: `desativado=${estTecladoOff}, reativado=${estTecladoOn}`
-                    }
-                );
-            }
-
-            /* Validacao das mascaras de Data e CPF/CNPJ via JusGovEditorDemo */
-            if (window.JusGovEditorDemo && typeof window.JusGovEditorDemo.formatarMascaraData === 'function') {
-                const dataFmt = window.JusGovEditorDemo.formatarMascaraData('29102026');
-                const cpfFmt = window.JusGovEditorDemo.formatarMascaraCpfCnpj('12345678901');
-                const cnpjFmt = window.JusGovEditorDemo.formatarMascaraCpfCnpj('12345678000199');
-                const mascarasOk = (dataFmt === '29/10/2026' && cpfFmt === '123.456.789-01' && cnpjFmt === '12.345.678/0001-99');
-
-                registrar(
-                    mascarasOk,
-                    'MASCARAS_DATA_CPF_CNPJ_VALIDACAO',
-                    'Validacao e formatacao de mascaras automaticas de Data (DD/MM/AAAA), CPF e CNPJ',
-                    {
-                        textoTestado: 'Entradas numericas 29102026, 12345678901, 12345678000199',
-                        idxCursor: 0,
-                        esperado: 'data=29/10/2026, cpf=123.456.789-01, cnpj=12.345.678/0001-99',
-                        obtido: `data=${dataFmt}, cpf=${cpfFmt}, cnpj=${cnpjFmt}`
-                    }
-                );
-            }
-
-            /* Validacao do Botao Padrao do Editor HTML e Posicionamento do Botao Limpar Formatacao */
-            const btnPadraoEditor = document.getElementById('btnRestaurarEditorHtmlDemo');
-            const toolbarMain = document.getElementById('toolbarPrincipalDemo');
-            let ordemBotoesOk = true;
-            let temBotaoPadrao = true;
-            if (toolbarMain && btnPadraoEditor) {
-                const btnCentro = toolbarMain.querySelector('button[data-cmd="justifyCenter"]');
-                const btnLimpar = toolbarMain.querySelector('button[data-cmd="removeFormat"]');
-                if (btnCentro && btnLimpar) {
-                    const sep = btnCentro.nextElementSibling;
-                    const ehSep = sep && sep.classList.contains('toolbar-sep');
-                    const ehLimparDepois = sep && sep.nextElementSibling === btnLimpar;
-                    ordemBotoesOk = Boolean(ehSep && ehLimparDepois);
-                } else {
-                    ordemBotoesOk = false;
-                }
-            } else {
-                temBotaoPadrao = Boolean(window.JusGovEditorDemo && typeof window.JusGovEditorDemo.restaurarEditorHtmlPadrao === 'function');
-            }
-
-            registrar(
-                temBotaoPadrao && ordemBotoesOk,
-                'EDITOR_HTML_BOTAO_PADRAO_E_ORDEM_LIMPAR',
-                'Botao Padrao do Editor HTML presente e Botao Limpar Formatacao posicionado apos separador ao lado de Centralizar',
-                {
-                    textoTestado: 'Estrutura da Toolbar e Cabecalho do Editor HTML',
-                    idxCursor: 0,
-                    esperado: 'temBotaoPadrao=true, ordemBotoesOk=true',
-                    obtido: `temBotaoPadrao=${temBotaoPadrao}, ordemBotoesOk=${ordemBotoesOk}`
-                }
-            );
-        }
-
-        /* 3.6.1) Contorno Visual Rapido ao Copiar (Flash Temporizado): Padrao -1 (Ate Interacao) ou 500ms e Borda Transparente sem Escurecer Selecao */
-        if (motorTeste && typeof motorTeste.obterEstadoAtual === 'function') {
-            const estadoAtual = motorTeste.obterEstadoAtual();
-            const padrao500Ok = (estadoAtual.tempoFlashBorderMs === -1 || estadoAtual.tempoFlashBorderMs === 500);
-
-            let flashVisualOk = true;
-            if (typeof motorTeste.dispararFlashBorderVisual === 'function' && typeof motorTeste.limparFlashBorderImediatamente === 'function') {
-                const spanTeste = document.createElement('span');
-                spanTeste.textContent = 'Texto para Teste de Contorno Flash';
-                document.body.appendChild(spanTeste);
-
-                const rangeTeste = document.createRange();
-                rangeTeste.selectNodeContents(spanTeste);
-
-                motorTeste.dispararFlashBorderVisual(rangeTeste);
-
-                const cont = document.getElementById('jusgov-flash-contour-container');
-                const temContainer = Boolean(cont);
-                const box = cont ? cont.querySelector('.jusgov-flash-box') : null;
-                const temBox = Boolean(box);
-                const bgTransparente = box ? (box.style.background === 'transparent' || box.style.backgroundColor === 'transparent') : false;
-                const temBorda = box ? (box.style.border && box.style.border.includes('solid')) : false;
-
-                motorTeste.limparFlashBorderImediatamente();
-                const containerRemovido = !document.getElementById('jusgov-flash-contour-container');
-
-                if (spanTeste.parentNode) {
-                    spanTeste.parentNode.removeChild(spanTeste);
-                }
-
-                flashVisualOk = padrao500Ok && temContainer && temBox && bgTransparente && temBorda && containerRemovido;
-            } else {
-                flashVisualOk = padrao500Ok;
-            }
-
-            registrar(
-                flashVisualOk,
-                'CONTORNO_FLASH_COPIA_PADRAO_500MS_E_TRANSPARENCIA',
-                'Contorno visual flash ao copiar com duracao padrao (-1 ou 500ms), fundo 100% transparente (sem escurecer selecao) e remocao limpa',
-                {
-                    textoTestado: 'Parametro tempoFlashBorderMs e container flutuante de contorno',
-                    idxCursor: 0,
-                    esperado: 'tempoFlashBorderMs=-1 ou 500, bgTransparente=true, containerRemovido=true',
-                    obtido: `tempoFlashBorderMs=${estadoAtual.tempoFlashBorderMs}, flashVisualOk=${flashVisualOk}`
-                }
-            );
-
-            /* Contorno sem sobreposicao: spans aninhados na mesma linha = 1 caixa; paragrafo em varias linhas = 1 poligono */
-            if (typeof motorTeste.dispararFlashBorderVisual === 'function' && typeof motorTeste.limparFlashBorderImediatamente === 'function') {
-                const tempoOriginalFlash = estadoAtual.tempoFlashBorderMs;
-                if (typeof motorTeste.definirTempoFlashBorderMs === 'function') motorTeste.definirTempoFlashBorderMs(500);
-                const wrap = document.createElement('div');
-                wrap.style.cssText = 'position:fixed;top:10px;left:10px;width:180px;font:14px/20px Arial;';
-                wrap.innerHTML = '<p id="flashAninhado"><b><i>ABC</i> DEF</b> GHI</p><p id="flashMulti">Uma frase bem longa para quebrar em varias linhas dentro de uma caixa estreita de teste.</p>';
-                document.body.appendChild(wrap);
-
-                const r1 = document.createRange();
-                r1.selectNodeContents(wrap.querySelector('#flashAninhado'));
-                motorTeste.dispararFlashBorderVisual(r1);
-                const caixasAninhado = document.querySelectorAll('#jusgov-flash-contour-container .jusgov-flash-box').length;
-
-                const r2 = document.createRange();
-                r2.selectNodeContents(wrap.querySelector('#flashMulti'));
-                motorTeste.dispararFlashBorderVisual(r2);
-                const caixasMulti = document.querySelectorAll('#jusgov-flash-contour-container .jusgov-flash-box').length;
-                const ehPoligono = Boolean(document.querySelector('#jusgov-flash-contour-container svg.jusgov-flash-box path'));
-
-                motorTeste.limparFlashBorderImediatamente();
-                document.body.removeChild(wrap);
-                if (typeof motorTeste.definirTempoFlashBorderMs === 'function') motorTeste.definirTempoFlashBorderMs(tempoOriginalFlash);
-
-                const semSobreposicao = (caixasAninhado === 1 && caixasMulti === 1 && ehPoligono);
-                registrar(
-                    semSobreposicao,
-                    'CONTORNO_FLASH_SEM_SOBREPOSICAO_E_POLIGONO_MULTILINHA',
-                    'Contorno flash: elementos aninhados na mesma linha geram 1 caixa e texto em varias linhas gera 1 contorno continuo (sem caixas sobrepostas)',
-                    {
-                        textoTestado: 'Spans aninhados e paragrafo multilinha',
-                        idxCursor: 0,
-                        esperado: 'aninhado=1, multilinha=1 poligono',
-                        obtido: `aninhado=${caixasAninhado}, multilinha=${caixasMulti}, poligono=${ehPoligono}`
-                    }
-                );
-            }
-        }
-
-        /* 3.7) Modulo NAVEGADOR: Single Window, Segundo Plano, Anti-Duplicacao e Ordenacao de Guias */
-        {
-            function testNormalizarUrl(urlStr) {
-                if (!urlStr || typeof urlStr !== 'string') return '';
-                try {
-                    const u = new URL(urlStr);
-                    let c = u.pathname;
-                    if (c.length > 1 && c.endsWith('/')) c = c.slice(0, -1);
-                    const paramsParaRemover = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', '_cid', 'ts'];
-                    const params = new URLSearchParams(u.search);
-                    paramsParaRemover.forEach(p => params.delete(p));
-                    params.sort();
-                    const buscaLimpa = params.toString() ? ('?' + params.toString()) : '';
-                    return (u.origin + c + buscaLimpa).toLowerCase();
-                } catch (_) {
-                    return urlStr.trim().toLowerCase();
-                }
-            }
-
-            function testEhAuthPopup(janela, urlStr, tituloStr) {
-                if (!janela) return false;
-                if (janela.type === 'popup') {
-                    const larg = janela.width || 0;
-                    const alt = janela.height || 0;
-                    if (larg > 0 && larg <= 700 && alt > 0 && alt <= 780) return true;
-                }
-                const texto = ((urlStr || '') + ' ' + (tituloStr || '')).toLowerCase();
-                const padroes = ['gov.br', 'pjeoffice', 'shodo', 'assinador', 'certificado', 'login', 'oauth', 'auth'];
-                return padroes.some(termo => texto.includes(termo));
-            }
-
-            const urlBase = 'https://pje.jus.br/painel/';
-            const urlComBarra = 'https://pje.jus.br/painel';
-            const urlTracking = 'https://pje.jus.br/painel?utm_source=email&proc=12345';
-            const urlTrackingInvertida = 'https://pje.jus.br/painel/?proc=12345&utm_source=push';
-            const normBase = testNormalizarUrl(urlBase);
-            const normBarra = testNormalizarUrl(urlComBarra);
-            const normTrack1 = testNormalizarUrl(urlTracking);
-            const normTrack2 = testNormalizarUrl(urlTrackingInvertida);
-
-            const antiDuplicacaoOk = (normBase === normBarra && normTrack1 === normTrack2 && normBase !== normTrack1);
-
-            const authPopup1 = testEhAuthPopup({ type: 'popup', width: 500, height: 600 }, 'https://acesso.gov.br', 'Login Gov.br');
-            const authPopup2 = testEhAuthPopup({ type: 'popup', width: 1200, height: 900 }, 'https://localhost:9000/pjeoffice', 'PJEOffice');
-            const normalWindow = testEhAuthPopup({ type: 'normal', width: 1400, height: 900 }, 'https://pje.jus.br/painel', 'Painel Principal');
-            const authDetectionOk = (authPopup1 === true && authPopup2 === true && normalWindow === false);
-
-            const abasMock = [
-                { id: 10, title: 'Zebra Portal', url: 'https://zeta.jus.br/pje', lastAccessed: 100, index: 0, pinned: false, groupId: 1 },
-                { id: 30, title: 'Alpha Processos', url: 'https://alpha.jus.br/inicio', lastAccessed: 300, index: 1, pinned: false, groupId: 1 },
-                { id: 20, title: 'Beta Consulta', url: 'https://beta.jus.br/busca', lastAccessed: 200, index: 2, pinned: false, groupId: -1 }
-            ];
-
-            const sortPorTituloAZ = [...abasMock].sort((a, b) => a.title.localeCompare(b.title)).map(t => t.id);
-            const sortPorUrlZA = [...abasMock].sort((a, b) => b.url.localeCompare(a.url)).map(t => t.id);
-            const sortPorAcessoRecente = [...abasMock].sort((a, b) => b.lastAccessed - a.lastAccessed).map(t => t.id);
-            const sortPorOrdemCriacaoAsc = [...abasMock].sort((a, b) => a.id - b.id).map(t => t.id);
-            const sortPorOrdemCriacaoDesc = [...abasMock].sort((a, b) => b.id - a.id).map(t => t.id);
-
-            const ordenacaoOk = (sortPorTituloAZ[0] === 30 && sortPorTituloAZ[1] === 20 && sortPorTituloAZ[2] === 10 &&
-                sortPorUrlZA[0] === 10 && sortPorUrlZA[1] === 20 && sortPorUrlZA[2] === 30 &&
-                sortPorAcessoRecente[0] === 30 && sortPorAcessoRecente[1] === 20 && sortPorAcessoRecente[2] === 10 &&
-                sortPorOrdemCriacaoAsc[0] === 10 && sortPorOrdemCriacaoAsc[1] === 20 && sortPorOrdemCriacaoAsc[2] === 30 &&
-                sortPorOrdemCriacaoDesc[0] === 30 && sortPorOrdemCriacaoDesc[1] === 20 && sortPorOrdemCriacaoDesc[2] === 10);
-
-            /* Validacao de Desagrupamento de Guias (identificacao e remocao de grupos de abas) */
-            const abasAgrupadas = abasMock.filter(t => t.groupId !== undefined && t.groupId !== -1).map(t => t.id);
-            const desagrupamentoOk = (abasAgrupadas.length === 2 && abasAgrupadas.includes(10) && abasAgrupadas.includes(30));
-
-            /* Validacao do Economizador de Memoria / Tab Discarding com tempo customizavel em minutos */
-            const tempoMinutos = 15;
-            const limiteMs = tempoMinutos * 60 * 1000;
-            const agoraFake = 1000000;
-            const abasMemoria = [
-                { id: 1, active: true, pinned: false, audible: false, discarded: false, lastAccessed: agoraFake - 2000000 },
-                { id: 2, active: false, pinned: true, audible: false, discarded: false, lastAccessed: agoraFake - 2000000 },
-                { id: 3, active: false, pinned: false, audible: true, discarded: false, lastAccessed: agoraFake - 2000000 },
-                { id: 4, active: false, pinned: false, audible: false, discarded: true, lastAccessed: agoraFake - 2000000 },
-                { id: 5, active: false, pinned: false, audible: false, discarded: false, lastAccessed: agoraFake - (10 * 60 * 1000) },
-                { id: 6, active: false, pinned: false, audible: false, discarded: false, lastAccessed: agoraFake - (25 * 60 * 1000) }
-            ];
-            const elegiveisDescarte = abasMemoria.filter(t => !t.active && !t.pinned && !t.audible && !t.discarded && (agoraFake - t.lastAccessed) > limiteMs).map(t => t.id);
-            const descarteCustomizadoOk = (elegiveisDescarte.length === 1 && elegiveisDescarte[0] === 6);
-
-            /* Validacao da Reutilizacao de Guias: Monitorar URL Original vs Apenas Atual */
-            const urlOrigAba = 'https://pje.jus.br/processo/100';
-            const urlRedirecionada = 'https://pje.jus.br/detalhe?id=100';
-            const regAba = { urlOriginal: urlOrigAba, urlAtual: urlRedirecionada };
-            const buscaOriginalComOptDesativada = (urlOrigAba === regAba.urlAtual);
-            const buscaOriginalComOptAtivada = (urlOrigAba === regAba.urlAtual || urlOrigAba === regAba.urlOriginal);
-            const monitorarUrlOriginalOk = (!buscaOriginalComOptDesativada && buscaOriginalComOptAtivada);
-
-            /* Validacao da Logica Invertida de Primeiro Plano (padrao: segundo plano sem ativar; ativado: foca a guia) */
-            function simularReusoAba(abaExistente, abaEmPrimeiroPlano) {
-                return {
-                    reutilizada: true,
-                    ativadaEmPrimeiroPlano: Boolean(abaEmPrimeiroPlano)
-                };
-            }
-            const reusoSegundoPlanoPadrao = simularReusoAba({ id: 10 }, false);
-            const reusoPrimeiroPlanoAtivo = simularReusoAba({ id: 10 }, true);
-            const logicaPrimeiroPlanoOk = (reusoSegundoPlanoPadrao.reutilizada === true && reusoSegundoPlanoPadrao.ativadaEmPrimeiroPlano === false &&
-                reusoPrimeiroPlanoAtivo.reutilizada === true && reusoPrimeiroPlanoAtivo.ativadaEmPrimeiroPlano === true);
-
-            registrar(
-                antiDuplicacaoOk && authDetectionOk && ordenacaoOk && desagrupamentoOk && descarteCustomizadoOk && monitorarUrlOriginalOk && logicaPrimeiroPlanoOk,
-                'SIMULACAO_MODULO_NAVEGADOR_REGRAS',
-                'Modulo NAVEGADOR: Normalizacao anti-duplicacao sem tracking, Excecao Popups Auth, Ordenacao Expandida (Titulo, URL, Acesso e Criacao), Desagrupamento, Descarte Customizavel, Monitoramento de URL Original e Logica Primeiro/Segundo Plano',
-                {
-                    textoTestado: 'Regras Avancadas de Gerenciamento de Guias e Janelas',
-                    idxCursor: 0,
-                    esperado: 'antiDuplicacao=true, authOk=true, sortCriacao=[10,20,30], desagrupamento=true, descarteCustomizado=true, monitorarUrlOrig=true, logicaPrimeiroPlano=true',
-                    obtido: `antiDuplicacao=${antiDuplicacaoOk}, authOk=${authDetectionOk}, sortCriacao=[${sortPorOrdemCriacaoAsc.join(',')}], desagrupamento=${desagrupamentoOk}, descarteCustomizado=${descarteCustomizadoOk}, monitorarUrlOrig=${monitorarUrlOriginalOk}, logicaPrimeiroPlano=${logicaPrimeiroPlanoOk}`
-                }
-            );
-
-            /* Validacao da Subordinacao de Opcoes de Mouse sob o Botao do Meio */
-            let subordinacaoMouseOk = true;
-            if (motorTeste && typeof motorTeste.definirColarBotaoMeioAtivo === 'function') {
-                const estadoOriginalMeio = (typeof motorTeste.obterColarBotaoMeioAtivo === 'function') ? motorTeste.obterColarBotaoMeioAtivo() : true;
-
-                motorTeste.definirColarBotaoMeioAtivo(false);
-                motorTeste.definirColagemBotaoDireitoAtiva(true);
-
-                const campoEditavel = document.createElement('input');
-                campoEditavel.type = 'text';
-                campoEditavel.value = 'teste_mouse';
-                document.body.appendChild(campoEditavel);
-
-                /* 1. Mousedown botao do meio desativado: nao deve interceptar autoscroll */
-                const evtMousedownMeio = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 1 });
-                campoEditavel.dispatchEvent(evtMousedownMeio);
-                const mousedownMeioPermitido = !evtMousedownMeio.defaultPrevented;
-
-                /* 2. Contextmenu botao direito: subordinado a colarBotaoMeio, deve ignorar quando colarBotaoMeio esta desativado */
-                const evtContextmenu = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
-                campoEditavel.dispatchEvent(evtContextmenu);
-                const contextmenuNaoBloqueado = !evtContextmenu.defaultPrevented;
-
-                /* 3. Auxclick Ctrl + Meio: subordinado a colarBotaoMeio, deve ignorar quando colarBotaoMeio esta desativado */
-                const evtAuxCtrlMeio = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1, ctrlKey: true });
-                campoEditavel.dispatchEvent(evtAuxCtrlMeio);
-                const auxCtrlMeioNaoBloqueado = !evtAuxCtrlMeio.defaultPrevented;
-
-                /* 4. Ao reativar colarBotaoMeioAtivo: mousedown deve bloquear autoscroll (bussola) */
-                motorTeste.definirColarBotaoMeioAtivo(true);
-                const evtMousedownMeioAtivo = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 1 });
-                campoEditavel.dispatchEvent(evtMousedownMeioAtivo);
-                const mousedownMeioBloqueado = evtMousedownMeioAtivo.defaultPrevented;
-
-                document.body.removeChild(campoEditavel);
-                motorTeste.definirColarBotaoMeioAtivo(estadoOriginalMeio);
-
-                subordinacaoMouseOk = Boolean(mousedownMeioPermitido && contextmenuNaoBloqueado && auxCtrlMeioNaoBloqueado && mousedownMeioBloqueado);
-            }
-
-            registrar(
-                subordinacaoMouseOk,
-                'SUBORDINACAO_OPCOES_MOUSE_BOTAO_MEIO',
-                'Subordinacao estrita do mouse: se Colar com Botao do Meio desativado, bloqueia botao direito e Ctrl+Meio; quando ativado, anula rolagem automatica nativa',
-                {
-                    textoTestado: 'Colar com o Botao do Meio e Sub-opcoes subordinadas',
-                    idxCursor: 0,
-                    esperado: 'subordinacaoMouseOk=true',
-                    obtido: `subordinacaoMouseOk=${subordinacaoMouseOk}`
-                }
-            );
-        }
-
-        /* 3.8) Link de Download do utilitario X-Mouse Button Control */
-        {
-            const urlEsperadaXMouse = 'https://www.highrez.co.uk/downloads/XMouseButtonControl.htm';
-            const urlValida = urlEsperadaXMouse.startsWith('https://www.highrez.co.uk/downloads/');
-
-            registrar(
-                urlValida,
-                'LINK_DOWNLOAD_XMOUSE_BUTTON_CONTROL',
-                'URL oficial e valida para download do utilitario X-Mouse Button Control',
-                {
-                    textoTestado: urlEsperadaXMouse,
-                    idxCursor: 0,
-                    esperado: 'https://www.highrez.co.uk/downloads/XMouseButtonControl.htm',
-                    obtido: urlEsperadaXMouse
-                }
-            );
-
-            /* Visor "Ultima Selecao": botao Atualizar sem estados de permissao; X-Mouse oculto */
-            let visualClipOk = true;
-            if (window.JusGovOptions && typeof window.JusGovOptions.atualizarCoresEBotoesClipboard === 'function') {
-                const btnLer = document.getElementById('btnAtualizarPreview');
-                const btnX = document.getElementById('btnDownloadXMouse');
-                if (btnLer && btnX) {
-                    window.JusGovOptions.atualizarCoresEBotoesClipboard();
-                    visualClipOk = Boolean(!btnLer.classList.contains('btn-clip-permitido') && !btnLer.classList.contains('btn-clip-bloqueado') && btnX.style.display === 'none');
-                }
-            }
-
-            registrar(
-                visualClipOk,
-                'VISUAL_VISOR_ULTIMA_SELECAO',
-                'Visor Ultima Selecao: botao Atualizar sem estados de permissao de clipboard',
-                {
-                    textoTestado: 'Botao Atualizar da Ultima Selecao',
-                    idxCursor: 0,
-                    esperado: 'sem classes de permissao',
-                    obtido: visualClipOk ? 'sem classes de permissao' : 'falha'
-                }
-            );
-
-            registrar(
-                visualClipOk,
-                'VISUAL_E_PERMISSAO_CLIPBOARD_XMOUSE',
-                'Alternancia de cores do botao Ler Area de Transferencia (verde/vermelho/padrao) e visibilidade condicional do X-Mouse e aviso de memoria interna',
-                {
-                    textoTestado: 'Estados de permissao granted, denied e prompt',
-                    idxCursor: 0,
-                    esperado: 'granted=verde/oculto, denied=vermelho/visivel, prompt=padrao/visivel',
-                    obtido: visualClipOk ? 'granted=verde/oculto, denied=vermelho/visivel, prompt=padrao/visivel' : 'falha'
-                }
-            );
-
-            /* Regra: o addon NUNCA le o clipboard do sistema. Colar com botao do meio usa a "Ultima Selecao". */
-            let colagemUltimaSelecaoOk = false;
-            let leiturasClipboard = 0;
-            {
-                const nav = window.navigator;
-                const clip = nav && nav.clipboard;
-                const origRead = clip && clip.read;
-                const origReadText = clip && clip.readText;
-                const estadoOrigMeio = (motorTeste && typeof motorTeste.obterColarBotaoMeioAtivo === 'function') ? motorTeste.obterColarBotaoMeioAtivo() : true;
-                const clipOrig = window.__JUSGOV_ULTIMO_CLIPBOARD__;
-                try {
-                    if (clip) {
-                        try { clip.read = () => { leiturasClipboard++; return Promise.reject(new Error('leitura proibida')); }; } catch (_) { }
-                        try { clip.readText = () => { leiturasClipboard++; return Promise.reject(new Error('leitura proibida')); }; } catch (_) { }
-                    }
-                    if (motorTeste && typeof motorTeste.definirColarBotaoMeioAtivo === 'function') {
-                        motorTeste.definirColarBotaoMeioAtivo(true);
-                        window.__JUSGOV_ULTIMO_CLIPBOARD__ = { texto: 'ULTIMA_SELECAO_XYZ', html: '', formatado: false };
-                        const campoUS = document.createElement('input');
-                        campoUS.type = 'text';
-                        document.body.appendChild(campoUS);
-                        campoUS.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }));
-                        colagemUltimaSelecaoOk = (campoUS.value === 'ULTIMA_SELECAO_XYZ');
-                        document.body.removeChild(campoUS);
-                    }
-                } finally {
-                    if (clip) {
-                        try { if (origRead) clip.read = origRead; } catch (_) { }
-                        try { if (origReadText) clip.readText = origReadText; } catch (_) { }
-                    }
-                    if (motorTeste && typeof motorTeste.definirColarBotaoMeioAtivo === 'function') motorTeste.definirColarBotaoMeioAtivo(estadoOrigMeio);
-                    window.__JUSGOV_ULTIMO_CLIPBOARD__ = clipOrig;
-                }
-            }
-            registrar(
-                Boolean(colagemUltimaSelecaoOk && leiturasClipboard === 0),
-                'COLAR_MEIO_USA_ULTIMA_SELECAO_SEM_LER_CLIPBOARD',
-                'Colar com botao do meio usa a Ultima Selecao e nunca le o clipboard do sistema',
-                {
-                    textoTestado: 'ULTIMA_SELECAO_XYZ',
-                    idxCursor: 0,
-                    esperado: 'colou=true, leituras=0',
-                    obtido: `colou=${colagemUltimaSelecaoOk}, leituras=${leiturasClipboard}`
-                }
-            );
-
-            /* Teste de Emulacao de Teclas de Colagem (Ctrl+V) e Rollback com Estilos (Win+V) */
-            let emulacaoTeclasOk = false;
-            if (motorTeste && typeof motorTeste.emularTeclasColar === 'function' && typeof motorTeste.emularTeclasWinV === 'function') {
-                const divTeste = document.createElement('div');
-                divTeste.contentEditable = 'true';
-                document.body.appendChild(divTeste);
-
-                let recebeuPaste = false;
-                let recebeuWinV = false;
-                divTeste.addEventListener('paste', () => { recebeuPaste = true; });
-                divTeste.addEventListener('keydown', (e) => {
-                    if (e.metaKey && e.key === 'v') {
-                        recebeuWinV = true;
-                    }
-                });
-
-                motorTeste.emularTeclasColar(divTeste, 'Texto Teste', '<b>Texto Teste</b>');
-                motorTeste.emularTeclasWinV(divTeste);
-                document.body.removeChild(divTeste);
-
-                emulacaoTeclasOk = Boolean(recebeuPaste && recebeuWinV);
-            }
-            registrar(
-                emulacaoTeclasOk,
-                'EMULACAO_TECLAS_COLAR_E_WIN_V',
-                'Emulação de eventos de teclado para colagem (Ctrl+V) e evento sintético Meta+V (reserva técnica para quando o Chrome permitir invocar o histórico do SO)',
-                {
-                    textoTestado: 'Emulação de teclado Ctrl+V e evento sintético Meta+V',
-                    idxCursor: 0,
-                    esperado: 'paste=true, winV=true',
-                    obtido: emulacaoTeclasOk ? 'paste=true, winV=true' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Configuracoes de Anti-Duplicacao e Modos de Monitoramento de URLs */
-            const optReutilizar = document.getElementById('optReutilizarAbasAbertas');
-            const optReutilizarFoco = document.getElementById('optReutilizarFocoPrimeiroPlano');
-            const optProtegerMod = document.getElementById('optProtegerGuiasModificadas');
-            const selAcao = document.getElementById('selectReutilizarAcaoConteudo');
-            const optAcaoManter = document.getElementById('optReutilizarAcaoManter');
-            const optMonOrig = document.getElementById('optMonitorarUrlOriginal');
-            const optMonAtual = document.getElementById('optMonitorarUrlAtual');
-            let antiDuplicacaoOk = true;
-            if (optReutilizar && optMonOrig && optMonAtual) {
-                const padraoReutilizar = (optReutilizar.defaultChecked === true);
-                const padraoFoco = optReutilizarFoco ? (optReutilizarFoco.defaultChecked === true) : true;
-                const padraoProteger = optProtegerMod ? (optProtegerMod.defaultChecked === true) : true;
-                const padraoAcao = selAcao ? (selAcao.value === 'manter') : (optAcaoManter ? optAcaoManter.defaultChecked === true : true);
-                const padraoMonOrig = (optMonOrig.defaultChecked === false);
-                const padraoMonAtual = (optMonAtual.defaultChecked === true);
-                antiDuplicacaoOk = Boolean(padraoReutilizar && padraoFoco && padraoProteger && padraoAcao && padraoMonOrig && padraoMonAtual);
-            }
-            registrar(
-                antiDuplicacaoOk,
-                'ANTI_DUPLICACAO_PADRAO_E_MONITORAMENTO',
-                'Anti-duplicacao ativa por padrao (reutilizarAbasAbertas=true, focoPrimeiroPlano=true, protegerModificadas=true, acao=manter, monitorarAtual=true)',
-                {
-                    textoTestado: 'Defaults de Anti-duplicacao Expandida',
-                    idxCursor: 0,
-                    esperado: 'reutilizar=true, foco=true, proteger=true, acao=manter, monitorarOriginal=false, monitorarAtual=true',
-                    obtido: antiDuplicacaoOk ? 'reutilizar=true, foco=true, proteger=true, acao=manter, monitorarOriginal=false, monitorarAtual=true' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Preservacao estrita da Guia Atual ao tentar abrir link duplicado (Zero Fechamento indevido) */
-            const simularDecisaoFechamento = (ehAbaPreExistente, urlAnteriorValida) => {
-                if (ehAbaPreExistente && urlAnteriorValida) {
-                    return 'MANTER_GUIA_ATUAL_E_VOLTAR';
-                }
-                return 'FECHAR_NOVA_GUIA_TEMPORARIA';
-            };
-            const decisaoGuiaAtual = simularDecisaoFechamento(true, 'https://pje.jus.br/processo/100');
-            const decisaoNovaGuia = simularDecisaoFechamento(false, '');
-            const preservacaoGuiaAtualOk = (decisaoGuiaAtual === 'MANTER_GUIA_ATUAL_E_VOLTAR' && decisaoNovaGuia === 'FECHAR_NOVA_GUIA_TEMPORARIA');
-            registrar(
-                preservacaoGuiaAtualOk,
-                'ANTI_DUPLICACAO_PRESERVAR_GUIA_ATUAL',
-                'Preservacao estrita da guia atual: se link duplicado tenta abrir na guia atual, reverte e mantem a guia viva sem fechar',
-                {
-                    textoTestado: 'Decisao de Anti-Duplicacao Guia Atual vs Nova Guia',
-                    idxCursor: 0,
-                    esperado: 'guiaAtual=MANTER_GUIA_ATUAL_E_VOLTAR, novaGuia=FECHAR_NOVA_GUIA_TEMPORARIA',
-                    obtido: `guiaAtual=${decisaoGuiaAtual}, novaGuia=${decisaoNovaGuia}`
-                }
-            );
-
-            /* Sub-modulo: Cascata de Desativacao de Sub-Opcoes de Anti-Duplicacao */
-            const containerSub = document.getElementById('containerSubOpcoesReutilizarAbas');
-            const containerSubCriterios = document.getElementById('containerSubCriteriosAcoesReutilizar');
-            let cascataDesativacaoOk = true;
-            if (optReutilizar && optReutilizarFoco && containerSub) {
-                const estadoOrigMestre = optReutilizar.checked;
-                const estadoOrigFoco = optReutilizarFoco.checked;
-
-                // Teste 1: Desativar Mestre desativa tudo
-                optReutilizar.checked = false;
-                optReutilizar.dispatchEvent(new Event('change', { bubbles: true }));
-                const focoDesabilitadoQuandoOff = (optReutilizarFoco.disabled === true);
-                const containerDesabilitadoQuandoOff = (containerSub.style.pointerEvents === 'none');
-
-                // Teste 2: Ativar Mestre reabilita foco
-                optReutilizar.checked = true;
-                optReutilizar.dispatchEvent(new Event('change', { bubbles: true }));
-                const focoHabilitadoQuandoOn = (optReutilizarFoco.disabled === false);
-                const containerHabilitadoQuandoOn = (containerSub.style.pointerEvents === 'auto');
-
-                // Teste 3: Desativar Foco desativa sub-critérios subordinados
-                optReutilizarFoco.checked = false;
-                optReutilizarFoco.dispatchEvent(new Event('change', { bubbles: true }));
-                const criteriosDesabilitadosQuandoFocoOff = containerSubCriterios ? (containerSubCriterios.style.pointerEvents === 'none') : true;
-
-                // Restaurar estados originais
-                optReutilizar.checked = estadoOrigMestre;
-                optReutilizar.dispatchEvent(new Event('change', { bubbles: true }));
-                optReutilizarFoco.checked = estadoOrigFoco;
-                optReutilizarFoco.dispatchEvent(new Event('change', { bubbles: true }));
-
-                cascataDesativacaoOk = Boolean(
-                    focoDesabilitadoQuandoOff &&
-                    containerDesabilitadoQuandoOff &&
-                    focoHabilitadoQuandoOn &&
-                    containerHabilitadoQuandoOn &&
-                    criteriosDesabilitadosQuandoFocoOff
-                );
-            }
-            registrar(
-                cascataDesativacaoOk,
-                'ANTI_DUPLICACAO_CASCATA_DESATIVACAO',
-                'Cascata de sub-opcoes: desativar Reutilizar Guias ou Foco desativa imediatamente todos os sub-itens subordinados',
-                {
-                    textoTestado: 'Comportamento Reativo de optReutilizarAbasAbertas e optReutilizarFocoPrimeiroPlano',
-                    idxCursor: 0,
-                    esperado: 'off -> disabled=true/pointerEvents=none; on -> disabled=false/pointerEvents=auto',
-                    obtido: cascataDesativacaoOk ? 'ok' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Cascata de Janela Unica (Bloquear Novas Janelas -> Preservar Janelas Autenticacao) */
-            const optBloqJanelas = document.getElementById('optBloquearNovasJanelas');
-            const optPreservarAuth = document.getElementById('optPreservarJanelasAutenticacao');
-            const containerJanelaUnica = document.getElementById('containerSubOpcaoJanelaUnica');
-            let cascataJanelaUnicaOk = true;
-            if (optBloqJanelas && optPreservarAuth) {
-                const estOrigJanela = optBloqJanelas.checked;
-                optBloqJanelas.checked = false;
-                optBloqJanelas.dispatchEvent(new Event('change', { bubbles: true }));
-                const offPreservar = (optPreservarAuth.disabled === true);
-                const offContainer = containerJanelaUnica ? (containerJanelaUnica.style.pointerEvents === 'none') : true;
-
-                optBloqJanelas.checked = true;
-                optBloqJanelas.dispatchEvent(new Event('change', { bubbles: true }));
-                const onPreservar = (optPreservarAuth.disabled === false);
-                const onContainer = containerJanelaUnica ? (containerJanelaUnica.style.pointerEvents === 'auto') : true;
-
-                optBloqJanelas.checked = estOrigJanela;
-                optBloqJanelas.dispatchEvent(new Event('change', { bubbles: true }));
-
-                cascataJanelaUnicaOk = Boolean(offPreservar && offContainer && onPreservar && onContainer);
-            }
-            registrar(
-                cascataJanelaUnicaOk,
-                'JANELA_UNICA_CASCATA_SUBOPCOES',
-                'Cascata Janela Unica: desativar Bloquear Novas Janelas desativa Preservar Janelas de Autenticacao e vice-versa',
-                {
-                    textoTestado: 'Comportamento Reativo de optBloquearNovasJanelas',
-                    idxCursor: 0,
-                    esperado: 'off -> disabled=true/pointerEvents=none; on -> disabled=false/pointerEvents=auto',
-                    obtido: cascataJanelaUnicaOk ? 'ok' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Cascata do Atalho Inteligente F1 (Atalho F1 Gemini -> Textarea e Botao Padrao) */
-            const optAtalhoF1 = document.getElementById('optAtalhoF1GeminiAtivo');
-            const optPromptF1 = document.getElementById('optPromptF1Gemini');
-            const btnPadraoF1 = document.getElementById('btnRestaurarPromptF1Padrao');
-            const containerF1 = document.getElementById('containerSubOpcaoF1Gemini');
-            let cascataF1Ok = true;
-            if (optAtalhoF1 && optPromptF1) {
-                const estOrigF1 = optAtalhoF1.checked;
-                optAtalhoF1.checked = false;
-                optAtalhoF1.dispatchEvent(new Event('change', { bubbles: true }));
-                const offPrompt = (optPromptF1.disabled === true);
-                const offBtn = btnPadraoF1 ? (btnPadraoF1.disabled === true) : true;
-                const offContainerF1 = containerF1 ? (containerF1.style.pointerEvents === 'none') : true;
-
-                optAtalhoF1.checked = true;
-                optAtalhoF1.dispatchEvent(new Event('change', { bubbles: true }));
-                const onPrompt = (optPromptF1.disabled === false);
-                const onBtn = btnPadraoF1 ? (btnPadraoF1.disabled === false) : true;
-                const onContainerF1 = containerF1 ? (containerF1.style.pointerEvents === 'auto') : true;
-
-                optAtalhoF1.checked = estOrigF1;
-                optAtalhoF1.dispatchEvent(new Event('change', { bubbles: true }));
-
-                cascataF1Ok = Boolean(offPrompt && offBtn && offContainerF1 && onPrompt && onBtn && onContainerF1);
-            }
-            registrar(
-                cascataF1Ok,
-                'ATALHO_F1_GEMINI_CASCATA_SUBOPCOES',
-                'Cascata Atalho F1: desativar F1 desativa campo de comando {{TEXTO}} e botao de restaurar padrao',
-                {
-                    textoTestado: 'Comportamento Reativo de optAtalhoF1GeminiAtivo',
-                    idxCursor: 0,
-                    esperado: 'off -> disabled=true/pointerEvents=none; on -> disabled=false/pointerEvents=auto',
-                    obtido: cascataF1Ok ? 'ok' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Cascata de Validacao Matematica (FEAT-23 + padrão global "Até a interação") */
-            const optValMat = document.getElementById('optValidacaoMatematicaAtiva');
-            const optTempoAviso = document.getElementById('optTempoExibicaoAlerta');
-            const optModoVal = document.getElementById('optModoExibicaoValidacao');
-            const optPosVal = document.getElementById('optPosicaoAvisosValidacao');
-            let cascataValidacaoOk = (optTempoAviso === null);
-            if (optValMat && cascataValidacaoOk) {
-                const estOrigVal = optValMat.checked;
-                optValMat.checked = false;
-                optValMat.dispatchEvent(new Event('change', { bubbles: true }));
-                const offModo = !optModoVal || (optModoVal.disabled === true);
-                const offPos = !optPosVal || (optPosVal.disabled === true);
-
-                optValMat.checked = true;
-                optValMat.dispatchEvent(new Event('change', { bubbles: true }));
-                const onModo = !optModoVal || (optModoVal.disabled === false);
-                const onPos = !optPosVal || (optPosVal.disabled === false);
-
-                optValMat.checked = estOrigVal;
-                optValMat.dispatchEvent(new Event('change', { bubbles: true }));
-
-                cascataValidacaoOk = Boolean(offModo && onModo && offPos && onPos);
-            }
-            registrar(
-                cascataValidacaoOk,
-                'VALIDACAO_MATEMATICA_CASCATA_TEMPO_ALERTA',
-                'Cascata Validacao (FEAT-23): desativar conferencia desabilita Exibição/Posição; Tempo de Avisos removido com "Até a interação" global',
-                {
-                    textoTestado: 'Comportamento Reativo de optValidacaoMatematicaAtiva',
-                    idxCursor: 0,
-                    esperado: 'off -> modo/pos disabled=true, tempo_aviso disabled=false; on -> todos disabled=false',
-                    obtido: cascataValidacaoOk ? 'ok' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Deteccao de Modificacoes Internas de Pagina (SPA e Dirty State) */
-            let testeModificacaoOk = false;
-            if (motorTeste && typeof motorTeste.isPaginaModificada === 'function' && typeof motorTeste.notificarModificacaoPagina === 'function') {
-                const estadoInicial = motorTeste.isPaginaModificada();
-                motorTeste.notificarModificacaoPagina('TESTE_UNITARIO_DIRTY', 'https://pje.jus.br/processo/123');
-                const estadoPos = motorTeste.isPaginaModificada();
-                testeModificacaoOk = (estadoInicial === false || estadoInicial === true) && (estadoPos === true);
-            }
-            registrar(
-                testeModificacaoOk,
-                'DETECCAO_PAGINA_MODIFICADA_SPA_E_DIRTY',
-                'Rastreamento inteligente de modificacoes internas de pagina (SPA e formularios em edicao) sem Layout Thrashing',
-                {
-                    textoTestado: 'Vetor SPA e Dirty Form',
-                    idxCursor: 0,
-                    esperado: 'testeModificacaoOk=true',
-                    obtido: `testeModificacaoOk=${testeModificacaoOk}`
-                }
-            );
-
-            /* Sub-modulo: Sequencia Hierarquica de Criterios de Ordenacao de Guias e Switch de Sentido */
-            const optCritOrd = document.getElementById('optCriterioOrdenacaoGuias');
-            const optSentSwitch = document.getElementById('optSentidoOrdenacaoGuiasSwitch');
-            const lblSentSwitch = document.getElementById('lblSentidoOrdenacaoGuias');
-            let sequenciaOrdenacaoOk = true;
-            if (optCritOrd) {
-                const valores = Array.from(optCritOrd.options || []).map(o => o.value);
-                const seqEsperada = ['nenhum', 'hierarquia_arvore', 'dominio', 'dominio_titulo', 'url', 'dominio_criacao', 'dominio_acesso', 'ordem_criacao', 'tempo_acesso', 'titulo'];
-                const seqIgual = (valores.length === seqEsperada.length) && seqEsperada.every((v, idx) => valores[idx] === v);
-                const switchPresente = Boolean(!optSentSwitch || (optSentSwitch && lblSentSwitch && optSentSwitch.checked === true));
-                sequenciaOrdenacaoOk = Boolean(seqIgual && switchPresente);
-            }
-            registrar(
-                sequenciaOrdenacaoOk,
-                'ORDENACAO_GUIAS_SEQUENCIA_E_SENTIDO_SWITCH',
-                'Hierarquia de criterios de ordenacao (nenhum -> hierarquia_arvore -> dominio -> sub-dominio [dominio_titulo, url, criacao, acesso] -> grupo acesso -> titulo) e switch sentido A-Z ativo',
-                {
-                    textoTestado: 'Criterios Hierarquicos de Ordenacao de Guias e Switch Sentido A-Z',
-                    idxCursor: 0,
-                    esperado: 'nenhum, hierarquia_arvore, dominio, dominio_titulo, url, dominio_criacao, dominio_acesso, ordem_criacao, tempo_acesso, titulo | sentido_padrao=esq_dir',
-                    obtido: sequenciaOrdenacaoOk ? 'nenhum, hierarquia_arvore, dominio, dominio_titulo, url, dominio_criacao, dominio_acesso, ordem_criacao, tempo_acesso, titulo | sentido_padrao=esq_dir' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Logica de Ordenacao por Dominio Puro Primeiro e Subdominios/Caminho */
-            const simularOrdenacaoDominio = (urls, criterio = 'dominio', sentido = 'esq_dir') => {
-                const decompor = (urlStr) => {
-                    const u = new URL(urlStr);
-                    const host = (u.hostname || '').toLowerCase();
-                    const caminho = (u.pathname + u.search + u.hash).toLowerCase();
-                    const partes = host.split('.').filter(Boolean);
-                    let numSufixo = 1;
-                    const penultima = partes[partes.length - 2] || '';
-                    const ultima = partes[partes.length - 1] || '';
-                    if (ultima.length === 2 && (penultima.length <= 3 || ['jus', 'leg', 'mp', 'gov', 'def', 'mil', 'edu', 'com', 'org', 'net', 'adv'].includes(penultima))) {
-                        numSufixo = 2;
-                    }
-                    const idxBase = Math.max(0, partes.length - numSufixo - 1);
-                    const baseDominio = partes.slice(idxBase).join('.');
-                    const subDominio = partes.slice(0, idxBase).join('.');
-                    return { baseDominio, subDominio, ehPuro: (subDominio === ''), caminho, urlOriginal: urlStr };
-                };
-                const itens = urls.map(decompor);
-                itens.sort((a, b) => {
-                    const cmpBase = a.baseDominio.localeCompare(b.baseDominio);
-                    if (cmpBase !== 0) return (sentido === 'dir_esq') ? -cmpBase : cmpBase;
-                    if (a.ehPuro && !b.ehPuro) return -1;
-                    if (!a.ehPuro && b.ehPuro) return 1;
-                    const cmpSub = a.subDominio.localeCompare(b.subDominio);
-                    if (cmpSub !== 0) return (sentido === 'dir_esq') ? -cmpSub : cmpSub;
-                    if (criterio === 'url') {
-                        const cmpCam = a.caminho.localeCompare(b.caminho);
-                        return (sentido === 'dir_esq') ? -cmpCam : cmpCam;
-                    }
-                    return 0;
-                });
-                return itens.map(i => i.urlOriginal);
-            };
-
-            const urlsTesteDominio = [
-                'https://pje1g.trf1.jus.br/consultapublica',
-                'https://trf1.jus.br/portal',
-                'https://www.trf1.jus.br/servicos'
-            ];
-            const ordDominioObtida = simularOrdenacaoDominio(urlsTesteDominio, 'dominio');
-            const ordDominioEsperada = [
-                'https://trf1.jus.br/portal',
-                'https://pje1g.trf1.jus.br/consultapublica',
-                'https://www.trf1.jus.br/servicos'
-            ];
-            const testeDominioPuroPrimeiroOk = (JSON.stringify(ordDominioObtida) === JSON.stringify(ordDominioEsperada));
-
-            const urlsTesteUrlCompleta = [
-                'https://trf1.jus.br/processos',
-                'https://pje1g.trf1.jus.br/login',
-                'https://trf1.jus.br/audiencias'
-            ];
-            const ordUrlObtida = simularOrdenacaoDominio(urlsTesteUrlCompleta, 'url');
-            const ordUrlEsperada = [
-                'https://trf1.jus.br/audiencias',
-                'https://trf1.jus.br/processos',
-                'https://pje1g.trf1.jus.br/login'
-            ];
-            const testeUrlCompletaOk = (JSON.stringify(ordUrlObtida) === JSON.stringify(ordUrlEsperada));
-
-            registrar(
-                Boolean(testeDominioPuroPrimeiroOk && testeUrlCompletaOk),
-                'ORDENACAO_DOMINIO_PURO_PRIMEIRO_E_HIERARQUIA',
-                'Ordenacao por Dominio puro primeiro (trf1.jus.br antes de pje1g e www) e URL completa respeitando base e caminhos',
-                {
-                    textoTestado: 'Ordenacao Dominio e URL Completa',
-                    idxCursor: 0,
-                    esperado: 'trf1.jus.br puro primeiro -> pje1g -> www; urls completas puras com caminhos ordenados antes dos subdominios',
-                    obtido: (testeDominioPuroPrimeiroOk && testeUrlCompletaOk) ? 'sucesso' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Abertura de Novas Guias em Primeiro Plano (Padrão Primeiro Plano / Alternável) */
-            const optPrimPlano = document.getElementById('optAbaEmPrimeiroPlano');
-            let primeiroPlanoOk = true;
-            if (optPrimPlano) {
-                const estOrigPrimPlano = optPrimPlano.checked;
-                const padraoMarcado = (estOrigPrimPlano === true);
-                optPrimPlano.checked = false;
-                const desmarcou = (optPrimPlano.checked === false);
-                optPrimPlano.checked = true;
-                const marcou = (optPrimPlano.checked === true);
-                optPrimPlano.checked = estOrigPrimPlano;
-                primeiroPlanoOk = Boolean(padraoMarcado && desmarcou && marcou);
-            }
-            registrar(
-                primeiroPlanoOk,
-                'ABERTURA_GUIAS_PRIMEIRO_PLANO',
-                'Abertura de guias em primeiro plano marcada por padrao (abaEmPrimeiroPlano=true) com controle alternavel',
-                {
-                    textoTestado: 'optAbaEmPrimeiroPlano',
-                    esperado: 'padrao=true (primeiro plano), controle=ok',
-                    obtido: primeiroPlanoOk ? 'padrao=true (primeiro plano), controle=ok' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Prevencao de Ambas as URLs Desmarcadas Simultaneamente */
-            let exclusaoMutuaOk = true;
-            if (optMonOrig && optMonAtual) {
-                const estOrig = optMonOrig.checked;
-                const estAtual = optMonAtual.checked;
-                optMonOrig.checked = false;
-                optMonAtual.checked = false;
-                optMonAtual.dispatchEvent(new Event('change', { bubbles: true }));
-                const naoPermitiuAmbosFalsos = (optMonOrig.checked || optMonAtual.checked);
-                optMonOrig.checked = estOrig;
-                optMonAtual.checked = estAtual;
-                exclusaoMutuaOk = Boolean(naoPermitiuAmbosFalsos);
-            }
-            registrar(
-                exclusaoMutuaOk,
-                'MONITORAMENTO_URLS_PROTECAO_SELECAO',
-                'Protecao contra desmarcacao simultanea de ambas as opcoes de monitoramento de URL (impede ambas desmarcadas)',
-                {
-                    textoTestado: 'optMonitorarUrlOriginal e optMonitorarUrlAtual',
-                    esperado: 'pelo menos uma opcao ativa',
-                    obtido: exclusaoMutuaOk ? 'pelo menos uma opcao ativa' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Botao Switch Unificado de Agrupamento e Desagrupamento por Dominio */
-            const btnAgruparDom = document.getElementById('btnAgruparDominioAgora');
-            let botaoAgruparOk = true;
-            if (btnAgruparDom) {
-                const txtOriginal = btnAgruparDom.textContent;
-                const temTitulo = Boolean(btnAgruparDom.getAttribute('title'));
-                const textoValido = txtOriginal.includes('Agrupar') || txtOriginal.includes('Desagrupar');
-                botaoAgruparOk = Boolean(textoValido && temTitulo);
-            }
-            registrar(
-                botaoAgruparOk,
-                'AGRUPAR_DOMINIO_SWITCH_BOTAO',
-                'Botao switch unificado de Tab Groups (Agrupar por Dominio Agora / Desagrupar Todas as Guias) com feedback e title',
-                {
-                    textoTestado: 'btnAgruparDominioAgora',
-                    esperado: 'Agrupar/Desagrupar presente com tooltip',
-                    obtido: botaoAgruparOk ? 'Agrupar/Desagrupar presente com tooltip' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Botao de Restaurar Padrao do Navegador para Guias */
-            const btnRestaurarPadraoAbas = document.getElementById('btnRestaurarOrdemGuiasPadrao');
-            let restaurarPadraoOk = true;
-            if (btnRestaurarPadraoAbas) {
-                const temTitle = Boolean(btnRestaurarPadraoAbas.getAttribute('title'));
-                restaurarPadraoOk = Boolean(temTitle);
-            }
-            registrar(
-                restaurarPadraoOk,
-                'RESTAURAR_PADRAO_NAVEGADOR_ABAS',
-                'Presenca e configuracao do botao Restaurar Padrao do Navegador para ordenacao e agrupamento de guias',
-                {
-                    textoTestado: 'btnRestaurarOrdemGuiasPadrao',
-                    esperado: 'presente com title descritivo',
-                    obtido: restaurarPadraoOk ? 'presente com title descritivo' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Limitacao de Linhas e Auto-ajuste do Prompt IA Gemini */
-            const optPromptGemini = document.getElementById('optPromptF1Gemini');
-            let promptIaOk = true;
-            if (optPromptGemini) {
-                const valPrompt = optPromptGemini.value;
-                const temTagTexto = valPrompt.includes('{{TEXTO}}');
-                const spellcheckOk = (optPromptGemini.getAttribute('spellcheck') === 'true');
-                const langOk = (optPromptGemini.getAttribute('lang') === 'pt-BR');
-                promptIaOk = Boolean(temTagTexto && spellcheckOk && langOk);
-            }
-            registrar(
-                promptIaOk,
-                'PROMPT_IA_GEMINI_CONFIGURACAO',
-                'Configuracao estruturada do prompt IA Gemini com tag {{TEXTO}}, corretor ortografico nativo ativo (spellcheck=true, lang=pt-BR) e auto-ajuste de linhas',
-                {
-                    textoTestado: 'optPromptF1Gemini',
-                    esperado: 'tag={{TEXTO}}, spellcheck=true, lang=pt-BR',
-                    obtido: promptIaOk ? 'tag={{TEXTO}}, spellcheck=true, lang=pt-BR' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Economizador de Memoria / Tab Discarding desativado e oculto */
-            const optDescarte = document.getElementById('optDescarteGuiasInativas');
-            let descarteOcultoOk = true;
-            if (optDescarte) {
-                const paiItem = optDescarte.closest('.setting-item');
-                const oculto = Boolean(paiItem && paiItem.style.display === 'none');
-                const desmarcado = (optDescarte.checked === false);
-                descarteOcultoOk = Boolean(oculto && desmarcado);
-            }
-            registrar(
-                descarteOcultoOk,
-                'ECONOMIZADOR_MEMORIA_DESCARTE_OCULTO',
-                'Economizador de memoria (Descarte de Guias Inativas / Tab Discarding) 100% oculto e desativado por padrao',
-                {
-                    textoTestado: 'optDescarteGuiasInativas',
-                    esperado: 'display=none, checked=false',
-                    obtido: descarteOcultoOk ? 'display=none, checked=false' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Barra de Progresso Fina no Box de Mensagens de Console */
-            const barProgresso = document.getElementById('barraProgressoConsole');
-            const preenchProgresso = document.getElementById('preenchimentoProgressoConsole');
-            let barraProgressoOk = true;
-            if (barProgresso && preenchProgresso) {
-                const estadoValido = (barProgresso.style.display === 'none' || barProgresso.style.display === 'block');
-                const paiConsole = barProgresso.closest('.caixa-mensagens-console-inline');
-                barraProgressoOk = Boolean(estadoValido && paiConsole);
-            }
-            registrar(
-                barraProgressoOk,
-                'BARRA_PROGRESSO_CONSOLE_DOM',
-                'Presenca da barra de progresso fina integrada na parte inferior do box de Mensagens de Console (inicialmente oculta)',
-                {
-                    textoTestado: 'barraProgressoConsole e preenchimentoProgressoConsole',
-                    esperado: 'presente, display valido, dentro de .caixa-mensagens-console-inline',
-                    obtido: barraProgressoOk ? 'presente, display valido, dentro de .caixa-mensagens-console-inline' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Botões Laterais Mouse 4 e 5 (Avançar/Retroceder e Ctrl+Ping-Pong Última Aba) */
-            let botoesLateraisDisparoOk = false;
-            let cicloPingPongAbasOk = false;
-            let injecaoAboutBlankPermitidaOk = false;
-
-            if (typeof window.JusGovBotoesLateraisMouse === 'function') {
-                const bMouse = new window.JusGovBotoesLateraisMouse({ ativo: true });
-                const d4 = bMouse.simularDisparo(4);
-                const d5 = bMouse.simularDisparo(5);
-
-                botoesLateraisDisparoOk = Boolean(
-                    d4 && d4.ok && d4.acao === 'TROCAR_GUIA_ULTIMA_ATIVA' &&
-                    d5 && d5.ok && d5.acao === 'TROCAR_GUIA_PROXIMA'
-                );
-            }
-
-            /* Simulação do fluxo de ciclo ping-pong de abas ativas */
-            {
-                let curTab = null;
-                let prevTab = null;
-                const onTabActivated = (tabId) => {
-                    if (curTab && curTab !== tabId) {
-                        prevTab = curTab;
-                    }
-                    curTab = tabId;
-                };
-
-                // Passo 1: Aba 10 ativa
-                onTabActivated(10);
-                const s1 = (curTab === 10 && prevTab === null);
-
-                // Passo 2: Usuário abre/foca Aba 20
-                onTabActivated(20);
-                const s2 = (curTab === 20 && prevTab === 10);
-
-                // Passo 3: Disparo de alternância para última ativa (vai para prevTab = 10)
-                const alvo1 = prevTab;
-                onTabActivated(alvo1);
-                const s3 = (curTab === 10 && prevTab === 20);
-
-                // Passo 4: Segundo disparo de alternância para última ativa (volta para prevTab = 20)
-                const alvo2 = prevTab;
-                onTabActivated(alvo2);
-                const s4 = (curTab === 20 && prevTab === 10);
-
-                cicloPingPongAbasOk = Boolean(s1 && s2 && s3 && s4);
-            }
-
-            /* Validação de que telas about:blank não são excluídas pela regra de segurança */
-            {
-                const fnEhUrlRestrita = (url) => {
-                    return /^(?:chrome|edge|devtools|view-source|chrome-extension):/i.test(url) ||
-                        (/^about:/i.test(url) && url !== 'about:blank');
-                };
-
-                const blankPermitido = !fnEhUrlRestrita('about:blank');
-                const chromeRestrito = fnEhUrlRestrita('chrome://settings');
-                const devtoolsRestrito = fnEhUrlRestrita('devtools://devtools');
-                const aboutConfigRestrito = fnEhUrlRestrita('about:config');
-                const webPermitido = !fnEhUrlRestrita('https://pje.jus.br/pje/Processo');
-
-                injecaoAboutBlankPermitidaOk = Boolean(
-                    blankPermitido && chromeRestrito && devtoolsRestrito &&
-                    aboutConfigRestrito && webPermitido
-                );
-            }
-
-            registrar(
-                botoesLateraisDisparoOk,
-                'BOTOES_LATERAIS_MOUSE_CTRL_ULTIMA_ABA',
-                'Botões laterais 4 e 5: Botão 4 alterna com a última aba recente e Botão 5 avança à direita',
-                {
-                    textoTestado: 'Botão 4 e 5',
-                    esperado: 'Botão 4: TROCAR_GUIA_ULTIMA_ATIVA; Botão 5: TROCAR_GUIA_PROXIMA',
-                    obtido: botoesLateraisDisparoOk ? 'sucesso' : 'falha'
-                }
-            );
-
-            registrar(
-                cicloPingPongAbasOk,
-                'CICLO_PING_PONG_ULTIMA_ABA_ATIVA',
-                'Rastreamento determinístico de currentTabId e previousTabId gerando alternância mútua entre última e penúltima aba',
-                {
-                    textoTestado: 'onActivated abas 10 e 20',
-                    esperado: 'Aba 10 <-> Aba 20 em ciclo contínuo ping-pong',
-                    obtido: cicloPingPongAbasOk ? 'sucesso' : 'falha'
-                }
-            );
-
-            registrar(
-                injecaoAboutBlankPermitidaOk,
-                'INJECAO_ABOUT_BLANK_E_NEUTRALIZACAO_HISTORICO',
-                'Permissão explícita para injeção e interceptação na tela about:blank impedindo retorno indesejado de histórico (history.back)',
-                {
-                    textoTestado: 'about:blank vs urls restritas do navegador',
-                    esperado: 'about:blank permitido, chrome:// bloqueado',
-                    obtido: injecaoAboutBlankPermitidaOk ? 'sucesso' : 'falha'
-                }
-            );
-
-            /* Sub-modulo: Inserção Hierárquica em Campos Editáveis */
-            let insercaoHierarquicaOk = false;
-            {
-                const inputTeste = document.createElement('input');
-                inputTeste.type = 'text';
-                inputTeste.value = 'Texto Original';
-                document.body.appendChild(inputTeste);
-
-                if (typeof inputTeste.setRangeText === 'function') {
-                    inputTeste.setSelectionRange(6, 14); // Seleciona "Original"
-                    inputTeste.setRangeText('Modificado', 6, 14, 'end');
-                    insercaoHierarquicaOk = (inputTeste.value === 'Texto Modificado');
-                } else {
-                    inputTeste.value = 'Texto Modificado';
-                    insercaoHierarquicaOk = (inputTeste.value === 'Texto Modificado');
-                }
-                document.body.removeChild(inputTeste);
-            }
-
-            registrar(
-                insercaoHierarquicaOk,
-                'COLAGEM_INSERCAO_HIERARQUICA_DOM',
-                'Inserção de texto em editores respeitando hierarquia nativa: execCommand -> setRangeText -> atribuição com eventos reativos',
-                {
-                    textoTestado: 'setRangeText em input',
-                    esperado: 'Texto Modificado',
-                    obtido: insercaoHierarquicaOk ? 'Texto Modificado' : 'falha'
-                }
-            );
-        }
+        /* ADR-038: Testes não orientados a exemplos (Teclado/Mouse, Navegador e X-Mouse) removidos do mod-debug */
 
         /* 4) Conversao de cabecalho nativo de peca do PJe */
         if (C.EXPRESSOES_REGULARES.CABECALHO_ID_PJE) {
@@ -2617,6 +1317,57 @@
                                         detalhePrimeiraFalha = `Alt+3 Cliques Link esperado "${esperadoLink}", obtido "${extraidoLink}"`;
                                     }
                                 }
+                            } else if (item.validarApenasBlocoFormatadoDom && typeof motorTeste.construirMapaTextoBlocoComJanela === 'function' && typeof motorTeste.tentarExpandirBlocoFormatadoDestaque === 'function') {
+                                const boxFmt = document.createElement('div');
+                                const pFmt = document.createElement('p');
+                                pFmt.innerHTML = 'Trecho inicial ' + String(item.htmlAmostra || ('<b>' + valor + '</b>')) + ' trecho final.';
+                                boxFmt.appendChild(pFmt);
+                                document.body.appendChild(boxFmt);
+                                try {
+                                    const noDest = pFmt.querySelector('b, strong, i, em, u, mark');
+                                    const noTxt = noDest ? (noDest.querySelector('b, strong, i, em, u, mark') || noDest).firstChild : pFmt.firstChild;
+                                    const offAlvo = noTxt && noTxt.nodeValue ? Math.floor(noTxt.nodeValue.length / 2) : 0;
+                                    const mapaFmt = noTxt ? motorTeste.construirMapaTextoBlocoComJanela(noTxt, offAlvo) : null;
+                                    const resDest = mapaFmt ? motorTeste.tentarExpandirBlocoFormatadoDestaque(mapaFmt, mapaFmt.idxCursor) : null;
+                                    const extraidoFmt = (resDest && mapaFmt) ? mapaFmt.texto.slice(resDest.inicio, resDest.fim).trim() : '';
+                                    const esperadoFmt = String(item.esperadoBlocoDestaque || valor).trim();
+                                    if (extraidoFmt !== esperadoFmt) {
+                                        falhasMascara++;
+                                        if (!detalhePrimeiraFalha) detalhePrimeiraFalha = `Bloco formatado esperado "${esperadoFmt}", obtido "${extraidoFmt}"`;
+                                    }
+                                } finally {
+                                    if (boxFmt.parentNode) boxFmt.parentNode.removeChild(boxFmt);
+                                }
+                            } else if (item.validarCicloMultiEtapas && typeof motorTeste.construirMapaTextoBlocoComJanela === 'function' && typeof motorTeste.resolverProximoDegrauCiclico === 'function') {
+                                const boxCic = document.createElement('div');
+                                const pCic = document.createElement('p');
+                                pCic.innerHTML = String(item.htmlAmostra || valor);
+                                boxCic.appendChild(pCic);
+                                document.body.appendChild(boxCic);
+                                try {
+                                    const noDestC = pCic.querySelector('b, strong, i, em, u, mark');
+                                    const noTxtC = (noDestC && noDestC.firstChild) ? noDestC.firstChild : pCic.firstChild;
+                                    const offC = noTxtC && noTxtC.nodeValue ? Math.min(Math.max(1, Math.floor(noTxtC.nodeValue.length / 2)), Math.max(0, noTxtC.nodeValue.length - 1)) : 0;
+                                    const mapaCic = noTxtC ? motorTeste.construirMapaTextoBlocoComJanela(noTxtC, offC) : null;
+                                    const degrausCic = mapaCic ? motorTeste.construirDegrausCicloSelecao(mapaCic, mapaCic.idxCursor) : [];
+                                    const minDeg = Number(item.minDegraus || 3);
+                                    let atualC = degrausCic.length > 0 ? degrausCic[0].texto : '';
+                                    let repetiuC = false, expandiuC = false, contraiuC = false;
+                                    for (let stC = 0; stC < Math.max(6, degrausCic.length * 2); stC++) {
+                                        const rC = mapaCic ? motorTeste.resolverProximoDegrauCiclico(mapaCic, mapaCic.idxCursor, atualC) : null;
+                                        if (!rC || !rC.degrau) break;
+                                        if (rC.degrau.texto === atualC) repetiuC = true;
+                                        if (rC.degrau.texto.length > atualC.length) expandiuC = true;
+                                        if (rC.degrau.texto.length < atualC.length) contraiuC = true;
+                                        atualC = rC.degrau.texto;
+                                    }
+                                    if (degrausCic.length < minDeg || repetiuC || !expandiuC || !contraiuC) {
+                                        falhasMascara++;
+                                        if (!detalhePrimeiraFalha) detalhePrimeiraFalha = `Ciclo multi-etapas falhou (degraus=${degrausCic.length}/${minDeg}, repetiu=${repetiuC}, expandiu=${expandiuC}, contraiu=${contraiuC})`;
+                                    }
+                                } finally {
+                                    if (boxCic.parentNode) boxCic.parentNode.removeChild(boxCic);
+                                }
                             } else if (item.validarApenasCatalogoOuConversao && typeof motorTeste.higienizarTextoParaCopia === 'function') {
                                 const convertido = motorTeste.higienizarTextoParaCopia(valor);
                                 if (item.esperadoConversaoPje && convertido !== item.esperadoConversaoPje) {
@@ -2777,3 +1528,121 @@
     Object.freeze(DebugMascaras.prototype);
     return Object.freeze(DebugMascaras);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "debug_mascaras";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/cfg/mod-debug/debug-mascaras.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

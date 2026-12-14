@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/MODULO.md
+- Hash: 8be2f12acf33ea9e7510e319b384bb54
+- Sign: 90a0b9d5227bd60bcc6d9ac36900c92fbd8c4f6f64d7217467ede6425adea27a
+- ============================================================================ -->
+
 # MODULO / BIBLIOTECA: src/cfg
 
 > Documentacao tatica/operacional local (estritamente **as-built**, refletindo apenas o codigo existente nesta pasta). Regras estrategicas e backlog global residem em `docs/`.

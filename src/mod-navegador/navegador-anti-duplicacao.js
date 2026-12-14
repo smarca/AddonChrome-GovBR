@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-navegador/navegador-anti-duplicacao.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Gerenciador de Guias e Navegador
+- Origem: src/mod-navegador/navegador-anti-duplicacao.js
+- Hash: 3595bd1b6fe0651b5585d79fa6fd75bb
+- Sign: fb51d78b9309a1c91eff1330f07601b9585b61e3cc5b5b1d863647e1bf07ebc4
+- ============================================================================ */
+
+/*
  * MÓDULO: Grupo 4 - NAVEGADOR: Gerenciamento de Guias e Janelas
  *
  * @MAPA-IA:
@@ -28,7 +33,7 @@
  * DOCUMENTAÇÃO COMPLEMENTAR:
  * - docs/01_DIRETRIZES_E_REGRAS_ROOT.md (Diretrizes 11, 14 e 16)
  * - docs/02_ARQUITETURA_E_AS_BUILT.md (Módulo mod-navegador)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -191,6 +196,75 @@
          * @param {Object} chromeApi
          * @param {Object} [config]
          */
+        /**
+         * Verifica se a aba ja sofreu navegacao interna ou transicao SPA em relacao a URL inicial/estabilizada.
+         * Garante que guias ja navegadas pelo usuario no mesmo dominio nunca sejam fechadas ou capturadas indevidamente.
+         */
+        _p_ehAbaJaNavegada(reg, uAtual) {
+            if (!reg || !uAtual) return false;
+            const uOrig = reg.urlOriginal || '';
+            const uEstab = reg.urlEstabilizada || '';
+            const navegouDaOriginal = Boolean(uOrig && uOrig !== 'about:blank' && uOrig !== uAtual);
+            const navegouDaEstabilizada = Boolean(uEstab && uEstab !== 'about:blank' && uEstab !== uAtual);
+            return Boolean(reg.paginaModificada || navegouDaOriginal || navegouDaEstabilizada);
+        }
+
+        /**
+         * Ordena abas candidatas pela antiguidade absoluta (menor timestamp de criacao; desempate por menor tab.id),
+         * garantindo que a guia mais antiga seja sempre preservada e reutilizada, jamais fechada.
+         */
+        _p_ordenarPorMaisAntiga(listaAbas) {
+            return [...(Array.isArray(listaAbas) ? listaAbas : [])].sort((a, b) => {
+                const regA = this._p_mapaAbasUrls.get(a.id);
+                const regB = this._p_mapaAbasUrls.get(b.id);
+                const tsA = (regA && typeof regA.criadaEm === 'number') ? regA.criadaEm : (a.id || 0);
+                const tsB = (regB && typeof regB.criadaEm === 'number') ? regB.criadaEm : (b.id || 0);
+                if (tsA !== tsB) return tsA - tsB;
+                return (a.id || 0) - (b.id || 0);
+            });
+        }
+
+        /**
+         * Seleciona a guia existente mais antiga compativel com a URL alvo sem jamais capturar guias ja navegadas/modificadas.
+         * Corrige o falso positivo que comparava uOrig !== uAtual mesmo com monitorarUrlOriginalAbertura desativado.
+         */
+        _p_buscarAbaExistenteMaisAntiga(abasJanela, tabIdAtual, urlAlvo, regAtual, monAtual, monOrig, protegerModificadas) {
+            if (!urlAlvo) return null;
+            const ordenadas = this._p_ordenarPorMaisAntiga(abasJanela);
+            for (const t of ordenadas) {
+                if (!t || t.id === tabIdAtual || this._p_abasFechando.has(t.id)) continue;
+                const regOutra = this._p_mapaAbasUrls.get(t.id);
+                const uOutra = this.normalizarUrlParaComparacao(t.url || t.pendingUrl || '');
+                const uOrigOutra = (regOutra && regOutra.urlOriginal) ? regOutra.urlOriginal : uOutra;
+                const uEstabOutra = (regOutra && regOutra.urlEstabilizada) ? regOutra.urlEstabilizada : '';
+                const outraNavegadaOuMod = this._p_ehAbaJaNavegada(regOutra, uOutra);
+
+                if (protegerModificadas && outraNavegadaOuMod && urlAlvo !== uOutra) continue;
+                if (protegerModificadas && regOutra && regOutra.paginaModificada && regAtual && regAtual.paginaModificada) continue;
+
+                if (monAtual && (urlAlvo === uOutra || (uEstabOutra && urlAlvo === uEstabOutra && uOutra === uEstabOutra))) {
+                    return t;
+                }
+                if (monOrig && urlAlvo === uOrigOutra && !(protegerModificadas && outraNavegadaOuMod)) {
+                    return t;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Verifica se a aba A e estritamente mais antiga que a aba B.
+         */
+        _p_ehAbaMaisAntigaQue(tabA, tabB) {
+            if (!tabA || !tabB) return false;
+            const regA = this._p_mapaAbasUrls.get(tabA.id);
+            const regB = this._p_mapaAbasUrls.get(tabB.id);
+            const tsA = (regA && typeof regA.criadaEm === 'number') ? regA.criadaEm : (tabA.id || 0);
+            const tsB = (regB && typeof regB.criadaEm === 'number') ? regB.criadaEm : (tabB.id || 0);
+            if (tsA !== tsB) return tsA < tsB;
+            return (tabA.id || 0) < (tabB.id || 0);
+        }
+
         async processarNovaAba(tab, chromeApi = (typeof chrome !== 'undefined' ? chrome : null), config = {}) {
             if (!tab || !chromeApi || !chromeApi.tabs) return { duplicada: false };
             let duplicacaoManualPermitida = false;
@@ -244,29 +318,17 @@
                     const protegerModificadas = this._p_obterProtegerModificadasEfetivo(config);
 
                     const regNova = this._p_mapaAbasUrls.get(tab.id);
-                    const abaDuplicada = abasJanela.find((t) => {
-                        if (t.id === tab.id) return false;
-                        const reg = this._p_mapaAbasUrls.get(t.id);
-                        /* FEAT-74: Novas abas abertas normalmente comparam contra todas as anteriores (inclusive novas guias/duplicadas) */
-                        /* Seção 6.91 / FEAT-13: Se ambas forem modificadas e proteção estiver ativa, mantém ambas abertas */
-                        if (protegerModificadas && reg && reg.paginaModificada && regNova && regNova.paginaModificada) {
-                            return false;
-                        }
-                        const uAtual = this.normalizarUrlParaComparacao(t.url || t.pendingUrl || '');
-                        const uOrig = (reg && reg.urlOriginal) ? reg.urlOriginal : uAtual;
-                        const uEstab = (reg && reg.urlEstabilizada) ? reg.urlEstabilizada : '';
-                        if (monAtual && (urlInicial === uAtual || (uEstab && urlInicial === uEstab))) return true;
-                        if ((monOrig || (uOrig && uOrig !== uAtual)) && urlInicial === uOrig) return true;
-                        return false;
-                    });
+                    /* Busca sempre a guia existente mais antiga sem violar guias ja navegadas ou modificadas */
+                    const abaDuplicada = this._p_buscarAbaExistenteMaisAntiga(
+                        abasJanela, tab.id, urlInicial, regNova, monAtual, monOrig, protegerModificadas
+                    );
 
                     if (abaDuplicada) {
                         const regDuplicada = this._p_mapaAbasUrls.get(abaDuplicada.id);
 
-                        /* Seção 6.91 / FEAT-13: Se a nova for modificada e a existente não for, mantém a nova e fecha a existente */
-                        if (protegerModificadas && regNova && regNova.paginaModificada && (!regDuplicada || !regDuplicada.paginaModificada)) {
-                            await chromeApi.tabs.remove(abaDuplicada.id);
-                            return { duplicada: true, abaExistente: tab };
+                        /* Regra global de preservacao: nunca fechar a guia mais antiga */
+                        if (protegerModificadas && regNova && regNova.paginaModificada && !this._p_ehAbaMaisAntigaQue(tab, abaDuplicada)) {
+                            return { duplicada: false };
                         }
 
                         const focarPrimeiroPlano = (config.reutilizarAbasFocoPrimeiroPlano !== undefined)
@@ -368,29 +430,17 @@
                         const monAtual = (config.monitorarUrlAtualPagina !== undefined) ? (config.monitorarUrlAtualPagina !== false) : this._p_monitorarUrlAtual;
                         const protegerModificadas = this._p_obterProtegerModificadasEfetivo(config);
 
-                        const abaExistente = abasJanela.find((t) => {
-                            if (t.id === tabId) return false;
-                            const regOutra = this._p_mapaAbasUrls.get(t.id);
-                            /* FEAT-74: Novas abas comparam normalmente contra guias novas/duplicadas anteriores */
-                            /* Seção 6.91 / FEAT-13: Se ambas forem modificadas e proteção ativa, mantém ambas */
-                            if (protegerModificadas && regOutra && regOutra.paginaModificada && reg && reg.paginaModificada) {
-                                return false;
-                            }
-                            const uOutra = this.normalizarUrlParaComparacao(t.url || t.pendingUrl || '');
-                            const uOrigOutra = (regOutra && regOutra.urlOriginal) ? regOutra.urlOriginal : uOutra;
-                            const uEstabOutra = (regOutra && regOutra.urlEstabilizada) ? regOutra.urlEstabilizada : '';
-                            if (monAtual && (uNova === uOutra || (uEstabOutra && uNova === uEstabOutra))) return true;
-                            if ((monOrig || (uOrigOutra && uOrigOutra !== uOutra)) && uNova === uOrigOutra) return true;
-                            return false;
-                        });
+                        /* Busca sempre a guia existente mais antiga sem capturar guias ja navegadas/SPA ou modificadas */
+                        const abaExistente = this._p_buscarAbaExistenteMaisAntiga(
+                            abasJanela, tabId, uNova, reg, monAtual, monOrig, protegerModificadas
+                        );
 
                         if (abaExistente) {
                             const regExistente = this._p_mapaAbasUrls.get(abaExistente.id);
 
-                            /* Seção 6.91 / FEAT-13: Se a atual for modificada e a existente não for, mantém a atual e fecha a existente */
-                            if (protegerModificadas && reg && reg.paginaModificada && (!regExistente || !regExistente.paginaModificada)) {
-                                await chromeApi.tabs.remove(abaExistente.id);
-                                return { duplicada: true, abaExistente: tab };
+                            /* Regra global de preservacao: nunca fechar a guia mais antiga nem abas modificadas */
+                            if (this._p_ehAbaMaisAntigaQue(tab, abaExistente) || (protegerModificadas && reg && reg.paginaModificada)) {
+                                return { duplicada: false };
                             }
 
                             const focarPrimeiroPlano = (config.reutilizarAbasFocoPrimeiroPlano !== undefined)
@@ -520,33 +570,18 @@
                 const monAtual = (config.monitorarUrlAtualPagina !== undefined) ? (config.monitorarUrlAtualPagina !== false) : this._p_monitorarUrlAtual;
                 const protegerModificadas = this._p_obterProtegerModificadasEfetivo(config);
 
-                const abaExistente = abasJanela.find((t) => {
-                    if (!t || t.id === tab.id || this._p_abasFechando.has(t.id)) return false;
-                    const regOutra = this._p_mapaAbasUrls.get(t.id);
-                    if (protegerModificadas && regOutra && regOutra.paginaModificada && reg && reg.paginaModificada) {
-                        return false;
-                    }
-                    const uOutra = this.normalizarUrlParaComparacao(t.url || t.pendingUrl || '');
-                    const uOrigOutra = (regOutra && regOutra.urlOriginal) ? regOutra.urlOriginal : uOutra;
-                    const uEstabOutra = (regOutra && regOutra.urlEstabilizada) ? regOutra.urlEstabilizada : '';
-                    if (monAtual && (uAtual === uOutra || (uEstabOutra && uAtual === uEstabOutra))) return true;
-                    if ((monOrig || (uOrigOutra && uOrigOutra !== uOutra)) && uAtual === uOrigOutra) return true;
-                    return false;
-                });
+                /* Busca a guia mais antiga compativel, respeitando guias ja navegadas/modificadas */
+                const abaExistente = this._p_buscarAbaExistenteMaisAntiga(
+                    abasJanela, tab.id, uAtual, reg, monAtual, monOrig, protegerModificadas
+                );
 
                 if (!abaExistente) return { duplicada: false };
 
                 const regExistente = this._p_mapaAbasUrls.get(abaExistente.id);
 
-                /* Se a aba atual for modificada e a existente não for, mantém a atual e fecha a existente */
-                if (protegerModificadas && reg && reg.paginaModificada && (!regExistente || !regExistente.paginaModificada)) {
-                    this._p_abasFechando.add(abaExistente.id);
-                    try {
-                        await chromeApi.tabs.remove(abaExistente.id);
-                    } finally {
-                        this._p_abasFechando.delete(abaExistente.id);
-                    }
-                    return { duplicada: true, abaExistente: tab };
+                /* Regra global de preservacao: nunca fechar a guia mais antiga nem abas protegidas */
+                if (this._p_ehAbaMaisAntigaQue(tab, abaExistente) || (protegerModificadas && reg && reg.paginaModificada)) {
+                    return { duplicada: false };
                 }
 
                 const focarPrimeiroPlano = (config.reutilizarAbasFocoPrimeiroPlano !== undefined)
@@ -688,28 +723,15 @@
                         }
                     }
 
-                    if (protegerModificadas) {
-                        if (modificadas.length > 0) {
-                            for (const t of naoModificadas) {
-                                if (!t.pinned && !t.active) {
-                                    idsParaFechar.push(t.id);
-                                }
-                            }
-                        } else {
-                            const eleita = this.selecionarEleitaPorDesempate(grupo);
-                            for (const t of grupo) {
-                                if (eleita && t.id !== eleita.id && !t.pinned && !t.active) {
-                                    idsParaFechar.push(t.id);
-                                }
-                            }
-                        }
-                    } else {
-                        const eleita = this.selecionarEleitaPorDesempate(grupo);
-                        for (const t of grupo) {
-                            if (eleita && t.id !== eleita.id && !t.pinned && !t.active) {
-                                idsParaFechar.push(t.id);
-                            }
-                        }
+                    /* Regra global absoluta: a guia mais antiga do grupo e sempre eleita/preservada e guias ja navegadas/modificadas nunca sao fechadas */
+                    const ordenadasGrupo = this._p_ordenarPorMaisAntiga(grupo);
+                    const maisAntiga = ordenadasGrupo[0] || this.selecionarEleitaPorDesempate(grupo);
+                    for (const t of ordenadasGrupo) {
+                        if (!t || (maisAntiga && t.id === maisAntiga.id) || t.pinned || t.active) continue;
+                        const regT = this._p_mapaAbasUrls.get(t.id);
+                        const uT = this.normalizarUrlParaComparacao(t.url || t.pendingUrl || '');
+                        if (protegerModificadas && this._p_ehAbaJaNavegada(regT, uT)) continue;
+                        idsParaFechar.push(t.id);
                     }
                 }
 
@@ -738,3 +760,120 @@
     return Object.freeze(GerenciadorAntiDuplicacao);
 }));
 
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "navegador_anti_duplicacao";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-navegador/navegador-anti-duplicacao.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

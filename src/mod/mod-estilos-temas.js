@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod/mod-estilos-temas.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Estilos e Temas
+- Origem: src/mod/mod-estilos-temas.js
+- Hash: a56d90e0471dfc53123c8993f672fb4e
+- Sign: 231dbbe1b779117f1bdcb430197154388a6d84c75402a2f05cf6526a362869d1
+- ============================================================================ */
+
+/*
  * MÓDULO: Motor Unificado de Estilos Reutilizáveis e Temas Personalizados
  *
  * @MAPA-IA:
@@ -17,7 +22,7 @@
  * - Dependências: src/cfg/estilos-temas.json (dados puros), src/lib-seletor/ (XPath cross-frame)
  * - Regras / Seções: ENG-00 (POO extends BaseModulo), ENG-01 (Null Object),
  *   ENG-02 (Módulo simples em arquivo único src/mod/), ENG-06 (Zero CSS/dados hardcoded no JS)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -35,7 +40,7 @@
         : class BaseFallback {
             constructor(nome) { this._nome = nome || 'ModEstilosTemas'; }
             inicializar() { return true; }
-            destruir() { return true; }
+        destruir() { return true; }
         };
 
     const CHAVE_STORAGE_LOCAL = 'estilosTemasPersonalizados';
@@ -56,7 +61,8 @@
         obterTemasAplicaveisParaUrl: () => ({ totalTemas: 0, compativeis: [], aplicaveis: [] }),
         urlCorrespondePadroes: () => false,
         possuiOperacaoLoteEmAndamento: () => false,
-        aplicarNoDocumento: () => false
+        aplicarNoDocumento: () => false,
+        obterRelatorioClassesEObjetosAfetados: () => ({ classesModificadoras: [], objetosAfetados: [] })
     });
 
     let _cacheCatalogoJson = null;
@@ -205,7 +211,7 @@
                             : '../cfg/estilos-temas.json';
                         const resp = await fetch(urlJson);
                         if (resp && resp.ok) {
-                            const dados = await resp.json();
+                            const txtJsonEst = await resp.text(); const limpoJsonEst = txtJsonEst.replace(/^\uFEFF/, '').replace(/^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))+\s*/, '').trim(); const dados = limpoJsonEst ? JSON.parse(limpoJsonEst) : null;
                             if (dados && typeof dados === 'object') {
                                 _cacheCatalogoJson = dados;
                                 return dados;
@@ -355,7 +361,18 @@
 
         obterTemasAplicaveisParaUrl(urlAtual) {
             const est = this.obterEstadoConsolidadoSincrono();
-            const temasValidos = (est.temas || []).filter((t) => t && Array.isArray(t.regras) && t.regras.length > 0);
+            const achatarTemas = (lista, urlsPai = null) => {
+                const saida = [];
+                (Array.isArray(lista) ? lista : []).forEach((t) => {
+                    if (!t) return;
+                    const urlsProprias = Array.isArray(t.urlsAplicaveis) && t.urlsAplicaveis.length > 0 ? t.urlsAplicaveis : urlsPai;
+                    const filhos = Array.isArray(t.subgrupos) ? t.subgrupos : (Array.isArray(t.filhos) ? t.filhos : []);
+                    if (Array.isArray(t.regras) && t.regras.length > 0) saida.push({ ...t, urlsAplicaveis: urlsProprias || ['*'] });
+                    if (filhos.length > 0) saida.push(...achatarTemas(filhos, urlsProprias));
+                });
+                return saida;
+            };
+            const temasValidos = achatarTemas(est.temas || []);
             const compativeis = temasValidos.filter((t) => this.urlCorrespondePadroes(urlAtual, t.urlsAplicaveis || ['*']));
             const aplicaveis = compativeis.filter((t) => t.ativo !== false);
             const regrasAvulsasComEstilo = (est.regrasMapeamento || []).filter((r) => r && r.ativo !== false && r.estiloId && this.urlCorrespondePadroes(urlAtual, r.urlsAplicaveis || ['*']));
@@ -439,9 +456,14 @@
                     });
                 }
                 if (chrome.runtime && chrome.runtime.onMessage) {
-                    chrome.runtime.onMessage.addListener((msg) => {
+                    chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                         if (!msg) return;
-                        if (msg.acao === 'estilosTemasAtualizados' || msg.acao === 'regrasMapeamentoAtualizadas') {
+                        if (msg.acao === 'JUSGOV_RELATORIO_TEMAS_PAGINA') {
+                        const relatorio = this.obterRelatorioClassesEObjetosAfetados(documento);
+                        try { if (typeof sendResponse === 'function') sendResponse({ ok: true, ...relatorio }); } catch (_) { }
+                        return true;
+                    }
+                    if (msg.acao === 'estilosTemasAtualizados' || msg.acao === 'regrasMapeamentoAtualizadas') {
                             this.carregarEstadoCompleto().then(() => {
                                 if (this.#ativo) this.aplicarNoDocumento(documento);
                                 else this.#removerEstilosDoDocumento(documento);
@@ -529,17 +551,57 @@
                 }
             };
 
-            (est.temas || []).forEach((tema) => {
+            /* Percorre temas e subgrupos hierarquicos multinivel: pai ativo propaga aos filhos respeitando URLs proprias */
+            const regrasPosCarga = [];
+            const classesAplicadasRelatorio = [];
+            const processarTemaRecursivo = (tema, urlsHerdadas = null, nomeCaminho = '') => {
                 if (!tema || tema.ativo === false) return;
-                if (!this.urlCorrespondePadroes(urlAtual, tema.urlsAplicaveis || ['*'])) return;
-                (Array.isArray(tema.regras) ? tema.regras : []).forEach((r) => {
-                    if (!r || r.ativo === false) return;
-                    if (Array.isArray(r.urlsEspecificas) && r.urlsEspecificas.length > 0 && !this.urlCorrespondePadroes(urlAtual, r.urlsEspecificas)) {
-                        return;
-                    }
-                    registrarRegra(r);
-                });
-            });
+                const urlsTema = Array.isArray(tema.urlsAplicaveis) ? tema.urlsAplicaveis : [];
+                const temUrlsProprias = urlsTema.length > 0;
+                const urlsEfetivas = temUrlsProprias ? urlsTema : (Array.isArray(urlsHerdadas) ? urlsHerdadas : []);
+                const caminhoAtual = nomeCaminho ? `${nomeCaminho} > ${tema.nome || tema.id}` : (tema.nome || tema.id || '');
+                const urlCasaAqui = urlsEfetivas.length > 0 ? this.urlCorrespondePadroes(urlAtual, urlsEfetivas) : false;
+
+                if (urlCasaAqui) {
+                    (Array.isArray(tema.regras) ? tema.regras : []).forEach((r) => {
+                        if (!r || r.ativo === false) return;
+                        if (Array.isArray(r.urlsEspecificas) && r.urlsEspecificas.length > 0 && !this.urlCorrespondePadroes(urlAtual, r.urlsEspecificas)) return;
+                        if (Number(r.ocultarAposCargaMs || 0) > 0) regrasPosCarga.push({ regra: r, temaNome: caminhoAtual });
+                        classesAplicadasRelatorio.push({
+                            temaId: tema.id || '', temaNome: caminhoAtual,
+                            regraId: r.id || '', regraNome: r.nome || r.descricao || r.id || '',
+                            seletor: String(r.expressao || '').trim(), estiloId: r.estiloId || ''
+                        });
+                        registrarRegra(r);
+                    });
+                }
+                const filhos = Array.isArray(tema.subgrupos) ? tema.subgrupos : (Array.isArray(tema.filhos) ? tema.filhos : []);
+                filhos.forEach((sub) => processarTemaRecursivo(sub, temUrlsProprias ? urlsTema : urlsHerdadas, caminhoAtual));
+            };
+            (est.temas || []).forEach((tema) => processarTemaRecursivo(tema, null, ''));
+            this._ultimoRelatorioClassesTema = classesAplicadasRelatorio;
+
+            if (regrasPosCarga.length > 0 && typeof window !== 'undefined') {
+                const aplicarOcultacaoPosCarga = () => {
+                    if (this.possuiOperacaoLoteEmAndamento(documento)) return;
+                    regrasPosCarga.forEach(({ regra }) => {
+                        setTimeout(() => {
+                            try {
+                                if (this.possuiOperacaoLoteEmAndamento(documento)) return;
+                                documento.querySelectorAll(regra.expressao).forEach((no) => {
+                                    if (!no || !no.style) return;
+                                    no.classList.add('jusgov-loader-oculto-pos-carga');
+                                    no.style.setProperty('display', 'none', 'important');
+                                    no.style.setProperty('visibility', 'hidden', 'important');
+                                    no.style.setProperty('pointer-events', 'none', 'important');
+                                });
+                            } catch (_) { }
+                        }, Math.max(400, Number(regra.ocultarAposCargaMs || 2200)));
+                    });
+                };
+                if (documento.readyState === 'complete') aplicarOcultacaoPosCarga();
+                else window.addEventListener('load', aplicarOcultacaoPosCarga, { once: true });
+            }
 
             (est.regrasMapeamento || []).forEach((rm) => {
                 if (!rm || rm.ativo === false || (!rm.estiloId && !rm.declaracoesCssCustom)) return;
@@ -601,6 +663,36 @@
             return blocosCss.length > 0 || regrasXpath.length > 0;
         }
 
+        /**
+         * Coleta relatorio separado de Classes Modificadoras e Objetos Afetados no documento atual
+         * para exibicao selecionavel/copiavel no minipopup e destaque visual na pagina.
+         */
+        obterRelatorioClassesEObjetosAfetados(doc) {
+            const documento = doc || this.#documentoAssociado || (typeof document !== 'undefined' ? document : null);
+            const classes = Array.isArray(this._ultimoRelatorioClassesTema) ? this._ultimoRelatorioClassesTema : [];
+            const objetos = [];
+            const vistos = new Set();
+            if (documento && typeof documento.querySelectorAll === 'function') {
+                classes.forEach((cls) => {
+                    if (!cls || !cls.seletor || cls.seletor.startsWith('/') || cls.seletor.startsWith('(')) return;
+                    try {
+                        documento.querySelectorAll(cls.seletor).forEach((el, idx) => {
+                            if (!el || idx >= 12) return;
+                            const tag = (el.tagName || 'el').toLowerCase();
+                            const idAttr = el.id ? `#${el.id}` : '';
+                            const clsAttr = (typeof el.className === 'string' && el.className.trim()) ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : '';
+                            const resumoEl = `${tag}${idAttr}${clsAttr}`;
+                            const chave = `${resumoEl}|${cls.seletor}`;
+                            if (vistos.has(chave)) return;
+                            vistos.add(chave);
+                            objetos.push({ elemento: resumoEl, seletorAplicado: cls.seletor, temaNome: cls.temaNome, regraNome: cls.regraNome });
+                        });
+                    } catch (_) { }
+                });
+            }
+            return { classesModificadoras: classes, objetosAfetados: objetos };
+        }
+
         destruir() {
             if (this.#observadorHead) {
                 try { this.#observadorHead.disconnect(); } catch (_) { }
@@ -627,3 +719,121 @@
 
     return Object.freeze(ModEstilosTemas);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "mod_estilos_temas";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod/mod-estilos-temas.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

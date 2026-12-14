@@ -1,6 +1,12 @@
 /* ============================================================================
- * Addon: JusGovBR - Seleção/Cópia Inteligente
- * ============================================================================ */
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/dados-forenses.json
+- Hash: 8cef68a5d043140ca4ec997df6263697
+- Sign: fc3137f4ed40d217f61ea70cd1dfa2cf99d1778e3154f6e70c8806f2a774b323
+- ============================================================================ */
+
 {
   "versaoEsquema": 1,
   "especiesInss": {

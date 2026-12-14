@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/cfg/lib-background.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Configurações & Núcleo
+- Origem: src/cfg/lib-background.js
+- Hash: d3775994c8b387c50b3a29c68ea0e980
+- Sign: b26ea9895c88637479d39970161dd3353d2817b1003b4fa5012e9771fb50426e
+- ============================================================================ */
+
+/*
  * MÓDULO: Acessório Exclusivo do Service Worker (Helpers, Boot, Cache IPC & Roteamento Geral)
  *
  * @MAPA-IA:
@@ -21,7 +26,7 @@
  *    boot frio/recarga limpa, sincronização na nuvem ao sair e roteamento IPC
  *    geral de perfis, injeção, UI tela, manutenção e navegador), permitindo que
  *    `src/cfg/background.js` atue apenas como registrador limpo de eventos.
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -47,7 +52,10 @@
         'regras-sistema.json': 'src/cfg/regras-sistema.json',
         'catalogo-elementos-sistemas.json': 'src/cfg/catalogo-elementos-sistemas.json',
         'estilos-temas.json': 'src/cfg/estilos-temas.json',
-        'automate-dados.json': 'src/mod-automate/automate-dados.json'
+        'automate-studio-catalogo.json': 'src/mod-automate/automate-studio-catalogo.json',
+        'definicao-linguagem-marca.json': 'src/mod-automate/compiler/definicao-linguagem-marca.json',
+        'contratos-wit-webidl.json': 'src/mod-automate/compiler/contratos-wit-webidl.json',
+        'catalogo-funcoes-pipe.json': 'src/mod-automate/compiler/catalogo-funcoes-pipe.json'
     });
 
     const ARQUIVOS_PACOTES_MD_AUTOMATE = Object.freeze({
@@ -291,14 +299,21 @@
                         const texto = await rArq.text().catch(() => '');
                         if (texto && texto.trim()) itens.push({ arquivo: nomeArq, tipo: 'md', texto });
                     }
-                    // Carga sequencial 1.json, 2.json, 3.json... parando imediatamente no primeiro arquivo inexistente
+                    // Carga sequencial 1.json, 2.json, 3.json... (suporta cabeçalho de hash /* ... */ e reporta JSON quebrado para o Studio)
                     for (let j = 1; j <= LIMITE_SEQ; j++) {
                         const nomeArq = j + '.json';
                         const urlArq = chromeApi.runtime.getURL('src/' + mod + '/pacotes/' + nomeArq);
                         const rArq = await fetch(urlArq).catch(() => null);
                         if (!rArq || !rArq.ok) break;
-                        const dados = await rArq.json().catch(() => null);
-                        if (dados) itens.push({ arquivo: nomeArq, tipo: 'json', dados });
+                        const txtJson = await rArq.text().catch(() => '');
+                        if (!txtJson || !txtJson.trim()) continue;
+                        try {
+                            const limpoJ = txtJson.replace(/^\uFEFF/, '').replace(/^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))+\s*/, '').trim();
+                            const dados = JSON.parse(limpoJ);
+                            itens.push({ arquivo: nomeArq, tipo: 'json', dados, texto: txtJson });
+                        } catch (eJson) {
+                            itens.push({ arquivo: nomeArq, tipo: 'json', dados: null, texto: txtJson, erroCarga: String((eJson && eJson.message) || eJson) });
+                        }
                     }
                     return { ok: true, itens };
                 })().then((r) => sendResponse(r)).catch(() => sendResponse({ ok: false, itens: [] }));
@@ -412,7 +427,13 @@
             if (acao === 'EXIBIR_MENSAGEM_NA_TELA') {
                 (async () => {
                     try {
-                        const tabId = (sender && sender.tab && typeof sender.tab.id === 'number') ? sender.tab.id : null;
+                        let tabId = (sender && sender.tab && typeof sender.tab.id === 'number')
+                            ? sender.tab.id
+                            : (typeof msg.tabId === 'number' ? msg.tabId : null);
+                        if (tabId === null && chromeRef && chromeRef.tabs && typeof chromeRef.tabs.query === 'function') {
+                            const ativas = await chromeRef.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+                            if (Array.isArray(ativas) && ativas[0] && typeof ativas[0].id === 'number') tabId = ativas[0].id;
+                        }
                         if (tabId !== null && uiTela && typeof uiTela.exibirNaAba === 'function') {
                             const ok = await uiTela.exibirNaAba(tabId, msg.payload || msg);
                             sendResponse({ ok: Boolean(ok) });
@@ -564,6 +585,183 @@
                 return true;
             }
 
+            if (acao === 'AUTOMATE_ABRIR_SIDEPANEL') {
+                const tabOrigId = (sender && sender.tab && sender.tab.id) || msg.tabId || null;
+                const winOrigId = (sender && sender.tab && sender.tab.windowId) || msg.windowId || null;
+                const modoIni = (msg.modoInicial && ['monitor', 'debug', 'dividir'].includes(String(msg.modoInicial))) ? String(msg.modoInicial) : 'dividir';
+                const ativarFamFn = (typeof self !== 'undefined' && typeof self.jusgovAtivarSidePanelFamiliaCompleta === 'function')
+                    ? self.jusgovAtivarSidePanelFamiliaCompleta
+                    : null;
+
+                const abrirJanelaLateralFallback = async (tabAlvoFinal, winAlvoFinal, ctxFinal) => {
+                    if (!chromeApi || !chromeApi.windows || !chromeApi.runtime) return { ok: false, erro: 'windows_indisponivel' };
+                    const qs = new URLSearchParams();
+                    if (tabAlvoFinal) qs.set('tabId', String(tabAlvoFinal));
+                    if (modoIni) qs.set('modo', modoIni);
+                    if (ctxFinal) qs.set('ctx', String(ctxFinal));
+                    const urlSp = chromeApi.runtime.getURL('src/cfg/sidepanel.html' + (qs.toString() ? ('?' + qs.toString()) : ''));
+                    const baseSp = chromeApi.runtime.getURL('src/cfg/sidepanel.html');
+                    try {
+                        const abasExist = await chromeApi.tabs.query({}).catch(() => []);
+                        const jaAberta = (abasExist || []).find((a) => a && a.url && String(a.url).startsWith(baseSp));
+                        if (jaAberta && jaAberta.id) {
+                            await chromeApi.tabs.update(jaAberta.id, { url: urlSp, active: true }).catch(() => { });
+                            if (jaAberta.windowId) await chromeApi.windows.update(jaAberta.windowId, { focused: true }).catch(() => { });
+                            return { ok: true, modoFallbackJanela: true, reutilizada: true, tabPaiId: tabAlvoFinal };
+                        }
+                        const winRef = winAlvoFinal ? await chromeApi.windows.get(winAlvoFinal).catch(() => null) : null;
+                        const larg = 415;
+                        const alt = (winRef && winRef.height) ? Math.max(540, winRef.height - 20) : 760;
+                        const leftPos = (winRef && typeof winRef.left === 'number' && typeof winRef.width === 'number')
+                            ? Math.max(0, winRef.left + winRef.width - larg - 8)
+                            : undefined;
+                        const topPos = (winRef && typeof winRef.top === 'number') ? Math.max(0, winRef.top + 8) : undefined;
+                        await chromeApi.windows.create(Object.assign(
+                            { url: urlSp, type: 'popup', width: larg, height: alt, focused: true },
+                            leftPos !== undefined ? { left: leftPos } : {},
+                            topPos !== undefined ? { top: topPos } : {}
+                        ));
+                        return { ok: true, modoFallbackJanela: true, tabPaiId: tabAlvoFinal };
+                    } catch (eWin) {
+                        return { ok: false, erro: String((eWin && eWin.message) || eWin) };
+                    }
+                };
+
+                /* ADR-075: Resolve guia Pai e ativa Side Panel em Pai + TODAS as Filhas + Studio do contexto */
+                (async () => {
+                    let tabPaiRes = Number(msg.tabPaiId || tabOrigId || 0) || null;
+                    let winAlvoRes = winOrigId;
+                    let ctxRes = String(msg.contextoId || '');
+                    if (ativarFamFn) {
+                        const fam = await ativarFamFn(tabOrigId, ctxRes, {
+                            modoInicial: modoIni,
+                            tabPaiHint: Number(msg.tabPaiId || 0),
+                            autoStart: Boolean(msg.autoStart)
+                        }).catch(() => null);
+                        if (fam && fam.tabPaiId) tabPaiRes = fam.tabPaiId;
+                        if (fam && fam.windowPaiId && !winAlvoRes) winAlvoRes = fam.windowPaiId;
+                        if (fam && fam.contextoId) ctxRes = fam.contextoId;
+                    } else if (chromeApi && chromeApi.storage && chromeApi.storage.local) {
+                        chromeApi.storage.local.set({
+                            jusgovSidePanelModo: modoIni,
+                            jusgovSidePanelDebugAlvo: { contextoId: ctxRes, tabId: tabPaiRes || 0, autoStart: Boolean(msg.autoStart), ts: Date.now() }
+                        }).catch(() => { });
+                    }
+                    /* ADR-081 (Fix Bolinha): Sempre tentar abrir Side Panel nativo ou focar/criar Janela Lateral Acoplada!
+                     * Em MV3, cliques vindos de content script não carregam Extension User Gesture para chrome.sidePanel.open();
+                     * portanto, quando sidePanel.open() rejeita (ou se janela fallback existir minimizada), focamos/abrimos a janela lateral! */
+                    const baseSpUrl = (chromeApi && chromeApi.runtime && typeof chromeApi.runtime.getURL === 'function')
+                        ? chromeApi.runtime.getURL('src/cfg/sidepanel.html')
+                        : '';
+                    let janelaFallbackAberta = null;
+                    if (baseSpUrl && chromeApi && chromeApi.tabs && typeof chromeApi.tabs.query === 'function') {
+                        const abasAll = await chromeApi.tabs.query({}).catch(() => []);
+                        janelaFallbackAberta = (abasAll || []).find((a) => a && a.url && String(a.url).startsWith(baseSpUrl)) || null;
+                    }
+                    if (janelaFallbackAberta && janelaFallbackAberta.id) {
+                        const qsUp = new URLSearchParams();
+                        if (tabPaiRes) qsUp.set('tabId', String(tabPaiRes));
+                        if (modoIni) qsUp.set('modo', modoIni);
+                        if (ctxRes) qsUp.set('ctx', String(ctxRes));
+                        const urlUp = baseSpUrl + (qsUp.toString() ? ('?' + qsUp.toString()) : '');
+                        await chromeApi.tabs.update(janelaFallbackAberta.id, { url: urlUp, active: true }).catch(() => { });
+                        if (janelaFallbackAberta.windowId && chromeApi.windows && typeof chromeApi.windows.update === 'function') {
+                            await chromeApi.windows.update(janelaFallbackAberta.windowId, { focused: true, state: 'normal' }).catch(() => { });
+                        }
+                        return { ok: true, modoFallbackJanela: true, focada: true, tabPaiId: tabPaiRes, contextoId: ctxRes };
+                    }
+                    const alvoSp = tabOrigId ? { tabId: tabOrigId } : (winAlvoRes ? { windowId: winAlvoRes } : (tabPaiRes ? { tabId: tabPaiRes } : null));
+                    if (chromeApi && chromeApi.sidePanel && typeof chromeApi.sidePanel.open === 'function' && alvoSp) {
+                        try {
+                            await chromeApi.sidePanel.open(alvoSp);
+                            return { ok: true, nativo: true, tabPaiId: tabPaiRes, contextoId: ctxRes };
+                        } catch (_) {
+                            /* Se já havia Side Panel nativo aberto (sem ser janela fallback), não duplicar a menos que origemBolinha force quando sem portas */
+                            if (Number((typeof self !== 'undefined' && self.jusgovSidePanelPortas) || 0) > 0 && !msg.forcarNovaJanela && !msg.origemBolinha) {
+                                return { ok: true, jaAbertoNativo: true, tabPaiId: tabPaiRes, contextoId: ctxRes };
+                            }
+                            return abrirJanelaLateralFallback(tabPaiRes, winAlvoRes, ctxRes);
+                        }
+                    }
+                    return abrirJanelaLateralFallback(tabPaiRes, winAlvoRes, ctxRes);
+                })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
+                return true;
+            }
+            /* ADR-089: Botão direito na bolinha em guia filha foca a guia pai e abre a tela de configuração do contexto */
+            if (acao === 'AUTOMATE_ABRIR_CFG_PAI') {
+                const tPai = Number(msg.tabPaiId || 0);
+                const ctxC = String(msg.contextoId || '');
+                if (!tPai || !chromeApi || !chromeApi.tabs) { sendResponse({ ok: false }); return false; }
+                (async () => {
+                    try {
+                        await chromeApi.tabs.update(tPai, { active: true }).catch(() => { });
+                        const rCfg = await new Promise((res) => {
+                            chromeApi.tabs.sendMessage(tPai, { acao: 'AUTOMATE_ABRIR_CFG', contextoId: ctxC }, (r) => {
+                                res((chromeApi.runtime && chromeApi.runtime.lastError) ? { ok: false } : (r || { ok: true }));
+                            });
+                        });
+                        return Object.assign({ ok: true, tabPaiId: tPai }, rCfg || {});
+                    } catch (eCp) {
+                        return { ok: false, erro: String(eCp) };
+                    }
+                })().then((r) => sendResponse(r));
+                return true;
+            }
+            if (acao === 'AUTOMATE_SIDEPANEL_CONSULTAR_PRESENCA') {
+                sendResponse({ ok: true, aberto: Number((typeof self !== 'undefined' && self.jusgovSidePanelPortas) || 0) > 0 });
+                return false;
+            }
+            if (acao === 'OFFSCREEN_STATUS') {
+                const mgr = (typeof self !== 'undefined' && self.instanciaOffscreen) || null;
+                sendResponse(mgr ? Object.assign({ ok: true }, mgr.obterStatus()) : { ok: false, motivo: 'indisponivel' });
+                return false;
+            }
+            if (acao === 'OFFSCREEN_FECHAR') {
+                const mgr = (typeof self !== 'undefined' && self.instanciaOffscreen) || null;
+                if (!mgr) { sendResponse({ ok: false }); return false; }
+                mgr.fecharSeOcioso(chromeApi, true).then((fechou) => sendResponse({ ok: true, fechou })).catch(() => sendResponse({ ok: false }));
+                return true;
+            }
+            if (acao === 'OFFSCREEN_AUTOMATE_EXECUTAR') {
+                const mgr = (typeof self !== 'undefined' && self.instanciaOffscreen) || null;
+                if (!mgr) { sendResponse({ ok: false, erro: 'Offscreen Manager indisponível.' }); return false; }
+                mgr.enviarParaModulo('automate', 'OFFSCREEN_AUTOMATE_EXECUTAR_AST', {
+                    unidadeIrAst: msg.unidadeIrAst || null,
+                    codigoFonte: msg.codigoFonte || '',
+                    arquivo: msg.arquivo || 'offscreen.marca',
+                    modoExecucao: msg.modoExecucao || 'modo2_hibrido',
+                    estado: msg.estado || {},
+                    maxGas: msg.maxGas || 0,
+                    maxTempoMs: msg.maxTempoMs || 5000,
+                    contextoId: msg.contextoId || 'offscreen_isolado'
+                }, chromeApi).then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
+                return true;
+            }
+
+            if (acao === 'COPIAR_CLIPBOARD_OFFSCREEN') {
+                const mgr = (typeof self !== 'undefined' && self.instanciaOffscreen) || null;
+                if (!mgr) { sendResponse({ ok: false, motivo: 'offscreen_indisponivel' }); return false; }
+                mgr.enviarParaModulo('clipboard', 'OFFSCREEN_COPIAR_CLIPBOARD', {
+                    texto: String(msg.texto ?? ''),
+                    html: String(msg.html ?? ''),
+                    extras: (msg.extras && typeof msg.extras === 'object') ? msg.extras : {}
+                }, chromeApi).then((r) => sendResponse(r || { ok: false })).catch((e) => sendResponse({ ok: false, erro: String(e) }));
+                return true;
+            }
+
+            /* ADR-115: Ponte privilegiada MV3 para Pipe Engine (Categorias 69..86) */
+            if (acao === 'PIPE_MV3_EXEC') {
+                const Bridge = (typeof self !== 'undefined' && self.JusGovMarcaPipeMv3Bridge) || null;
+                if (!Bridge || typeof Bridge.executarComando !== 'function') {
+                    sendResponse({ ok: false, error: 'JusGovMarcaPipeMv3Bridge indisponível no Service Worker.' });
+                    return false;
+                }
+                Bridge.executarComando(msg.command, msg.input, msg.args || [], sender, chromeApi)
+                    .then((r) => sendResponse(r || { ok: false }))
+                    .catch((e) => sendResponse({ ok: false, error: String((e && e.message) || e) }));
+                return true;
+            }
+
             return false;
         }
     }
@@ -571,3 +769,121 @@
     Object.freeze(LibBackground.prototype);
     return Object.freeze(LibBackground);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "lib_background";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/cfg/lib-background.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));

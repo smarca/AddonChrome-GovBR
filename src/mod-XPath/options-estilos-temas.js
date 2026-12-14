@@ -1,8 +1,13 @@
-/* ==========================================================================
- * ARQUIVO: src/mod-XPath/options-estilos-temas.js
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
+/* ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Inspetor XPath e Estilos
+- Origem: src/mod-XPath/options-estilos-temas.js
+- Hash: dc018d0015e5a378ab0133531aa1ce8d
+- Sign: d814d9e08d550d1c1e92c1cd0d682d797ab3060060772d3ab5fb479759defbb3
+- ============================================================================ */
+
+/*
  * MÓDULO: Painel de Opções - Estilos Reutilizáveis e Temas Personalizados
  *
  * @MAPA-IA:
@@ -11,7 +16,7 @@
  * - Métodos Públicos: inicializar(deps), renderizarPainel(container)
  * - Dependências: JusGovModEstilosTemas (src/mod/mod-estilos-temas.js) e lib-seletor (captura em guia)
  * - Regras / Seções: ENG-00 (SRP <= 500 linhas), ENG-06 (Zero CSS/dados hardcoded no JS)
- * ========================================================================== */
+ */
 
 (function (raiz, fabrica) {
     if (typeof define === 'function' && define.amd) {
@@ -30,6 +35,7 @@
             constructor(nome) { this._nome = nome || 'OptionsEstilosTemas'; }
         };
 
+    /* Classe principal do módulo: OptionsEstilosTemas */
     class OptionsEstilosTemas extends Base {
         #motor = null;
         #estado = { estilos: [], temas: [] };
@@ -46,6 +52,7 @@
             super('OptionsEstilosTemas');
         }
 
+        /* Método: inicializar */
         inicializar(deps = {}) {
             if (deps && typeof deps.exibirToast === 'function') this.#deps.exibirToast = deps.exibirToast;
             if (deps && typeof deps.validarExpressaoSeletor === 'function') this.#deps.validarExpressaoSeletor = deps.validarExpressaoSeletor;
@@ -59,6 +66,7 @@
             return true;
         }
 
+        /* Método privado: registrar Ouvinte Captura Objeto */
         #registrarOuvinteCapturaObjeto() {
             if (this.#listenerCapturaRegistrado || typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.onChanged) return;
             this.#listenerCapturaRegistrado = true;
@@ -87,6 +95,7 @@
             });
         }
 
+        /* Método privado: salvar ERerenderizar */
         async #salvarERerenderizar(msgToast = '') {
             if (this.#motor) {
                 await this.#motor.salvarEstadoUsuario(this.#estado);
@@ -97,6 +106,7 @@
             }
         }
 
+        /* Método: renderizar Painel */
         async renderizarPainel(container) {
             if (!container) return false;
             this.#containerAtivo = container;
@@ -121,6 +131,7 @@
             return true;
         }
 
+        /* Método privado: iniciar Captura Para Tema */
         #iniciarCapturaParaTema(temaId) {
             if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') return;
             chrome.tabs.query({}, (abasBrutas) => {
@@ -145,6 +156,7 @@
             });
         }
 
+        /* Método privado: montar Dom */
         #montarDom(container) {
             container.replaceChildren();
 
@@ -496,10 +508,20 @@
             });
         }
 
+        /* Método privado: exportar Estilos Temas */
         async #exportarEstilosTemas() {
             const payload = { estilos: this.#estado.estilos, temas: this.#estado.temas };
-            const txtJson = JSON.stringify(payload, null, 2);
-            const txtMd = `# JusGovBR - Estilos e Temas Personalizados\n\n\`\`\`json\n${txtJson}\n\`\`\`\n`;
+            const jsonPuro = JSON.stringify(payload, null, 2);
+            const verAt = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getManifest === 'function') ? String((chrome.runtime.getManifest() || {}).version || '0.0.0') : '0.0.0';
+            const dtIso = new Date().toISOString();
+            const hlp = (typeof self !== 'undefined' && self.JusGovConfigHelpers) ? self.JusGovConfigHelpers : null;
+            const txtJson = (hlp && typeof hlp.gerarCabecalhoPadraoArquivo === 'function')
+                ? (hlp.gerarCabecalhoPadraoArquivo({ tipoComentario: 'json', modulo: 'Estilos e Temas', origem: 'estilos_temas', versaoAddon: verAt, dataExportacao: dtIso, conteudo: jsonPuro }).cabecalho + '\n' + jsonPuro + '\n')
+                : jsonPuro;
+            const mdPuro = `# JusGovBR - Estilos e Temas Personalizados\n\n\`\`\`json\n${jsonPuro}\n\`\`\`\n`;
+            const txtMd = (hlp && typeof hlp.gerarCabecalhoPadraoArquivo === 'function')
+                ? (hlp.gerarCabecalhoPadraoArquivo({ tipoComentario: 'md', modulo: 'Estilos e Temas', origem: 'estilos_temas', versaoAddon: verAt, dataExportacao: dtIso, conteudo: mdPuro }).cabecalho + '\n' + mdPuro)
+                : mdPuro;
             let extSalva = 'json';
             if (typeof window !== 'undefined' && typeof window.showSaveFilePicker === 'function') {
                 try {
@@ -537,3 +559,121 @@
     Object.freeze(OptionsEstilosTemas.prototype);
     return Object.freeze(OptionsEstilosTemas);
 }));
+
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+(function (rootRes) {
+    'use strict';
+    try {
+        if (!rootRes || typeof rootRes !== 'object') return;
+        const MOD_ID = "options_estilos_temas";
+        const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
+        let _profSinal = 0;
+        let _seqSinal = 0;
+        const _hashEvento = (txt) => {
+            let h = 0x811c9dc5;
+            const s = String(txt || '').slice(0, 240);
+            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+            return h.toString(16).padStart(8, '0');
+        };
+        const _despacharViaLocal = (ehAbort, msg, payload) => {
+            try {
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComunicacao === 'function') {
+                    const ackL = monObs.enviarComunicacao({
+                        origem: MOD_ID,
+                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
+                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
+                        payload,
+                        eventoUid: payload.eventoUid,
+                        eventHash: payload.eventHash
+                    });
+                    if (ackL && ackL.ok) return true;
+                }
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
+                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
+                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
+                    }
+                    return true;
+                }
+                return false;
+            } catch (_) { return false; }
+        };
+        const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
+            if (_profSinal >= 2) return null;
+            _profSinal++;
+            try {
+                const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
+                const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
+                const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
+                const payload = Object.assign({
+                    moduloId: MOD_ID,
+                    origem: MOD_ID,
+                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
+                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
+                    mensagem: msg,
+                    motivo: msg,
+                    eventHash,
+                    eventoUid
+                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
+                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    try {
+                        chrome.runtime.sendMessage(Object.assign({
+                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
+                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    } catch (_) { }
+                }
+                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
+            } catch (_) {
+                return null;
+            } finally {
+                _profSinal = Math.max(0, _profSinal - 1);
+            }
+        };
+        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
+            try {
+                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
+                const destNorm = String(destino || '*').trim().toLowerCase();
+                const acaoNorm = String(acao || 'evento').trim();
+                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
+                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
+                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    return new Promise((resolve) => {
+                        try {
+                            chrome.runtime.sendMessage({
+                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
+                                origem: MOD_ID,
+                                destino: destNorm,
+                                subacao: acaoNorm,
+                                payload: dados || {},
+                                modoAvisoEntrega: opts.modoAvisoEntrega,
+                                ttlAvisoMs: opts.ttlAvisoMs,
+                                timeoutRepasseMs: opts.timeoutRepasseMs,
+                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
+                            }, (resp) => {
+                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
+                                resolve(resp || { ok: false });
+                            });
+                        } catch (_) { resolve({ ok: false }); }
+                    });
+                }
+                return Promise.resolve({ ok: false });
+            } catch (_) {
+                return Promise.resolve({ ok: false });
+            }
+        };
+        reg[MOD_ID] = Object.freeze({
+            moduloId: MOD_ID,
+            origem: "src/mod-XPath/options-estilos-temas.js",
+            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
+            enviarComunicacao: _enviarComunicacaoModulo
+        });
+    } catch (_) { }
+}(typeof self !== 'undefined' ? self : this));
