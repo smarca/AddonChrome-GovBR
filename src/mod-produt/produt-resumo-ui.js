@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-resumo-ui.js
-- Hash: 95bd374e3180e94db2c58c9b94d14e24
-- Sign: 68fa6830ccdf757b2eb0b001c2e7daab9b1b26156b2161788e26bff6df170d43
+- Hash: 9c99c0d94179feffa35bac0e237d61ec
+- Sign: e54b1c163fb27236fd52f2d9e00f77ad579e582670efac32242530184a214baf
 - ============================================================================ */
 
 /*
@@ -261,6 +261,10 @@
             if (!containerPrincipal || typeof document === 'undefined') return null;
             const nuvemMeta = (opcoes && opcoes.nuvemMeta) ? opcoes.nuvemMeta : null;
             const info = this.formatarResumoProdutividadeTexto(provedor, estado, config, agora, nuvemMeta);
+            const contPomCheck = (opcoes && opcoes.containerPomodoro) ? opcoes.containerPomodoro : null;
+            const sigProd = `${info.linhaDataInicio}|${info.linhaTempos}|${info.linhaPomodoro}|${info.alertaMultiplosComputadores}|${contPomCheck ? 'sep' : 'inc'}`;
+            if (containerPrincipal.dataset && containerPrincipal.dataset.sigProdResumo === sigProd) return info;
+            if (containerPrincipal.dataset) containerPrincipal.dataset.sigProdResumo = sigProd;
 
             const divData = document.createElement('div');
             divData.textContent = info.linhaDataInicio;
@@ -375,7 +379,7 @@
     return Object.freeze(ProdutResumoUi);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

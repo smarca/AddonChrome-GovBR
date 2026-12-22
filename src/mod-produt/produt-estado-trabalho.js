@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-estado-trabalho.js
-- Hash: ef20a4a686a10f7a680d91c2c4b7e8b7
-- Sign: 1f3b871142d7dfc99f2782e5eafd87209fdf40d531be8e682c98bc597a88027f
+- Hash: 8b8211c0847b0c1ecfa826fa911423d5
+- Sign: 7e11f75f2ce366106c1114c6ee3416a3fb866fd5e8fca82614b592fa82cf541c
 - ============================================================================ */
 
 /*
@@ -171,7 +171,7 @@
             const dados = await chrome.storage.local.get(['jusgovTrabalhoEstado']);
             const { estado, reiniciou } = this.resolverEstadoTrabalhoParaMomento(dados.jusgovTrabalhoEstado, agora);
             if (reiniciou) {
-                await chrome.storage.local.set({ jusgovTrabalhoEstado: estado });
+                try { await chrome.storage.local.set({ jusgovTrabalhoEstado: estado }); } catch (_) { }
             }
             return estado;
         }
@@ -220,7 +220,7 @@
             const agora = Date.now();
             const chaveHoje = this.obterDataLocalChaveHoje(agora);
             const novo = this.criarEstadoTrabalhoZerado(chaveHoje, agora);
-            await chrome.storage.local.set({ jusgovTrabalhoEstado: novo });
+            try { await chrome.storage.local.set({ jusgovTrabalhoEstado: novo }); } catch (_) { }
             try {
                 if (chrome.storage.local && typeof chrome.storage.local.remove === 'function') {
                     await chrome.storage.local.remove(['jusgovProdNuvemMeta']);
@@ -289,7 +289,8 @@
             const { stEfetivo } = this.mesclarEstadoComNuvemMeta(estado, nuvemMeta, agora);
             const ativo = Boolean(config && config.pomodoroAtivo);
             const focoMin = Math.max(25, Number(config && config.pomodoroFocoMinutos || 45));
-            const proporcao = Number(config && config.pomodoroProporcao || 4.5);
+            /* PROD-05: Clamp >= 1 em proporcao alinha com produt-motor-ciclos.js */
+            const proporcao = Math.max(1, Number(config && config.pomodoroProporcao || 4.5));
             const alivioMin = Math.max(1, Math.round(focoMin / proporcao));
             const ciclosMax = Math.max(2, Number(config && config.pomodoroCiclos || 4));
             const pausaMaiorMin = Math.max(1, Math.round(alivioMin * ciclosMax));
@@ -566,7 +567,7 @@
     return Object.freeze(ProdutEstadoTrabalho);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

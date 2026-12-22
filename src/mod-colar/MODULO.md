@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Colagem Inteligente
 - Origem: src/mod-colar/MODULO.md
-- Hash: 5b5f20a3a31cbcab62063b2bc9cb2be6
-- Sign: cf819b718ef78775b4a3e1d30f08668ce57018e165a0f2019e69c69ea0ba08a1
+- Hash: 38a7b715960f4ff9a8f8e0b815f5357b
+- Sign: 57708bd9f81eceab63cae29ec60f6772edc326cd2d95aad4a0a23129b578a8fe
 - ============================================================================ -->
 
 # MODULO / BIBLIOTECA: src/mod-colar
@@ -17,6 +17,6 @@ Motor de colagem inteligente e formatacao limpa de texto/numeros em campos edita
 ## Inventario Real de Arquivos (3)
 | Arquivo | Linhas | Exportacao / Papel |
 | :--- | ---: | :--- |
-| `colar-formatacao.js` | 331 | ColarFormatacao (self.JusGovColarFormatacao) extends BaseModulo |
-| `mod-colar.js` | 644 | GerenciadorColagem (window.JusGovModuloColar / alias window.JusGovModuloColagem) |
-| `opcoes.html` | 156 | Fragmento de Opções do módulo Colagem e Formatação |
+| `colar-formatacao.js` | 483 | ColarFormatacao (self.JusGovColarFormatacao) extends BaseModulo |
+| `mod-colar.js` | 804 | GerenciadorColagem (window.JusGovModuloColar / alias window.JusGovModuloColagem) |
+| `opcoes.html` | 161 | Fragmento de Opções do módulo Colagem e Formatação |

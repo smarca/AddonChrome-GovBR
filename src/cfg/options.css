@@ -1478,7 +1478,7 @@ section.cartao.jg-cartao-promovido-auto {
     margin-left: 6px;
 }
 
-/* ADR-027: Modernização de Cartões e Controles — elevação limpa, bordas suaves e leitura escaneável */
+/* ADR-027: Modernização de Cartões e Controles - elevação limpa, bordas suaves e leitura escaneável */
 section.cartao {
     border-radius: 10px !important;
     box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06) !important;

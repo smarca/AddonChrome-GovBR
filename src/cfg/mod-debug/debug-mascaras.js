@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Auditoria e Testes (Debug)
 - Origem: src/cfg/mod-debug/debug-mascaras.js
-- Hash: 62bfbb4dd646c95a6a7788bdc98b8399
-- Sign: e7536cba0014b99b8666a26fbab7c0e22e9ad72af220ab442ff62546db38b51b
+- Hash: 3446861151045aa09c2dea960a0c048c
+- Sign: 62b9d0f2f0af8d9fad12d7e34ba99630a88ca1701e67735c1c80a55de05112e5
 - ============================================================================ */
 
 /*
@@ -1002,7 +1002,7 @@
                     }
                 );
 
-                /* BUG-43 / Seção 6.111: Validação de ausência absoluta de caracteres invisíveis e caixas/tofu ([▯]) no Microsoft Word com impressão de caracteres invisíveis */
+                /* BUG-43 / Seção 6.111: Validação de ausência absoluta de caracteres invisíveis e caixas/tofu ([▯]) no Word com impressão de caracteres invisíveis */
                 const htmlTesteBasico = motorTeste.envolverHtmlComResetDeCursorParaWord('<b>Básico</b>');
                 const semTofuWord = !htmlTesteBasico.includes('&#8203;') &&
                                     !htmlTesteBasico.includes('\u200B') &&
@@ -1514,6 +1514,10 @@
             } catch (eDom) {
                 detalheDomParser = eDom.message || String(eDom);
             }
+            if (typeof ctx.expect_eq === 'function' && typeof ctx.expect_throws === 'function') {
+                ctx.expect_eq(domParserFiltrosOk, true, 'TEST22_MASCARAS', 'expect_eq confirma sanitização XSS em DOMParser');
+                ctx.expect_throws(() => new RegExp('[invalido'), SyntaxError, 'TEST22_MASCARAS', 'expect_throws captura expressão regular malformada');
+            }
             registrar(
                 domParserFiltrosOk,
                 'DOMPARSER_FILTROS_BLOQUEIA_XSS_E_PRESERVA_TEXTO',
@@ -1529,7 +1533,7 @@
     return Object.freeze(DebugMascaras);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

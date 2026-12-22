@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Teclado e Mouse
 - Origem: src/mod-input/input-teclado-campos.js
-- Hash: 58658ea4916cb448bb6c774003ef4e37
-- Sign: 7978ecbd6d3de2387ad5a4be9777f9893f847285a55ff285f188f9c79b02199a
+- Hash: 0de3f6f2c0971d0d31738e3fceb8fd0f
+- Sign: 95c486007059c2647a78ead05a1a3f34a0e082c3ac7f8551f58bf14bf6c651e3
 - ============================================================================ */
 
 /*
@@ -98,7 +98,17 @@
             const container = (inputOrigem && inputOrigem.form) || (inputOrigem && typeof inputOrigem.closest === 'function' && inputOrigem.closest('#containerLinhasEntradaDemo, table, form, .cartao, .container, main, body')) || (doc && doc.body);
             if (!container || typeof container.querySelectorAll !== 'function') return [];
             const todos = Array.from(container.querySelectorAll('input:not([type="hidden"]):not([disabled]):not([readonly])'));
-            return todos.filter(el => this.#ehInputNavegavel(el) && (el.offsetParent !== null || (typeof el.getClientRects === 'function' && el.getClientRects().length > 0)));
+            /* CI-06: Usa fast-path nativo checkVisibility antes de consultar geometria */
+            return todos.filter((el) => {
+                if (!this.#ehInputNavegavel(el)) return false;
+                if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.elementoVisivelNativo === 'function') {
+                    return JusGovBaseModulo.elementoVisivelNativo(el);
+                }
+                if (typeof el.checkVisibility === 'function') {
+                    try { if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (_) { }
+                }
+                return el.offsetParent !== null || (typeof el.getClientRects === 'function' && el.getClientRects().length > 0);
+            });
         }
 
         /**
@@ -152,7 +162,8 @@
          */
         tratarEventoTeclado(e) {
             if (!this.#ativo || !e) return false;
-            if (e.altKey || e.ctrlKey || e.metaKey) return false;
+            /* CI-06: Preserva Shift+Seta (selecao textual) e demais modificadores */
+            if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return false;
 
             const tecla = e.key;
             if (tecla !== 'ArrowDown' && tecla !== 'ArrowUp' && tecla !== 'Down' && tecla !== 'Up') {
@@ -161,6 +172,15 @@
 
             const alvo = e.target;
             if (!this.#ehInputNavegavel(alvo)) return false;
+            /* CI-06: Preserva navegacao por setas em campos combobox, autocomplete ou datalist (ex.: PJe) */
+            if (alvo.hasAttribute && (
+                alvo.getAttribute('role') === 'combobox' ||
+                alvo.hasAttribute('aria-autocomplete') ||
+                alvo.getAttribute('aria-expanded') === 'true' ||
+                alvo.hasAttribute('list')
+            )) {
+                return false;
+            }
 
             const direcao = (tecla === 'ArrowDown' || tecla === 'Down') ? 1 : -1;
             const sucesso = this.navegarParaCampo(alvo, direcao);
@@ -181,7 +201,7 @@
     return Object.freeze(NavegacaoTecladoCampos);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

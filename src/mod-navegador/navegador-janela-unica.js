@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Gerenciador de Guias e Navegador
 - Origem: src/mod-navegador/navegador-janela-unica.js
-- Hash: 6386515eaca0b108e82f7923f80e4d0b
-- Sign: 2284a4a20a36cabe479a0ae4f1950d1125601e23685a1267355f639f15c2fec7
+- Hash: 3199c326d16d1aa0560d61cfe3162642
+- Sign: 1ee46950b5ca2f0535087d16de15e56a3c8c959513bbcf905244677106815580
 - ============================================================================ */
 
 /*
@@ -50,6 +50,8 @@
     class GerenciadorJanelaUnica {
         #bloquearNovasJanelas = true;
         #preservarJanelasAutenticacao = true;
+        #cacheRegexAuthSrc = '';
+        #cacheRegexAuth = null;
 
         /**
          * @param {Object} [opcoes={}]
@@ -106,6 +108,10 @@
 
             const urlLower = String(alvoUrl || '').toLowerCase();
             const titLower = String(tituloStr || '').toLowerCase();
+            /* NAV-02: Preserva popups/janelas acopladas da propria extensao (ex.: Painel Lateral/Studio) e DevTools */
+            if (urlLower.startsWith('chrome-extension://') || urlLower.startsWith('devtools://')) {
+                return true;
+            }
 
             /* Endpoints estritos e ferramentas de autenticação/certificados digitais */
             const dominiosAuth = (exc && Array.isArray(exc.dominiosAuth) && exc.dominiosAuth.length > 0)
@@ -113,10 +119,18 @@
                 : ['sso.acesso.gov.br', 'acesso.gov.br', 'icp-brasil.org.br', 'portal.icp-brasil.org.br', 'pjeoffice', 'shodo', 'shodô', 'assinador'];
             if (dominiosAuth.some(d => urlLower.includes(d))) return true;
 
-            /* Padrões de protocolo/caminho com fronteira estrita de delimitadores (evita falsos positivos como "processo") */
-            const regexFronteiraAuth = (exc && typeof exc.regexFronteiraAuth === 'string' && exc.regexFronteiraAuth)
-                ? new RegExp(exc.regexFronteiraAuth, 'i')
-                : /(?:^|[./?&=_\s-])(?:sso|oauth|openid|saml|login|auth|autenticacao|certificado|token|validar)(?:[./?&=_\s-]|$)/i;
+            /* Padrões de protocolo/caminho com fronteira estrita de delimitadores (cacheado para evitar recompilacao por evento) */
+            const rxSrc = (exc && typeof exc.regexFronteiraAuth === 'string' && exc.regexFronteiraAuth) ? exc.regexFronteiraAuth : '';
+            if (rxSrc && rxSrc !== this.#cacheRegexAuthSrc) {
+                try {
+                    this.#cacheRegexAuth = new RegExp(rxSrc, 'i');
+                    this.#cacheRegexAuthSrc = rxSrc;
+                } catch (_) {
+                    this.#cacheRegexAuth = null;
+                    this.#cacheRegexAuthSrc = '';
+                }
+            }
+            const regexFronteiraAuth = this.#cacheRegexAuth || /(?:^|[./?&=_\s-])(?:sso|oauth|openid|saml|login|auth|autenticacao|certificado|token|validar)(?:[./?&=_\s-]|$)/i;
             if (regexFronteiraAuth.test(urlLower) || regexFronteiraAuth.test(titLower)) {
                 return true;
             }
@@ -142,8 +156,11 @@
 
             try {
                 /* Passo 1.2: Localiza todas as janelas normais abertas */
-                const todas = await chromeApi.windows.getAll({ windowTypes: ['normal'] });
-                const janelaPrincipal = todas.find(w => w.id !== novaJanela.id && w.focused) || todas.find(w => w.id !== novaJanela.id);
+                /* NAV-02: Isola estritamente perfil normal vs incognito (Chrome proibe tabs.move entre perfis distintos) */
+                const ehIncognito = Boolean(novaJanela.incognito);
+                const todas = (await chromeApi.windows.getAll({ windowTypes: ['normal'] }))
+                    .filter((w) => w && w.id !== novaJanela.id && Boolean(w.incognito) === ehIncognito);
+                const janelaPrincipal = todas.find((w) => w.focused) || todas[0];
 
                 if (!janelaPrincipal) {
                     /* É a única janela aberta; permite abertura normal */
@@ -198,7 +215,7 @@
     return Object.freeze(GerenciadorJanelaUnica);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/mod-produt.js
-- Hash: c0366ff22f978e6ddc921958331e1e91
-- Sign: 3720c387bdbb52c8ad7cf9f578baf9c89b8ba52959d84212963a2b923da9ea5a
+- Hash: 09346da3c0572dd93291b64a179f17fc
+- Sign: ae31d4630581bfc25067c89ff8f9302f2543e2593fe5579daf024b7ddfbf96a9
 - ============================================================================ */
 
 /*
@@ -85,7 +85,12 @@
             this._barraInjecao = (opcoes && opcoes.barraInjecao)
                 ? opcoes.barraInjecao
                 : (BarraInjecaoCls ? new BarraInjecaoCls() : null);
+            this._destruido = false;
+            this._tickEmAndamento = false;
         }
+
+        estaVivo() { return this._destruido !== true; }
+        destruir() { this._destruido = true; this._tickEmAndamento = false; return true; }
 
         obterResumoUi() {
             if (!this._resumoUi) {
@@ -157,6 +162,7 @@
         }
 
         async sincronizarStatsMultiDispositivo(chromeApi = null, opcoes = {}) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_produt', 'sincronizarStatsMultiDispositivo'); } catch (_) { }
             return this.obterSyncNuvem().sincronizarStatsMultiDispositivo(this, chromeApi, opcoes);
         }
 
@@ -178,6 +184,9 @@
          * @returns {Promise<void>}
          */
         async processarTickTrabalho(obterConfigFn) {
+            if (this._destruido || this._tickEmAndamento) return { ok: true, puladoPorLock: true };
+            this._tickEmAndamento = true;
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_produt', 'tick_trabalho'); } catch (_) { }
             try {
                 const provedor = typeof obterConfigFn === 'function'
                     ? obterConfigFn
@@ -274,7 +283,10 @@
 
                 await chrome.storage.local.set({ jusgovTrabalhoEstado: estado });
                 await this.sincronizarIndicadoresGlobaisPomodoro(config, estado);
-            } catch (_) { }
+            } catch (_) {
+            } finally {
+                this._tickEmAndamento = false;
+            }
         }
 
         /**
@@ -401,6 +413,7 @@
          * @param {number|string|null} [tabIdEspecifica] número de tabId específica ou null para guias ativas das janelas abertas
          */
         async sincronizarIndicadoresGlobaisPomodoro(config = null, estadoParam = null, tabIdEspecifica = null) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_produt', 'sincronizarIndicadoresGlobaisPomodoro'); } catch (_) { }
             try {
                 if (typeof chrome === 'undefined') return;
                 const cfg = config || (this._obterConfig ? await this._obterConfig() : {});
@@ -461,6 +474,7 @@
          * @param {Object} [chromeApi]
          */
         async abrirAssistenteIaLateral(msg = {}, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_produt', 'abrirAssistenteIaLateral'); } catch (_) { }
             const apiChrome = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
             if (!apiChrome || !apiChrome.tabs) return false;
 
@@ -519,10 +533,11 @@
                         ? config.promptF1Gemini
                         : padraoCfg;
                     const limpo = String(msg.texto || '').trim();
+                    /* PROD-06: Usa callback () => limpo para preservar R$, $&, $' e $$ no prompt F1 */
                     if (template.includes('{{TEXTO}}')) {
-                        promptTxt = template.replace(/\{\{TEXTO\}\}/g, limpo);
+                        promptTxt = template.replace(/\{\{TEXTO\}\}/g, () => limpo);
                     } else if (template.includes('{SELECAO}')) {
-                        promptTxt = template.replace(/\{SELECAO\}/g, limpo);
+                        promptTxt = template.replace(/\{SELECAO\}/g, () => limpo);
                     } else {
                         promptTxt = (template + ' ' + limpo).trim();
                     }
@@ -589,7 +604,7 @@
     return ModuloProdutividade;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

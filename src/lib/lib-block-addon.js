@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-block-addon.js
-- Hash: 6c0df1105f31dbd0134d53eca8c31006
-- Sign: e9bdd4465318e0e0907c6ea19cb8a11740d0a910557f362573fbf1de49309db8
+- Hash: f8c97bb5fdbda7f3f752af7dcccab93f
+- Sign: c6d670e0a703cfdd8086cb4001ef2705f6a10b976faa29d653278c29b6321885
 - ============================================================================ */
 
 /*
@@ -84,7 +84,7 @@
             if (!caminhoRelativo || caminhoRelativo === '' || caminhoRelativo === '/' || caminhoRelativo.startsWith('?')) {
                 const aba = JusGovBlockAddon.obterAbaPorParametro(caminhoRelativo);
                 if (aba && aba !== 'abaConfiguracoes') {
-                    const hashAba = (aba === 'abaAjuda') ? '#ajuda' : ((aba === 'abaLaboratorio') ? '#laboratorio' : ((aba === 'abaBeta') ? '#beta' : '#configuracoes'));
+                    const hashAba = (aba === 'abaAjuda') ? '#ajuda' : ((aba === 'abaLaboratorio') ? '#laboratorio' : ((aba === 'abaBeta') ? '#beta' : ((aba === 'abaKernel') ? '#kernel' : '#configuracoes')));
                     return optionsUrl + hashAba;
                 }
                 return optionsUrl;
@@ -101,7 +101,7 @@
                 const query = caminhoRelativo.slice('src/cfg/options.html'.length);
                 const aba = JusGovBlockAddon.obterAbaPorParametro(query);
                 if (aba) {
-                    const hashAba = (aba === 'abaAjuda') ? '#ajuda' : ((aba === 'abaLaboratorio') ? '#laboratorio' : ((aba === 'abaBeta') ? '#beta' : '#configuracoes'));
+                    const hashAba = (aba === 'abaAjuda') ? '#ajuda' : ((aba === 'abaLaboratorio') ? '#laboratorio' : ((aba === 'abaBeta') ? '#beta' : ((aba === 'abaKernel') ? '#kernel' : '#configuracoes')));
                     const destinoComHash = optionsUrl + hashAba;
                     if (destinoComHash !== url) {
                         return destinoComHash;
@@ -131,6 +131,9 @@
             }
             if (s.includes('beta')) {
                 return 'abaBeta';
+            }
+            if (s.includes('kernel') || s.includes('nucleo') || s.includes('núcleo')) {
+                return 'abaKernel';
             }
             if (s.includes('config') || s.includes('opcao') || s.includes('options') || s.includes('preferencia')) {
                 return 'abaConfiguracoes';
@@ -167,7 +170,7 @@
     return Object.freeze(JusGovBlockAddon);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

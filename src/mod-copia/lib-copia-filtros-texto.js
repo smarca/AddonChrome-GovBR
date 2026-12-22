@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/lib-copia-filtros-texto.js
-- Hash: 5e82a8b5d92817e58fd7e1c7d910ee3d
-- Sign: eeb0027dd18e489abfbe4c6ecee99e19bd8eb60da32d8023093f9a844082f930
+- Hash: 09090fbd134800ae8fab9aad5c425461
+- Sign: d5b3d59f30b531cda801e4a746b291f7304d52138ae8ded4553021e4cbcca896
 - ============================================================================ */
 
 /*
@@ -31,6 +31,25 @@
     if (typeof window !== 'undefined' && window.JusGovFiltrosTextoCopia) {
         return;
     }
+
+    /* SC-01: Regexes pre-compiladas com espaco estritamente horizontal (nunca engole quebras de linha nem corrompe listas "10, 20") */
+    const _SP_H = '[\t \u00A0\u2000-\u200A\u202F\u205F\u3000]*';
+    const _SP_H1 = '[\t \u00A0\u2000-\u200A\u202F\u205F\u3000]+';
+    const _RX_CNJ_SP = new RegExp(`(\\d{1,7})${_SP_H}[-\\u2010-\\u2015\\u2212]${_SP_H}(\\d{2})${_SP_H}\\.${_SP_H}(\\d{4})${_SP_H}\\.${_SP_H}(\\d)${_SP_H}\\.${_SP_H}(\\d{2})${_SP_H}\\.${_SP_H}(\\d{4})`, 'g');
+    const _RX_SEI_SP = new RegExp(`(\\d{5})${_SP_H}\\.${_SP_H}(\\d{6})${_SP_H}\\/${_SP_H}(\\d{4})${_SP_H}[-\\u2010-\\u2015\\u2212]${_SP_H}(\\d{2})`, 'g');
+    const _RX_CNPJ_SP = new RegExp(`([A-Z0-9]{2,3})${_SP_H}\\.${_SP_H}([A-Z0-9]{3})${_SP_H}\\.${_SP_H}([A-Z0-9]{3})${_SP_H}\\/${_SP_H}([A-Z0-9]{4})${_SP_H}[-\\u2010-\\u2015\\u2212]${_SP_H}(\\d{2})`, 'gi');
+    const _RX_CPF_SP = new RegExp(`(?<!\\d)(\\d{3})${_SP_H}\\.${_SP_H}(\\d{3})${_SP_H}\\.${_SP_H}(\\d{3})${_SP_H}[-\\u2010-\\u2015\\u2212]${_SP_H}(\\d{2})(?!\\d)`, 'g');
+    const _RX_PIS_SP = new RegExp(`(?<!\\d)(\\d{3})${_SP_H}\\.${_SP_H}(\\d{5})${_SP_H}\\.${_SP_H}(\\d{2})${_SP_H}[-\\u2010-\\u2015\\u2212]${_SP_H}(\\d)(?!\\d)`, 'g');
+    const _RX_DATA_SP = new RegExp(`(?<!\\d)(\\d{1,2})${_SP_H}([\\/.\\-])${_SP_H}(\\d{1,2})${_SP_H}\\2${_SP_H}(\\d{2,4})(?!\\d)`, 'g');
+    const _RX_HORA_SP_ANTES = new RegExp(`(?<!\\d)([01]?\\d|2[0-3])${_SP_H1}:${_SP_H}([0-5]\\d)(?:${_SP_H}:${_SP_H}([0-5]\\d))?(?!\\d)`, 'g');
+    const _RX_HORA_3PARTES_SP = new RegExp(`(?<!\\d)([01]?\\d|2[0-3])${_SP_H}:${_SP_H}([0-5]\\d)${_SP_H}:${_SP_H}([0-5]\\d)(?!\\d)`, 'g');
+    const _RX_CEP_PT_SP = new RegExp(`(?<!\\d)(\\d{2})${_SP_H}\\.${_SP_H}(\\d{3})${_SP_H}-${_SP_H}(\\d{3})(?!\\d)`, 'g');
+    const _RX_CEP_EXATO_SP = new RegExp(`^(?:(\\d{5})${_SP_H}-${_SP_H}(\\d{3}))$`, 'g');
+    const _RX_MILHAR_SP = new RegExp(`(?<!\\d)(\\d{1,3})${_SP_H}\\.${_SP_H}(\\d{3})(?=(?:${_SP_H}\\.${_SP_H}\\d{3})*(?:${_SP_H},${_SP_H}\\d{1,4})?(?!\\d))`, 'g');
+    const _RX_DEC_SP_ANTES = new RegExp(`(\\d)${_SP_H1},${_SP_H}(\\d{2})(?!\\d)`, 'g');
+    const _RX_DEC_MILHAR_SP = new RegExp(`(\\d\\.\\d{3}),${_SP_H1}(\\d{2})(?!\\d)`, 'g');
+    const _RX_DEC_MOEDA_SP = new RegExp(`((?:R\\$|US\\$|€)\\s*\\d+),${_SP_H1}(\\d{2})(?!\\d)`, 'g');
+    const _RX_MOEDA_SP = new RegExp(`(R\\$|US\\$|€)${_SP_H}(\\d)`, 'g');
 
     class FiltrosTextoCopia {
         constructor(opcoes = {}) {
@@ -134,33 +153,35 @@
         sanitizarNumeracoesEstruturadas(texto) {
             if (!texto || typeof texto !== 'string') return '';
             let res = texto.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD\u034F\u061C\u180E\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
-            const sp = '[\\t \\r\\n\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000]*';
             /* Processo Judicial CNJ (NNNNNNN - DD . AAAA . J . TR . OOOO) */
-            res = res.replace(new RegExp(`(\\d{1,7})${sp}[-\\u2010-\\u2015\\u2212]${sp}(\\d{2})${sp}\\.${sp}(\\d{4})${sp}\\.${sp}(\\d)${sp}\\.${sp}(\\d{2})${sp}\\.${sp}(\\d{4})`, 'g'), '$1-$2.$3.$4.$5.$6');
+            res = res.replace(_RX_CNJ_SP, '$1-$2.$3.$4.$5.$6');
             /* Processo Administrativo SEI (NNNNN . NNNNNN / AAAA - DD) */
-            res = res.replace(new RegExp(`(\\d{5})${sp}\\.${sp}(\\d{6})${sp}\\/${sp}(\\d{4})${sp}[-\\u2010-\\u2015\\u2212]${sp}(\\d{2})`, 'g'), '$1.$2/$3-$4');
+            res = res.replace(_RX_SEI_SP, '$1.$2/$3-$4');
             /* CNPJ numérico/alfanumérico (AA . AAA . AAA / AAAA - DD) */
-            res = res.replace(new RegExp(`([A-Z0-9]{2,3})${sp}\\.${sp}([A-Z0-9]{3})${sp}\\.${sp}([A-Z0-9]{3})${sp}\\/${sp}([A-Z0-9]{4})${sp}[-\\u2010-\\u2015\\u2212]${sp}(\\d{2})`, 'gi'), '$1.$2.$3/$4-$5');
+            res = res.replace(_RX_CNPJ_SP, '$1.$2.$3/$4-$5');
             /* CPF (NNN . NNN . NNN - NN) */
-            res = res.replace(new RegExp(`(?<!\\d)(\\d{3})${sp}\\.${sp}(\\d{3})${sp}\\.${sp}(\\d{3})${sp}[-\\u2010-\\u2015\\u2212]${sp}(\\d{2})(?!\\d)`, 'g'), '$1.$2.$3-$4');
+            res = res.replace(_RX_CPF_SP, '$1.$2.$3-$4');
             /* PIS / PASEP / NIT (NNN . NNNNN . NN - N) */
-            res = res.replace(new RegExp(`(?<!\\d)(\\d{3})${sp}\\.${sp}(\\d{5})${sp}\\.${sp}(\\d{2})${sp}[-\\u2010-\\u2015\\u2212]${sp}(\\d)(?!\\d)`, 'g'), '$1.$2.$3-$4');
-            /* Datas numéricas com espaços em torno de '/', '.' ou '-' (ex.: 26 / 11 / 2026) */
-            res = res.replace(new RegExp(`(?<!\\d)(\\d{1,2})${sp}([\\/.\\-])${sp}(\\d{1,2})${sp}\\2${sp}(\\d{2,4})(?!\\d)`, 'g'), '$1$2$3$2$4');
-            /* Horários com espaços em torno de ':' (ex.: 14 : 30 : 00) */
-            res = res.replace(new RegExp(`(?<!\\d)([01]?\\d|2[0-3])${sp}:${sp}([0-5]\\d)(?:${sp}:${sp}([0-5]\\d))?(?!\\d)`, 'g'), (m, h, min, seg) => (seg !== undefined ? `${h}:${min}:${seg}` : `${h}:${min}`));
+            res = res.replace(_RX_PIS_SP, '$1.$2.$3-$4');
+            /* Datas numéricas com espaços horizontais em torno de '/', '.' ou '-' (ex.: 26 / 11 / 2026) */
+            res = res.replace(_RX_DATA_SP, '$1$2$3$2$4');
+            /* SC-01: Horários com espaços em PDF ("14 : 30", "14: 30: 00") sem corromper "Item 1: 20" */
+            res = res.replace(_RX_HORA_SP_ANTES, (m, h, min, seg) => (seg !== undefined ? `${h}:${min}:${seg}` : `${h}:${min}`));
+            res = res.replace(_RX_HORA_3PARTES_SP, '$1:$2:$3');
             /* CEP (NN.NNN - NNN ou NNNNN - NNN) */
-            res = res.replace(new RegExp(`(?<!\\d)(\\d{2})${sp}\\.${sp}(\\d{3})${sp}-${sp}(\\d{3})(?!\\d)`, 'g'), '$1.$2-$3');
-            res = res.replace(new RegExp(`^(?:(\\d{5})${sp}-${sp}(\\d{3}))$`, 'g'), '$1-$2');
-            /* UX-40: Valores numericos/monetarios com espacos em torno de '.' e ',' (ex.: "8 . 788,79" -> "8.788,79", "R$ 8 . 788,79" -> "R$ 8.788,79") */
-            const rxMilhar = new RegExp(`(?<!\\d)(\\d{1,3})${sp}\\.${sp}(\\d{3})(?=(?:${sp}\\.${sp}\\d{3})*(?:${sp},${sp}\\d{1,4})?(?!\\d))`, 'g');
+            res = res.replace(_RX_CEP_PT_SP, '$1.$2-$3');
+            res = res.replace(_RX_CEP_EXATO_SP, '$1-$2');
+            /* UX-40 / SC-01: Valores monetários com espaços ("8 . 788, 79", "R$ 10, 50", "10 , 50") sem corromper listas ("fls. 10, 20 e 30") */
             let prevVal = '';
-            while (prevVal !== res) {
+            let guardMilhar = 0;
+            while (prevVal !== res && guardMilhar++ < 8) {
                 prevVal = res;
-                res = res.replace(rxMilhar, '$1.$2');
+                res = res.replace(_RX_MILHAR_SP, '$1.$2');
             }
-            res = res.replace(new RegExp(`(\\d)${sp},${sp}(\\d{2})(?!\\d)`, 'g'), '$1,$2');
-            res = res.replace(new RegExp(`(R\\$|US\\$|€|\\$)${sp}(\\d)`, 'g'), '$1 $2');
+            res = res.replace(_RX_DEC_SP_ANTES, '$1,$2');
+            res = res.replace(_RX_DEC_MILHAR_SP, '$1,$2');
+            res = res.replace(_RX_DEC_MOEDA_SP, '$1,$2');
+            res = res.replace(_RX_MOEDA_SP, '$1 $2');
             return res;
         }
 
@@ -178,8 +199,8 @@
         higienizarTextoParaCopia(textoBruto) {
             if (!textoBruto || typeof textoBruto !== 'string') return '';
             const preLimpo = this.aplicarPreHigienizacaoTexto(textoBruto);
-            const normalizado = this.aplicarFiltro3InformacoesELinhas(preLimpo);
-            return this.aplicarPosLimpezaDefensiva(normalizado);
+            /* SC-01: aplicarFiltro3InformacoesELinhas ja executa aplicarPosLimpezaDefensiva internamente */
+            return this.aplicarFiltro3InformacoesELinhas(preLimpo);
         }
     }
 
@@ -187,7 +208,7 @@
     window.JusGovFiltrosTextoCopia = Object.freeze(FiltrosTextoCopia);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

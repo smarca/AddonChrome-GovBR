@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/lib-background.js
-- Hash: d3775994c8b387c50b3a29c68ea0e980
-- Sign: b26ea9895c88637479d39970161dd3353d2817b1003b4fa5012e9771fb50426e
+- Hash: 8c498abf9c3003ae2ebabc6cd2426283
+- Sign: c175cb5d535021989a9483291ae9dd5c497cb8f55f478fed24f03856cc124e0b
 - ============================================================================ */
 
 /*
@@ -52,16 +52,12 @@
         'regras-sistema.json': 'src/cfg/regras-sistema.json',
         'catalogo-elementos-sistemas.json': 'src/cfg/catalogo-elementos-sistemas.json',
         'estilos-temas.json': 'src/cfg/estilos-temas.json',
-        'automate-studio-catalogo.json': 'src/mod-automate/automate-studio-catalogo.json',
-        'definicao-linguagem-marca.json': 'src/mod-automate/compiler/definicao-linguagem-marca.json',
-        'contratos-wit-webidl.json': 'src/mod-automate/compiler/contratos-wit-webidl.json',
+        'calendario-feriados.json': 'src/cfg/calendario-feriados.json',
+        'catalogo-ssot.json': 'src/mod-automate/compiler/catalogo-ssot.json',
         'catalogo-funcoes-pipe.json': 'src/mod-automate/compiler/catalogo-funcoes-pipe.json'
     });
 
-    const ARQUIVOS_PACOTES_MD_AUTOMATE = Object.freeze({
-        // Apenas arquivos sequenciais 1.md, 2.md... (sem index.json)
-        '1.md': 'src/mod-automate/pacotes/1.md'
-    });
+    /* ROOT-MENOS-99 / ADR-243: Leitura sequencial automatica em pacotes/ (Base.md opcional + 1.md..N.md e 1.json..N.json) */
 
     const ARQUIVOS_CSS_ANTI_AMPULHETA_PERMITIDOS = Object.freeze({
         'pje-anti-ampulheta.css': 'src/mod-anti-ampulheta/pje-anti-ampulheta.css',
@@ -85,6 +81,7 @@
         SYNC_STATS_30M: 'JUSGOV_SYNC_STATS_30M'
     });
 
+    /* Classe LibBackground: encapsula a logica e o estado de lib background */
     class LibBackground extends Base {
         #deps = {};
         #cacheJson = new Map();
@@ -92,6 +89,7 @@
         #promessaRecargaLimpa = null;
         #recargaLimpaConcluida = false;
 
+        /* Getter ALARMES: retorna o valor atual de alarmes */
         static get ALARMES() {
             return ALARMES;
         }
@@ -104,6 +102,12 @@
             this.#deps = deps || {};
         }
 
+        atualizarDependencias(novasDeps = {}) {
+            if (novasDeps && typeof novasDeps === 'object') Object.assign(this.#deps, novasDeps);
+            return true;
+        }
+
+        /* Registrar Erro Sw mantendo consistencia do estado */
         registrarErroSw(origem, erro) {
             if (typeof self !== 'undefined' && self.__JUSGOV_DEBUG_SW__ === true && typeof console !== 'undefined' && console.warn) {
                 console.warn(`[JusGovBR SW:${origem}]`, erro && erro.message ? erro.message : erro);
@@ -130,7 +134,18 @@
         }
 
         async obterJsonEstaticoDoPacote(nomeArquivo, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
-            const caminhoRel = ARQUIVOS_JSON_ESTATICOS_PERMITIDOS[String(nomeArquivo || '')];
+            const nomeNorm = String(nomeArquivo || '');
+            /* ADR-217 (Parte 2.3 Etapa 2): Projeção transparente de chaves legadas sobre catalogo-ssot.json */
+            const mapaProjSsot = {
+                'automate-studio-catalogo.json': 'studio',
+                'definicao-linguagem-marca.json': 'linguagem',
+                'contratos-wit-webidl.json': 'wit'
+            };
+            if (Object.prototype.hasOwnProperty.call(mapaProjSsot, nomeNorm)) {
+                const ssotDados = await this.obterJsonEstaticoDoPacote('catalogo-ssot.json', chromeApi);
+                return (ssotDados && typeof ssotDados === 'object') ? (ssotDados[mapaProjSsot[nomeNorm]] || null) : null;
+            }
+            const caminhoRel = ARQUIVOS_JSON_ESTATICOS_PERMITIDOS[nomeNorm];
             if (!caminhoRel) return null;
             if (this.#cacheJson.has(caminhoRel)) return this.#cacheJson.get(caminhoRel);
             if (chromeApi && chromeApi.runtime && typeof chromeApi.runtime.getURL === 'function' && typeof fetch === 'function') {
@@ -209,7 +224,7 @@
                     }
                     if (chromeApi && chromeApi.storage && chromeApi.storage.session && typeof chromeApi.storage.session.set === 'function') {
                         await chromeApi.storage.session.set({
-                            jusgovSwBootToken: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                            jusgovSwBootToken: `${Date.now()}-${((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)))}`,
                             jusgovSwMotivoBoot: String(motivo || 'boot')
                         }).catch(() => { });
                     }
@@ -265,7 +280,7 @@
             if (!msg || typeof msg.acao !== 'string') return false;
             const acao = msg.acao;
             const {
-                urls, injecao, navegador, config, manutencao, produtividade, automate, uiTela,
+                urls, injecao, navegador, config, manutencao, produtividade, automate, obterHalRouter, uiTela,
                 obterConfiguracoesGerais, sincronizarEstado
             } = this.#deps;
             const depsConfig = { urls, injecao, navegador };
@@ -288,49 +303,41 @@
                     return false;
                 }
                 (async () => {
+                    /* ROOT-MENOS-99 / ADR-243: Leitura sequencial automatica pura (Base.md opcional + 1..N.md e 1..N.json) */
                     const itens = [];
+                    const vistos = new Set();
                     const LIMITE_SEQ = 200;
-                    // Carga sequencial 1.md, 2.md, 3.md... parando imediatamente no primeiro arquivo inexistente
-                    for (let i = 1; i <= LIMITE_SEQ; i++) {
-                        const nomeArq = i + '.md';
-                        const urlArq = chromeApi.runtime.getURL('src/' + mod + '/pacotes/' + nomeArq);
-                        const rArq = await fetch(urlArq).catch(() => null);
-                        if (!rArq || !rArq.ok) break;
-                        const texto = await rArq.text().catch(() => '');
-                        if (texto && texto.trim()) itens.push({ arquivo: nomeArq, tipo: 'md', texto });
-                    }
-                    // Carga sequencial 1.json, 2.json, 3.json... (suporta cabeçalho de hash /* ... */ e reporta JSON quebrado para o Studio)
-                    for (let j = 1; j <= LIMITE_SEQ; j++) {
-                        const nomeArq = j + '.json';
-                        const urlArq = chromeApi.runtime.getURL('src/' + mod + '/pacotes/' + nomeArq);
-                        const rArq = await fetch(urlArq).catch(() => null);
-                        if (!rArq || !rArq.ok) break;
-                        const txtJson = await rArq.text().catch(() => '');
-                        if (!txtJson || !txtJson.trim()) continue;
-                        try {
-                            const limpoJ = txtJson.replace(/^\uFEFF/, '').replace(/^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))+\s*/, '').trim();
-                            const dados = JSON.parse(limpoJ);
-                            itens.push({ arquivo: nomeArq, tipo: 'json', dados, texto: txtJson });
-                        } catch (eJson) {
-                            itens.push({ arquivo: nomeArq, tipo: 'json', dados: null, texto: txtJson, erroCarga: String((eJson && eJson.message) || eJson) });
+                    const limparCabJson = (raw) => String(raw || '').replace(/^\uFEFF/, '').replace(/^(?:\s*(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*))+\s*/, '').trim();
+                    const carregarArquivoPacote = async (nomeSeguro) => {
+                        if (!nomeSeguro || vistos.has(nomeSeguro) || !/^[A-Za-z0-9._-]+\.(?:md|json)$/i.test(nomeSeguro)) return false;
+                        vistos.add(nomeSeguro);
+                        const rPac = await fetch(chromeApi.runtime.getURL('src/' + mod + '/pacotes/' + nomeSeguro)).catch(() => null);
+                        if (!rPac || !rPac.ok) return false;
+                        const txtPac = await rPac.text().catch(() => '');
+                        if (!txtPac || !txtPac.trim()) return false;
+                        if (/\.json$/i.test(nomeSeguro)) {
+                            try {
+                                const dados = JSON.parse(limparCabJson(txtPac));
+                                itens.push({ arquivo: nomeSeguro, tipo: 'json', dados, texto: txtPac });
+                            } catch (eJson) {
+                                itens.push({ arquivo: nomeSeguro, tipo: 'json', dados: null, texto: txtPac, erroCarga: String((eJson && eJson.message) || eJson) });
+                            }
+                        } else {
+                            itens.push({ arquivo: nomeSeguro, tipo: 'md', texto: txtPac });
                         }
+                        return true;
+                    };
+                    /* Leitura sequencial estrita 0, 1, 2, 3, 4... ate existir (cada .md e 100% independente, sem Base.md) */
+                    for (let i = 0; i <= LIMITE_SEQ; i++) {
+                        const okMd = await carregarArquivoPacote(i + '.md');
+                        if (!okMd) break;
+                    }
+                    for (let j = 0; j <= LIMITE_SEQ; j++) {
+                        const okJ = await carregarArquivoPacote(j + '.json');
+                        if (!okJ) break;
                     }
                     return { ok: true, itens };
                 })().then((r) => sendResponse(r)).catch(() => sendResponse({ ok: false, itens: [] }));
-                return true;
-            }
-
-            if (acao === 'OBTER_PACOTE_MD_AUTOMATE') {
-                const arqMd = String(msg.arquivo || '1.md');
-                const relMd = ARQUIVOS_PACOTES_MD_AUTOMATE[arqMd];
-                if (!relMd || !chromeApi || !chromeApi.runtime || typeof fetch !== 'function') {
-                    sendResponse({ ok: false, texto: '' });
-                    return false;
-                }
-                fetch(chromeApi.runtime.getURL(relMd))
-                    .then((r) => (r && r.ok ? r.text() : ''))
-                    .then((texto) => sendResponse({ ok: Boolean(texto), sucesso: Boolean(texto), texto }))
-                    .catch(() => sendResponse({ ok: false, sucesso: false, texto: '' }));
                 return true;
             }
 
@@ -372,8 +379,14 @@
                 return true;
             }
 
-            if (acao.startsWith('AUTOMATE_') && automate && typeof automate.tratarMensagemRuntime === 'function') {
-                return automate.tratarMensagemRuntime(msg, sender, sendResponse);
+            if (acao.startsWith('AUTOMATE_')) {
+                const halR = (typeof obterHalRouter === 'function') ? obterHalRouter() : null;
+                if (halR && typeof halR.possuiHandlerAutomateSw === 'function' && halR.possuiHandlerAutomateSw(acao)) {
+                    return halR.tratarMensagemAutomateSw(msg, sender, sendResponse);
+                }
+                if (automate && typeof automate.tratarMensagemRuntime === 'function') {
+                    return automate.tratarMensagemRuntime(msg, sender, sendResponse);
+                }
             }
 
             if (acao === 'forcarSincronizacaoNuvem' || acao === 'AGENDAR_SYNC_NUVEM_DIFERIDO') {
@@ -687,33 +700,8 @@
                 })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
                 return true;
             }
-            /* ADR-089: Botão direito na bolinha em guia filha foca a guia pai e abre a tela de configuração do contexto */
-            if (acao === 'AUTOMATE_ABRIR_CFG_PAI') {
-                const tPai = Number(msg.tabPaiId || 0);
-                const ctxC = String(msg.contextoId || '');
-                if (!tPai || !chromeApi || !chromeApi.tabs) { sendResponse({ ok: false }); return false; }
-                (async () => {
-                    try {
-                        await chromeApi.tabs.update(tPai, { active: true }).catch(() => { });
-                        const rCfg = await new Promise((res) => {
-                            chromeApi.tabs.sendMessage(tPai, { acao: 'AUTOMATE_ABRIR_CFG', contextoId: ctxC }, (r) => {
-                                res((chromeApi.runtime && chromeApi.runtime.lastError) ? { ok: false } : (r || { ok: true }));
-                            });
-                        });
-                        return Object.assign({ ok: true, tabPaiId: tPai }, rCfg || {});
-                    } catch (eCp) {
-                        return { ok: false, erro: String(eCp) };
-                    }
-                })().then((r) => sendResponse(r));
-                return true;
-            }
             if (acao === 'AUTOMATE_SIDEPANEL_CONSULTAR_PRESENCA') {
                 sendResponse({ ok: true, aberto: Number((typeof self !== 'undefined' && self.jusgovSidePanelPortas) || 0) > 0 });
-                return false;
-            }
-            if (acao === 'OFFSCREEN_STATUS') {
-                const mgr = (typeof self !== 'undefined' && self.instanciaOffscreen) || null;
-                sendResponse(mgr ? Object.assign({ ok: true }, mgr.obterStatus()) : { ok: false, motivo: 'indisponivel' });
                 return false;
             }
             if (acao === 'OFFSCREEN_FECHAR') {
@@ -722,22 +710,6 @@
                 mgr.fecharSeOcioso(chromeApi, true).then((fechou) => sendResponse({ ok: true, fechou })).catch(() => sendResponse({ ok: false }));
                 return true;
             }
-            if (acao === 'OFFSCREEN_AUTOMATE_EXECUTAR') {
-                const mgr = (typeof self !== 'undefined' && self.instanciaOffscreen) || null;
-                if (!mgr) { sendResponse({ ok: false, erro: 'Offscreen Manager indisponível.' }); return false; }
-                mgr.enviarParaModulo('automate', 'OFFSCREEN_AUTOMATE_EXECUTAR_AST', {
-                    unidadeIrAst: msg.unidadeIrAst || null,
-                    codigoFonte: msg.codigoFonte || '',
-                    arquivo: msg.arquivo || 'offscreen.marca',
-                    modoExecucao: msg.modoExecucao || 'modo2_hibrido',
-                    estado: msg.estado || {},
-                    maxGas: msg.maxGas || 0,
-                    maxTempoMs: msg.maxTempoMs || 5000,
-                    contextoId: msg.contextoId || 'offscreen_isolado'
-                }, chromeApi).then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
-                return true;
-            }
-
             if (acao === 'COPIAR_CLIPBOARD_OFFSCREEN') {
                 const mgr = (typeof self !== 'undefined' && self.instanciaOffscreen) || null;
                 if (!mgr) { sendResponse({ ok: false, motivo: 'offscreen_indisponivel' }); return false; }
@@ -770,7 +742,7 @@
     return Object.freeze(LibBackground);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

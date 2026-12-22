@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/popup-ui-helpers.js
-- Hash: cbd3cf527f9623258013399104f18825
-- Sign: 6de85a567e261c4e086b321db8c5ff5f6a856e9d5e2fe869dff1f503502c1975
+- Hash: 8eba3018327118c912222f34ba7a04b4
+- Sign: ebf33fc9af539c7ae48d2151cb204e4875d4ccd59152eadb28c206ff65ba91a6
 - ============================================================================ */
 
 /*
@@ -19,20 +19,7 @@
 
 (function (raiz) {
     'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_popup_helpers', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_popup_helpers', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_popup_helpers', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_popup_helpers', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
+const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('popup');
 
     /* Rotina auxiliar: aplicar Indicador Discreto */
     function aplicarIndicadorDiscreto(el, operacional, textoTitle, modoAlerta = false) {
@@ -133,7 +120,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 }
             };
 
-            /* Hover apenas espia o grupo temporariamente — NUNCA grava como usado na sessão */
+            /* Hover apenas espia o grupo temporariamente - NUNCA grava como usado na sessão */
             grupo.addEventListener('mouseenter', () => {
                 if (timerFechar) { clearTimeout(timerFechar); timerFechar = 0; }
                 if (!grupo.classList.contains('colapsado')) return;
@@ -262,9 +249,17 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         }
     }
 
-        /* Rotina auxiliar: atualizar Contadores Produtividade Popup */
-        function atualizarContadoresProdutividadePopup(rodapeProdutividadeOnline, instanciaProdutividadePopup) {
+        /* ADR-261: Cache local de produtividade para eliminar IPC ocioso a cada 1s (ZERO spam no Comunicador/Kernel) */
+        let _cacheProdPop = null;
+        function _ehFlutuanteAtual() {
+            try {
+                const ms = typeof window !== 'undefined' ? window.__JUSGOV_POPUP_MINISTATUS__ : null;
+                return Boolean((ms && typeof ms.estaFlutuante === 'function' && ms.estaFlutuante()) || (typeof location !== 'undefined' && String(location.search || '').includes('flutuante=1')));
+            } catch (_) { return false; }
+        }
+        function atualizarContadoresProdutividadePopup(rodapeProdutividadeOnline, instanciaProdutividadePopup, opcoes = {}) {
         if (!rodapeProdutividadeOnline || typeof chrome === 'undefined') return;
+        const somenteLocal = Boolean(opcoes && opcoes.somenteLocal === true);
         const renderizar = (st, cfgObs = null, nuvemMeta = null, agoraSrv = null) => {
             if (!st) return;
             if (instanciaProdutividadePopup && typeof instanciaProdutividadePopup.renderizarResumoProdutividadeDom === 'function') {
@@ -274,17 +269,27 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const corridoMin = Math.max(0, Math.floor(Number(st.corridoMinutos) || 0)) + Math.max(0, Math.floor(Number(nuvemMeta && nuvemMeta.outrosCorridoMin) || 0));
             const hh = String(Math.floor(corridoMin / 60)).padStart(2, '0');
             const mm = String(corridoMin % 60).padStart(2, '0');
-            rodapeProdutividadeOnline.textContent = corridoMin > 0 ? `👉 Corrido ${hh}h:${mm}m` : '';
+            const txtNovo = corridoMin > 0 ? `👉 Corrido ${hh}h:${mm}m` : '';
+            if (rodapeProdutividadeOnline.textContent !== txtNovo) rodapeProdutividadeOnline.textContent = txtNovo;
         };
+        if (somenteLocal) {
+            if (_cacheProdPop && _cacheProdPop.estado) {
+                const delta = Math.max(0, Date.now() - _cacheProdPop.recebidoEm);
+                renderizar(_cacheProdPop.estado, _cacheProdPop.config, _cacheProdPop.nuvemMeta, _cacheProdPop.agoraSrv + delta);
+            }
+            return;
+        }
         if (chrome.runtime && chrome.runtime.sendMessage) {
             _comEnviarRuntime({ acao: 'OBTER_STATUS_TRABALHO' }, (resp) => {
                 if (!chrome.runtime.lastError && resp && resp.ok && resp.estado) {
+                    _cacheProdPop = { estado: resp.estado, config: resp.config || null, nuvemMeta: resp.nuvemMeta || null, agoraSrv: Number(resp.agoraServidor || Date.now()), recebidoEm: Date.now() };
                     renderizar(resp.estado, resp.config || null, resp.nuvemMeta || null, resp.agoraServidor || null);
                     return;
                 }
                 if (chrome.storage && chrome.storage.local) {
                     chrome.storage.local.get(['jusgovTrabalhoEstado', 'jusgovProdNuvemMeta'], (dados) => {
                         if (!chrome.runtime.lastError && dados && dados.jusgovTrabalhoEstado) {
+                            _cacheProdPop = { estado: dados.jusgovTrabalhoEstado, config: null, nuvemMeta: dados.jusgovProdNuvemMeta || null, agoraSrv: Date.now(), recebidoEm: Date.now() };
                             renderizar(dados.jusgovTrabalhoEstado, null, dados.jusgovProdNuvemMeta || null);
                         }
                     });
@@ -293,17 +298,19 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         } else if (chrome.storage && chrome.storage.local) {
             chrome.storage.local.get(['jusgovTrabalhoEstado', 'jusgovProdNuvemMeta'], (dados) => {
                 if (!chrome.runtime.lastError && dados && dados.jusgovTrabalhoEstado) {
+                    _cacheProdPop = { estado: dados.jusgovTrabalhoEstado, config: null, nuvemMeta: dados.jusgovProdNuvemMeta || null, agoraSrv: Date.now(), recebidoEm: Date.now() };
                     renderizar(dados.jusgovTrabalhoEstado, null, dados.jusgovProdNuvemMeta || null);
                 }
             });
         }
     }
 
-    /* Rotina auxiliar: enviar Comando Automate Para Aba Ativa */
+    /* Rotina auxiliar: enviar Comando Automate Para Aba Ativa (compatível com Ministatus flutuante sem fechar janela) */
     function enviarComandoAutomateParaAbaAtiva(atualizarIconeFn, acaoAutomate, fecharPopup = false, aoResponder = null) {
         if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) return;
-        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-            const tabId = tabs && tabs[0] && tabs[0].id;
+        const ehFlut = _ehFlutuanteAtual();
+        const fecharSeNativo = () => { if (fecharPopup && !ehFlut) window.close(); };
+        const executarComTab = (tabId) => {
             if (!tabId) return;
             _comEnviarAba(tabId, { acao: acaoAutomate }, (resp) => {
                 if (chrome.runtime && chrome.runtime.lastError && typeof chrome.runtime.sendMessage === 'function') {
@@ -316,15 +323,23 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     }, () => {
                         _comEnviarAba(tabId, { acao: acaoAutomate }, (respRetry) => { if (chrome.runtime) void chrome.runtime.lastError;
                             if (typeof aoResponder === 'function') aoResponder(respRetry);
-                            if (fecharPopup) window.close();
+                            fecharSeNativo();
                         });
                     });
                     return;
                 }
                 if (typeof aoResponder === 'function') aoResponder(resp);
-                if (fecharPopup) window.close();
+                fecharSeNativo();
             });
-        });
+        };
+        if (ehFlut) {
+            const ms = typeof window !== 'undefined' ? window.__JUSGOV_POPUP_MINISTATUS__ : null;
+            const tAlvo = (ms && typeof ms.obterTabIdAlvo === 'function' && ms.obterTabIdAlvo()) || 0;
+            if (tAlvo > 0) { executarComTab(tAlvo); return; }
+            chrome.tabs.query({ active: true, windowType: 'normal' }, (ts) => { if (chrome.runtime) void chrome.runtime.lastError; executarComTab(ts && ts[0] && ts[0].id); });
+            return;
+        }
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => executarComTab(tabs && tabs[0] && tabs[0].id));
     }
 
     raiz.JusGovPopupUiHelpers = Object.freeze({
@@ -337,7 +352,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     });
 })(typeof self !== 'undefined' ? self : this);
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

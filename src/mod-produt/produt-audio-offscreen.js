@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-audio-offscreen.js
-- Hash: bce1b17a828c95acdf9c60daf0084169
-- Sign: 5af078e889685eac96079d21c38bdab1bbfe3c7f945434e468c6e4920cd43918
+- Hash: 1fa0873413724db45c98bf550bbe4b3e
+- Sign: 9db6d2e340982d9f81b3ca5ce705824b201f26c7336cb4bb959ddae0d0237a5c
 - ============================================================================ */
 
 /*
@@ -98,6 +98,12 @@
                 src.connect(filtro);
                 filtro.connect(gain);
                 gain.connect(ctx.destination);
+                /* PROD-08: Libera nos do grafo Web Audio ao encerrar o pulso */
+                src.onended = () => {
+                    try { src.disconnect(); } catch (_) { }
+                    try { filtro.disconnect(); } catch (_) { }
+                    try { gain.disconnect(); } catch (_) { }
+                };
                 src.start(tAt);
             } catch (_) { }
         }
@@ -139,6 +145,12 @@
             this.#emitirEstalo(ctx, tInicio, Math.min(0.55, ganho * 1.45));
             this.#emitirEstalo(ctx, tInicio + durSeg, Math.min(0.45, ganho * 1.15));
 
+            /* PROD-08: Desconecta oscilador, filtro e ganho ao concluir o beep */
+            osc.onended = () => {
+                try { osc.disconnect(); } catch (_) { }
+                try { filtroSpeaker.disconnect(); } catch (_) { }
+                try { gain.disconnect(); } catch (_) { }
+            };
             osc.start(tInicio);
             osc.stop(tInicio + durSeg + 0.005);
         }
@@ -198,7 +210,7 @@
     return Object.freeze(ProdutAudioPcSpeaker);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

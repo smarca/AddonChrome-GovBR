@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-filtros-html-niveis.js
-- Hash: 763702cc1e1798b449bd8211f5960269
-- Sign: f2244fe451bf8656e7abf112b384bd53b2d2473b458c897886f996aee0337b51
+- Hash: 1dfb66ec7d1365ad9ce55c5f4c2453fe
+- Sign: 5aa95ec3f8c1be0b184a02550852fc288be25d44be7bec3d5e258789c3bc62bc
 - ============================================================================ */
 
 /*
@@ -114,6 +114,10 @@
                 const partes = regra.split(':');
                 const prop = partes[0].trim().toLowerCase();
                 const val = partes.slice(1).join(':').trim();
+                /* COP-07: Bloqueia valores CSS perigosos ou externos (url(), expression(), javascript:, @import, behavior) */
+                if (!val || /(?:url\s*\(|expression\s*\(|javascript:|vbscript:|@import|behavior\s*:|-moz-binding)/i.test(val)) {
+                    continue;
+                }
 
                 if (prop === 'font-family' || prop === 'font' || prop === 'font-size' ||
                     prop === 'background' || prop === 'background-color' || prop.startsWith('mso-')) {
@@ -583,7 +587,7 @@
     return Object.freeze(CopiaFiltrosHtmlNiveis);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

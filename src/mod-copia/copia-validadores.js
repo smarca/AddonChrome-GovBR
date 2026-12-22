@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-validadores.js
-- Hash: 1e45b2ab024d1bf60f7046456097e137
-- Sign: 0e0e9804c0cefbbb1c31193b53c5ee2bf5fbd249c03cd9dbe694a666ec184658
+- Hash: c1f53736c0a07cb0fe1619ad03da7719
+- Sign: bc2e19c94f4f4b127aa34c9555b770849c31c766984f238027860cc97cef1a4e
 - ============================================================================ */
 
 /*
@@ -269,12 +269,14 @@
             }
 
             if (!res) {
-                // BUG-14 / BUG-15: Suporte a números puros e blocos curtos sob o cursor em interface
+                // BUG-14 / BUG-15 / SC-10: Suporte a números puros sem fatiar códigos alfanuméricos (ex.: "A123B")
                 let ini = idxCursor;
                 while (ini > 0 && /\d/.test(texto[ini - 1])) ini--;
                 let fim = idxCursor;
                 while (fim < texto.length && /\d/.test(texto[fim])) fim++;
-                if (fim > ini) {
+                const letraAntes = ini > 0 && /\p{L}/u.test(texto[ini - 1]);
+                const letraDepois = fim < texto.length && /\p{L}/u.test(texto[fim]);
+                if (fim > ini && !letraAntes && !letraDepois) {
                     res = { inicio: ini, fim: fim, grupo: 'NUMERO_PURO' };
                 }
             }
@@ -297,7 +299,7 @@
     window.JusGovValidadoresForenses = Object.freeze(ValidadoresForenses);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

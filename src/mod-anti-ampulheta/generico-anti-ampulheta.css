@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Anti-Ampulheta
 - Origem: src/mod-anti-ampulheta/generico-anti-ampulheta.css
-- Hash: 18e7f46d64f0d83148ab8c81eb81c9ae
-- Sign: a181e0117ca8f7029d02c28a0cb3e73b2caff0ccb845ab206303b235a99f35ad
+- Hash: 9e79ede44901dc7204d1f9ed121caf78
+- Sign: 78106e85ea8a71308b1bd1995b8de797fe6b585c4995240ce087cea205a4ea23
 - ============================================================================ */
 
 @charset "UTF-8";
@@ -19,9 +19,9 @@
 @name         Web Generica - Anti-Ampulheta
 @namespace    global
 @version      1.1.0
-@description  Remove bloqueios genericos (BlockUI, SweetAlert2, modais Bootstrap vazios).
- * ========================================================================== */*
-==/UserStyle== */
+@description  Remove bloqueios genericos (BlockUI, Modais de Aviso, modais Bootstrap vazios).
+ * ==/UserStyle==
+ * ========================================================================== */
 
 /* ==========================================================================
  * [ESPECIFICACAO FUNCIONAL E REGRAS DE NEGOCIO -- HELP BLUEPRINT PERPETUO]
@@ -30,12 +30,12 @@
  * @MAPA-IA:
  * - Arquivo: src/mod-anti-ampulheta/generico-anti-ampulheta.css
  * - Modulo: Anti-Ampulheta Web Generica
- * - Regras CSS: Neutralizacao de jQuery BlockUI (.blockUI.blockOverlay, .blockUI.blockMsg), SweetAlert2 (.swal2-container.swal2-backdrop-show), modais Bootstrap/Tailwind (.modal-backdrop:not(.show)); Preservacao de progress bar e uploads (.progress, .progress-bar, [role="progressbar"], .dz-preview)
+ * - Regras CSS: Neutralizacao de BlockUI (.blockUI.blockOverlay, .blockUI.blockMsg), Modais de Aviso (.swal2-container.swal2-backdrop-show), modais Bootstrap/Tailwind (.modal-backdrop:not(.show)); Preservacao de progress bar e uploads (.progress, .progress-bar, [role="progressbar"], .dz-preview)
  * - Compatibilidade: Web Aberta e Portais Corporativos Gov.br
  * ========================================================================== */
 
 /* --------------------------------------------------------------------------
- * REGRA 1: JQUERY BLOCK UI E OVERLAYS
+ * REGRA 1: BLOCK UI E OVERLAYS
  * POR QUE: Extrema utilizacao em sistemas de gestao na web brasileira, travam
  * o mouse enquanto um datatable busca uma unica linha nova de dados.
  * -------------------------------------------------------------------------- */
@@ -43,14 +43,14 @@
 .blockUI.blockMsg:not(:has(.progress, .progress-bar, [role="progressbar"])),
 
 /* --------------------------------------------------------------------------
- * REGRA 2: SWEET ALERT 2 MODAL DE STATUS
+ * REGRA 2: MODAIS DE AVISO MODAL DE STATUS
  * POR QUE: Usado frequentemente para exibir "loading...". Destravamos os 
  * fundos para manter cliques nos botões adjacentes.
  * -------------------------------------------------------------------------- */
 .swal2-container.swal2-backdrop-show:has(.swal2-loading),
 
 /* --------------------------------------------------------------------------
- * REGRA 3: LOADINGS GENERICOS VUE/REACT/KENDO
+ * REGRA 3: LOADINGS GENERICOS FRAMEWORKS SPA
  * POR QUE: Diversos frameworks isolam modulos usando variacoes de .loading-mask.
  * Isolamos todos aqueles que nao possuam barras de progresso (indicativo de lote).
  * -------------------------------------------------------------------------- */

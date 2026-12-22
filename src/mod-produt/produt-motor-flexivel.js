@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-motor-flexivel.js
-- Hash: 52f2ac1f192cb07b1f3b0b3c3655775a
-- Sign: 59118cf6111b2f15811bfd6ebacf9d9831a2e862383ea2c528867fbdf04a2e4c
+- Hash: 0fdf7546e4d78cbd763c85765ea001eb
+- Sign: 95d25994590246dee96601344d12ad4d7ae61b0d7f7f52f747451fc9917d1957
 - ============================================================================ */
 
 /*
@@ -439,14 +439,19 @@
                         func: (t, m, s) => {
                             const idModal = 'jusgov-modal-produtividade-trabalho';
                             const antigo = document.getElementById(idModal);
-                            if (antigo) antigo.remove();
+                            /* PROD-01: Limpa listener keydown anterior antes de remover modal substituido */
+                            if (antigo) {
+                                if (typeof antigo.__jusgovFecharLocal === 'function') antigo.__jusgovFecharLocal();
+                                else antigo.remove();
+                            }
                             const overlay = document.createElement('div');
                             overlay.id = idModal;
+                            overlay.setAttribute('data-jusgov-ignore', 'true');
                             overlay.setAttribute('role', 'dialog');
                             overlay.setAttribute('aria-modal', 'true');
                             overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;';
                             const card = document.createElement('div');
-                            card.style.cssText = 'background:#ffffff;color:#0f172a;border-radius:14px;padding:24px 28px;max-width:440px;width:90%;box-shadow:0 24px 48px rgba(0,0,0,0.35);border:2px solid #0d9488;text-align:center;';
+                            card.style.cssText = 'position:relative;background:#ffffff;color:#0f172a;border-radius:14px;padding:24px 28px;max-width:440px;width:90%;box-shadow:0 24px 48px rgba(0,0,0,0.35);border:2px solid #0d9488;text-align:center;';
                             const h2 = document.createElement('h2');
                             h2.textContent = t;
                             h2.style.cssText = 'margin:0 0 10px 0;font-size:20px;font-weight:700;color:#0d9488;';
@@ -471,7 +476,7 @@
                                 if (propagarGlobal) {
                                     try {
                                         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-                                            chrome.runtime.sendMessage({ acao: 'FECHAR_MODAL_PRODUTIVIDADE_GLOBAL' }).catch(() => { });
+                                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('produtividade', { acao: 'FECHAR_MODAL_PRODUTIVIDADE_GLOBAL' }).catch(() => { });
                                         }
                                     } catch (_) { }
                                 }
@@ -479,15 +484,26 @@
                             const onEsc = (e) => {
                                 if (e.key === 'Escape') fechar(true);
                             };
+                            overlay.__jusgovFecharLocal = () => fechar(false);
                             btn.addEventListener('click', () => fechar(true));
                             overlay.addEventListener('click', (e) => { if (e.target === overlay) fechar(true); });
                             document.addEventListener('keydown', onEsc, true);
+                            /* UX-108: Botao × pequeno padrao no canto superior direito do dialogo Pomodoro */
+                            const btnXModalP = document.createElement('button');
+                            btnXModalP.type = 'button';
+                            btnXModalP.textContent = '×';
+                            btnXModalP.title = 'Fechar (Esc)';
+                            btnXModalP.setAttribute('aria-label', 'Fechar');
+                            btnXModalP.style.cssText = 'position:absolute;top:8px;right:8px;width:22px;height:22px;min-width:22px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:4px;color:#64748b;font-size:14px;line-height:1;cursor:pointer;';
+                            btnXModalP.addEventListener('click', () => fechar(true));
+                            card.appendChild(btnXModalP);
                             card.appendChild(h2);
                             card.appendChild(p);
                             if (s) card.appendChild(sub);
                             card.appendChild(btn);
                             overlay.appendChild(card);
-                            (document.body || document.documentElement).appendChild(overlay);
+                            /* PROD-01: Montagem obrigatoria na raiz HTML (documentElement) */
+                            (document.documentElement || document.body).appendChild(overlay);
                             btn.focus();
                         },
                         args: [titulo, mensagem, subtitulo]
@@ -510,7 +526,11 @@
                         target: { tabId: aba.id },
                         func: () => {
                             const modal = document.getElementById('jusgov-modal-produtividade-trabalho');
-                            if (modal) modal.remove();
+                            if (modal) {
+                                /* PROD-01: Remove listener keydown ao fechar remotamente */
+                                if (typeof modal.__jusgovFecharLocal === 'function') modal.__jusgovFecharLocal();
+                                else modal.remove();
+                            }
                         }
                     }).catch(() => { });
                 }
@@ -522,7 +542,7 @@
     return Object.freeze(ProdutMotorFlexivel);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

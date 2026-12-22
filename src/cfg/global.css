@@ -515,7 +515,7 @@ a {
     background: transparent;
 }
 
-/* ADR-027: Modernização Visual Global — transições suaves, focus-visible acessível e scrollbars refinadas */
+/* ADR-027: Modernização Visual Global - transições suaves, focus-visible acessível e scrollbars refinadas */
 button, select, input, textarea {
     transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease, transform 0.08s ease;
 }

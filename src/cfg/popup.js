@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/popup.js
-- Hash: 886a865230d3e04c9331f4a9765f2fda
-- Sign: bc1298b6b97dc5a79c94e6878922c73b60e6e8ef7dcbed446a0d82130feb2557
+- Hash: 206a1442c5d258297fef954feb1268c6
+- Sign: a5d669d7d3058d32ed0d101ec6253f2a0308a88b4c293a5d057c433522037183
 - ============================================================================ */
 
 /*
@@ -80,22 +80,9 @@
  */
 
 'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_popup', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_popup', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_popup', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_popup', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
 
 (typeof window.JusGovAguardarMontagemUI === 'function' ? window.JusGovAguardarMontagemUI : (fn) => document.addEventListener('DOMContentLoaded', fn))(() => {
+    const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('popup');
     if (typeof window !== 'undefined' && window.__JUSGOV_POPUP_CARREGADO__) {
         return;
     }
@@ -115,7 +102,6 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     const checkAmpuletas = document.getElementById('checkAmpuletas') || document.getElementById('chkAmpuletas');
     const containerAmpuletas = document.getElementById('containerAmpuletas');
     const tituloAmpuletas = document.getElementById('tituloAmpuletas');
-    const subtituloAmpuletas = document.getElementById('subtituloAmpuletas');
     const resumoTemasCabecalhoPopup = document.getElementById('resumoTemasCabecalhoPopup');
     const listaTemasPopup = document.getElementById('listaTemasPopup');
     const motorEstilosPopup = (typeof JusGovModEstilosTemas === 'function') ? new JusGovModEstilosTemas({ ativo: true }) : null;
@@ -126,9 +112,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     const checkAutomatePje = document.getElementById('checkAutomatePje');
     const barraAcoesAutomatePopup = document.getElementById('barraAcoesAutomatePopup');
     const listaContextosAutomatePopup = document.getElementById('listaContextosAutomatePopup');
-    const btnRestaurarBarraAutomatePopup = document.getElementById('btnRestaurarBarraAutomatePopup');
+    const btnRestaurarBarraAutomatePopup = null;
     const btnAbrirStudioAutomatePopup = document.getElementById('btnAbrirStudioAutomatePopup');
-    const btnNovoContextoAutomatePopup = document.getElementById('btnNovoContextoAutomatePopup');
+    /* Botao unico de Debug no cabecalho do Minipopup (substitui o antigo '+' e os botoes repetidos por contexto) */
+    const btnAbrirDebugAutomatePopup = document.getElementById('btnAbrirDebugAutomatePopup');
     const grupoInativosPopup = document.getElementById('grupoInativosPopup');
     const btnIconeAutomateDesativado = document.getElementById('btnIconeAutomateDesativado');
     const iconeStatusMotorCopia = document.getElementById('iconeStatusMotorCopia');
@@ -145,6 +132,35 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     const iconeRaio = document.getElementById('iconeRaio');
 
     let urlAbaAtual = '';
+    function fecharSePopupNativo() {
+        const ms = typeof window !== 'undefined' ? window.__JUSGOV_POPUP_MINISTATUS__ : null;
+        const ehFlut = Boolean((ms && typeof ms.estaFlutuante === 'function' && ms.estaFlutuante()) || (typeof location !== 'undefined' && String(location.search || '').includes('flutuante=1')));
+        if (!ehFlut && typeof window !== 'undefined' && typeof window.close === 'function') {
+            try { window.close(); } catch (_) { }
+        }
+    }
+    /* ADR-259: Em modo flutuante (?flutuante=1), resolve sempre a aba real na janela normal (nunca a própria popup.html) */
+    function consultarAbaRealPopup(callback) {
+        if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') { callback([]); return; }
+        const ms = typeof window !== 'undefined' ? window.__JUSGOV_POPUP_MINISTATUS__ : null;
+        const ehFlut = (ms && typeof ms.estaFlutuante === 'function' && ms.estaFlutuante()) || (typeof location !== 'undefined' && location.search.includes('flutuante=1'));
+        if (ehFlut) {
+            const tabAlvo = (ms && typeof ms.obterTabIdAlvo === 'function' && ms.obterTabIdAlvo()) || Number(new URLSearchParams(location.search).get('tabId') || 0);
+            if (tabAlvo > 0 && typeof chrome.tabs.get === 'function') {
+                chrome.tabs.get(tabAlvo, (t) => {
+                    if (!chrome.runtime.lastError && t && t.id && !String(t.url || '').includes('src/cfg/popup.html')) { callback([t]); return; }
+                    chrome.tabs.query({ active: true, windowType: 'normal' }, (ts) => { if (chrome.runtime) void chrome.runtime.lastError; callback(ts || []); });
+                });
+                return;
+            }
+            chrome.tabs.query({ active: true, windowType: 'normal' }, (ts) => { if (chrome.runtime) void chrome.runtime.lastError; callback(ts || []); });
+            return;
+        }
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            if (!chrome.runtime.lastError && Array.isArray(tabs) && tabs[0] && (tabs[0].url || tabs[0].pendingUrl)) { callback(tabs); return; }
+            chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tsFb) => { if (chrome.runtime) void chrome.runtime.lastError; callback(tsFb || []); });
+        });
+    }
     let tabIdAbaAtual = null;
     let windowIdAbaAtual = null;
 
@@ -152,10 +168,11 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     function abrirPainelLateralNativoPopup(modoInicial = 'dividir', contextoId = '', autoStartDebug = false) {
         try {
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                chrome.storage.local.set({
+                const pSpPop = chrome.storage.local.set({
                     jusgovSidePanelModo: modoInicial,
                     jusgovSidePanelDebugAlvo: { contextoId: contextoId || '', tabId: tabIdAbaAtual || 0, autoStart: Boolean(autoStartDebug), ts: Date.now() }
                 });
+                if (pSpPop && typeof pSpPop.catch === 'function') pSpPop.catch(() => { });
             }
         } catch (_) { }
         /* ADR-071 / ADR-075: Habilita o Side Panel em TODA a família (guia Pai + TODAS as Filhas + Studio) e abre mirando na guia Pai */
@@ -171,25 +188,26 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         if (typeof chrome !== 'undefined' && chrome.sidePanel && typeof chrome.sidePanel.setOptions === 'function' && tabIdAbaAtual) {
             chrome.sidePanel.setOptions({ tabId: tabIdAbaAtual, path: 'src/cfg/sidepanel.html', enabled: true }).catch(() => { });
         }
-        const alvoSp = windowIdAbaAtual ? { windowId: windowIdAbaAtual } : (tabIdAbaAtual ? { tabId: tabIdAbaAtual } : null);
+        /* BUG-235: Prefere tabId (casando com setOptions({ tabId })) para nao abrir e fechar no 1o clique */
+        const alvoSp = tabIdAbaAtual ? { tabId: tabIdAbaAtual } : (windowIdAbaAtual ? { windowId: windowIdAbaAtual } : null);
         if (typeof chrome !== 'undefined' && chrome.sidePanel && typeof chrome.sidePanel.open === 'function' && alvoSp) {
             chrome.sidePanel.open(alvoSp)
-                .then(() => { setTimeout(() => window.close(), 60); })
+                .then(() => { setTimeout(fecharSePopupNativo, 80); })
                 .catch(() => {
-                    if (tabIdAbaAtual && alvoSp.windowId) {
-                        chrome.sidePanel.open({ tabId: tabIdAbaAtual })
-                            .then(() => { setTimeout(() => window.close(), 60); })
+                    if (windowIdAbaAtual && alvoSp.tabId) {
+                        chrome.sidePanel.open({ windowId: windowIdAbaAtual })
+                            .then(() => { setTimeout(fecharSePopupNativo, 60); })
                             .catch(() => {
-                                _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
+                                _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; fecharSePopupNativo(); });
                             });
                     } else {
-                        _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
+                        _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; fecharSePopupNativo(); });
                     }
                 });
             return;
         }
         if (typeof chrome !== 'undefined' && chrome.runtime) {
-            _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; window.close(); });
+            _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', tabId: tabIdAbaAtual, windowId: windowIdAbaAtual, modoInicial, contextoId, autoStart: autoStartDebug }, () => { if (chrome.runtime) void chrome.runtime.lastError; fecharSePopupNativo(); });
         }
     }
     let idAbaAtual = 0;
@@ -223,6 +241,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
 
     let cacheSchemaAutomatePopup = null;
 
+    /* Abrir Studio Automate Nova Aba na interface do usuario */
     function abrirStudioAutomateNovaAba(opcoes = {}) {
         const qs = new URLSearchParams();
         if (urlAbaAtual) qs.set('url', urlAbaAtual);
@@ -238,9 +257,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         } else {
             window.open(urlAlvo, '_blank');
         }
-        window.close();
+        fecharSePopupNativo();
     }
 
+    /* Resolver Contextos Fallback Storage Popup no escopo do modulo */
     async function resolverContextosFallbackStoragePopup(urlAlvo) {
         if (!urlAlvo || /^(?:chrome|edge|about|devtools|chrome-extension):/i.test(urlAlvo)) return [];
         try {
@@ -251,14 +271,16 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                         const linhas = String(textoMd || '').replace(/\r\n?/g, '\n').split('\n');
                         let atual = null;
                         let emCabecalho = false;
+                        let emSubAutomacoes = false;
                         for (let i = 0; i < linhas.length; i++) {
                             const ln = linhas[i].trim();
                             if (/^#\s*(?:Contexto|Classe):/i.test(ln)) {
+                                emSubAutomacoes = false;
                                 const restoC = ln.replace(/^#\s*(?:Contexto|Classe):/i, '').trim();
                                 const pHif = restoC.indexOf(' - ');
                                 const idCtxLeve = (pHif >= 0 ? restoC.slice(0, pHif) : restoC).trim();
                                 const nomeCtxLeve = (pHif >= 0 ? restoC.slice(pHif + 3) : idCtxLeve).trim();
-                                atual = { id: idCtxLeve, nome: nomeCtxLeve, habilitado: true, urlsBase: [], dominiosAutoAtivacao: [], escopoExecucao: 'global_browser', modoPartida: 'manual_guia', permitirExecucoesParalelas: false, temTelaConfiguracao: false, _qtdRotinasLeve: 0 };
+                                atual = { id: idCtxLeve, nome: nomeCtxLeve, habilitado: true, urlsBase: [], dominiosAutoAtivacao: [], escopoExecucao: 'global_browser', modoPartida: 'manual_guia', permitirExecucoesParalelas: false, temTelaConfiguracao: false, _qtdRotinasLeve: 0, subAutomacoes: [] };
                                 emCabecalho = true;
                                 saida.push(atual);
                                 continue;
@@ -268,7 +290,27 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                             if (/^##\s+(?:Metodo|Método|Comando|Rotina)/i.test(ln)) { atual._qtdRotinasLeve = (atual._qtdRotinasLeve || 0) + 1; emCabecalho = false; continue; }
                             if (/^##\s+/.test(ln)) {
                                 emCabecalho = false;
+                                emSubAutomacoes = /^##\s+(?:sub-automa[cç][oõ]es|layers)/i.test(ln);
                                 if (/parametros\s+de\s+inicializa|parâmetros\s+de\s+inicializa/i.test(ln)) atual.temTelaConfiguracao = true;
+                                continue;
+                            }
+                            if (emSubAutomacoes && ln.startsWith('|')) {
+                                const cels = ln.split('|').slice(1, -1).map((x) => x.trim());
+                                if (cels.length >= 2 && !/^:?---/.test(cels[0]) && cels[0].toLowerCase() !== 'id') {
+                                    const eh13 = cels.length >= 13;
+                                    const vAtv = (eh13 ? cels[12] : (cels[8] || 'true')).toLowerCase();
+                                    atual.subAutomacoes.push({
+                                        id: cels[0], nome: cels[1] || cels[0],
+                                        grupo: (cels[2] && cels[2] !== '-') ? cels[2] : '',
+                                        main: (cels[3] && cels[3] !== '-') ? cels[3] : '',
+                                        dialogoInicialId: (cels[4] && cels[4] !== '-') ? cels[4] : '',
+                                        modoPartida: eh13 && cels[5] !== '-' ? cels[5] : atual.modoPartida,
+                                        escopoExecucao: eh13 && cels[6] !== '-' ? cels[6] : atual.escopoExecucao,
+                                        cicloMain: eh13 && cels[7] !== '-' ? cels[7] : atual.cicloMain,
+                                        permitirConcorrencia: eh13 ? (cels[8].toLowerCase() === 'true') : false,
+                                        ativo: vAtv !== 'false'
+                                    });
+                                }
                                 continue;
                             }
                             const mProp = ln.match(/^-\s*([A-Za-z0-9_]+)\s*:\s*(.+)$/);
@@ -279,13 +321,17 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                             if (k === 'modoPadrao' && v) { atual.modoPadrao = v; continue; }
                             if (!emCabecalho) continue;
                             if (k === 'habilitado') atual.habilitado = v.toLowerCase() !== 'false';
+                            else if (k === 'herda') atual.herda = v.trim();
+                            else if (k === 'somenteBase') atual.somenteBase = v.toLowerCase() === 'true';
                             else if (k === 'urlsBase') atual.urlsBase = v.split('|').map((s) => s.trim()).filter(Boolean);
                             else if (k === 'dominiosAutoAtivacao') atual.dominiosAutoAtivacao = v.split('|').map((s) => s.trim()).filter(Boolean);
                             else if (k === 'escopoExecucao') atual.escopoExecucao = v;
+                            else if (k === 'cicloMain') atual.cicloMain = v;
                             else if (k === 'modoPartida') atual.modoPartida = v;
                             else if (k === 'permitirExecucoesParalelas') atual.permitirExecucoesParalelas = v.toLowerCase() === 'true';
                             else if (k === 'sempreAtivo') atual.sempreAtivo = v.toLowerCase() === 'true';
                         }
+                        /* Mantem subAutomacoes no contexto base para expandir APOS mesclar edicoes do usuario */
                         return saida;
                     };
                     const rPacs = (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function')
@@ -321,30 +367,70 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 ? await chrome.storage.local.get(['jusgovAutomateContextosUsuario', 'jusgovAutomateContextosExcluidos', 'jusgovAutomateContextosOcultos'])
                 : {};
             const excluidos = new Set([].concat(loc && loc.jusgovAutomateContextosExcluidos || [], loc && loc.jusgovAutomateContextosOcultos || []));
-            const mapa = new Map();
+            const mapaBruto = new Map();
             const base = (Array.isArray(cacheSchemaAutomatePopup && cacheSchemaAutomatePopup.contextos) ? cacheSchemaAutomatePopup.contextos : []).filter((c) => c && !excluidos.has(c.id));
             const usr = (Array.isArray(loc && loc.jusgovAutomateContextosUsuario) ? loc.jusgovAutomateContextosUsuario : []).filter((c) => c && !excluidos.has(c.id));
-            base.forEach((c) => { if (c && c.id) mapa.set(c.id, Object.assign({}, c)); });
-            usr.forEach((cu) => { if (cu && cu.id) mapa.set(cu.id, Object.assign({}, mapa.get(cu.id) || {}, cu)); });
+            base.forEach((c) => { if (c && c.id) mapaBruto.set(c.id, Object.assign({}, c)); });
+            usr.forEach((cu) => { if (cu && cu.id) mapaBruto.set(cu.id, Object.assign({}, mapaBruto.get(cu.id) || {}, cu)); });
+            /* Expande Layers (Sub-Automacoes) ativas APOS mesclar overrides salvos no Studio */
+            const mapa = new Map();
+            mapaBruto.forEach((c) => {
+                if (!c || !c.id) return;
+                if (Array.isArray(c.subAutomacoes) && c.subAutomacoes.length > 0) {
+                    c.subAutomacoes.forEach((sub) => {
+                        if (!sub || !sub.id || sub.ativo === false) return;
+                        const idLayer = c.id + '::' + sub.id;
+                        mapa.set(idLayer, Object.assign({}, c, {
+                            id: idLayer,
+                            nome: (c.nome || c.id) + ' ▸ ' + (sub.nome || sub.id),
+                            nomeCurto: sub.nome || sub.id,
+                            _contextoPaiId: c.id,
+                            _subAutomacaoId: sub.id,
+                            modoPartida: sub.modoPartida || c.modoPartida || 'manual_guia',
+                            escopoExecucao: sub.escopoExecucao || c.escopoExecucao || 'guia_mestre',
+                            cicloMain: sub.cicloMain || c.cicloMain || 'loop_reativo',
+                            permitirConcorrencia: Boolean(sub.permitirConcorrencia === true),
+                            permitirExecucoesParalelas: Boolean(sub.permitirConcorrencia === true),
+                            temTelaConfiguracao: sub.dialogoInicialId ? (sub.dialogoInicialId !== '-') : c.temTelaConfiguracao,
+                            subAutomacoes: []
+                        }));
+                    });
+                } else {
+                    mapa.set(c.id, c);
+                }
+            });
 
+            /* Resolve heranca simples de urlsBase, dominiosAutoAtivacao e temTelaConfiguracao antes de filtrar */
+            mapa.forEach((ctx) => {
+                let paiId = ctx && ctx.herda;
+                const visit = new Set([ctx && ctx.id]);
+                while (paiId && !visit.has(paiId) && mapa.has(paiId)) {
+                    visit.add(paiId);
+                    const pai = mapa.get(paiId);
+                    if ((!ctx.urlsBase || ctx.urlsBase.length === 0) && Array.isArray(pai.urlsBase)) ctx.urlsBase = pai.urlsBase.slice();
+                    if ((!ctx.dominiosAutoAtivacao || ctx.dominiosAutoAtivacao.length === 0) && Array.isArray(pai.dominiosAutoAtivacao)) ctx.dominiosAutoAtivacao = pai.dominiosAutoAtivacao.slice();
+                    if (!ctx.temTelaConfiguracao && pai.temTelaConfiguracao) ctx.temTelaConfiguracao = true;
+                    paiId = pai.herda;
+                }
+            });
             const urlL = urlAlvo.toLowerCase();
             const encontrados = [];
             mapa.forEach((ctx) => {
-                if (!ctx || ctx.id === 'navegador_geral' || ctx.habilitado === false || ctx._quebradoCritico === true) return;
+                if (!ctx || ctx.id === 'navegador_geral' || ctx.habilitado === false || ctx.somenteBase === true || ctx._quebradoCritico === true) return;
                 const temRotValida = (Array.isArray(ctx.comandosInternos) && ctx.comandosInternos.length > 0) || Number(ctx._qtdRotinasLeve || 0) > 0;
                 if (!temRotValida) return;
                 const bases = Array.isArray(ctx.urlsBase) ? ctx.urlsBase : [];
                 const doms = Array.isArray(ctx.dominiosAutoAtivacao) ? ctx.dominiosAutoAtivacao : [];
-                const bateBase = bases.some((b) => {
-                    const bl = String(b || '').trim().replace(/\*+$/, '').replace(/\/+$/, '').toLowerCase();
-                    return bl && (urlL.startsWith(bl) || urlL.includes(bl.replace(/^https?:\/\//, '')));
-                });
-                const bateDom = doms.some((d) => {
-                    const dl = String(d || '').trim().toLowerCase().replace(/^\*:\/\//, '').replace(/\*/g, '');
-                    return dl && urlL.includes(dl);
-                });
+                const batePadrao = (pad) => {
+                    const p = String(pad || '').trim().toLowerCase().replace(/\/+$/, '');
+                    if (!p) return false;
+                    const rx = new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'), 'i');
+                    return rx.test(urlL) || urlL.includes(p.replace(/^\*:\/\//, '').replace(/\*/g, ''));
+                };
+                const bateBase = bases.some(batePadrao);
+                const bateDom = doms.some(batePadrao);
                 if (bateBase || bateDom) {
-                    const nomeCurto = String(ctx.nomeCurto || String(ctx.nome || ctx.id).split(/[\u2014\-\u2013(]/)[0] || ctx.id).trim().slice(0, 22);
+                    const nomeCurto = String(ctx.nomeCurto || ctx.nome || ctx.id).trim().slice(0, 32);
                     const telasC = (ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {};
                     const pInitC = (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object') ? ctx.parametrosInicializacao : {};
                     const temCfgC = Boolean(
@@ -376,6 +462,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         }
     }
 
+    /* Rotina auxiliar: formatar duracao curta popup */
     function formatarDuracaoCurtaPopup(inicioTs) {
         if (!inicioTs || inicioTs <= 0) return '00:00';
         const seg = Math.max(0, Math.floor((Date.now() - Number(inicioTs)) / 1000));
@@ -384,7 +471,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         return `${m}:${s}`;
     }
 
-    /* ADR-081 / UX-72: Minipopup enxuto — SOMENTE BOTÕES sincronizados 100% com o Depurador/Side Panel!
+    /* ADR-081 / UX-72: Minipopup enxuto - SOMENTE BOTÕES sincronizados 100% com o Depurador/Side Panel!
      * Todas as informações de debug, ciclos, guias filhas, outras guias mãe e dormindo vivem no Painel Lateral. */
     let ultimoTemContextosAutomatePopup = false;
     let painelAutomateConsultadoPopup = false;
@@ -430,7 +517,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         if (barraAcoesAutomatePopup) barraAcoesAutomatePopup.style.display = mostrarGrupo ? 'flex' : 'none';
         if (btnIconeAutomateDesativado) {
             btnIconeAutomateDesativado.style.display = mostrarGrupo ? 'none' : 'inline-flex';
-            btnIconeAutomateDesativado.title = 'Sem automação para esta página — clique para exibir controles de Automação';
+            btnIconeAutomateDesativado.title = 'Sem automação para esta página - clique para exibir controles de Automação';
         }
         if (grupoInativosPopup) grupoInativosPopup.style.display = mostrarGrupo ? 'none' : 'inline-flex';
         const opAtual = Boolean(temCtx || (checkAutomatePje && checkAutomatePje.checked) || roboExpandiuManualPopup);
@@ -439,31 +526,37 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             opAtual,
             temCtx
                 ? 'Automação disponível nesta página'
-                : 'Sem automações nesta página — clique aqui para desabilitar o grupo e voltar ao ícone do robô'
+                : 'Sem automações nesta página - clique aqui para desabilitar o grupo e voltar ao ícone do robô'
         );
     }
 
+    /* Renderizar Painel Contextos Automate Popup na interface do usuario */
     function renderizarPainelContextosAutomatePopup(painel) {
         if (!listaContextosAutomatePopup) return;
         while (listaContextosAutomatePopup.firstChild) {
             listaContextosAutomatePopup.removeChild(listaContextosAutomatePopup.firstChild);
         }
-        const contextos = (painel && Array.isArray(painel.contextos)) ? painel.contextos : [];
+        const ehUrlJanelaFilhaPopup = /listAutosDigitais\.seam|ConsultaProcesso\/Detalhe\//i.test(String(urlAbaAtual || ''));
+        const ehGuiaFilhaPopup = Boolean(ehUrlJanelaFilhaPopup || (painel && (painel.ehAbaFilha === true || painel.papelGuia === 'filha' || (Number(painel.tabMestreId || 0) > 0 && Number(painel.tabMestreId || 0) !== Number(tabIdAbaAtual || 0)))));
+        const contextosBrutos = (painel && Array.isArray(painel.contextos)) ? painel.contextos : [];
+        /* Nas guias filhas nao exibir nenhuma automacao alem da atual que esta rodando */
+        const rodandoLista = contextosBrutos.filter((c) => Boolean(c && (c.ativo || c.debugAtivo)));
+        const contextos = ehGuiaFilhaPopup
+            ? rodandoLista
+            : (rodandoLista.length > 0
+                ? contextosBrutos.filter((c) => {
+                    if (!c) return false;
+                    if (c.ativo || c.debugAtivo) return true;
+                    return rodandoLista.every((r) => Boolean(r.permitirConcorrencia)) && Boolean(c.permitirConcorrencia);
+                })
+                : contextosBrutos);
         const temCtx = contextos.length > 0;
         listaContextosAutomatePopup.style.display = 'flex';
         aplicarVisibilidadeRoboVsGrupoAutomate(temCtx);
 
-        if (btnRestaurarBarraAutomatePopup) {
-            btnRestaurarBarraAutomatePopup.style.display = temCtx ? 'inline-flex' : 'none';
-            if (temCtx) {
-                atualizarIconeBotaoBarraAutomatePopup(Boolean(painel && painel.barraVisivel));
-                btnRestaurarBarraAutomatePopup.title = (painel && painel.barraVisivel)
-                    ? 'Bolinha visível nesta aba (clique para ocultar)'
-                    : 'Bolinha oculta nesta aba (clique para exibir)';
-            }
-        }
+        /* UX-104: Botão de olho removido; bolinha gerenciada automaticamente no Play e nas filhas */
 
-        /* ROOT-26: Subtítulo redundante ('1 contexto') removido — controles integrados ao cabeçalho expandido */
+        /* ROOT-26: Subtítulo redundante ('1 contexto') removido - controles integrados ao cabeçalho expandido */
 
         if (!temCtx) {
             const boxVazio = document.createElement('div');
@@ -505,57 +598,88 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const grpBtns = document.createElement('div');
             grpBtns.style.cssText = 'display:inline-flex;align-items:center;gap:3px;flex-shrink:0;';
 
-            if (!ctx.ehSubtelaFilhaPassiva) {
+
+            if (!ctx.ehSubtelaFilhaPassiva && !ehGuiaFilhaPopup) {
                 /* Botão inteligente Play <-> Parar 100% sincronizado com Monitor e Debug! */
-                const escopoCtx = ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
+                const escopoCtx = ctx.escopoExecucao === 'apenas_principal' ? 'apenas_principal' : (ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser');
                 const btnPlayStop = document.createElement('button');
                 btnPlayStop.type = 'button';
                 btnPlayStop.className = rodando ? 'btn-modo perigo ativo' : 'btn-modo ativo';
-                btnPlayStop.style.cssText = 'padding:2px 6px;font-size:9.5px;';
-                btnPlayStop.textContent = rodando ? '■ Parar' : '▶ Play';
+                btnPlayStop.style.cssText = 'padding:2px 6px;font-size:10px;min-width:24px;line-height:1.1;';
+                btnPlayStop.textContent = rodando ? '■' : '▶';
                 btnPlayStop.title = rodando
                     ? `Parar automação e depuração de "${ctx.nome}"`
                     : `Iniciar "${ctx.nome}" imediatamente`;
-                btnPlayStop.addEventListener('click', () => {
+                btnPlayStop.addEventListener('click', (evPlay) => {
+                    if (evPlay) { evPlay.preventDefault(); evPlay.stopPropagation(); }
+                    if (btnPlayStop.disabled) return;
+                    btnPlayStop.disabled = true;
+                    const obterTabIdAlvoPopup = (cbTab) => {
+                        if (Number(tabIdAbaAtual) > 0) { cbTab(Number(tabIdAbaAtual)); return; }
+                        consultarAbaRealPopup((tabs) => {
+                            const tId = (tabs && tabs[0] && tabs[0].id) ? Number(tabs[0].id) : 0;
+                            if (tId > 0) tabIdAbaAtual = tId;
+                            cbTab(tId);
+                        });
+                        return;
+                    };
                     if (rodando) {
-                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                            const tId = (tabs && tabs[0] && tabs[0].id) ? tabs[0].id : 0;
-                            if (tId) {
-                                _comEnviarAba(tId, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: ctx.id }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                        btnPlayStop.textContent = '⏳';
+                        obterTabIdAlvoPopup((tId) => {
+                            if (tId > 0) {
+                                _comEnviarRuntime({ acao: 'AUTOMATE_PARAR_CONTEXTO', tabId: tId, tabAlvoId: tId, contextoId: ctx.id }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                             }
                             _comEnviarRuntime({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: ctx.id, tabId: tId }, () => {
                                 if (chrome.runtime) void chrome.runtime.lastError;
-                                setTimeout(consultarEstadoBarraAutomateAbaAtiva, 150);
+                                btnPlayStop.disabled = false;
+                                setTimeout(consultarEstadoBarraAutomateAbaAtiva, 140);
                             });
                         });
                     } else {
-                        /* ADR-090 / BUG-167: Respeita dialogoInicialId / modoPadrao:'Perguntar' abrindo a tela inicial ao dar Play quando aplicável */
+                        /* Roteia Play direto ao Coordenador Offscreen (fonte unica Dual-Plane) */
                         const deveAbrirTelaInicial = Boolean(ctx.temTelaConfiguracao && (String(ctx.modoPadrao || 'Perguntar').toLowerCase() === 'perguntar' || !ctx.configuradoNaSessao));
-                        enviarMensagemAutomateDiretaPopup({
-                            acao: 'AUTOMATE_PLAY_CONTEXTO',
-                            contextoId: ctx.id,
-                            escopoExecucao: escopoCtx,
-                            pularDialogo: !deveAbrirTelaInicial
-                        }, () => {
-                            if (deveAbrirTelaInicial) window.close();
-                            else setTimeout(consultarEstadoBarraAutomateAbaAtiva, 180);
+                        btnPlayStop.textContent = '⏳';
+                        obterTabIdAlvoPopup((tId) => {
+                            let timerFechar = 0;
+                            let respondeu = false;
+                            if (deveAbrirTelaInicial) timerFechar = setTimeout(() => { if (!respondeu) fecharSePopupNativo(); }, 180);
+                            _comEnviarRuntime({
+                                acao: 'AUTOMATE_PLAY_CONTEXTO',
+                                tabId: tId,
+                                tabAlvoId: tId,
+                                url: urlAbaAtual || '',
+                                contextoId: ctx.id,
+                                escopoExecucao: escopoCtx,
+                                pularDialogo: !deveAbrirTelaInicial
+                            }, (respPlay) => {
+                                respondeu = true;
+                                const errRt = chrome.runtime && chrome.runtime.lastError;
+                                btnPlayStop.disabled = false;
+                                if (errRt || !respPlay || respPlay.ok === false || respPlay.semRotina) {
+                                    if (timerFechar) clearTimeout(timerFechar);
+                                    const msgErr = (respPlay && respPlay.erro) || (respPlay && respPlay.semRotina ? 'Nenhuma rotina ativa neste contexto.' : (errRt ? errRt.message : 'Falha ao iniciar automação.'));
+                                    btnPlayStop.textContent = (respPlay && respPlay.semRotina) ? '⚠ Sem rotina' : '⚠ Erro';
+                                    btnPlayStop.title = msgErr;
+                                    setTimeout(() => { btnPlayStop.textContent = '▶'; consultarEstadoBarraAutomateAbaAtiva(); }, 1800);
+                                    return;
+                                }
+                                if (deveAbrirTelaInicial) {
+                                    if (!respPlay.cancelado) setTimeout(fecharSePopupNativo, 60);
+                                    else consultarEstadoBarraAutomateAbaAtiva();
+                                    return;
+                                }
+                                setTimeout(consultarEstadoBarraAutomateAbaAtiva, 140);
+                            });
                         });
                     }
                 });
                 grpBtns.appendChild(btnPlayStop);
             }
 
-            /* Botão Painel Lateral (Monitor + Debug — onde vivem todas as infos) */
-            const btnDbg = document.createElement('button');
-            btnDbg.type = 'button';
-            btnDbg.className = 'btn-modo';
-            btnDbg.style.cssText = 'padding:2px 6px;font-size:9.5px;background:#895503;border-color:#b87304;color:#fef3c7;';
-            btnDbg.textContent = '🐞';
-            btnDbg.title = `Abrir Depurador / Painel Lateral de "${ctx.nome}"`;
-            btnDbg.addEventListener('click', () => abrirPainelLateralNativoPopup('dividir', ctx.id, false));
-            grpBtns.appendChild(btnDbg);
-
-            if (!ctx.ehSubtelaFilhaPassiva && ctx.temTelaConfiguracao) {
+            /* Mantem apenas ⚙ nos contextos que possuem tela de configuracao (debug e studio ficam unicos no cabecalho) */
+            const abreTelaNoPlay = String(ctx.modoPadrao || 'Perguntar').trim().toLowerCase() === 'perguntar';
+            const exibirBotaoCfg = Boolean(!ctx.ehSubtelaFilhaPassiva && !ehGuiaFilhaPopup && ctx.temTelaConfiguracao && (rodando || !abreTelaNoPlay));
+            if (exibirBotaoCfg) {
                 const btnCfgCtx = document.createElement('button');
                 btnCfgCtx.type = 'button';
                 btnCfgCtx.className = 'btn-modo modo-url ativo';
@@ -563,70 +687,230 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 btnCfgCtx.textContent = '⚙';
                 btnCfgCtx.title = `Parâmetros de "${ctx.nome}"`;
                 btnCfgCtx.addEventListener('click', () => {
-                    enviarMensagemAutomateDiretaPopup({ acao: 'AUTOMATE_ABRIR_CFG', contextoId: ctx.id }, () => window.close());
+                    _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_DIALOGO_CFG', tabId: tabIdAbaAtual, tabAlvoId: tabIdAbaAtual, url: urlAbaAtual || '', contextoId: ctx.id }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    setTimeout(fecharSePopupNativo, 80);
                 });
                 grpBtns.appendChild(btnCfgCtx);
             }
 
-            const btnEditCtx = document.createElement('button');
-            btnEditCtx.type = 'button';
-            btnEditCtx.className = 'btn-modo';
-            btnEditCtx.style.cssText = 'padding:2px 5px;font-size:9.5px;';
-            btnEditCtx.textContent = '🧩';
-            btnEditCtx.title = `Abrir "${ctx.nome}" no Studio`;
-            btnEditCtx.addEventListener('click', () => abrirStudioAutomateNovaAba({ contextoId: ctx.id }));
-            grpBtns.appendChild(btnEditCtx);
-
             row.appendChild(grpBtns);
-            listaContextosAutomatePopup.appendChild(row);
+            if (!rodando) {
+                listaContextosAutomatePopup.appendChild(row);
+            } else {
+                const wrapCtxExec = document.createElement('div');
+                wrapCtxExec.style.cssText = 'display:flex;flex-direction:column;gap:2px;width:100%;';
+                wrapCtxExec.appendChild(row);
+
+                /* Nova linha condensada com escopo padronizado da guia (Mestre ## / Filha ##.$$) */
+                const numMestreExib = Number((painel && painel.numeroMestre) || 1);
+                const numFilhaExib = Number((painel && painel.numeroFilha) || 1);
+                const lnEscopo = document.createElement('div');
+                lnEscopo.style.cssText = 'font-size:9px;font-weight:400;font-family:"Arial Narrow","Roboto Condensed","Segoe UI",sans-serif;font-stretch:condensed;padding:0 6px;color:var(--texto-secundario);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+                lnEscopo.textContent = ehGuiaFilhaPopup
+                    ? `Escopo: Filha ${numMestreExib}.${numFilhaExib}`
+                    : `Escopo: Guia-Mestre Local ${numMestreExib}`;
+                wrapCtxExec.appendChild(lnEscopo);
+
+                /* UX-104 / FEAT-169: Linha minima condensada (sem negrito/italico/sublinhado) + bolinha controlada por JusGovInterfaceUsuario */
+                const linInfo = document.createElement('div');
+                linInfo.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:5px;padding:1px 6px 2px 6px;';
+                const txtMin = document.createElement('span');
+                txtMin.style.cssText = 'font-size:9px;font-weight:400;font-style:normal;text-decoration:none;font-family:"Arial Narrow","Roboto Condensed","Segoe UI",sans-serif;font-stretch:condensed;letter-spacing:-0.15px;color:var(--texto-secundario);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;';
+                const partesMin = [];
+                if (ctx.debugAtivo) partesMin.push(pausado ? 'Debug pausado' : 'Debug');
+                else if (pausado) partesMin.push('Pausado');
+                else if (ctx.modo) partesMin.push(String(ctx.modo));
+                if (ctx.inicioTs) partesMin.push(formatarDuracaoCurtaPopup(ctx.inicioTs));
+                const alvoCurto = String(ctx.ultimoAlvo || ctx.ultimoSubstatus || '').trim();
+                if (alvoCurto) partesMin.push(alvoCurto.slice(0, 38));
+                if (Number(ctx.guiasFilhasQtd || 0) > 0) partesMin.push(`${ctx.guiasFilhasQtd}f`);
+                txtMin.textContent = partesMin.join(' · ') || 'Executando';
+
+                const statusChaveCtx = pausado
+                    ? 'pausado'
+                    : (ctx.debugAtivo ? 'debug' : (String(ctx.modo || '').toLowerCase() === 'silente' ? 'silente' : 'executando'));
+                const uiCtlPop = (typeof window !== 'undefined' && window.JusGovInterfaceUsuario) ? window.JusGovInterfaceUsuario : null;
+                let dotMin = null;
+                const emIdleCtx = Boolean(pausado || !ctx.trabalhandoAtivo);
+                if (uiCtlPop && typeof uiCtlPop.criarIndicadorStatus === 'function') {
+                    dotMin = uiCtlPop.criarIndicadorStatus({
+                        id: `popup_ctx_${ctx.id}`,
+                        status: statusChaveCtx,
+                        emIdle: emIdleCtx,
+                        tamanhoPx: 8,
+                        origem: 'popup',
+                        title: emIdleCtx ? 'Online em idle (aguardando evento · clique para atualizar)' : 'Trabalhando ativamente (clique para atualizar)',
+                        onRefresh: () => consultarEstadoBarraAutomateAbaAtiva()
+                    });
+                } else {
+                    dotMin = document.createElement('span');
+                    dotMin.style.cssText = 'display:inline-block;width:7px;height:7px;border-radius:999px;background:#14b8a6;flex-shrink:0;cursor:pointer;';
+                    dotMin.addEventListener('click', () => consultarEstadoBarraAutomateAbaAtiva());
+                }
+                linInfo.append(txtMin, dotMin);
+                wrapCtxExec.appendChild(linInfo);
+
+                /* Rotinas Externas compativeis com a janela atual (executam em paralelo com o contexto rodando) */
+                const rotsExt = Array.isArray(ctx.rotinasExternas) ? ctx.rotinasExternas : [];
+                if (rotsExt.length > 0) {
+                    const boxExt = document.createElement('div');
+                    boxExt.style.cssText = 'display:flex;flex-direction:column;gap:2px;margin:2px 2px 1px 8px;padding:2px 0 2px 6px;border-left:2px solid #38bdf8;';
+                    rotsExt.forEach((rot) => {
+                        const rowExt = document.createElement('div');
+                        rowExt.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 5px;border-radius:4px;background:var(--fundo-subcartao);border:1px solid var(--borda-padrao);';
+                        const lblExt = document.createElement('span');
+                        lblExt.style.cssText = 'font-size:9.5px;font-weight:500;font-family:"Consolas","Segoe UI",sans-serif;color:var(--texto-principal);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;';
+                        lblExt.textContent = (rot.primaria ? '⚡ ' : '🔧 ') + (rot.id || rot.nome) + '()';
+                        lblExt.title = `Executar "${rot.nome || rot.id}" em paralelo com "${ctx.nome || ctx.id}"`;
+                        const btnExtPlay = document.createElement('button');
+                        btnExtPlay.type = 'button';
+                        btnExtPlay.className = 'btn-modo ativo';
+                        btnExtPlay.style.cssText = 'padding:1px 6px;font-size:9.5px;min-width:22px;line-height:1.1;flex-shrink:0;';
+                        btnExtPlay.textContent = rot.executando ? '⏳' : '▶';
+                        btnExtPlay.disabled = Boolean(rot.executando);
+                        btnExtPlay.addEventListener('click', (evExt) => {
+                            if (evExt) { evExt.preventDefault(); evExt.stopPropagation(); }
+                            if (btnExtPlay.disabled) return;
+                            btnExtPlay.disabled = true;
+                            btnExtPlay.textContent = '⏳';
+                            _comEnviarRuntime({
+                                acao: 'AUTOMATE_EXECUTAR_ROTINA_EXTERNA',
+                                tabId: tabIdAbaAtual,
+                                tabAlvoId: tabIdAbaAtual,
+                                url: urlAbaAtual || '',
+                                contextoId: ctx.id,
+                                rotinaId: rot.id
+                            }, (respExt) => {
+                                const errRt = chrome.runtime && chrome.runtime.lastError;
+                                if (errRt || !respExt || respExt.ok === false) {
+                                    btnExtPlay.textContent = '⚠ Erro';
+                                    btnExtPlay.title = (respExt && respExt.erro) || (errRt ? errRt.message : 'Falha ao executar rotina externa.');
+                                    setTimeout(() => { btnExtPlay.disabled = false; btnExtPlay.textContent = '▶'; }, 1500);
+                                    return;
+                                }
+                                setTimeout(consultarEstadoBarraAutomateAbaAtiva, 160);
+                            });
+                        });
+                        rowExt.append(lblExt, btnExtPlay);
+                        boxExt.appendChild(rowExt);
+                    });
+                    wrapCtxExec.appendChild(boxExt);
+                }
+
+                listaContextosAutomatePopup.appendChild(wrapCtxExec);
+            }
         });
     }
 
+    /* Executa rotina operacional: enviar mensagem automate direta popup */
     function enviarMensagemAutomateDiretaPopup(payloadMsg, cb = null) {
-        if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) return;
-        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-            const tabId = tabs && tabs[0] && tabs[0].id;
-            if (!tabId) return;
-            _comEnviarAba(tabId, payloadMsg, (resp) => {
-                if (chrome.runtime && chrome.runtime.lastError && typeof chrome.runtime.sendMessage === 'function') {
-                    _comEnviarRuntime({
-                        acao: 'AUTOMATE_GARANTIR_INJECAO_ABA',
-                        tabId,
-                        ativo: true,
-                        restaurarBarra: payloadMsg.acao === 'AUTOMATE_PLAY_CONTEXTO',
-                        expandirBarra: false
-                    }, () => {
-                        if (chrome.runtime) void chrome.runtime.lastError;
-                        _comEnviarAba(tabId, payloadMsg, (r2) => { if (chrome.runtime) void chrome.runtime.lastError; if (typeof cb === 'function') cb(r2); });
-                    });
-                    return;
+        const executarComTab = (tabId) => {
+            if (!tabId) {
+                if (typeof cb === 'function') cb({ ok: false, erro: 'aba_nao_encontrada' });
+                return;
+            }
+            const msgLimpa = Object.assign({}, payloadMsg);
+            const fecharApos = Boolean(msgLimpa.fecharPopupAposEntrega);
+            delete msgLimpa.fecharPopupAposEntrega;
+
+            let jaNotificouFechar = false;
+            const notificarEntregaModal = () => {
+                if (fecharApos && !jaNotificouFechar) {
+                    jaNotificouFechar = true;
+                    if (typeof cb === 'function') cb({ ok: true, entregue: true });
                 }
-                if (typeof cb === 'function') cb(resp);
-            });
+            };
+
+            const enviarComInjecaoGarantida = () => {
+                if (fecharApos) {
+                    setTimeout(notificarEntregaModal, 180);
+                }
+                _comEnviarAba(tabId, msgLimpa, (resp) => {
+                    const errAba = chrome.runtime && chrome.runtime.lastError;
+                    if (!errAba && resp) {
+                        if (!jaNotificouFechar && typeof cb === 'function') cb(resp);
+                        return;
+                    }
+                    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                        _comEnviarRuntime({
+                            acao: 'AUTOMATE_GARANTIR_INJECAO_ABA',
+                            tabId,
+                            ativo: true,
+                            restaurarBarra: msgLimpa.acao === 'AUTOMATE_PLAY_CONTEXTO',
+                            expandirBarra: false
+                        }, () => {
+                            if (chrome.runtime) void chrome.runtime.lastError;
+                            setTimeout(() => {
+                                if (fecharApos) setTimeout(notificarEntregaModal, 180);
+                                _comEnviarAba(tabId, msgLimpa, (r2) => {
+                                    if (chrome.runtime) void chrome.runtime.lastError;
+                                    if (!jaNotificouFechar && typeof cb === 'function') cb(r2 || { ok: false });
+                                });
+                            }, 160);
+                        });
+                        return;
+                    }
+                    if (!jaNotificouFechar && typeof cb === 'function') cb({ ok: false });
+                });
+            };
+
+            enviarComInjecaoGarantida();
+        };
+
+        if (Number(tabIdAbaAtual) > 0) {
+            executarComTab(Number(tabIdAbaAtual));
+            return;
+        }
+        if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) {
+            if (typeof cb === 'function') cb({ ok: false });
+            return;
+        }
+        consultarAbaRealPopup((tabs) => {
+            const tabId = tabs && tabs[0] && tabs[0].id ? Number(tabs[0].id) : 0;
+            if (tabId > 0) tabIdAbaAtual = tabId;
+            executarComTab(tabId);
         });
     }
 
     /* ADR-013: Minipopup assina seletivamente SOMENTE o topico 'estado' do Monitoramento Global (zero compilador/debugger) */
     let _portaObserverPopup = null;
+    /* Rotina auxiliar: conectar observer estado popup */
     function conectarObserverEstadoPopup() {
-        if (_portaObserverPopup || typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.connect !== 'function') return;
+        if (_portaObserverPopup) return;
+        if (typeof window !== 'undefined' && typeof window.JusGovUiSyncCliente === 'function') {
+            _portaObserverPopup = new window.JusGovUiSyncCliente({
+                perfil: 'popup',
+                topicos: ['estado', 'saude_completa', 'watchdog'],
+                onQuadroRender: (flags) => {
+                    if ((flags.includes('estado') || flags.includes('saude_completa') || flags.includes('visibilidade')) && typeof consultarEstadoBarraAutomateAbaAtiva === 'function') {
+                        consultarEstadoBarraAutomateAbaAtiva();
+                    }
+                }
+            });
+            _portaObserverPopup.conectar();
+            return;
+        }
+        if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.connect !== 'function') return;
         try {
             const p = chrome.runtime.connect({ name: 'JUSGOV_OBSERVER::popup' });
             _portaObserverPopup = p;
             p.onMessage.addListener((msg) => {
                 if (!msg || !msg.__jusgovObserver || msg.topico !== 'estado') return;
-                if (typeof consultarEstadoBarraAutomateAbaAtiva === 'function') {
-                    consultarEstadoBarraAutomateAbaAtiva();
-                }
+                if (typeof consultarEstadoBarraAutomateAbaAtiva === 'function') consultarEstadoBarraAutomateAbaAtiva();
             });
             p.onDisconnect.addListener(() => { _portaObserverPopup = null; });
         } catch (_) { }
     }
     conectarObserverEstadoPopup();
+    if (typeof window !== 'undefined' && window.JusGovInterfaceUsuario && typeof window.JusGovInterfaceUsuario.registrarOuvinteRefresh === 'function') {
+        window.JusGovInterfaceUsuario.registrarOuvinteRefresh('popup_automate', () => consultarEstadoBarraAutomateAbaAtiva());
+    }
 
+        /* Consultar Estado Barra Automate Aba Ativa no escopo do modulo */
+        let seqConsultaAutomatePopup = 0;
         function consultarEstadoBarraAutomateAbaAtiva() {
-        if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) return;
-        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            const minhaSeqConsulta = ++seqConsultaAutomatePopup;
+        consultarAbaRealPopup((tabs) => {
             const aba = tabs && tabs[0];
             const tabId = aba && aba.id;
             if (tabId) tabIdAbaAtual = tabId;
@@ -648,17 +932,53 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     resD((!chrome.runtime.lastError && rm && Array.isArray(rm.dormindo)) ? rm.dormindo : []);
                 });
             });
-            _comEnviarAba(tabId, { acao: 'AUTOMATE_OBTER_PAINEL_PAGINA' }, async (resp) => {
-                const todasGlobais = await buscarGlobais();
-                /* ADR-096 / BUG-174: Se o content script respondeu com ok:true, confia estritamente na lista executável dele (nunca exibe contexto quebrado ou incapaz de rodar no Minipopup!) */
+            const buscarEspelhoFilha = () => new Promise((resE) => {
+                if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) { resE(null); return; }
+                _comEnviarRuntime({ acao: 'AUTOMATE_SOLICITAR_ESPELHO_PAI', tabId }, (re) => {
+                    resE((!chrome.runtime.lastError && re) ? re : null);
+                });
+            });
+            _comEnviarRuntime({ acao: 'AUTOMATE_OBTER_PAINEL_PAGINA', tabId, tabAlvoId: tabId, url: urlAba }, async (resp) => {
+                const [todasGlobais, espelhoFilha] = await Promise.all([buscarGlobais(), buscarEspelhoFilha()]);
                 const contentRespondeuOk = Boolean(!(chrome.runtime && chrome.runtime.lastError) && resp && resp.ok);
                 let painelFinal = contentRespondeuOk
                     ? resp
                     : { contextos: await resolverContextosFallbackStoragePopup(urlAba), barraVisivel: false, executandoAlgum: false };
+                if (contentRespondeuOk && (!Array.isArray(painelFinal.contextos) || painelFinal.contextos.length === 0) && /^https?:\/\//i.test(String(urlAba || ''))) {
+                    const fbCtxs = await resolverContextosFallbackStoragePopup(urlAba);
+                    if (fbCtxs.length > 0) painelFinal = Object.assign({}, painelFinal, { contextos: fbCtxs });
+                }
                 if (Array.isArray(painelFinal.contextos)) {
                     painelFinal = Object.assign({}, painelFinal, {
                         contextos: painelFinal.contextos.filter((c) => c && c._quebradoCritico !== true)
                     });
+                }
+                /* Sincronizacao autoritativa de Guia Mestre / Guia Filha a partir do SW */
+                if (espelhoFilha && espelhoFilha.numeroMestre) {
+                    painelFinal.numeroMestre = Number(espelhoFilha.numeroMestre);
+                }
+                if (espelhoFilha && espelhoFilha.ehFilha && espelhoFilha.estadoPai) {
+                    const ep = espelhoFilha.estadoPai;
+                    painelFinal.ehAbaFilha = true;
+                    painelFinal.papelGuia = 'filha';
+                    painelFinal.tabMestreId = Number(espelhoFilha.tabPaiId || ep.tabPaiId || 0);
+                    painelFinal.numeroMestre = Number(espelhoFilha.numeroMestre || ep.numeroMestre || 1);
+                    painelFinal.numeroFilha = Number(espelhoFilha.numeroFilha || ep.numeroFilha || 1);
+                    painelFinal.executandoAlgum = true;
+                    const ctxIdAlvo = String(ep.contextoId || espelhoFilha.contextoId || '');
+                    let listaC = Array.isArray(painelFinal.contextos) ? painelFinal.contextos.slice() : [];
+                    let achouC = false;
+                    listaC = listaC.map((c) => {
+                        if (c && ctxIdAlvo && c.id === ctxIdAlvo) {
+                            achouC = true;
+                            return Object.assign({}, c, { ativo: true, pausado: Boolean(ep.pausado), modo: ep.modo || c.modo || 'Silente', inicioTs: ep.inicioTs || c.inicioTs || 0, ultimoSubstatus: ep.substatus || ep.status || '', rotinasExternas: (Array.isArray(c.rotinasExternas) && c.rotinasExternas.length > 0) ? c.rotinasExternas : (Array.isArray(ep.rotinasExternas) ? ep.rotinasExternas : []) });
+                        }
+                        return c;
+                    });
+                    if (!achouC && ctxIdAlvo) {
+                        listaC.push({ id: ctxIdAlvo, nome: ep.contextoNome || ctxIdAlvo, ativo: true, pausado: Boolean(ep.pausado), modo: ep.modo || 'Silente', inicioTs: ep.inicioTs || 0, ultimoSubstatus: ep.substatus || ep.status || '', rotinasExternas: Array.isArray(ep.rotinasExternas) ? ep.rotinasExternas : [] });
+                    }
+                    painelFinal.contextos = listaC;
                 }
 
                 /* Coleta todos os tabIds que sao guias filhas da automacao atual para jamais exibi-las como 'Outras Guias Mae' */
@@ -692,11 +1012,22 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     const cabA = containerAutomatePje.querySelector('.grupo-cabecalho');
                     if (cabA) cabA.setAttribute('aria-expanded', 'true');
                 }
+                if (minhaSeqConsulta !== seqConsultaAutomatePopup) return;
+                if (Array.isArray(painelFinal.contextos) && !painelFinal.contextos.some((c) => c && (c.ativo || c.debugAtivo))) {
+                    const ativaLocal = todasGlobais.find((tg) => tg && Number(tg.tabOrigemId) === Number(tabId) && tg.contextoId);
+                    if (ativaLocal) {
+                        painelFinal.executandoAlgum = true;
+                        painelFinal.contextos = painelFinal.contextos.map((c) => (c && c.id === ativaLocal.contextoId)
+                            ? Object.assign({}, c, { ativo: true, pausado: Boolean(ativaLocal.pausado), modo: ativaLocal.modo || c.modo || 'Silente', inicioTs: ativaLocal.inicioTs || c.inicioTs || 0 })
+                            : c);
+                    }
+                }
                 renderizarPainelContextosAutomatePopup(painelFinal);
             });
         });
     }
 
+    /* Atualizar Visibilidade Automate Popup mantendo consistencia do estado */
     function atualizarVisibilidadeAutomatePopup(ativo, expandirAgora = false) {
         const ehOperacional = Boolean(ativo);
         if (checkAutomatePje) checkAutomatePje.checked = Boolean(ehOperacional || ultimoTemContextosAutomatePopup);
@@ -846,6 +1177,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         renderizarSubOrigensPopup();
     }
 
+    /* Renderizar Sub Origens Popup na interface do usuario */
     function renderizarSubOrigensPopup() {
         const box = document.getElementById('barraSubOrigensAba');
         if (!box) return;
@@ -911,6 +1243,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         box.style.display = 'flex';
     }
 
+    /* Consultar Sub Origens Aba Sob Demanda no escopo do modulo */
     function consultarSubOrigensAbaSobDemanda(tabId) {
         const idNum = Number(tabId || 0);
         if (!idNum || idNum === subOrigensConsultadasTabId) return;
@@ -1014,17 +1347,9 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
                     resumoTemasCabecalhoPopup.title = '';
                 }
             }
-            if (subtituloAmpuletas) {
-                if (compativeis.length === 1) {
-                    subtituloAmpuletas.textContent = `Tema: ${compativeis[0].nome || compativeis[0].id}`;
-                    subtituloAmpuletas.title = compativeis[0].descricao || compativeis[0].nome || '';
-                } else if (compativeis.length > 1) {
-                    subtituloAmpuletas.textContent = `${aplicaveis.length} de ${compativeis.length} temas ativos nesta página`;
-                    subtituloAmpuletas.title = compativeis.map((t) => `${t.ativo !== false ? '✅' : '⏸️'} ${t.nome}`).join('\n');
-                } else {
-                    subtituloAmpuletas.textContent = `${regrasAvulsas} regra(s) de estilo ativa(s) nesta página`;
-                    subtituloAmpuletas.title = '';
-                }
+            /* UI-22: Removido bloco morto subtituloAmpuletas (substituido por resumoTemasCabecalhoPopup acima) */
+            if (resumoTemasCabecalhoPopup && compativeis.length === 1 && compativeis[0].descricao) {
+                resumoTemasCabecalhoPopup.title = compativeis[0].descricao;
             }
 
             const globalAtivo = Boolean(!checkAmpuletas || checkAmpuletas.checked);
@@ -1094,7 +1419,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
                         });
                         boxDetTema.append(txtDetTema, btnFecharDet);
 
-                        /* ADR-074: A lupa NUNCA condensa o grupo nem oculta o detalhe — sempre exibe/re-expõe os objetos na página! */
+                        /* ADR-074: A lupa NUNCA condensa o grupo nem oculta o detalhe - sempre exibe/re-expõe os objetos na página! */
                         btnInspTema.addEventListener('click', async (evInsp) => {
                             evInsp.stopPropagation();
                             if (_popUi && typeof _popUi.marcarGrupoUsadoNaSessao === 'function') {
@@ -1113,7 +1438,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
                                     txtDetTema.textContent = `${regras.length} regra(s) configurada(s) neste tema.`;
                                     return;
                                 }
-                                const abasAt = await new Promise((res) => chrome.tabs.query({ active: true, currentWindow: true }, (ts) => res(ts || [])));
+                                const abasAt = await new Promise((res) => consultarAbaRealPopup((ts) => res(ts || [])));
                                 const tabId = abasAt[0] && abasAt[0].id;
                                 if (!tabId || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
                                     txtDetTema.textContent = `${seletoresInfo.length} regra(s) configurada(s) neste tema.`;
@@ -1205,6 +1530,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
         }
     }
 
+    /* Rotina auxiliar: carregar estado inicial */
     function carregarEstadoInicial() {
         if (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.carregarCatalogoPerfisJson === 'function') {
             JusGovCfgDefaults.carregarCatalogoPerfisJson(typeof chrome !== 'undefined' ? chrome : null).catch(() => { });
@@ -1287,20 +1613,10 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
             consultarEstadoBarraAutomateAbaAtiva();
             if (idAbaAtual > 0) consultarSubOrigensAbaSobDemanda(idAbaAtual);
         };
-        if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.query) {
-            chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                const aba = Array.isArray(tabs) && tabs[0] ? tabs[0] : null;
-                if (aba && (aba.url || aba.pendingUrl)) {
-                    aplicarAbaAtiva(tabs);
-                } else {
-                    chrome.tabs.query({ active: true, lastFocusedWindow: true }, (tabsFallback) => {
-                        aplicarAbaAtiva(tabsFallback);
-                    });
-                }
-            });
-        }
+        consultarAbaRealPopup((tabs) => aplicarAbaAtiva(tabs));
     }
 
+    /* Salvar Preferencia Popup Diferida mantendo consistencia do estado */
     function salvarPreferenciaPopupDiferida(patch, callback) {
         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
             _comEnviarRuntime({ acao: 'AGENDAR_SYNC_NUVEM_DIFERIDO', payload: patch }, () => {
@@ -1370,8 +1686,7 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
 
     /* Passo 4.4.1: Eventos do switch e botoes "Automação de Tarefas" com sincronizacao online na aba ativa */
     function sincronizarEstadoAutomateOnlineAbaAtiva(ativo, restaurarBarra = true) {
-        if (typeof chrome === 'undefined' || !chrome.tabs || !chrome.tabs.query) return;
-        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        consultarAbaRealPopup((tabs) => {
             const tabId = tabs && tabs[0] && tabs[0].id;
             if (!tabId) return;
             _comEnviarAba(tabId, {
@@ -1418,6 +1733,12 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
         atualizarVisibilidadeAutomatePopup(true, true);
         salvarPreferenciaPopupDiferida({ automatePjeAtivo: true });
         sincronizarEstadoAutomateOnlineAbaAtiva(true, false);
+        if (Number(tabIdAbaAtual) > 0) {
+            _comEnviarRuntime({ acao: 'AUTOMATE_GARANTIR_INJECAO_ABA', tabId: Number(tabIdAbaAtual), ativo: true, restaurarBarra: true, expandirBarra: false }, () => {
+                if (chrome.runtime) void chrome.runtime.lastError;
+                setTimeout(consultarEstadoBarraAutomateAbaAtiva, 200);
+            });
+        }
     });
 
     /* ADR-088 / ADR-092: Clique no ícone verde quando NÃO houver automações oculta o grupo e restaura o botão do robô */
@@ -1438,34 +1759,38 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
         abrirStudioAutomateNovaAba({});
     });
 
-    adicionarOuvinteSeguro(btnNovoContextoAutomatePopup, 'click', () => {
-        abrirStudioAutomateNovaAba({ novoContexto: true });
+    /* Abre o Depurador / Painel Lateral unico no cabecalho (pre-seleciona contexto ativo se unico) */
+    adicionarOuvinteSeguro(btnAbrirDebugAutomatePopup, 'click', () => {
+        abrirPainelLateralNativoPopup('dividir', '', false);
     });
 
-    adicionarOuvinteSeguro(btnRestaurarBarraAutomatePopup, 'click', (ev) => {
-        if (ev && (ev.ctrlKey || ev.metaKey)) {
-            abrirStudioAutomateNovaAba({});
-            return;
-        }
-        enviarComandoAutomateParaAbaAtiva('AUTOMATE_ALTERNAR_BARRA', false, () => {
-            consultarEstadoBarraAutomateAbaAtiva();
-        });
-    });
+    /* UX-104: Botão de olho removido */
 
     /* Passo 4.5: Evento de abertura da pagina completa de Opcoes e Central de Ajuda */
     adicionarOuvinteSeguro(btnAbrirOpcoes, 'click', () => {
         if (typeof chrome !== 'undefined' && chrome.runtime) {
             const urlOpcoes = chrome.runtime.getURL ? chrome.runtime.getURL('src/cfg/options.html') : 'options.html';
-            if (chrome.tabs && chrome.tabs.create) {
-                chrome.tabs.create({ url: urlOpcoes, active: true });
-            } else {
-                window.open(urlOpcoes);
+            if (chrome.tabs && typeof chrome.tabs.query === 'function') {
+                chrome.tabs.query({ url: urlOpcoes + '*' }, (abasOpt) => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
+                    const ab = Array.isArray(abasOpt) && abasOpt[0];
+                    if (ab && ab.id) {
+                        chrome.tabs.update(ab.id, { active: true }).catch(() => { });
+                        if (ab.windowId && chrome.windows && typeof chrome.windows.update === 'function') chrome.windows.update(ab.windowId, { focused: true }).catch(() => { });
+                    } else if (chrome.tabs.create) {
+                        chrome.tabs.create({ url: urlOpcoes, active: true });
+                    }
+                    fecharSePopupNativo();
+                });
+                return;
             }
+            if (chrome.tabs && chrome.tabs.create) chrome.tabs.create({ url: urlOpcoes, active: true });
+            else window.open(urlOpcoes);
         }
-        window.close();
+        fecharSePopupNativo();
     });
 
-    /* Passo 4.5.1: Botao Repositorio e Suporte — exibido APENAS em Modo Desenvolvimento (mesma deteccao oficial do auto-reset ao carregar) */
+    /* Passo 4.5.1: Botao Repositorio e Suporte - exibido APENAS em Modo Desenvolvimento (mesma deteccao oficial do auto-reset ao carregar) */
     const ehVersaoDesenvolvimentoPopup = () => {
         try {
             if (typeof window !== 'undefined' && window.JusGovConfigHelpers && typeof window.JusGovConfigHelpers.ehModoDesenvolvimento === 'function') {
@@ -1494,14 +1819,14 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
         } else {
             window.open(urlRepo, '_blank', 'noopener,noreferrer');
         }
-        window.close();
+        fecharSePopupNativo();
     });
 
     const instanciaProdutividadePopup = (typeof window !== 'undefined' && typeof window.JusGovModuloProdutividade === 'function')
         ? new window.JusGovModuloProdutividade()
         : null;
 
-    const atualizarContadoresProdutividadePopup = () => _popUi.atualizarContadoresProdutividadePopup && _popUi.atualizarContadoresProdutividadePopup(rodapeProdutividadeOnline, instanciaProdutividadePopup);
+    const atualizarContadoresProdutividadePopup = (somenteLocal = false) => _popUi.atualizarContadoresProdutividadePopup && _popUi.atualizarContadoresProdutividadePopup(rodapeProdutividadeOnline, instanciaProdutividadePopup, { somenteLocal: Boolean(somenteLocal) });
 
     /* Passo 4.6: Escutar alteracoes externas no storage (ex: Duplo Esc na pagina) */
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
@@ -1573,14 +1898,17 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
     }
 
     inicializarGruposColapsaveisPopup();
+    /* ADR-258 / ADR-260: Instancia Ministatus antes de carregar estado e vincula troca de aba em modo flutuante */
+    if (typeof window.JusGovPopupMinistatus === 'function') {
+        const msPop = new window.JusGovPopupMinistatus({
+            aoMudarAbaReal: () => { try { carregarEstadoInicial(); } catch (_) { } }
+        });
+        window.__JUSGOV_POPUP_MINISTATUS__ = msPop;
+        msPop.inicializar();
+    }
     carregarEstadoInicial();
     atualizarContadoresProdutividadePopup();
-    if (rodapeProdutividadeOnline) {
-        setInterval(() => {
-        if (typeof document !== 'undefined' && document.hidden) return;
-            atualizarContadoresProdutividadePopup();
-            if (ultimoTemContextosAutomatePopup || roboExpandiuManualPopup || (checkAutomatePje && checkAutomatePje.checked)) {
-                /* Sincronizacao online do estado de pausa/execucao no Minipopup (ARQ-131) */
+    /* NAT-04 (BUG CRITICO CORRIGIDO): Registra ouvinte de pausa online 1 UNICA VEZ fora do setInterval (antes multiplicava listeners a cada segundo!) */
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
         let _timerSyncPausaPopup = 0;
         chrome.runtime.onMessage.addListener((msg) => {
@@ -1593,13 +1921,18 @@ async function atualizarCartaoEstilosTemasPopup(urlAlvo, forcarRecarga = false) 
             }
         });
     }
-    consultarEstadoBarraAutomateAbaAtiva();
-            }
+    if (rodapeProdutividadeOnline) {
+        /* ADR-261: Tick local puramente em RAM (somenteLocal=true -> 0 IPC ao SW, 0 push cascade, 0 flicker!) */
+        const idTimerProdPop = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            atualizarContadoresProdutividadePopup(true);
         }, 1000);
+        window.addEventListener('pagehide', () => clearInterval(idTimerProdPop), { once: true });
     }
+    /* JusGovPopupMinistatus já inicializado acima antes de carregarEstadoInicial() (ADR-260) */
 });
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

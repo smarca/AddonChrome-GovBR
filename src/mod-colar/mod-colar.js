@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Colagem Inteligente
 - Origem: src/mod-colar/mod-colar.js
-- Hash: cb3c1e23ef3088eab753a8e66e54225f
-- Sign: 93e44aa786fbc91a8fc7f66a5b1459d7988f824bc07e49efaa4fcc79531f0f94
+- Hash: b14582c16c2a57c6d085f61c6a622cc9
+- Sign: 0264032c1043c00ffc80027de8194a5bf28b08497f6456249a3939b0253f669d
 - ============================================================================ */
 
 /*
@@ -55,6 +55,7 @@
 
     const INTERVALO_DEBOUNCE_COLAGEM_MS = 120;
 
+    /* Obter Constantes Globais no escopo do modulo */
     function obterConstantesGlobais() {
         const g = (typeof self !== 'undefined') ? self : ((typeof window !== 'undefined') ? window : null);
         return (g && g.JusGovConstantes) ? g.JusGovConstantes : null;
@@ -86,6 +87,7 @@
         obterNivelEFormatosParaColagem: () => ({ texto: '', html: '', formatado: false, nivelCopia: 'texto_puro', nivelIdx: 0, formatosExtras: null, tiposClipboard: ['text/plain'] })
     });
 
+    /* Classe GerenciadorColagem: encapsula a logica e o estado de gerenciador colagem */
     class GerenciadorColagem {
         _p_colagemEmAndamento = false;
         _p_ultimoDisparoColagemTs = 0;
@@ -102,10 +104,12 @@
             this.configurarDependencias(opcoes);
         }
 
+        /* Getter NULL_OBJECT: retorna o valor atual de null object */
         static get NULL_OBJECT() {
             return NULL_COLAGEM;
         }
 
+        /* Configurar Dependencias mantendo consistencia do estado */
         configurarDependencias(opcoes = {}) {
             if (!opcoes || typeof opcoes !== 'object') return;
             Object.keys(this._p_deps).forEach((k) => {
@@ -157,6 +161,7 @@
             return null;
         }
 
+        /* Rotina auxiliar: focar elemento seguro */
         focarElementoSeguro(el) {
             if (!el || typeof el.focus !== 'function') return false;
             try {
@@ -172,6 +177,7 @@
             }
         }
 
+        /* Rotina auxiliar: ativar componente para colagem */
         ativarComponenteParaColagem(alvo, alvoFoco = null, opcoes = {}) {
             const alvoParaClicar = alvo || alvoFoco;
             const alvoParaFocar = alvoFoco || this.resolverAlvoEditavel(alvoParaClicar) || alvoParaClicar;
@@ -212,6 +218,7 @@
             return true;
         }
 
+        /* Rotina auxiliar: p eh elemento ckeditor ou iframe rico */
         _p_ehElementoCKEditorOuIframeRico(alvo, docRef = null) {
             if (!alvo) return false;
             try {
@@ -230,6 +237,7 @@
             return false;
         }
 
+        /* Rotina auxiliar: p obter bloco editavel interno seguro */
         _p_obterBlocoEditavelInternoSeguro(raiz) {
             if (!raiz || typeof raiz.querySelectorAll !== 'function') return raiz;
             try {
@@ -251,6 +259,7 @@
             return raiz;
         }
 
+        /* Rotina auxiliar: p posicionar cursor seguro em content editable */
         _p_posicionarCursorSeguroEmContentEditable(alvoFoco, docRef, winRef, clientX = null, clientY = null) {
             if (!alvoFoco || !winRef || typeof winRef.getSelection !== 'function' || !docRef || typeof docRef.createRange !== 'function') {
                 return false;
@@ -327,6 +336,7 @@
             }
         }
 
+        /* Rotina auxiliar: confirmar focar ecolar botao meio */
         async confirmarFocarEColarBotaoMeio(alvoInicial, modo, usarAnterior, clientX = null, clientY = null, docContext = null, alvoBruto = null, opcoesColagem = {}) {
             try {
                 const docRef = (alvoInicial && alvoInicial.ownerDocument) ? alvoInicial.ownerDocument : (docContext || (typeof document !== 'undefined' ? document : null));
@@ -364,6 +374,7 @@
             }
         }
 
+        /* Rotina auxiliar: inserir texto em elemento */
         inserirTextoEmElemento(alvo, texto, ehHtmlFormatado, opcoesColagem = {}) {
             if (!alvo) return false;
             const docRef = alvo.ownerDocument || (typeof document !== 'undefined' ? document : null);
@@ -371,8 +382,10 @@
             const prevInternaWin = (typeof window !== 'undefined') ? Boolean(window.__JUSGOV_COLAGEM_INTERNA_ATIVA__) : false;
             const prevInternaSub = (winRef && winRef !== window) ? Boolean(winRef.__JUSGOV_COLAGEM_INTERNA_ATIVA__) : false;
             if (typeof window !== 'undefined') window.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = true;
+            if (typeof document !== 'undefined' && document.documentElement) document.documentElement.setAttribute('data-jusgov-colagem-interna', '1');
             if (winRef && winRef !== window) {
                 try { winRef.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = true; } catch (_) { }
+                try { if (winRef.document && winRef.document.documentElement) winRef.document.documentElement.setAttribute('data-jusgov-colagem-interna', '1'); } catch (_) { }
             }
             try {
                 const alvoFoco = (alvo.tagName !== 'INPUT' && alvo.tagName !== 'TEXTAREA' && typeof alvo.closest === 'function')
@@ -386,10 +399,23 @@
 
                     if (ehTipoTemporal) {
                         let valorData = (texto || '').trim();
+                        /* CI-02: Converte datas/horarios BR para formato ISO nativo em date, datetime-local e time */
                         if (tipoInput === 'date') {
-                            const mDataBr = valorData.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})$/);
+                            const mDataBr = valorData.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})(?:\s+.*)?$/);
                             if (mDataBr) {
                                 valorData = `${mDataBr[3]}-${mDataBr[2].padStart(2, '0')}-${mDataBr[1].padStart(2, '0')}`;
+                            }
+                        } else if (tipoInput === 'datetime-local') {
+                            const mDtBr = valorData.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+                            if (mDtBr) {
+                                const hh = (mDtBr[4] || '00').padStart(2, '0');
+                                const mm = (mDtBr[5] || '00').padStart(2, '0');
+                                valorData = `${mDtBr[3]}-${mDtBr[2].padStart(2, '0')}-${mDtBr[1].padStart(2, '0')}T${hh}:${mm}`;
+                            }
+                        } else if (tipoInput === 'time') {
+                            const mHora = valorData.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+                            if (mHora) {
+                                valorData = `${mHora[1].padStart(2, '0')}:${mHora[2]}${mHora[3] ? ':' + mHora[3] : ''}`;
                             }
                         }
                         this._p_definirValorInputNativo(alvo, valorData);
@@ -498,18 +524,24 @@
                 return false;
             } finally {
                 if (typeof window !== 'undefined') window.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = prevInternaWin;
+                if (!prevInternaWin && typeof document !== 'undefined' && document.documentElement) document.documentElement.removeAttribute('data-jusgov-colagem-interna');
                 if (winRef && winRef !== window) {
                     try { winRef.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = prevInternaSub; } catch (_) { }
+                    try { if (!prevInternaSub && winRef.document && winRef.document.documentElement) winRef.document.documentElement.removeAttribute('data-jusgov-colagem-interna'); } catch (_) { }
                 }
             }
         }
 
+        /* Rotina auxiliar: p definir valor input nativo */
+        /* CI-02: Usa o prototipo da janela dona (ownerDocument.defaultView) para suportar iframes cross-realm */
         _p_definirValorInputNativo(alvo, valor) {
             try {
-                const proto = (typeof HTMLTextAreaElement !== 'undefined' && (alvo instanceof HTMLTextAreaElement || (alvo.tagName && alvo.tagName.toUpperCase() === 'TEXTAREA')))
-                    ? HTMLTextAreaElement.prototype
-                    : (typeof HTMLInputElement !== 'undefined' ? HTMLInputElement.prototype : null);
-                const descriptor = proto ? Object.getOwnPropertyDescriptor(proto, 'value') : null;
+                const winAlvo = (alvo && alvo.ownerDocument && alvo.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                const ehTa = Boolean(alvo && alvo.tagName && alvo.tagName.toUpperCase() === 'TEXTAREA');
+                const Ctor = ehTa
+                    ? ((winAlvo && winAlvo.HTMLTextAreaElement) || (typeof HTMLTextAreaElement !== 'undefined' ? HTMLTextAreaElement : null))
+                    : ((winAlvo && winAlvo.HTMLInputElement) || (typeof HTMLInputElement !== 'undefined' ? HTMLInputElement : null));
+                const descriptor = (Ctor && Ctor.prototype) ? Object.getOwnPropertyDescriptor(Ctor.prototype, 'value') : null;
                 if (descriptor && descriptor.set) {
                     descriptor.set.call(alvo, valor);
                 } else {
@@ -527,6 +559,12 @@
          * Possui trava reentrante e debounce anti-loop.
          */
         async executarColagem(alvo, modo = 'normal', usarAnterior = false, opcoesColagem = {}) {
+            /* AUD-25: Registra atividade real e historico circular no catalogo global BaseModulo */
+            if (typeof this.registrarHistorico === 'function') this.registrarHistorico('executar_colagem', `modo=${modo} anterior=${Boolean(usarAnterior)}`, { tipo: 'info' });
+            else if (typeof self !== 'undefined' && self.JusGovBaseModulo) {
+                if (typeof self.JusGovBaseModulo.registrarTrabalhoModulo === 'function') self.JusGovBaseModulo.registrarTrabalhoModulo('mod_colar', 'executar_colagem');
+                if (typeof self.JusGovBaseModulo.registrarHistoricoModulo === 'function') self.JusGovBaseModulo.registrarHistoricoModulo('mod_colar', 'executar_colagem', `modo=${modo} anterior=${Boolean(usarAnterior)}`, { tipo: 'info' });
+            }
             if (this._p_colagemEmAndamento) return false;
             const agora = Date.now();
             if (opcoesColagem && opcoesColagem.ignorarDebounce !== true && (agora - this._p_ultimoDisparoColagemTs) < INTERVALO_DEBOUNCE_COLAGEM_MS) {
@@ -624,6 +662,7 @@
             }
         }
 
+        /* Executa rotina operacional: executar colagem botao direito */
         async executarColagemBotaoDireito(alvo, modo, usarAnterior = false, opcoesColagem = {}) {
             return this.executarColagem(alvo, modo, usarAnterior, opcoesColagem);
         }
@@ -646,7 +685,7 @@
     return Object.freeze(GerenciadorColagem);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

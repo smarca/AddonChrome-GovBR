@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca de Configuração e Perfis
 - Origem: src/lib-config/lib-config.js
-- Hash: 2486aa150e6dacc0a1e7e41c39913243
-- Sign: 1bdd17d0cbebb8f24965c626d74282f0a8fdd68468b8beb63e8e8ad6e0c7e03f
+- Hash: f4c906c73449853c750eb1bb5bb99bd3
+- Sign: 357f8fbdfbfdc9d25ebb509d68155554b27d013bf31ab6beab91cb85fa509cec
 - ============================================================================ */
 
 /*
@@ -532,7 +532,8 @@
                         config.modoTurbo,
                         config.ativoAmpuletas,
                         apiChrome,
-                        urlsUtil
+                        urlsUtil,
+                        { automatePjeAtivo: Boolean(config.automatePjeAtivo), urlsAutomate: Array.isArray(config.urlsAutomate) ? config.urlsAutomate : null }
                     );
                 }
                 if (typeof injecaoUtil.injetarRetroativamenteNasAbasAbertas === 'function') {
@@ -571,7 +572,7 @@
     return Object.freeze(JusGovConfiguracoes);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

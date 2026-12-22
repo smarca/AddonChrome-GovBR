@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/onboarding.js
-- Hash: 08f9105eee5d16b31fb637eb49a77305
-- Sign: 336521c7d905ada9fd03f70799a0d7a52a742c9adbdc4d0fa6dab99756a70b0d
+- Hash: 6b98af0b26651089ce7bb605730c3ef8
+- Sign: 5f8f9c3943ab19a397589e85dddf24dc328826fa7ee77423edbe42168cb87424
 - ============================================================================ */
 
 /*
@@ -17,20 +17,7 @@
 /* Inicialização do módulo onboarding.js */
 (function () {
     'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_onboarding', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_onboarding', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_onboarding', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_onboarding', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
+const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('onboarding');
 
     const DESCRICOES_PERFIS = {
         trabalho: {
@@ -184,7 +171,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
 })();
 /* Encerramento do módulo onboarding.js */
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

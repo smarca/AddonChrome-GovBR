@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-comportamento-dom.js
-- Hash: 883bc61798824cf57ae39a7495adf3a2
-- Sign: 148aad10fc53080444ecf5db7b56b5e1abec1845d7fd1fe3e307e9e713c2e9f6
+- Hash: 9606a7024bcb3899ba29fc284ae70ec1
+- Sign: 3217d452244ec849ba362aa74e396f36ccd3711490ff2ee4981b5b31dcbe3155
 - ============================================================================ */
 
 /*
@@ -500,13 +500,20 @@
         garantirSelecaoForcadaEmElemento(alvo) {
             if (!alvo || alvo.nodeType !== Node.ELEMENT_NODE) return;
             try {
+                /* COP-09: Delega CSS de selecao forcada a BaseModulo.aplicarCssNativo (Constructable Stylesheets) */
                 const idEstiloForcado = 'jusgov-estilo-selecao-forcada';
-                if (document.head && !document.getElementById(idEstiloForcado)) {
-                    const st = document.createElement('style');
-                    st.id = idEstiloForcado;
-                    st.setAttribute('data-jusgov-ignore', 'true');
-                    st.textContent = '[data-jusgov-selecionavel="true"], [data-jusgov-selecionavel="true"] * { -webkit-user-select: text !important; user-select: text !important; -webkit-user-drag: none !important; }';
-                    document.head.appendChild(st);
+                const cssSelForc = '[data-jusgov-selecionavel="true"], [data-jusgov-selecionavel="true"] * { -webkit-user-select: text !important; user-select: text !important; -webkit-user-drag: none !important; }';
+                if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.aplicarCssNativo === 'function') {
+                    JusGovBaseModulo.aplicarCssNativo(document, cssSelForc, idEstiloForcado);
+                } else {
+                    const raizCss = document.head || document.documentElement;
+                    if (raizCss && !document.getElementById(idEstiloForcado)) {
+                        const st = document.createElement('style');
+                        st.id = idEstiloForcado;
+                        st.setAttribute('data-jusgov-ignore', 'true');
+                        st.textContent = cssSelForc;
+                        raizCss.appendChild(st);
+                    }
                 }
                 const containerInterativo = (typeof alvo.closest === 'function')
                     ? (alvo.closest('button, input[type="button"], input[type="submit"], input[type="reset"], a, summary, label, th, td, nav, header, [role="tab"], [role="button"], [role="menuitem"], [role="option"], [role="switch"], [role="link"]') || alvo)
@@ -583,9 +590,11 @@
                 }
             }
 
+            const docBaseInt = (elBase && elBase.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+            const winBaseInt = (docBaseInt && docBaseInt.defaultView) || (typeof window !== 'undefined' ? window : null);
             let atual = elBase;
             let profundidade = 0;
-            while (atual && atual !== document.body && atual !== document.documentElement && profundidade < 2) {
+            while (atual && (!docBaseInt || (atual !== docBaseInt.body && atual !== docBaseInt.documentElement)) && profundidade < 2) {
                 profundidade++;
                 if (!this.isContainerComposto(atual)) {
                     const tagUpper = (atual.tagName || '').toUpperCase();
@@ -599,7 +608,7 @@
                         atual.hasAttribute('data-action') || atual.hasAttribute('ng-click');
                     if (temClasseBotao || temAcaoExplicita) {
                         try {
-                            const st = window.getComputedStyle(atual);
+                            const st = (winBaseInt && typeof winBaseInt.getComputedStyle === 'function') ? winBaseInt.getComputedStyle(atual) : null;
                             if (st && st.cursor === 'pointer') {
                                 const txt = (atual.innerText || atual.textContent || '').trim();
                                 if (txt.length > 0 && txt.length <= 60 && !txt.includes('\n')) return atual;
@@ -650,7 +659,7 @@
     window.JusGovComportamentoDOM = Object.freeze(ClassificadorComportamentoDOM);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

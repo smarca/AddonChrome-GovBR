@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Teclado e Mouse
 - Origem: src/mod-input/input-atalho-f1.js
-- Hash: 4892c12212b05d6ff5dc6a429379213f
-- Sign: a65a281845cb1de46d5c8b07723df22386f33c267d4280793cfa0abf5bf747e0
+- Hash: 5b74deaeba350bd90ed8850743202b37
+- Sign: 5ed8f98476ecd62c85034c05cf1eb67968ba6639c23a93b81acc7e608ccf39d8
 - ============================================================================ */
 
 /*
@@ -107,13 +107,14 @@
          * @param {string} [texto=""]
          * @returns {string}
          */
+        /* CI-07: Usa callback () => limpo para evitar interpretacao de padroes especiais ($&, $', $$) em valores como "R$ 1.500,00" */
         obterPromptFormatado(texto = '') {
             const limpo = String(texto || '').trim();
             if (this.#promptPadrao.includes('{{TEXTO}}')) {
-                return this.#promptPadrao.replace(/\{\{TEXTO\}\}/g, limpo);
+                return this.#promptPadrao.replace(/\{\{TEXTO\}\}/g, () => limpo);
             }
             if (this.#promptPadrao.includes('{SELECAO}')) {
-                return this.#promptPadrao.replace(/\{SELECAO\}/g, limpo);
+                return this.#promptPadrao.replace(/\{SELECAO\}/g, () => limpo);
             }
             return (this.#promptPadrao + ' ' + limpo).trim();
         }
@@ -151,8 +152,17 @@
             }
             this.#ultimoDisparoTimestamp = agora;
 
-            /* Passo 1.3: Obtém texto da seleção ativa caso não tenha sido passado */
+            /* Passo 1.3 / CI-07: Captura selecao ativa em <input>/<textarea> e na selecao DOM */
             let texto = textoPreviamenteSelecionado;
+            if (!texto && typeof document !== 'undefined' && document.activeElement) {
+                try {
+                    const atv = document.activeElement;
+                    const tagAtv = atv.tagName ? atv.tagName.toUpperCase() : '';
+                    if ((tagAtv === 'INPUT' || tagAtv === 'TEXTAREA') && typeof atv.selectionStart === 'number' && typeof atv.selectionEnd === 'number' && atv.selectionEnd > atv.selectionStart) {
+                        texto = String(atv.value || '').slice(atv.selectionStart, atv.selectionEnd).trim();
+                    }
+                } catch (_) { }
+            }
             if (!texto && typeof window !== 'undefined' && window.getSelection) {
                 try {
                     const sel = window.getSelection();
@@ -170,7 +180,7 @@
             /* Passo 1.4: Despacha a mensagem ao service worker para abrir o Gemini */
             try {
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('input', {
                         acao: 'ABRIR_PAINEL_F1_GEMINI',
                         texto: texto || ''
                     }).catch(() => { });
@@ -185,7 +195,7 @@
     return Object.freeze(AtalhoF1Gemini);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-ui-ancorado.js
-- Hash: 869c9e119f1190b1fe5900bff1897e1a
-- Sign: f33c6298c74cc1d185867e112ff01cff9705e9e4fb06628929aaad372c3c9553
+- Hash: 806ad37d59ff9fc090e74e81396fa320
+- Sign: 2dd7ef1501e12baa60f8e09bd0e3922d33ec51c66c2dd103b37fd2b1bffb4bcb
 - ============================================================================ */
 
 /*
@@ -225,11 +225,18 @@
             try {
                 if (!el || !el.isConnected) return false;
                 let cur = (el.nodeType === Node.TEXT_NODE) ? el.parentElement : el;
-                while (cur && cur.nodeType === Node.ELEMENT_NODE && cur !== document.documentElement) {
+                /* ENG-00.1 / NAT-06: Fast-path C++ checkVisibility evita subida de ancestrais com getComputedStyle quando oculto */
+                if (cur && typeof cur.checkVisibility === 'function') {
+                    try { if (!cur.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (_) { }
+                }
+                /* CYC-04: Usa ownerDocument e defaultView do elemento alvo para suportar iframes same-origin */
+                const docVis = (cur && cur.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+                const winVis = (docVis && docVis.defaultView) || (typeof window !== 'undefined' ? window : null);
+                while (cur && cur.nodeType === Node.ELEMENT_NODE && (!docVis || cur !== docVis.documentElement)) {
                     if (cur.hasAttribute && cur.hasAttribute('hidden')) return false;
                     if (cur.getAttribute && cur.getAttribute('aria-hidden') === 'true') return false;
-                    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-                        const st = window.getComputedStyle(cur);
+                    if (winVis && typeof winVis.getComputedStyle === 'function') {
+                        const st = winVis.getComputedStyle(cur);
                         if (st.display === 'none' || st.visibility === 'hidden' || st.visibility === 'collapse') return false;
                         if (parseFloat(st.opacity) <= 0.02) return false;
                     }
@@ -243,13 +250,15 @@
 
         obterCaixaVisivelRecortada(el) {
             try {
-                const vw = (typeof window !== 'undefined' && window.innerWidth) || (typeof document !== 'undefined' && document.documentElement && document.documentElement.clientWidth) || 2000;
-                const vh = (typeof window !== 'undefined' && window.innerHeight) || (typeof document !== 'undefined' && document.documentElement && document.documentElement.clientHeight) || 2000;
-                let clip = { top: 0, left: 0, right: vw, bottom: vh };
                 let cur = (el && el.nodeType === Node.TEXT_NODE) ? el.parentElement : el;
-                while (cur && cur.nodeType === Node.ELEMENT_NODE && cur !== document.documentElement) {
-                    if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function' && typeof cur.getBoundingClientRect === 'function') {
-                        const st = window.getComputedStyle(cur);
+                const docClip = (cur && cur.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+                const winClip = (docClip && docClip.defaultView) || (typeof window !== 'undefined' ? window : null);
+                const vw = (winClip && winClip.innerWidth) || (docClip && docClip.documentElement && docClip.documentElement.clientWidth) || 2000;
+                const vh = (winClip && winClip.innerHeight) || (docClip && docClip.documentElement && docClip.documentElement.clientHeight) || 2000;
+                let clip = { top: 0, left: 0, right: vw, bottom: vh };
+                while (cur && cur.nodeType === Node.ELEMENT_NODE && (!docClip || cur !== docClip.documentElement)) {
+                    if (winClip && typeof winClip.getComputedStyle === 'function' && typeof cur.getBoundingClientRect === 'function') {
+                        const st = winClip.getComputedStyle(cur);
                         const recortaX = ['auto', 'scroll', 'hidden', 'clip'].includes(st.overflowX);
                         const recortaY = ['auto', 'scroll', 'hidden', 'clip'].includes(st.overflowY);
                         if (recortaX || recortaY) {
@@ -373,7 +382,7 @@
     return Object.freeze(GerenciadorUiAncorado);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

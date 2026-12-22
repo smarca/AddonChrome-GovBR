@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-monitor-dom.js
-- Hash: 9b50efe4454df112167c52273422120e
-- Sign: bea69be766d907f531f7d4363da8f383a2a0f3bb7cbf5039cbb06111c3e84e11
+- Hash: 3f4dcc9b38fcd315736bd8daf21511ca
+- Sign: 10318f9fea9cb354d60b8b681323e5896e32c67f6d33b5c439768c1bf9a97eee
 - ============================================================================ */
 
 /*
@@ -196,7 +196,7 @@
                         this.limparOuvintesIframeLocal(el);
                         this.inspecionarIframeLocal(el);
                         if (!this.#ehDocumentoEditorRicoIsolado(el.contentDocument, el) && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                            chrome.runtime.sendMessage({ acao: 'garantirInjecaoSubframes' }).catch(() => { });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'garantirInjecaoSubframes' }).catch(() => { });
                         }
                     } catch (_) { }
                 }, { signal: subSignal });
@@ -231,7 +231,7 @@
                     ultimoPingInjecaoTs = agoraPing;
                     try {
                         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                            chrome.runtime.sendMessage({ acao: 'garantirInjecaoSubframes' }).catch(() => { });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'garantirInjecaoSubframes' }).catch(() => { });
                         }
                     } catch (_) { }
                 };
@@ -354,7 +354,7 @@
                 this.#timerNotificacaoModificacao = null;
                 try {
                     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                        chrome.runtime.sendMessage({
+                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', {
                             acao: 'registrarPaginaModificada',
                             motivo: motivo || 'DIRTY',
                             urlAtual: urlReferencia || (typeof window !== 'undefined' ? window.location.href : '')
@@ -368,7 +368,9 @@
             try {
                 if (typeof window === 'undefined') return;
 
-                if (window.navigation && typeof window.navigation.addEventListener === 'function') {
+                /* ENG-00.1 / ROOT-34: Prioriza Navigation API nativa (sem monkey-patch de window.history quando disponivel) */
+                const temNavigationApi = Boolean(window.navigation && typeof window.navigation.addEventListener === 'function');
+                if (temNavigationApi) {
                     window.navigation.addEventListener('navigate', (e) => {
                         const destUrl = (e && e.destination && e.destination.url) ? e.destination.url : window.location.href;
                         this.notificarModificacaoPagina('SPA_NAVIGATE', destUrl);
@@ -376,7 +378,7 @@
                 }
 
                 try {
-                    if (window.history && typeof window.history.pushState === 'function' && !window.__JUSGOV_HISTORY_HOOKED__) {
+                    if (!temNavigationApi && window.history && typeof window.history.pushState === 'function' && !window.__JUSGOV_HISTORY_HOOKED__) {
                         window.__JUSGOV_HISTORY_HOOKED__ = true;
                         const selfRef = this;
                         const origPushState = window.history.pushState;
@@ -444,7 +446,7 @@
     window.JusGovMonitoramentoDomCopia = Object.freeze(MonitoramentoDomCopia);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

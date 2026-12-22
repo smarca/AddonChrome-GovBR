@@ -3,9 +3,16 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-selecionar.js
-- Hash: 30cec3eb4b2d629ca3c621c980a31192
-- Sign: bad9d8393066d26a5ba90df2c37051bc26c5ed2dd4fe969886ef0c4d2e7aa4c8
+- Hash: 0a8c0fbc066ddad3b128f57f33664cd2
+- Sign: 4f0c776f8147e6dcfd30e6f4140ee9f27ce903bfcc926ff7eea6c74c9975c304
 - ============================================================================ */
+
+/*
+ * @MAPA-IA:
+ * - Arquivo: src/mod-copia/copia-selecionar.js
+ * - Responsabilidade: Orquestrador principal de selecao contextual em 1 clique, progressao de 6 estagios,
+ *   acumulador, validacao e integracao com DOM/Clipboard nos frames da pagina.
+ */
 
 (function () {
     'use strict';
@@ -226,7 +233,9 @@
     const inputsJaSelecionadosInicialmente = new WeakSet();
     let ultimoCampoEditavelSelecionado = null;
     let pendenciaBotaoMeio = null;
+    let ultimoUndoAcumuladorTs = 0;
 
+    /* COP-11: Usa { once: true } no blur (zero vazamento de listeners) e evita roubo tardio de foco */
     function selecionarTudoAoEntrarNoInput(inputAlvo, delayMs = 20) {
         if (!inputAlvo || typeof inputAlvo.select !== 'function') return;
         inputAlvo.dataset.autoselected = 'true';
@@ -235,10 +244,13 @@
             inputAlvo.addEventListener('blur', () => {
                 delete inputAlvo.dataset.autoselected;
                 inputAlvo.__jusgovBlurLigado = false;
-            });
+            }, { once: true });
         }
         setTimeout(() => {
             try {
+                if (!inputAlvo.isConnected) return;
+                const ativoAgora = (typeof document !== 'undefined') ? document.activeElement : null;
+                if (ativoAgora && ativoAgora !== inputAlvo && ativoAgora !== document.body && ativoAgora !== document.documentElement) return;
                 if (typeof inputAlvo.focus === 'function') inputAlvo.focus();
                 inputAlvo.select();
                 registrarSelecaoAtivaCampoEditavel(inputAlvo);
@@ -326,6 +338,18 @@
 
     function construirDegrausCicloSelecao(mapa, idxCursor, elAlvoEfetivo) {
         return progressaoSelecao ? progressaoSelecao.construirDegrausCicloSelecao(mapa, idxCursor, elAlvoEfetivo) : [];
+    }
+    /* SEL-02: Sincroniza sempre o estado local do ciclo com a instancia ProgressaoAtalhosSelecao */
+    function atualizarEstadoCicloSincronizado(novoEstado) {
+        if (!novoEstado || typeof novoEstado !== 'object') return estadoCicloSelecao;
+        estadoCicloSelecao = {
+            direcao: novoEstado.direcao === -1 ? -1 : 1,
+            textoAtual: String(novoEstado.textoAtual || '')
+        };
+        if (progressaoSelecao && typeof progressaoSelecao.definirEstadoCiclo === 'function') {
+            progressaoSelecao.definirEstadoCiclo(estadoCicloSelecao);
+        }
+        return estadoCicloSelecao;
     }
     function resolverProximoDegrauCiclico(mapa, idxCursor, textoAtivoAtual = '') {
         return progressaoSelecao ? progressaoSelecao.resolverProximoDegrauCiclico(mapa, idxCursor, textoAtivoAtual) : null;
@@ -544,7 +568,7 @@
                         const atualizadas = mesclarAutoInsercao(atuais, novasRegras);
                         chrome.storage.sync.set({ regrasMapeamentoElementos: atualizadas }, () => {
                             if (typeof chrome.runtime !== 'undefined' && chrome.runtime.sendMessage) {
-                                chrome.runtime.sendMessage({ acao: 'regrasMapeamentoAtualizadas', regrasMapeamentoElementos: atualizadas }).catch(() => { });
+                                ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'regrasMapeamentoAtualizadas', regrasMapeamentoElementos: atualizadas }).catch(() => { });
                             }
                             if (Array.isArray(novasRegras) && novasRegras.some((r) => r && r.tipo === 'bloqueio') && window.JusGovInstanciaAntiAmpulheta && typeof window.JusGovInstanciaAntiAmpulheta.recarregarRegrasBloqueio === 'function') {
                                 window.JusGovInstanciaAntiAmpulheta.recarregarRegrasBloqueio(document);
@@ -607,12 +631,13 @@
     /* ==========================================================================
      * SECAO 2: COOPERACAO COM O SCHEDULER DO CHROME E VERIFICACAO DE ESCOPO
      * ========================================================================== */
+    /* ENG-00.2 / NAT-08: Delega cooperacao com o compositor Blink a BaseModulo.cederAoNavegador() */
     async function cederControleAoCompositorBlink() {
-        /* Passo 2.1: Ceder thread principal ao navegador antes de operacoes pesadas */
+        if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.cederAoNavegador === 'function') {
+            try { await JusGovBaseModulo.cederAoNavegador(); return; } catch (_) { }
+        }
         if (typeof scheduler !== 'undefined' && typeof scheduler.yield === 'function') {
-            try {
-                await scheduler.yield();
-            } catch (_) { }
+            try { await scheduler.yield(); } catch (_) { }
         }
     }
 
@@ -1018,24 +1043,30 @@
         aguardandoDesselecaoFlash = true;
         const duracao = tempoFlashBorderMs !== 0 ? tempoFlashBorderMs : -1;
         if (duracao !== -1) {
+            if (timerFlashBorder) { clearTimeout(timerFlashBorder); timerFlashBorder = null; }
             timerFlashBorder = setTimeout(() => {
+                timerFlashBorder = null;
                 limparFlashBorderImediatamente();
                 limparAvisosAuditoriaEWikiImediatamente(preservarMiniTip);
             }, duracao);
         }
     }
 
-    function dispararFlashBorderVisual(rangeAlvo, duracaoCustomMs, corCustomHex) {
+    /* REV-01: Repassa tipoContornoFlashBorder (4o parametro) a visual.dispararFlashBorderVisual e evita timerFlashBorder duplicado/orfao */
+    function dispararFlashBorderVisual(rangeAlvo, duracaoCustomMs, corCustomHex, tipoContornoCustom) {
         const duracaoMs = (typeof duracaoCustomMs === 'number') ? duracaoCustomMs : (tempoFlashBorderMs !== 0 ? tempoFlashBorderMs : -1);
         limparFlashBorderImediatamente();
         if (duracaoMs === 0 || !rangeAlvo) return false;
         const cor = corCustomHex || corFlashBorder;
+        const tipoContorno = (typeof tipoContornoCustom === 'string' && tipoContornoCustom) ? tipoContornoCustom : tipoContornoFlashBorder;
         let ativou = false;
         if (visual) {
-            ativou = Boolean(visual.dispararFlashBorderVisual(rangeAlvo, duracaoMs, cor));
+            ativou = Boolean(visual.dispararFlashBorderVisual(rangeAlvo, duracaoMs, cor, tipoContorno));
         }
         if (ativou && duracaoMs !== -1) {
+            if (timerFlashBorder) { clearTimeout(timerFlashBorder); timerFlashBorder = null; }
             timerFlashBorder = setTimeout(() => {
+                timerFlashBorder = null;
                 limparFlashBorderImediatamente();
             }, duracaoMs);
         }
@@ -1450,7 +1481,7 @@
         }
 
         /* Modulo MOUSE: Captura dos Botoes 4 e 5 para navegacao circular entre abas (independe da lista de sites, inclusive em guias vazias about:blank) */
-        if (capturaBotoesMouse4e5Ativa && (e.button === 3 || e.button === 4 || e.which === 4 || e.which === 5)) {
+        if (capturaBotoesMouse4e5Ativa && (e.button === 3 || e.button === 4)) {
             tratarNavegacaoAbasPorBotoesMouse(e);
             return;
         }
@@ -1480,10 +1511,13 @@
             return;
         }
 
-        /* Passo 9.1: Desfazer ultimo item do Acumulador por Clique com Botao Direito com Ctrl+Alt */
+        /* Passo 9.1 / COP-17: Desfazer ultimo item do Acumulador por Clique com Botao Direito com Ctrl+Alt (sem disparar modal XPath ou contextmenu ao soltar) */
         if (e.button === 2 && e.ctrlKey && e.altKey && acumulador && acumulador.obterQuantidade() > 0) {
             e.preventDefault();
             e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+            ultimoUndoAcumuladorTs = Date.now();
+            ignorarProximoClick = true;
             const res = acumulador.desfazerUltimoItem();
             if (res) {
                 gravarNaAreaDeTransferencia(res.consolidado || '', null);
@@ -1501,12 +1535,6 @@
                     );
                 }
             }
-            return;
-        }
-
-        /* Modulo MOUSE: Captura dos Botoes 4 e 5 para navegacao circular entre abas */
-        if (capturaBotoesMouse4e5Ativa && (e.button === 3 || e.button === 4 || e.which === 4 || e.which === 5)) {
-            tratarNavegacaoAbasPorBotoesMouse(e);
             return;
         }
 
@@ -1693,7 +1721,10 @@
                 String(selDownShift.toString() || '').length > 0
             );
             if (!temSelRealDown) {
+                /* BUG-234: Sem selecao ativa previa, limpa ranges e bloqueia extensao nativa do navegador */
                 ancoraCursorShift = null;
+                if (selDownShift) { try { selDownShift.removeAllRanges(); } catch (_) { } }
+                e.preventDefault();
             } else if (!ancoraCursorShift || (ancoraCursorShift.no && !ancoraCursorShift.no.isConnected)) {
                 const r = selDownShift.getRangeAt(0);
                 ancoraCursorShift = {
@@ -1714,25 +1745,30 @@
     }
 
     function atualizarArrastoCaracteresAltNoMovimento(e) {
-        /* Passo 9.2.1: Permitir arrastar com Alt pressionado sobre o texto de links, botoes ou menus
-         * para selecionar apenas uma parte especifica do seu texto (mesmo quando preventDefault bloqueou a acao do link/botao). */
-        if (!pontoAncoraArrastoAlt || !pontoAncoraArrastoAlt.no) return;
-        const pontoAtual = obterPontoDoClique(e.clientX, e.clientY);
-        if (!pontoAtual || !pontoAtual.no) return;
+        /* Passo 9.2.1 / SC-08: Valida conexao DOM e mesmo ownerDocument (iframes) ao arrastar com Alt */
+        if (!pontoAncoraArrastoAlt || !pontoAncoraArrastoAlt.no || !pontoAncoraArrastoAlt.no.isConnected) {
+            pontoAncoraArrastoAlt = null;
+            return;
+        }
+        const docAnc = pontoAncoraArrastoAlt.no.ownerDocument || document;
+        const winAnc = (docAnc && docAnc.defaultView) || window;
+        const pontoAtual = obterPontoDoClique(e.clientX, e.clientY, docAnc);
+        if (!pontoAtual || !pontoAtual.no || !pontoAtual.no.isConnected) return;
+        if ((pontoAtual.no.ownerDocument || document) !== docAnc) return;
 
-        const selection = window.getSelection();
+        const selection = (winAnc && typeof winAnc.getSelection === 'function') ? winAnc.getSelection() : window.getSelection();
         if (!selection) return;
 
         try {
-            const rAncora = document.createRange();
+            const rAncora = docAnc.createRange();
             rAncora.setStart(pontoAncoraArrastoAlt.no, pontoAncoraArrastoAlt.offset);
             rAncora.setEnd(pontoAncoraArrastoAlt.no, pontoAncoraArrastoAlt.offset);
 
-            const rAtual = document.createRange();
+            const rAtual = docAnc.createRange();
             rAtual.setStart(pontoAtual.no, pontoAtual.offset);
             rAtual.setEnd(pontoAtual.no, pontoAtual.offset);
 
-            const novoRange = document.createRange();
+            const novoRange = docAnc.createRange();
             if (rAncora.compareBoundaryPoints(Range.START_TO_START, rAtual) <= 0) {
                 novoRange.setStart(pontoAncoraArrastoAlt.no, pontoAncoraArrastoAlt.offset);
                 novoRange.setEnd(pontoAtual.no, pontoAtual.offset);
@@ -1780,12 +1816,13 @@
     }
 
     async function aoSoltarBotaoMouse(e) {
-        if (capturaBotoesMouse4e5Ativa && (e.button === 3 || e.button === 4 || e.which === 4 || e.which === 5)) {
+        if (capturaBotoesMouse4e5Ativa && (e.button === 3 || e.button === 4)) {
             tratarNavegacaoAbasPorBotoesMouse(e);
             return;
         }
         const tsModalXPathRecente = Math.max(Number((typeof window !== 'undefined' && window.__jusgovUltimoModalXPathTs) || 0), (() => { try { return Number((window.top && window.top.__jusgovUltimoModalXPathTs) || 0); } catch (_) { return 0; } })());
-        if (e.button === 2 && e.ctrlKey && e.altKey && !e.shiftKey && (Date.now() - tsModalXPathRecente > 650) && (!acumulador || acumulador.obterQuantidade() === 0) && verificarUrlPermitida()) {
+        /* COP-17: Nao abre dialogo XPath se o clique direito acabou de desfazer o ultimo item do Acumulador */
+        if (e.button === 2 && e.ctrlKey && e.altKey && !e.shiftKey && (Date.now() - ultimoUndoAcumuladorTs > 500) && (Date.now() - tsModalXPathRecente > 650) && (!acumulador || acumulador.obterQuantidade() === 0) && verificarUrlPermitida()) {
             const alvoDir = obterElementoAlvoEfetivo(e) || e.target;
             if (alvoDir && typeof alvoDir.closest === 'function' && (alvoDir.closest('[data-jusgov-ignore]') || alvoDir.closest('#jusgov-modal-mapeamento-regra'))) return;
             e.preventDefault();
@@ -1805,6 +1842,9 @@
             return;
         }
         if (e.button !== 0) return;
+        /* SEL-01: Limpa estado de botao pressionado antes de qualquer retorno antecipado (evita isMousePressionado preso em true) */
+        isMousePressionado = false;
+        coordsMouseDown = { x: 0, y: 0 };
 
         const elAlvoEfetivo = obterElementoAlvoEfetivo(e);
         if (elAlvoEfetivo && typeof elAlvoEfetivo.closest === 'function' && elAlvoEfetivo.closest('[data-jusgov-ignore]')) {
@@ -1840,15 +1880,12 @@
 
         if (!verificarUrlPermitida()) return;
 
-        /* Seção 6.20, 6.85 e 6.126: Identificação Única e Assistente de Mapeamento (Ctrl + Alt + Shift + Clique já aberto no mousedown global, ou Ctrl + Alt + Botão Direito) */
-        if ((e.button === 0 && e.ctrlKey && e.altKey && e.shiftKey) || (e.button === 2 && e.ctrlKey && e.altKey)) {
+        /* Seção 6.20, 6.85 e 6.126 (COP-17): Bloqueia propagacao no mouseup do botao esquerdo com Ctrl+Alt+Shift (botao direito ja tratado acima) */
+        if (e.ctrlKey && e.altKey && e.shiftKey) {
             e.preventDefault();
             e.stopPropagation();
             if (typeof e.stopImmediatePropagation === 'function') {
                 e.stopImmediatePropagation();
-            }
-            if (e.button === 2 && !e.shiftKey && (Date.now() - tsModalXPathRecente > 650)) {
-                executarInspecaoECapturaSeletorUnico(elAlvoEfetivo || e.target);
             }
             ignorarProximoClick = true;
             houveArrastoMouse = false;
@@ -2042,39 +2079,22 @@
                 ultimaSelecaoManualTexto = textoArrastadoBruto;
                 ultimoTimestampSelecaoManual = Date.now();
 
+                /* SEL-03: Preserva selecoes extensas/multipagina (semFlashEMarcador) e delega a desselecao com guarda anti-race ao aplicarSelecaoECopiar */
                 const ehExtensaDragComum = isSelecaoExtensaOuMultipage(rangeArrastado, textoArrastadoBruto);
-                const deveDesselecionarArrasto = (modoRetirarSelecao === 'total') ||
-                    (modoRetirarSelecao === 'interface' && ehSistemaEstrito);
+                const deveDesselecionarArrasto = !ehExtensaDragComum && (
+                    (modoRetirarSelecao === 'total') ||
+                    (modoRetirarSelecao === 'interface' && ehSistemaEstrito)
+                );
 
                 ignorarProximoClick = true;
-                const copiouArrasto = await aplicarSelecaoECopiar(rangeArrastado, modoAcumulador, null, {
+                await aplicarSelecaoECopiar(rangeArrastado, modoAcumulador, null, {
                     forcarDesselecao: deveDesselecionarArrasto,
-                    forcarManterSelecao: !deveDesselecionarArrasto,
+                    forcarManterSelecao: ehExtensaDragComum || !deveDesselecionarArrasto,
+                    semFlashEMarcador: ehExtensaDragComum,
                     temModificador: temModificadorArrasto,
                     forcarFlashAlt: Boolean(e.altKey),
                     eraArrasto: true
                 });
-                const flashAtivoNaTelaDrag = Boolean(document.getElementById('jusgov-flash-contour-container'));
-                const deveLimparPosDrag = Boolean(
-                    deveDesselecionarArrasto &&
-                    copiouArrasto &&
-                    (modoRetirarSelecao !== 'com_flash' || flashAtivoNaTelaDrag)
-                );
-                if (deveLimparPosDrag) {
-                    /* Em tela de sistema/interface (ou modo total): remove a selecao visual residual apos soltar o mouse e antes do flash sumir */
-                    if (tempoFlashBorderMs > 0 || tempoFlashBorderMs === -1) {
-                        flashExclusivoSemSelecao = true;
-                    }
-                    setTimeout(() => {
-                        try {
-                            const selAtual = window.getSelection();
-                            if (selAtual) selAtual.removeAllRanges();
-                        } catch (_) { }
-                        if (tempoFlashBorderMs === 0) {
-                            flashExclusivoSemSelecao = false;
-                        }
-                    }, 20);
-                }
                 return;
             }
         }
@@ -2097,8 +2117,50 @@
             return;
         }
 
+        /* Passo 9.6b (FEAT-170 / DEC-16): Ctrl+Shift+Clique copia valor/moeda por extenso em formato cartorial <lido> (<extenso>) */
+        if (e.ctrlKey && e.shiftKey && !e.altKey && !modoAcumulador) {
+            const ExtLib = (typeof window !== 'undefined' && window.JusGovValorExtenso) || null;
+            if (ExtLib && typeof ExtLib.formatarCartorial === 'function') {
+                const selExt = window.getSelection();
+                let rangeExt = null;
+                let txtExt = (selExt && !selExt.isCollapsed && selExt.rangeCount > 0) ? String(selExt.toString() || '').trim() : '';
+                if (txtExt && selExt.rangeCount > 0) {
+                    rangeExt = selExt.getRangeAt(0).cloneRange();
+                } else {
+                    const ptExt = obterPontoDoClique(e.clientX, e.clientY);
+                    const mapaExt = ptExt ? construirMapaTextoBlocoComJanela(ptExt.no, ptExt.offset) : null;
+                    if (mapaExt) {
+                        const infoE = tentarExpandirPadraoComposto(mapaExt.texto, mapaExt.idxCursor, false, false);
+                        if (infoE) {
+                            rangeExt = criarRangeDOMAPartirDeIndices(mapaExt, infoE.inicio, infoE.fim);
+                            txtExt = rangeExt ? rangeExt.toString().trim() : '';
+                        }
+                        if (!txtExt) {
+                            /* Fallback para bloco numerico/monetario/percentual sob o cursor */
+                            const rxNum = /(?:R\$\s*)?[\d]+(?:[.,]\d+)*%?/g;
+                            let mN;
+                            while ((mN = rxNum.exec(mapaExt.texto)) !== null) {
+                                if (mapaExt.idxCursor >= mN.index && mapaExt.idxCursor <= mN.index + mN[0].length) {
+                                    rangeExt = criarRangeDOMAPartirDeIndices(mapaExt, mN.index, mN.index + mN[0].length);
+                                    txtExt = mN[0].trim();
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (txtExt && rangeExt && (typeof ExtLib.ehBlocoNumericoOuMoeda !== 'function' || ExtLib.ehBlocoNumericoOuMoeda(txtExt))) {
+                    const cartorial = ExtLib.formatarCartorial(txtExt);
+                    if (cartorial) {
+                        await aplicarSelecaoECopiar(rangeExt, false, cartorial, { temModificador: true, minimoCaracteres: 1 });
+                        return;
+                    }
+                }
+            }
+        }
+
         /* Passo 9.7: Shift + Clique e Solta (Filtro de Digitos/Alfanumericos Corridos c/ Zero-Pad CNJ OU Cursor Inicial -> Final) */
-        if (e.shiftKey && !modoAcumulador) {
+        if (e.shiftKey && !e.ctrlKey && !modoAcumulador) {
             const pontoClique = obterPontoDoClique(e.clientX, e.clientY);
             if (!pontoClique) return;
 
@@ -2148,7 +2210,8 @@
                             digitosPuros = matchInssComEsp[2].replace(EXPRESSOES_REGULARES.NAO_DIGITOS, '');
                         }
                         if (digitosPuros.length > 0) {
-                            await aplicarSelecaoECopiar(rangeEnt, false, digitosPuros);
+                            /* SEL-04: Sinaliza temModificador: true no Shift+Clique para nao ser bloqueado em SemiFlexivel/Editavel */
+                            await aplicarSelecaoECopiar(rangeEnt, false, digitosPuros, { temModificador: true, minimoCaracteres: 1 });
                             return;
                         }
                     }
@@ -2479,10 +2542,10 @@
                     const proxCiclo3 = resolverProximoDegrauCiclico(mapa, idxCursor, txtRefAnt3);
                     if (proxCiclo3 && proxCiclo3.degrau && proxCiclo3.degrau.range) {
                         rangeEscolhidoTriplo = proxCiclo3.degrau.range;
-                        estadoCicloSelecao = { direcao: proxCiclo3.direcao, textoAtual: proxCiclo3.degrau.texto };
+                        atualizarEstadoCicloSincronizado({ direcao: proxCiclo3.direcao, textoAtual: proxCiclo3.degrau.texto });
                     }
                 } else {
-                    estadoCicloSelecao = { direcao: -1, textoAtual: txtTriploFinal };
+                    atualizarEstadoCicloSincronizado({ direcao: -1, textoAtual: txtTriploFinal });
                 }
                 await aplicarSelecaoECopiar(rangeEscolhidoTriplo, modoAcumulador, null, { temModificador: temModificadorTeclado });
             }
@@ -2509,14 +2572,14 @@
                             /* ADR-038: Só encolhe para sub-segmento se for DIFERENTE da seleção atual; se já estiver no sub-segmento, avança o ciclo! */
                             if (txtSub && txtSub !== textoAtivoCiclo) {
                                 ultimoBlocoCompostoAtivo = { range: rBlocoComp.cloneRange(), texto: txtBlocoComp };
-                                estadoCicloSelecao = { direcao: 1, textoAtual: txtSub };
+                                atualizarEstadoCicloSincronizado({ direcao: 1, textoAtual: txtSub });
                                 await aplicarSelecaoECopiar(rSub, modoAcumulador, null, { temModificador: temModificadorTeclado, minimoCaracteres: 1 });
                                 return;
                             }
                         }
                     } else if (txtBlocoComp !== textoAtivoCiclo) {
                         ultimoBlocoCompostoAtivo = { range: rBlocoComp.cloneRange(), texto: txtBlocoComp };
-                        estadoCicloSelecao = { direcao: 1, textoAtual: txtBlocoComp };
+                        atualizarEstadoCicloSincronizado({ direcao: 1, textoAtual: txtBlocoComp });
                         await aplicarSelecaoECopiar(rBlocoComp, modoAcumulador, null, { temModificador: temModificadorTeclado, minimoCaracteres: 1 });
                         return;
                     }
@@ -2526,7 +2589,7 @@
             /* ADR-038: Progressão cíclica garantida (expande/contrai sem jamais estagnar na mesma seleção) */
             const proxCiclo = resolverProximoDegrauCiclico(mapa, idxCursor, textoAtivoCiclo);
             if (proxCiclo && proxCiclo.degrau && proxCiclo.degrau.range) {
-                estadoCicloSelecao = { direcao: proxCiclo.direcao, textoAtual: proxCiclo.degrau.texto };
+                atualizarEstadoCicloSincronizado({ direcao: proxCiclo.direcao, textoAtual: proxCiclo.degrau.texto });
                 await aplicarSelecaoECopiar(proxCiclo.degrau.range, modoAcumulador, null, { temModificador: temModificadorTeclado, minimoCaracteres: 1 });
                 return;
             }
@@ -2535,6 +2598,7 @@
         let rangeFinal = null;
         let textoCandidato = '';
         let ehBlocoCompostoSelecionado = false;
+        let direcaoCicloResolvida = 1;
 
         const blocoCompostoPrevio = ehDuploClique
             ? (ultimoBlocoCompostoAtivo || (() => {
@@ -2568,10 +2632,10 @@
                 const rangeParagrafoDuplo = resParagrafoDuplo ? criarRangeDOMAPartirDeIndices(mapa, resParagrafoDuplo.inicio, resParagrafoDuplo.fim) : null;
                 if (rangeParagrafoDuplo) {
                     ultimoBlocoCompostoAtivo = null;
-                    estadoCicloSelecao = {
-                        direcao: 1,
+                    atualizarEstadoCicloSincronizado({
+                        direcao: -1,
                         textoAtual: (extrairTextoPuroSanitizado(rangeParagrafoDuplo) || rangeParagrafoDuplo.toString()).trim()
-                    };
+                    });
                     await aplicarSelecaoECopiar(rangeParagrafoDuplo, modoAcumulador, null, { temModificador: temModificadorTeclado });
                     return;
                 }
@@ -2601,6 +2665,7 @@
                 if (resCicloAntiStag && resCicloAntiStag.degrau && resCicloAntiStag.degrau.range && resCicloAntiStag.degrau.texto !== txtAntRef) {
                     rangeFinal = resCicloAntiStag.degrau.range;
                     textoCandidato = resCicloAntiStag.degrau.texto;
+                    direcaoCicloResolvida = resCicloAntiStag.direcao === -1 ? -1 : 1;
                 }
             }
             if (!ehAltIsoladoEmInterface && ehDuploClique && ultimoTextoSelecionadoLimpo && textoCandidato.trim() === ultimoTextoSelecionadoLimpo.trim()) {
@@ -2655,10 +2720,10 @@
                 ignorarProximoClick = true;
             }
             const txtFinalCiclo = (extrairTextoPuroSanitizado(rangeFinal) || rangeFinal.toString() || textoCandidato).trim();
-            estadoCicloSelecao = {
-                direcao: 1,
+            atualizarEstadoCicloSincronizado({
+                direcao: direcaoCicloResolvida,
                 textoAtual: txtFinalCiclo
-            };
+            });
             ultimoBlocoCompostoAtivo = (ehBlocoCompostoSelecionado || (!ehDuploClique && ehTextoBlocoMultiSegmento(txtFinalCiclo)))
                 ? { range: rangeFinal.cloneRange(), texto: txtFinalCiclo }
                 : null;
@@ -2734,7 +2799,7 @@
     }
 
     function aoAbrirMenuContexto(e) {
-        if (e && e.ctrlKey && e.altKey && e.shiftKey) {
+        if (e && ((e.ctrlKey && e.altKey && e.shiftKey) || ((Date.now() - ultimoUndoAcumuladorTs) < 500))) {
             e.preventDefault();
             e.stopPropagation();
             return;
@@ -2809,7 +2874,7 @@
                     : '';
                 try {
                     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-                        chrome.runtime.sendMessage({ acao: 'abrirGeminiLateral', modo: 'flash', prompt: promptF1 }, () => {
+                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'abrirGeminiLateral', modo: 'flash', prompt: promptF1 }, () => {
                             if (chrome.runtime && chrome.runtime.lastError) {
                                 try { window.open('https://gemini.google.com/app', '_blank'); } catch (_) { }
                             }
@@ -2967,7 +3032,7 @@
                     }
                     try {
                         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-                            chrome.runtime.sendMessage({ acao: 'PING_ATIVIDADE_TRABALHO', tipoInteracao }).catch(() => { });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'PING_ATIVIDADE_TRABALHO', tipoInteracao }).catch(() => { });
                         }
                     } catch (_) { }
                 };
@@ -3031,6 +3096,8 @@
             aoMensagemCrossFrame: (evMsg) => {
                 const d = evMsg && evMsg.data;
                 if (!d) return;
+                const tokXpCf = (typeof window !== 'undefined' && window.JusGovComunicador && typeof window.JusGovComunicador.derivarSubchaveModulo === 'function') ? window.JusGovComunicador.derivarSubchaveModulo('xpath') : '';
+                if ((d.__jusgovAcao === 'PROJETAR_INSPETOR_NO_TOP' || d.__jusgovAcao === 'OCULTAR_INSPETOR_TEMPO_REAL') && tokXpCf && d.secToken !== tokXpCf) return;
                 if (d.__jusgovAcao === 'PROJETAR_INSPETOR_NO_TOP' && d.dadosCartao) {
                     let ox = 0;
                     let oy = 0;
@@ -3049,7 +3116,7 @@
                     const ySoma = (Number(d.y) || 0) + oy;
                     if (window.top && window !== window.top && window.parent && window.parent !== window) {
                         try {
-                            window.parent.postMessage({ __jusgovAcao: 'PROJETAR_INSPETOR_NO_TOP', origemId: d.origemId, x: xSoma, y: ySoma, dadosCartao: d.dadosCartao }, '*');
+                            window.parent.postMessage({ __jusgovAcao: 'PROJETAR_INSPETOR_NO_TOP', origemId: d.origemId, x: xSoma, y: ySoma, dadosCartao: d.dadosCartao, secToken: tokXpCf }, '*');
                         } catch (_) { }
                     } else if (regrasEInspetor && typeof regrasEInspetor.renderizarDadosInspetorNoTop === 'function') {
                         regrasEInspetor.renderizarDadosInspetorNoTop(xSoma, ySoma, d.dadosCartao);
@@ -3060,7 +3127,7 @@
                 if (d.origemId !== regrasEInspetor.obterIdFrameInspetor()) ocultarInspetorTempoReal(d.origemId);
                 if (window.frames && window.frames.length > 0 && d.__nivelRepasse !== 3) {
                     const proxNivel = (typeof d.__nivelRepasse === 'number') ? (d.__nivelRepasse + 1) : 1;
-                    const payloadRepasse = { __jusgovAcao: d.__jusgovAcao, origemId: d.origemId, __repassado: true, __nivelRepasse: proxNivel };
+                    const payloadRepasse = { __jusgovAcao: d.__jusgovAcao, origemId: d.origemId, __repassado: true, __nivelRepasse: proxNivel, secToken: tokXpCf };
                     for (let i = 0; i < window.frames.length; i++) {
                         try { if (window.frames[i] !== evMsg.source) window.frames[i].postMessage(payloadRepasse, '*'); } catch (_) { }
                     }
@@ -3086,9 +3153,12 @@
                         if (evCopy && typeof evCopy.stopImmediatePropagation === 'function') evCopy.stopImmediatePropagation();
                     }
                     if (!selecaoSendoAplicadaPeloAddon && typeof limparFlashBorderImediatamente === 'function') limparFlashBorderImediatamente();
+                    /* COP-08: Captura sincrona usa evCopy; fallback 30ms so roda se sincrono nao capturou (evCopy.clipboardData expira apos tick sincrono) */
                     if (!ehAppWebConfiavelLocal()) {
-                        sincronizarCopiaManualParaClipboardInterno(evCopy);
-                        setTimeout(() => sincronizarCopiaManualParaClipboardInterno(evCopy), 30);
+                        const capturouSync = sincronizarCopiaManualParaClipboardInterno(evCopy);
+                        if (!capturouSync) {
+                            setTimeout(() => sincronizarCopiaManualParaClipboardInterno(null), 30);
+                        }
                     }
                 } catch (_) { }
             },
@@ -3098,10 +3168,12 @@
                     const det = (evNat && evNat.detail && typeof evNat.detail === 'object') ? evNat.detail : null;
                     if (!det || !det.texto) return;
                     const ehAppWeb = ehAppWebConfiavelLocal();
-                    const comShift = !ehAppWeb && (teclasPressionadasAtivas.has('Shift') || teclasPressionadasAtivas.has('ShiftLeft') || teclasPressionadasAtivas.has('ShiftRight'));
+                    /* COP-01: teclasPressionadasAtivas armazena chaves em minusculas ('shift', 'control', 'alt') */
+                    const temTeclaAtiva = (...nomes) => nomes.some((n) => teclasPressionadasAtivas.has(n));
+                    const comShift = !ehAppWeb && temTeclaAtiva('shift', 'Shift', 'ShiftLeft', 'ShiftRight');
                     const modoAcum = !ehAppWeb &&
-                        (teclasPressionadasAtivas.has('Control') || teclasPressionadasAtivas.has('ControlLeft') || teclasPressionadasAtivas.has('ControlRight')) &&
-                        (teclasPressionadasAtivas.has('Alt') || teclasPressionadasAtivas.has('AltLeft') || teclasPressionadasAtivas.has('AltRight'));
+                        temTeclaAtiva('control', 'Control', 'ControlLeft', 'ControlRight') &&
+                        temTeclaAtiva('alt', 'Alt', 'AltLeft', 'AltRight');
                     processarTextoCopiaNativaInterceptada(String(det.texto || ''), {
                         html: String(det.html || ''),
                         comShift, modoAcumulador: modoAcum, apenasInterno: true,
@@ -3159,7 +3231,7 @@
                 if (t && (t.tagName === 'IFRAME' || t.tagName === 'EMBED' || t.tagName === 'OBJECT')) {
                     try {
                         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                            chrome.runtime.sendMessage({ acao: 'garantirInjecaoSubframes' }).catch(() => { });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'garantirInjecaoSubframes' }).catch(() => { });
                         }
                     } catch (_) { }
                 }
@@ -3170,18 +3242,35 @@
                 setTimeout(() => { try { tratarMudancaSelecaoGlobal(); } catch (_) { } }, 200);
             },
             aoWindowBlur: () => {
+                /* SC-06: Limpa tambem ancoras de gestos em andamento (Alt-arrasto, elastico e Shift) ao perder foco da janela */
                 isMousePressionado = false;
                 coordsMouseDown = { x: 0, y: 0 };
                 houveArrastoMouse = false;
+                pontoAncoraArrastoAlt = null;
+                selecaoElasticaAtivaNoClique = false;
+                ancoraCursorShift = null;
                 botaoLateralEmProcessamento = 0;
                 teclasPressionadasAtivas.clear();
                 if (tempoFlashBorderMs !== -1) agendarRetiradaFlashAposDesselecao();
             },
-            aoScrollGlobal: () => {
-                if (visual && typeof visual.atualizarPosicaoFlashSobRolagem === 'function') visual.atualizarPosicaoFlashSobRolagem();
-                if (visual && typeof visual.atualizarPosicaoMarcadoresPermanentes === 'function') visual.atualizarPosicaoMarcadoresPermanentes();
-                if (validador && typeof validador.atualizarPosicaoAlertaSobRolagem === 'function') validador.atualizarPosicaoAlertaSobRolagem();
-            }
+            aoScrollGlobal: (() => {
+                let rafScrollGlobalId = 0;
+                return () => {
+                    /* SC-06: Coalesce atualizacoes de scroll/resize em 1 frame rAF sem forcar layout sincrono duplicado */
+                    const executarScrollSync = () => {
+                        rafScrollGlobalId = 0;
+                        if (visual && typeof visual.atualizarPosicaoFlashSobRolagem === 'function') visual.atualizarPosicaoFlashSobRolagem();
+                        if (visual && typeof visual.atualizarPosicaoMarcadoresPermanentes === 'function') visual.atualizarPosicaoMarcadoresPermanentes();
+                        if (validador && typeof validador.atualizarPosicaoAlertaSobRolagem === 'function') validador.atualizarPosicaoAlertaSobRolagem();
+                    };
+                    if (typeof requestAnimationFrame === 'function') {
+                        if (rafScrollGlobalId) return;
+                        rafScrollGlobalId = requestAnimationFrame(executarScrollSync);
+                    } else {
+                        executarScrollSync();
+                    }
+                };
+            })()
         })
         : ((typeof window !== 'undefined' && window.JusGovCopiaDomListeners && window.JusGovCopiaDomListeners.NULL_OBJECT) || {
             registrarListenersDOM: () => null,
@@ -3234,11 +3323,14 @@
         if (typeof cfg.modoPlaceholdersMinutasHtml === 'string' && ['desabilitado', 'placeholders', 'ctrl_avancado', 'avancado'].includes(cfg.modoPlaceholdersMinutasHtml)) {
             modoPlaceholdersMinutasHtml = cfg.modoPlaceholdersMinutasHtml;
             placeholdersMinutasHtmlAtivo = (cfg.modoPlaceholdersMinutasHtml !== 'desabilitado');
+            /* SC-02: Propaga modo real para a instancia PlaceholdersMinutas (ativa ctrl_avancado / avancado em editores ricos) */
+            if (placeholders && typeof placeholders.definirModo === 'function') placeholders.definirModo(modoPlaceholdersMinutasHtml);
         } else if (typeof cfg.placeholdersMinutasHtmlAtivo === 'boolean') {
             placeholdersMinutasHtmlAtivo = cfg.placeholdersMinutasHtmlAtivo;
             if (modoPlaceholdersMinutasHtml !== 'avancado' && modoPlaceholdersMinutasHtml !== 'ctrl_avancado') {
                 modoPlaceholdersMinutasHtml = placeholdersMinutasHtmlAtivo ? 'placeholders' : 'desabilitado';
             }
+            if (placeholders && typeof placeholders.definirModo === 'function') placeholders.definirModo(modoPlaceholdersMinutasHtml);
         }
         if (typeof cfg.selecaoEditavelAtiva === 'boolean') {
             selecaoEditavelAtiva = cfg.selecaoEditavelAtiva;
@@ -3250,7 +3342,8 @@
         if (typeof cfg.caixaEntradaRapidaAtiva === 'boolean') caixaEntradaRapidaAtiva = cfg.caixaEntradaRapidaAtiva;
         if (cfg.tempoConferenciaDocumentosMs !== undefined) {
             const tConf = Number(cfg.tempoConferenciaDocumentosMs);
-            tempoConferenciaDocumentosMs = (Number.isFinite(tConf) && (tConf === -1 || (tConf >= 0 && tConf <= 5000))) ? tConf : -1;
+            /* SC-08: Alinha limite superior (10000ms) com copia-aviso-flutuante.js */
+            tempoConferenciaDocumentosMs = (Number.isFinite(tConf) && (tConf === -1 || (tConf >= 0 && tConf <= 10000))) ? tConf : -1;
             validacaoMatematicaAtiva = (tempoConferenciaDocumentosMs !== 0);
             if (validador && typeof validador.definirTempoConferenciaDocumentos === 'function') validador.definirTempoConferenciaDocumentos(tempoConferenciaDocumentosMs);
         } else if (typeof cfg.validacaoMatematicaAtiva === 'boolean') {
@@ -3272,7 +3365,8 @@
         if (typeof cfg.corContornoMarcadorColado === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.corContornoMarcadorColado.trim())) { corContornoMarcadorColado = cfg.corContornoMarcadorColado.trim().toLowerCase(); mudouMarcador = true; }
         if (typeof cfg.corFundoMarcadorColado === 'string' && /^#[0-9a-fA-F]{6}$/.test(cfg.corFundoMarcadorColado.trim())) { corFundoMarcadorColado = cfg.corFundoMarcadorColado.trim().toLowerCase(); mudouMarcador = true; }
         if (typeof cfg.opacidadeFundoMarcadorColado === 'number' && Number.isFinite(cfg.opacidadeFundoMarcadorColado)) { opacidadeFundoMarcadorColado = Math.max(0.05, Math.min(0.85, cfg.opacidadeFundoMarcadorColado)); mudouMarcador = true; }
-        if (typeof cfg.estiloBadgeMarcadorColado === 'string' && ['sobrescrito', 'circular', 'chip', 'sem_etiqueta', 'translucido', 'bolinha', 'pilula'].includes(cfg.estiloBadgeMarcadorColado)) { estiloBadgeMarcadorColado = cfg.estiloBadgeMarcadorColado; mudouMarcador = true; }
+        /* SC-03: Aceita todos os 8 estilos oficiais de badge de Marcador Colado (inclui retangulares e apenas_numeral) */
+        if (typeof cfg.estiloBadgeMarcadorColado === 'string' && ['sobrescrito', 'circular', 'chip', 'sem_etiqueta', 'translucido', 'bolinha', 'pilula', 'sobrescrito_retangular', 'retangular_translucido', 'retangular_compacto', 'apenas_numeral'].includes(cfg.estiloBadgeMarcadorColado)) { estiloBadgeMarcadorColado = cfg.estiloBadgeMarcadorColado; mudouMarcador = true; }
         if (typeof cfg.tipoContornoMarcadorColado === 'string' && ['solido', 'tracejado', 'sem_borda', 'ondulado', 'taxado'].includes(cfg.tipoContornoMarcadorColado)) { tipoContornoMarcadorColado = cfg.tipoContornoMarcadorColado; mudouMarcador = true; }
         if (mudouMarcador) sincronizarConfiguracaoMarcadorVisual();
         if (cfg.modoRetirarSelecao !== undefined) modoRetirarSelecao = normalizarModoRetirarSelecao(cfg.modoRetirarSelecao);
@@ -3280,7 +3374,11 @@
             const minCar = parseInt(cfg.minimoCaracteresInterface, 10);
             minimoCaracteresInterface = [0, 1, 2, 3, 4, 5, 10].includes(minCar) ? minCar : 5;
         }
-        if (typeof cfg.converterCabecalhoPjeAtivo === 'boolean') converterCabecalhoPjeAtivo = cfg.converterCabecalhoPjeAtivo;
+        if (typeof cfg.converterCabecalhoPjeAtivo === 'boolean') {
+            converterCabecalhoPjeAtivo = cfg.converterCabecalhoPjeAtivo;
+            /* SC-02: Propaga preferencia real para a instancia de filtros de texto */
+            if (filtros) filtros.converterCabecalhoPjeAtivo = converterCabecalhoPjeAtivo;
+        }
         if (typeof cfg.atalhoF1GeminiAtivo === 'boolean') atalhoF1GeminiAtivo = cfg.atalhoF1GeminiAtivo;
         if (typeof cfg.modoShiftCnj === 'string') modoShiftCnj = cfg.modoShiftCnj;
         if (typeof cfg.promptF1Gemini === 'string' && cfg.promptF1Gemini.trim().length > 0) promptF1Gemini = cfg.promptF1Gemini.trim();
@@ -3290,16 +3388,23 @@
         if (cfg.posicaoAvisosValidacao !== undefined && validador && typeof validador.definirPosicaoAvisosValidacao === 'function') validador.definirPosicaoAvisosValidacao(cfg.posicaoAvisosValidacao);
         if (typeof cfg.separadorAcumulador === 'string') {
             if (acumulador && typeof acumulador.definirSeparador === 'function') acumulador.definirSeparador(cfg.separadorAcumulador);
-            if (filtros && typeof filtros.definirSeparadorTabela === 'function') filtros.definirSeparadorTabela(cfg.separadorAcumulador);
             if (typeof window !== 'undefined') window.__JUSGOV_SEPARADOR_ACUMULADOR__ = cfg.separadorAcumulador;
+            /* REV-02: Quando separadorTabelas nao for informado separadamente (UI unificada em Opcoes), propaga separadorAcumulador para tabelas */
+            if (typeof cfg.separadorTabelas !== 'string') {
+                separadorTabelas = cfg.separadorAcumulador;
+                if (acumulador && typeof acumulador.definirSeparadorTabela === 'function') acumulador.definirSeparadorTabela(separadorTabelas);
+                if (filtros && typeof filtros.definirSeparadorTabela === 'function') filtros.definirSeparadorTabela(separadorTabelas);
+            }
         }
         if (typeof cfg.incluirSeparadorFinalAcumulador === 'boolean') {
             incluirSeparadorFinalAcumulador = cfg.incluirSeparadorFinalAcumulador;
             if (acumulador && typeof acumulador.definirSeparadorFinal === 'function') acumulador.definirSeparadorFinal(incluirSeparadorFinalAcumulador);
         }
         if (typeof cfg.separadorTabelas === 'string') {
+            /* SC-03 / REV-02: separadorTabelas explicito (inclusive Tab '\t') prevalece sobre separadorAcumulador */
             separadorTabelas = cfg.separadorTabelas;
             if (acumulador && typeof acumulador.definirSeparadorTabela === 'function') acumulador.definirSeparadorTabela(separadorTabelas);
+            if (filtros && typeof filtros.definirSeparadorTabela === 'function') filtros.definirSeparadorTabela(separadorTabelas);
         }
         orquestradorMouse.aplicarConfig({ capturaBotoesMouse4e5Ativa, colarBotaoMeioAtivo, colagemBotaoDireitoAtiva });
         sincronizarFachadasModulares();
@@ -3353,6 +3458,7 @@
             placeholdersMinutasHtmlAtivo = Boolean(valor);
             selecaoEditavelAtiva = Boolean(valor);
             modoPlaceholdersMinutasHtml = valor ? 'placeholders' : 'desabilitado';
+            if (placeholders && typeof placeholders.definirModo === 'function') placeholders.definirModo(modoPlaceholdersMinutasHtml);
         },
         definirModoPlaceholdersMinutasHtml(valor) {
             if (valor === 'desabilitado' || valor === 'placeholders' || valor === 'ctrl_avancado' || valor === 'avancado') {
@@ -3364,6 +3470,7 @@
                 selecaoEditavelAtiva = Boolean(valor);
                 modoPlaceholdersMinutasHtml = valor ? 'placeholders' : 'desabilitado';
             }
+            if (placeholders && typeof placeholders.definirModo === 'function') placeholders.definirModo(modoPlaceholdersMinutasHtml);
         },
         definirColagemBotaoDireitoAtiva(valor) {
             colagemBotaoDireitoAtiva = Boolean(valor);
@@ -3706,7 +3813,7 @@
     inicializarModulo();
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

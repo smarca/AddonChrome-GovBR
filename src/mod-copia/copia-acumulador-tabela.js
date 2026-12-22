@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-acumulador-tabela.js
-- Hash: 9472c31d944e8a7b46a642209538d500
-- Sign: 493e4d23f999d7b9c6a060b53316dffee2b8d626b10743b53f24cb1c4af6010c
+- Hash: 825161232feb96e3dff6406bf3119fa2
+- Sign: 4f41683857da9504834bc9b9f4fd4ed4738d1c21084a1294d01cc59e0d323a3e
 - ============================================================================ */
 
 /*
@@ -89,8 +89,18 @@
                 this.ultimoIndiceTabelaClicado = -1;
             }
 
+            /* COP-16: Isola apenas <tr> pertencentes diretamente a tabela alvo (evita corrupcao por sub-tabelas aninhadas) + checkVisibility C++ */
             const todasLinhas = Array.from(tabela.querySelectorAll('tr')).filter(tr => {
-                const style = window.getComputedStyle(tr);
+                if (!tr || (typeof tr.closest === 'function' && tr.closest('table') !== tabela)) return false;
+                if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.elementoVisivelNativo === 'function') {
+                    return JusGovBaseModulo.elementoVisivelNativo(tr);
+                }
+                if (typeof tr.checkVisibility === 'function') {
+                    try { if (!tr.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (_) { }
+                }
+                /* CI-09: Usa defaultView do ownerDocument para iframes same-origin */
+                const winTr = (tr.ownerDocument && tr.ownerDocument.defaultView) || window;
+                const style = (winTr && typeof winTr.getComputedStyle === 'function') ? winTr.getComputedStyle(tr) : { display: '', visibility: '' };
                 return style.display !== 'none' && style.visibility !== 'hidden';
             });
             if (todasLinhas.length === 0) return null;
@@ -235,7 +245,7 @@
     return Object.freeze(CopiaAcumuladorTabela);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-copiar-nativo.js
-- Hash: 163138a48bae247a053f54b0130e7d04
-- Sign: 3e54237d7a648900655284a863f93a6e271e65dd3fe4ae39f305b82da78998a8
+- Hash: 25f16f84f62560aed2d23d9c4a6bb3f5
+- Sign: 825881fe1556d35d537a4c3e8f0b1d02d9c2081ea8a4a62415337867095dee4c
 - ============================================================================ */
 
 /*
@@ -311,11 +311,14 @@
                 }
             }
 
-            setTimeout(() => {
-                if (this._p_ultimoTextoBotaoCopiarNativo === textoLimpo) {
-                    this._p_deps.gravarNaAreaDeTransferencia(textoLimpo, null, { preservarHistorico: true }).catch(() => { });
-                }
-            }, 65);
+            /* COP-03: No modo Acumulador (Ctrl+Alt), nao sobrescrever a lista consolidada gravada no clipboard com apenas o ultimo item */
+            if (!modoAcum) {
+                setTimeout(() => {
+                    if (this._p_ultimoTextoBotaoCopiarNativo === textoLimpo) {
+                        this._p_deps.gravarNaAreaDeTransferencia(textoLimpo, null, { preservarHistorico: true }).catch(() => { });
+                    }
+                }, 65);
+            }
 
             return true;
         }
@@ -341,7 +344,7 @@
     return Object.freeze(CopiaCopiarNativo);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

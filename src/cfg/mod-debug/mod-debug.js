@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Auditoria e Testes (Debug)
 - Origem: src/cfg/mod-debug/mod-debug.js
-- Hash: 58847c51967cd0f21537209e8862a5f9
-- Sign: b5fa5892324ad8f08c39277dd5d55f31f6cf86734c29820af7972b08388b77fc
+- Hash: 4103b0a78100524d5b97aee466124737
+- Sign: 20bb2367a8b6e0c753179f08bbbf5ef644c93720cc41e812bff499ed17ad85c8
 - ============================================================================ */
 
 /*
@@ -14,7 +14,7 @@
  * - Arquivo: src/cfg/mod-debug/mod-debug.js
  * - Classe Exportada: ModuloDebug (window.JusGovModuloDebug)
  * - Funções Globais Exportadas: window.JusGovExecutarAuditoria, window.JusGovExecutarAuditoriaAsync, window.JusGovExecutarFuzzing, window.JusGovExecutarFuzzingAsync
- * - Submódulos Injetados (Null Objects ADR-006): DebugGeradores, DebugVerificadores, DebugMascaras, DebugSelecao, DebugFuzzing, DebugIntegridade (+ JusGovExecutarIntegridadeAsync — ADR-026)
+ * - Submódulos Injetados (Null Objects ADR-006): DebugGeradores, DebugVerificadores, DebugMascaras, DebugSelecao, DebugFuzzing, DebugIntegridade (+ JusGovExecutarIntegridadeAsync - ADR-026)
  * - Regras / Seções: Diretrizes 5/7/14/16, ADR-006 (Null Object Pattern), Seção 6.165
  *
  * ESPECIFICAÇÃO DE ENGENHARIA E DIRETRIZES DE MANUTENÇÃO (BLUEPRINT):
@@ -91,6 +91,114 @@
         return fallback;
     }
 
+
+    /* TEST-22: Comparação profunda estrita e formatador seguro para expect_eq / expect_throws */
+    function _igualEstritoProfundo(a, b, prof = 0, vistos = null) {
+        if (Object.is(a, b)) return true;
+        if (a === 0 && b === 0) return true;
+        if (a === null || b === null || a === undefined || b === undefined) return false;
+        if (typeof a !== typeof b) return false;
+        if (typeof a !== 'object') return false;
+        if (prof >= 20) return false;
+        if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
+        if (a instanceof RegExp && b instanceof RegExp) return a.source === b.source && a.flags === b.flags;
+        if (Array.isArray(a) !== Array.isArray(b)) return false;
+        const sv = vistos || new WeakSet();
+        if (sv.has(a)) return true;
+        sv.add(a);
+        try {
+            if (Array.isArray(a)) {
+                if (a.length !== b.length) return false;
+                for (let i = 0; i < a.length; i++) {
+                    if (!_igualEstritoProfundo(a[i], b[i], prof + 1, sv)) return false;
+                }
+                return true;
+            }
+            const ka = Object.keys(a), kb = Object.keys(b);
+            if (ka.length !== kb.length) return false;
+            for (let i = 0; i < ka.length; i++) {
+                const k = ka[i];
+                if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+                if (!_igualEstritoProfundo(a[k], b[k], prof + 1, sv)) return false;
+            }
+            return true;
+        } finally {
+            sv.delete(a);
+        }
+    }
+
+    function _formatarValorAssercao(v) {
+        if (v === undefined) return 'undefined';
+        if (v === null) return 'null';
+        if (typeof v === 'string') return v.length > 200 ? (v.slice(0, 200) + '...') : v;
+        if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+        try {
+            const j = JSON.stringify(v);
+            return j && j.length > 240 ? (j.slice(0, 240) + '...') : String(j);
+        } catch (_) {
+            return String(v);
+        }
+    }
+
+    function criarAssercoesPadronizadas(registrar) {
+        const expect_eq = (obtido, esperado, categoria, descricao, info = {}) => {
+            const opts = (info && typeof info === 'object') ? info : { detalhe: String(info || '') };
+            let passou = false;
+            if (typeof opts.tolerancia === 'number' && typeof obtido === 'number' && typeof esperado === 'number') {
+                passou = Math.abs(obtido - esperado) <= opts.tolerancia;
+            } else {
+                passou = _igualEstritoProfundo(obtido, esperado);
+            }
+            registrar(
+                passou,
+                String(categoria || 'ASSERT_EQ'),
+                String(descricao || 'Asserção expect_eq'),
+                Object.assign({
+                    esperado: _formatarValorAssercao(esperado),
+                    obtido: _formatarValorAssercao(obtido)
+                }, opts)
+            );
+            return passou;
+        };
+
+        const expect_throws = (fn, filtroErro, categoria, descricao, info = {}) => {
+            const opts = (info && typeof info === 'object') ? info : { detalhe: String(info || '') };
+            let lancou = false;
+            let erroCapturado = null;
+            try {
+                if (typeof fn !== 'function') throw new TypeError('expect_throws requer função executável');
+                fn();
+            } catch (e) {
+                lancou = true;
+                erroCapturado = e;
+            }
+            let okFiltro = lancou;
+            if (lancou && filtroErro !== undefined && filtroErro !== null) {
+                const msg = String((erroCapturado && erroCapturado.message) || erroCapturado || '');
+                const cod = String((erroCapturado && (erroCapturado.codigo || erroCapturado.code || erroCapturado.name)) || '');
+                if (filtroErro instanceof RegExp) okFiltro = filtroErro.test(msg) || filtroErro.test(cod);
+                else if (typeof filtroErro === 'function') { try { okFiltro = Boolean(filtroErro(erroCapturado)); } catch (_) { okFiltro = false; } }
+                else okFiltro = msg.includes(String(filtroErro)) || cod.includes(String(filtroErro));
+            }
+            const descFiltro = filtroErro instanceof RegExp ? filtroErro.toString() : (typeof filtroErro === 'function' ? 'predicado(erro)' : (filtroErro ? String(filtroErro) : 'qualquer exceção'));
+            const msgObt = lancou
+                ? `${(erroCapturado && (erroCapturado.codigo || erroCapturado.name)) || 'Error'}: ${String((erroCapturado && erroCapturado.message) || erroCapturado).slice(0, 160)}`
+                : 'Nenhuma exceção lançada';
+            registrar(
+                okFiltro,
+                String(categoria || 'ASSERT_THROWS'),
+                String(descricao || 'Asserção expect_throws'),
+                Object.assign({
+                    esperado: `Exceção (${descFiltro})`,
+                    obtido: msgObt
+                }, opts)
+            );
+            return okFiltro;
+        };
+
+        return { expect_eq, expect_throws };
+    }
+
     /* Classe principal do módulo: ModuloDebug */
     class ModuloDebug {
         #geradores;
@@ -99,6 +207,7 @@
         #selecao;
         #fuzzing;
         #integridade;
+        #algoritmos;
 
         constructor(opcoes = {}) {
             this.#geradores = opcoes.geradores || instanciarSubmodulo('JusGovDebugGeradores', NULL_GERADORES);
@@ -107,7 +216,10 @@
             this.#selecao = opcoes.selecao || instanciarSubmodulo('JusGovDebugSelecao', NULL_EXECUTOR);
             this.#fuzzing = opcoes.fuzzing || instanciarSubmodulo('JusGovDebugFuzzing', NULL_FUZZING);
             this.#integridade = opcoes.integridade || instanciarSubmodulo('JusGovDebugIntegridade', { executarAsync: async () => ({ ok: true, verificados: 0, falhas: [] }) });
+            this.#algoritmos = opcoes.algoritmos || instanciarSubmodulo('JusGovDebugAlgoritmos', NULL_EXECUTOR);
         }
+
+        static criarAssercoes(registrar) { return criarAssercoesPadronizadas(registrar); }
 
         static get NULL_OBJECTS() {
             return Object.freeze({
@@ -115,12 +227,13 @@
                 verificadores: NULL_EXECUTOR,
                 mascaras: NULL_EXECUTOR,
                 selecao: NULL_EXECUTOR,
-                fuzzing: NULL_FUZZING
+                fuzzing: NULL_FUZZING,
+                algoritmos: NULL_EXECUTOR
             });
         }
 
-        /* Método: executar Auditoria Completa */
-        executarAuditoriaCompleta(opcoes = {}) {
+        /* Prepara contexto compartilhado de auditoria (sincrono e assincrono) */
+        #prepararSessaoAuditoria() {
             const g = (typeof window !== 'undefined') ? window : globalThis;
             g.__JUSGOV_AUDITORIA_EM_CURSO__ = true;
             const linhasLog = this.#geradores.obterCabecalhoAmbienteDiagnostico();
@@ -166,9 +279,14 @@
             if (!g.JusGovConstantes || !g.JusGovAvisoFlutuante || !g.JusGovAcumulador) {
                 linhasLog.push('[ERRO CRITICO] Modulos base nao encontrados no contexto atual.');
                 g.__JUSGOV_AUDITORIA_EM_CURSO__ = false;
-                return { total: 1, aprovados: 0, logTexto: linhasLog.join('\n') };
+                return { erroBase: true, total: 1, aprovados: 0, logTexto: linhasLog.join('\n') };
             }
 
+            const { expect_eq, expect_throws } = criarAssercoesPadronizadas(registrar);
+            const suportaLayoutUi = Boolean(
+                typeof document !== 'undefined' && document.body && document.visibilityState !== 'hidden'
+                && typeof window !== 'undefined' && Number(window.innerWidth || 0) > 0 && Number(window.innerHeight || 0) > 0
+            );
             const ctx = {
                 C: g.JusGovConstantes,
                 validador: new g.JusGovAvisoFlutuante(),
@@ -176,28 +294,52 @@
                 motorTeste: g.JusGovMotorSelecaoTeste,
                 geradores: this.#geradores,
                 registrar,
+                expect_eq,
+                expect_throws,
+                suportaLayoutUi,
                 linhasLog
             };
+
+            return {
+                erroBase: false,
+                g,
+                linhasLog,
+                registrar,
+                obterTotais: () => ({ total: totalTestes, aprovados: totalAprovados }),
+                ctx
+            };
+        }
+
+        /* Método: executar Auditoria Completa */
+        executarAuditoriaCompleta(opcoes = {}) {
+            const sessao = this.#prepararSessaoAuditoria();
+            if (sessao.erroBase) {
+                return { total: sessao.total, aprovados: sessao.aprovados, logTexto: sessao.logTexto };
+            }
+            const { g, linhasLog, obterTotais, ctx } = sessao;
 
             this.#verificadores.executar(ctx);
             this.#mascaras.executar(ctx);
             this.#selecao.executar(ctx);
             this.#fuzzing.executarBateriaEstresse(ctx);
+            const retAlg = this.#algoritmos.executar(ctx);
+            if (retAlg && typeof retAlg.catch === 'function') retAlg.catch(() => { });
 
             if (opcoes && opcoes.fuzz) {
                 linhasLog.push('\n--- BATERIA EXTENSIVA: FUZZING RANDÔMICO POR TEMPO (1s/T POR TIPO DE TESTE) ---');
                 const duracao = typeof opcoes.duracaoMs === 'number' ? opcoes.duracaoMs : 1000;
-                this.#fuzzing.executarBateriaFuzzing(duracao, registrar, this.#geradores);
+                this.#fuzzing.executarBateriaFuzzing(duracao, sessao.registrar, this.#geradores);
             }
 
+            const { total, aprovados } = obterTotais();
             linhasLog.push('\n======================================================================');
-            linhasLog.push(`RESUMO FINAL: ${totalAprovados} DE ${totalTestes} TESTES APROVADOS.`);
+            linhasLog.push(`RESUMO FINAL: ${aprovados} DE ${total} TESTES APROVADOS.`);
             linhasLog.push('======================================================================');
 
             g.__JUSGOV_AUDITORIA_EM_CURSO__ = false;
             return {
-                total: totalTestes,
-                aprovados: totalAprovados,
+                total,
+                aprovados,
                 logTexto: linhasLog.join('\n')
             };
         }
@@ -228,44 +370,56 @@
                 };
             }
 
-            const etapasAuditoria = [
-                { pct: 20, rotulo: 'debug-verificadores: Blocos CPF/CNPJ/CNJ, Datas, Boletos e Mutantes DV' },
-                { pct: 45, rotulo: 'debug-mascaras: Catálogo de Exemplos, Negrito/Itálico/HTML 5 Níveis e Placeholders' },
-                { pct: 70, rotulo: 'debug-selecao: Seleção em Muitas Etapas, Ciclo Anti-Estagnação, Tabelas e Acumulador' },
-                { pct: 88, rotulo: 'debug-fuzzing: Estresse de Exemplos (Documentos, Cursor e Formatação)' },
-                { pct: 100, rotulo: 'debug-integridade: Checagem Discreta de Integridade (Hash + Sign)' }
-            ];
-
-            for (const etapa of etapasAuditoria) {
-                if (typeof onProgresso === 'function') {
-                    onProgresso(etapa.pct, etapa.rotulo);
-                }
-                await new Promise(r => setTimeout(r, 60));
-            }
-
-            const resSync = this.executarAuditoriaCompleta(opcoes);
-            if (this.#integridade && typeof this.#integridade.executarAsync === 'function') {
-                const linhasExtra = [];
-                let totExtra = 0;
-                let okExtra = 0;
-                const regInt = (passou, cat, desc, info = {}) => {
-                    totExtra++;
-                    if (passou) okExtra++;
-                    const det = (info && info.detalhe) ? ` -> ${info.detalhe}` : '';
-                    linhasExtra.push(`${passou ? '[OK]' : '[FALHA]'} [${cat}] ${desc}${det}`);
-                };
-                await this.#integridade.executarAsync({ registrar: regInt }, onProgresso);
-                if (totExtra > 0) {
-                    const totalFinal = resSync.total + totExtra;
-                    const aprovFinal = resSync.aprovados + okExtra;
-                    const logAtualizado = resSync.logTexto.replace(
-                        /RESUMO FINAL: \d+ DE \d+ TESTES APROVADOS\./,
-                        linhasExtra.join('\n') + `\n\n======================================================================\nRESUMO FINAL: ${aprovFinal} DE ${totalFinal} TESTES APROVADOS.`
-                    );
-                    return { total: totalFinal, aprovados: aprovFinal, logTexto: logAtualizado };
+            if (!(opcoes && opcoes.semPausaProgresso)) {
+                const etapasAuditoria = [
+                    { pct: 20, rotulo: 'debug-verificadores: Blocos CPF/CNPJ/CNJ, Datas, Boletos e Mutantes DV' },
+                    { pct: 45, rotulo: 'debug-mascaras: Catálogo de Exemplos, Negrito/Itálico/HTML 5 Níveis e Placeholders' },
+                    { pct: 70, rotulo: 'debug-selecao: Seleção em Muitas Etapas, Ciclo Anti-Estagnação, Tabelas e Acumulador' },
+                    { pct: 80, rotulo: 'debug-fuzzing: Estresse de Exemplos (Documentos, Cursor e Formatação)' },
+                    { pct: 90, rotulo: 'debug-algoritmos: Regressão Pura Zero-UI (Matrizes, Açúcar, Pipe, Compilador & Infra)' },
+                    { pct: 100, rotulo: 'debug-integridade: Checagem Discreta de Integridade (Hash + Sign)' }
+                ];
+                for (const etapa of etapasAuditoria) {
+                    if (typeof onProgresso === 'function') {
+                        onProgresso(etapa.pct, etapa.rotulo);
+                    }
+                    await new Promise(r => setTimeout(r, 60));
                 }
             }
-            return resSync;
+
+            const sessao = this.#prepararSessaoAuditoria();
+            if (sessao.erroBase) {
+                return { total: sessao.total, aprovados: sessao.aprovados, logTexto: sessao.logTexto };
+            }
+            const { g, linhasLog, registrar, obterTotais, ctx } = sessao;
+
+            try {
+                this.#verificadores.executar(ctx);
+                this.#mascaras.executar(ctx);
+                this.#selecao.executar(ctx);
+                this.#fuzzing.executarBateriaEstresse(ctx);
+                try {
+                    await this.#algoritmos.executar(ctx);
+                } catch (errAlg) {
+                    registrar(false, 'DEBUG_ALGORITMOS_EXCECAO', 'Excecao nao tratada na suite algoritmica', { detalhe: String((errAlg && errAlg.stack) || errAlg) });
+                }
+
+                if (!(opcoes && opcoes.incluirIntegridade === false) && this.#integridade && typeof this.#integridade.executarAsync === 'function') {
+                    await this.#integridade.executarAsync({ registrar }, onProgresso);
+                }
+            } finally {
+                g.__JUSGOV_AUDITORIA_EM_CURSO__ = false;
+            }
+
+            const { total, aprovados } = obterTotais();
+            linhasLog.push('\n======================================================================');
+            linhasLog.push(`RESUMO FINAL: ${aprovados} DE ${total} TESTES APROVADOS.`);
+            linhasLog.push('======================================================================');
+            return {
+                total,
+                aprovados,
+                logTexto: linhasLog.join('\n')
+            };
         }
 
         /* Método: executar Checagem Integridade Async */
@@ -294,7 +448,7 @@
     return Object.freeze(ModuloDebug);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

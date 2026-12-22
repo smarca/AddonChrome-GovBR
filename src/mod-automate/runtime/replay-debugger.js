@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/replay-debugger.js
-- Hash: 6f9ad195b2ef549a232a2342fec0b9da
-- Sign: a5b9a20458df12cf4ba30cbe5bb50858133f219111e2e12536c5e30ca976c2c3
+- Hash: a075bd62c4b7d1dbb7fed8f0e9083c79
+- Sign: 9ae5f35618c79a137c7579a8198ac416b991ae86f504a0646ffba145e9edb9cf
 - ============================================================================ */
 
 /*
@@ -113,7 +113,7 @@
 
         /* Gera identificador único de trace compatível com OpenTelemetry local */
         gerarTraceId(prefixo = 'tt') {
-            return `${prefixo}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+            return `${prefixo}_${Date.now().toString(36)}_${((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)))}`;
         }
 
         /* Inicia gravação de um novo trace de execução */
@@ -229,6 +229,22 @@
             return true;
         }
 
+        /* Parte 1.5 (ARQ-142 / ADR-181): Registra marco de Hot-Swap de AST no trace ativo preservando checkpoints anteriores */
+        registrarHotSwap(traceId = '', meta = {}) {
+            const idAlvo = traceId || this.obterTraceAtivoId();
+            const tr = idAlvo ? this._tracesAtivos.get(idAlvo) : null;
+            if (!tr) return false;
+            if (!Array.isArray(tr.hotSwaps)) tr.hotSwaps = [];
+            tr.hotSwaps.push({
+                indicePasso: tr.passos.length,
+                versao: Number(meta.versao || 1),
+                indiceInstrucao: Number(meta.indiceInstrucao || 0),
+                totalInstrucoes: Number(meta.totalInstrucoes || 0),
+                ts: Date.now()
+            });
+            return true;
+        }
+
         /* Finaliza trace, persiste em IndexedDB/SW e libera estruturas temporárias */
         async finalizarGravacaoTrace(traceId, fechamento = {}) {
             const idAlvo = traceId || this.obterTraceAtivoId();
@@ -250,7 +266,7 @@
             let enviouSw = false;
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 try {
-                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_REPLAY_SALVAR_TRACE', trace: tr }, () => {
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'AUTOMATE_REPLAY_SALVAR_TRACE', trace: tr }, () => {
                         if (chrome.runtime) void chrome.runtime.lastError;
                     });
                     enviouSw = true;
@@ -560,12 +576,18 @@
             this._cacheMemoria = lista.slice(0, this._limiteTraces);
             return this._cacheMemoria;
         }
+        /* ADR-235 (ROOT-38): Limpeza determinística de traces e recursos do ReplayDebugger */
+        destruir() {
+            if (this._traces && typeof this._traces.clear === 'function') this._traces.clear();
+            if (this._gravacoes && typeof this._gravacoes.clear === 'function') this._gravacoes.clear();
+            return true;
+        }
     }
 
     return JusGovAutomateReplayDebugger;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

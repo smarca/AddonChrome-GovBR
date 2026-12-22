@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-clipboard.js
-- Hash: 0a6acee45f98012918906a89868e2f8c
-- Sign: ddb3d5ea93fcfc8da08384140d1e5b83bc05c0c479afc78bc645e0e1c2cad1df
+- Hash: f4d86de74816bfc74412aec8da59a798
+- Sign: 04a4ae2594ef2f6d14952e1b9553f40f9b3aa1ba7595053ec08fdb067738add6
 - ============================================================================ */
 
 /*
@@ -207,7 +207,9 @@
                     if (itemAnteriorOpcional && (itemAnteriorOpcional.texto || itemAnteriorOpcional.html)) {
                         payloadStorage.ultimoClipboardAnteriorInterno = empacotarItemStorage(itemAnteriorOpcional);
                     }
-                    storageLocal.set(payloadStorage);
+                    /* COP-08: Protege Promise de storageLocal.set contra rejeicao nao tratada (cota/contexto) */
+                    const promSet = storageLocal.set(payloadStorage);
+                    if (promSet && typeof promSet.catch === 'function') promSet.catch(() => { });
                 }
             } catch (_) { }
         }
@@ -403,7 +405,7 @@
                     if (formatosExtras.rtf) extrasTexto['text/rtf'] = formatosExtras.rtf;
                     if (formatosExtras.svgMarkup) extrasTexto['image/svg+xml'] = formatosExtras.svgMarkup;
 
-                    /* ADR-109 / BUG-183: Camada 1 (Zero Permissions-Policy Violation) — copy event clipboardData + execCommand('copy') */
+                    /* ADR-109 / BUG-183: Camada 1 (Zero Permissions-Policy Violation) - copy event clipboardData + execCommand('copy') */
                     const temImagensBinarias = Boolean(mapaFormatos && mapaFormatos.imagens && (mapaFormatos.imagens.dataUrlPng || mapaFormatos.imagens.dataUrlJpeg));
                     if (!temImagensBinarias) {
                         try {
@@ -422,12 +424,14 @@
                                 }
                             };
                             if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = true;
+                            if (typeof document !== 'undefined' && document.documentElement) document.documentElement.setAttribute('data-jusgov-copia-programatica', '1');
                             try {
                                 window.addEventListener('copy', manipuladorCopy, { capture: true, once: true });
                                 const sucessoCopy = document.execCommand('copy');
                                 if (sucessoCopy || copiouViaEvento) return true;
                             } finally {
                                 if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = false;
+                                if (typeof document !== 'undefined' && document.documentElement) document.documentElement.removeAttribute('data-jusgov-copia-programatica');
                                 window.removeEventListener('copy', manipuladorCopy, { capture: true });
                             }
                         } catch (_) { }
@@ -436,7 +440,7 @@
                         try {
                             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                                 const rOff = await new Promise((res) => {
-                                    chrome.runtime.sendMessage({ acao: 'COPIAR_CLIPBOARD_OFFSCREEN', html: htmlParaClipboard, texto: textoPlanoMultilinha, extras: extrasTexto }, (resp) => {
+                                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'COPIAR_CLIPBOARD_OFFSCREEN', html: htmlParaClipboard, texto: textoPlanoMultilinha, extras: extrasTexto }, (resp) => {
                                         if (chrome.runtime) void chrome.runtime.lastError;
                                         res(resp || { ok: false });
                                     });
@@ -500,7 +504,7 @@
             const salvouInternoTexto = this.salvarClipboardInternoComBackup({ texto: textoPuroFinal, html: '', formatado: false, nivelCopia: 'texto_puro', preservarHistorico });
             if (!salvouInternoTexto) return false;
 
-            /* ADR-109 / BUG-183: Camada 1 (Zero Permissions-Policy Violation) — textarea offscreen + execCommand('copy') preservando seleção/foco */
+            /* ADR-109 / BUG-183: Camada 1 (Zero Permissions-Policy Violation) - textarea offscreen + execCommand('copy') preservando seleção/foco */
             let gravouSistema = false;
             try {
                 const focoAnt = document.activeElement;
@@ -511,14 +515,19 @@
                 areaTemp.setAttribute('readonly', 'readonly');
                 areaTemp.value = textoPuroFinal;
                 areaTemp.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
-                document.body.appendChild(areaTemp);
+                /* COP-08: Monta textarea temporaria na raiz HTML (documentElement) e remove de forma segura */
+                const raizAreaTemp = document.documentElement || document.body;
+                if (!raizAreaTemp) throw new Error('sem_raiz_dom');
+                raizAreaTemp.appendChild(areaTemp);
                 if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = true;
+                if (typeof document !== 'undefined' && document.documentElement) document.documentElement.setAttribute('data-jusgov-copia-programatica', '1');
                 try {
                     areaTemp.select();
                     gravouSistema = Boolean(document.execCommand('copy'));
                 } finally {
                     if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = false;
-                    document.body.removeChild(areaTemp);
+                    if (typeof document !== 'undefined' && document.documentElement) document.documentElement.removeAttribute('data-jusgov-copia-programatica');
+                    if (areaTemp.parentNode) areaTemp.remove();
                     try {
                         if (rangeAnt && selAnt) { selAnt.removeAllRanges(); selAnt.addRange(rangeAnt); }
                         if (focoAnt && typeof focoAnt.focus === 'function' && focoAnt.isConnected) focoAnt.focus({ preventScroll: true });
@@ -531,7 +540,7 @@
                 try {
                     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                         const rOffT = await new Promise((res) => {
-                            chrome.runtime.sendMessage({ acao: 'COPIAR_CLIPBOARD_OFFSCREEN', texto: textoPuroFinal, html: '' }, (resp) => {
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'COPIAR_CLIPBOARD_OFFSCREEN', texto: textoPuroFinal, html: '' }, (resp) => {
                                 if (chrome.runtime) void chrome.runtime.lastError;
                                 res(resp || { ok: false });
                             });
@@ -587,7 +596,7 @@
     return Object.freeze(GerenciadorClipboardInterno);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

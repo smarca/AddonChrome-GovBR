@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/options.js
-- Hash: 0edabbef2b1a8325290daa320f15a75a
-- Sign: d783483767e4a03b56ddaba4866b06b8b49f4014a5682e68c294e04d7bb58838
+- Hash: dab129a093ae650caa1913b76b69b58e
+- Sign: a695c93eddcf863681b3fe0e883b8ce789b1cea49a5e5654b6a1aba1de8f2a91
 - ============================================================================ */
 
 /*
@@ -80,20 +80,7 @@
  */
 
 'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_options', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_options', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_options', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_options', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
+const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('options');
 
 /* Passo 1.1: Padroes resolvidos dinamicamente de src/cfg/perfis.json e src/cfg/regras-sistema.json via JusGovCfgDefaults */
 const obterPadroesFabricaTurbo = () => (typeof JusGovCfgDefaults !== 'undefined' && Array.isArray(JusGovCfgDefaults.PADROES_DEFAULT_TURBO))
@@ -189,6 +176,7 @@ const obterPromptF1GeminiPadrao = () => {
     let cacheUrlsTurboExcecoes = [...obterPadroesFabricaExcecoes()];
     let modoListaAtualTextarea = 'global';
 
+    /* Sincronizar Lista Urls Com Modo mantendo consistencia do estado */
     function sincronizarListaUrlsComModo(modoDestino, salvarTextareaAntes = false) {
         const modoNorm = (modoDestino === 'url' || modoDestino === 'desligado') ? modoDestino : 'global';
         if (salvarTextareaAntes && textoUrlsTurbo) {
@@ -297,53 +285,20 @@ const obterPromptF1GeminiPadrao = () => {
     const checkOpcaoAmpuletas = document.getElementById('checkOpcaoAmpuletas');
     const optAutomatePjeAtivo = document.getElementById('optAutomatePjeAtivo');
     const btnAbrirStudioAbaAmpliada = document.getElementById('btnAbrirStudioAbaAmpliada');
-    const optAutomateEscopoPadrao = document.getElementById('optAutomateEscopoPadrao');
-    const optAutomatePartidaPadrao = document.getElementById('optAutomatePartidaPadrao');
-    const optAutomateModoMotorVm = document.getElementById('optAutomateModoMotorVm');
-    const optAutomateIdiomaCodigo = document.getElementById('optAutomateIdiomaCodigo');
-    const optAutomateAutoCuraAtiva = document.getElementById('optAutomateAutoCuraAtiva');
+    /* UX-110 / ADR-176: Parametros de execucao movidos para Configuracoes do Contexto (cada contexto roda em paralelo com parametros proprios) */
     const btnAbrirSidePanelAutomate = document.getElementById('btnAbrirSidePanelAutomate');
-    if ((optAutomateEscopoPadrao || optAutomatePartidaPadrao || optAutomateModoMotorVm || optAutomateAutoCuraAtiva) && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-        chrome.storage.local.get(['jusgovAutomatePrefsPadrao'], (dLoc) => {
-            const pr = (dLoc && dLoc.jusgovAutomatePrefsPadrao) || {};
-            if (optAutomateEscopoPadrao) optAutomateEscopoPadrao.value = pr.escopoExecucao || 'global_browser';
-            if (optAutomatePartidaPadrao && pr.modoPartida) optAutomatePartidaPadrao.value = pr.modoPartida;
-            if (optAutomateModoMotorVm && pr.modoMotorVm) {
-                    const mNorm = pr.modoMotorVm === 'hibrido_vm' || pr.modoMotorVm === 'vm_bytecode' ? 'modo2_hibrido' : pr.modoMotorVm;
-                    optAutomateModoMotorVm.value = mNorm;
-                }
-            if (optAutomateIdiomaCodigo && pr.idiomaCodigo) optAutomateIdiomaCodigo.value = pr.idiomaCodigo === 'en_US' ? 'en_US' : 'pt_BR';
-            if (optAutomateAutoCuraAtiva) optAutomateAutoCuraAtiva.checked = pr.autoCuraAtiva !== false;
+    if (btnAbrirSidePanelAutomate && typeof chrome !== 'undefined') {
+        let winIdOpcoesCache = null;
+        try { if (chrome.windows && chrome.windows.getCurrent) chrome.windows.getCurrent((w) => { if (w && w.id) winIdOpcoesCache = w.id; }); } catch (_) { }
+        btnAbrirSidePanelAutomate.addEventListener('click', () => {
+            if (chrome.sidePanel && typeof chrome.sidePanel.open === 'function' && winIdOpcoesCache) {
+                chrome.sidePanel.open({ windowId: winIdOpcoesCache }).catch(() => {
+                    _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', windowId: winIdOpcoesCache }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                });
+                return;
+            }
+            _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', windowId: winIdOpcoesCache }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
         });
-        const salvarPrefsAutoPad = () => {
-            chrome.storage.local.set({
-                jusgovAutomatePrefsPadrao: {
-                    escopoExecucao: optAutomateEscopoPadrao ? optAutomateEscopoPadrao.value : 'global_browser',
-                    modoPartida: optAutomatePartidaPadrao ? optAutomatePartidaPadrao.value : 'manual_guia',
-                    modoMotorVm: optAutomateModoMotorVm ? optAutomateModoMotorVm.value : 'modo2_hibrido',
-                    idiomaCodigo: optAutomateIdiomaCodigo ? optAutomateIdiomaCodigo.value : 'pt_BR',
-                    autoCuraAtiva: optAutomateAutoCuraAtiva ? optAutomateAutoCuraAtiva.checked : true
-                }
-            });
-        };
-        if (optAutomateEscopoPadrao) optAutomateEscopoPadrao.addEventListener('change', salvarPrefsAutoPad);
-        if (optAutomatePartidaPadrao) optAutomatePartidaPadrao.addEventListener('change', salvarPrefsAutoPad);
-        if (optAutomateModoMotorVm) optAutomateModoMotorVm.addEventListener('change', salvarPrefsAutoPad);
-        if (optAutomateIdiomaCodigo) optAutomateIdiomaCodigo.addEventListener('change', salvarPrefsAutoPad);
-        if (optAutomateAutoCuraAtiva) optAutomateAutoCuraAtiva.addEventListener('change', salvarPrefsAutoPad);
-        if (btnAbrirSidePanelAutomate) {
-            let winIdOpcoesCache = null;
-            try { if (chrome.windows && chrome.windows.getCurrent) chrome.windows.getCurrent((w) => { if (w && w.id) winIdOpcoesCache = w.id; }); } catch (_) { }
-            btnAbrirSidePanelAutomate.addEventListener('click', () => {
-                if (typeof chrome !== 'undefined' && chrome.sidePanel && typeof chrome.sidePanel.open === 'function' && winIdOpcoesCache) {
-                    chrome.sidePanel.open({ windowId: winIdOpcoesCache }).catch(() => {
-                        _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', windowId: winIdOpcoesCache }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
-                    });
-                    return;
-                }
-                _comEnviarRuntime({ acao: 'AUTOMATE_ABRIR_SIDEPANEL', windowId: winIdOpcoesCache }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
-            });
-        }
     }
 
     const recarregarStudioAutomateEmbed = () => {
@@ -380,7 +335,7 @@ const obterPromptF1GeminiPadrao = () => {
             }
             if (txtObs && saude && saude.observer) {
                 const o = saude.observer;
-                const stTxt = o.studioConectado ? 'Studio conectado' : 'Studio fechado (Zero-CPU)';
+                const stTxt = (o.consumidoresConectados || o.studioConectado) ? 'Interfaces conectadas' : 'Sem interfaces (Zero-CPU)';
                 txtObs.textContent = `Observer: ${o.totalPortas || 0} porta(s) (${stTxt}) · Diagnósticos: ${o.totalErrosEmBuffer || 0}`;
             }
             const txtSla = document.getElementById('txtSlaObservabilidadeOpcoes');
@@ -428,7 +383,7 @@ const obterPromptF1GeminiPadrao = () => {
                     btnParar.textContent = '■';
                     btnParar.title = 'Encerrar esta sessão e suas guias filhas';
                     btnParar.addEventListener('click', () => {
-                        _comEnviarRuntime({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: it.contextoId, tabId: it.tabOrigemId }, () => setTimeout(atualizarMonitorAutomacoesOpcoes, 180));
+                        _comEnviarRuntime({ acao: 'AUTOMATE_ENCERRAR_SESSAO', contextoId: it.contextoId, tabId: it.tabOrigemId }, () => { if (chrome.runtime) void chrome.runtime.lastError; setTimeout(atualizarMonitorAutomacoesOpcoes, 180); });
                     });
                     acoes.append(btnIr, btnParar);
                     card.append(info, acoes);
@@ -486,7 +441,16 @@ const obterPromptF1GeminiPadrao = () => {
     }
     setTimeout(atualizarMonitorAutomacoesOpcoes, 350);
     try {
-        if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.connect === 'function') {
+        if (typeof window !== 'undefined' && typeof window.JusGovUiSyncCliente === 'function') {
+            window.__jusgovSyncOpcoes = new window.JusGovUiSyncCliente({
+                perfil: 'opcoes',
+                topicos: ['estado', 'watchdog', 'erros', 'saude_completa'],
+                onQuadroRender: () => {
+                    if (typeof atualizarMonitorAutomacoesOpcoes === 'function') atualizarMonitorAutomacoesOpcoes();
+                }
+            });
+            window.__jusgovSyncOpcoes.conectar();
+        } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.connect === 'function') {
             const pOp = chrome.runtime.connect({ name: 'JUSGOV_OBSERVER::opcoes' });
             pOp.onMessage.addListener((m) => {
                 if (m && m.__jusgovObserver && (m.topico === 'estado' || m.topico === 'watchdog' || m.topico === 'erros')) {
@@ -575,6 +539,107 @@ const obterPromptF1GeminiPadrao = () => {
 
     /* Perfis de Uso e Modais de Confirmacao / Gerenciamento (FEAT-35) */
     const configuradorPerfis = (typeof JusGovConfiguracoes === 'function') ? new JusGovConfiguracoes() : null;
+    const gerenciadorPresencaNuvem = (typeof JusGovLibConfigPresenca === 'function') ? new JusGovLibConfigPresenca() : null;
+    const detPresencaNavegadoresNuvem = document.getElementById('detPresencaNavegadoresNuvem');
+    const inputApelidoNavegadorNuvem = document.getElementById('inputApelidoNavegadorNuvem');
+    const btnSalvarApelidoNavegadorNuvem = document.getElementById('btnSalvarApelidoNavegadorNuvem');
+    const btnAtualizarPresencaNuvem = document.getElementById('btnAtualizarPresencaNuvem');
+    const listaPresencaNavegadoresNuvem = document.getElementById('listaPresencaNavegadoresNuvem');
+
+    /* Renderizar Presenca Navegadores Opcoes na interface do usuario */
+    async function renderizarPresencaNavegadoresOpcoes() {
+        if (!listaPresencaNavegadoresNuvem) return;
+        try {
+            let resP = null;
+            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                resP = await new Promise((resolve) => {
+                    _comEnviarRuntime({ acao: 'PRESENCA_NUVEM_OBTER_ESTADO' }, (r) => resolve((!chrome.runtime.lastError && r) ? r : null));
+                });
+            }
+            if (!resP && gerenciadorPresencaNuvem && typeof chrome !== 'undefined') {
+                resP = await gerenciadorPresencaNuvem.obterResumoPresenca(chrome);
+            }
+            while (listaPresencaNavegadoresNuvem.firstChild) listaPresencaNavegadoresNuvem.removeChild(listaPresencaNavegadoresNuvem.firstChild);
+            if (!resP || !resP.ok) {
+                listaPresencaNavegadoresNuvem.textContent = 'Registro de presença em nuvem indisponível neste ambiente.';
+                return;
+            }
+            if (inputApelidoNavegadorNuvem && !inputApelidoNavegadorNuvem.matches(':focus')) {
+                inputApelidoNavegadorNuvem.value = resP.apelidoLocal || (resP.proprio && resP.proprio.apelido) || '';
+            }
+            const fmtData = (ts) => (ts && Number(ts) > 0) ? new Date(Number(ts)).toLocaleString('pt-BR') : '-';
+            const criarItemNav = (reg, ehProprio) => {
+                const bx = document.createElement('div');
+                bx.style.cssText = 'padding:6px 8px;border-radius:6px;border:1px solid var(--borda-padrao,rgba(148,163,184,0.28));display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;';
+                const esq = document.createElement('div');
+                const tit = document.createElement('strong');
+                tit.textContent = `${ehProprio ? '💻 Este navegador' : '🌐 Outro navegador'}${reg.apelido ? ' (' + reg.apelido + ')' : ''} · UID: ${reg.uid}`;
+                const sub = document.createElement('div');
+                sub.style.cssText = 'opacity:0.85;font-size:11px;margin-top:2px;';
+                sub.textContent = `Perfil em uso: ${reg.perfilNome || reg.perfilId || 'Padrão'} · Plataforma: ${reg.plataforma || '-'} · Fuso: ${reg.tz || '-'}${reg.versaoAddon ? ' · v' + reg.versaoAddon : ''}`;
+                esq.append(tit, sub);
+                const dirWrap = document.createElement('div');
+                dirWrap.style.cssText = 'display:inline-flex;align-items:center;gap:6px;white-space:nowrap;';
+                const dir = document.createElement('span');
+                dir.style.cssText = 'font-size:11px;opacity:0.85;white-space:nowrap;';
+                dir.textContent = `Último registro: ${fmtData(reg.atualizadoEmTs)}`;
+                dirWrap.appendChild(dir);
+                /* UI-07 / FEAT-170: Exibe lixeira apenas nos outros navegadores com contraste acessivel em tema Claro e Escuro */
+                if (!ehProprio) {
+                    const btnLixeira = document.createElement('button');
+                    btnLixeira.type = 'button';
+                    btnLixeira.textContent = '🗑️';
+                    btnLixeira.title = `Remover "${reg.apelido || reg.uid}" do controle em nuvem`;
+                    btnLixeira.style.cssText = 'padding:2px 6px;border-radius:4px;border:1px solid rgba(220,38,38,0.5);background:rgba(220,38,38,0.12);color:inherit;cursor:pointer;font-size:11px;line-height:1.2;';
+                    btnLixeira.addEventListener('click', async () => {
+                        const rotNav = reg.apelido ? `${reg.apelido} (${reg.uid})` : reg.uid;
+                        if (!window.confirm(`Remover o navegador "${rotNav}" do registro em nuvem?`)) return;
+                        if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                            await new Promise((res) => _comEnviarRuntime({ acao: 'PRESENCA_NUVEM_REMOVER_NAVEGADOR', uid: reg.uid }, () => {
+                                if (chrome.runtime) void chrome.runtime.lastError;
+                                res();
+                            }));
+                        } else if (gerenciadorPresencaNuvem && typeof gerenciadorPresencaNuvem.removerNavegador === 'function' && typeof chrome !== 'undefined') {
+                            await gerenciadorPresencaNuvem.removerNavegador(reg.uid, chrome);
+                        }
+                        renderizarPresencaNavegadoresOpcoes();
+                        if (typeof exibirToast === 'function') exibirToast('Navegador removido do registro em nuvem.');
+                    });
+                    dirWrap.appendChild(btnLixeira);
+                }
+                bx.append(esq, dirWrap);
+                return bx;
+            };
+            if (resP.proprio) listaPresencaNavegadoresNuvem.appendChild(criarItemNav(resP.proprio, true));
+            const outros = Array.isArray(resP.outros) ? resP.outros : [];
+            if (outros.length === 0) {
+                const vz = document.createElement('div');
+                vz.style.cssText = 'opacity:0.75;font-style:italic;padding:2px 4px;';
+                vz.textContent = 'Nenhum outro navegador sincronizado detectado até o momento.';
+                listaPresencaNavegadoresNuvem.appendChild(vz);
+            } else {
+                outros.forEach((o) => listaPresencaNavegadoresNuvem.appendChild(criarItemNav(o, false)));
+            }
+        } catch (_) { }
+    }
+    if (detPresencaNavegadoresNuvem) {
+        detPresencaNavegadoresNuvem.addEventListener('toggle', () => { if (detPresencaNavegadoresNuvem.open) renderizarPresencaNavegadoresOpcoes(); });
+    }
+    if (btnAtualizarPresencaNuvem) {
+        btnAtualizarPresencaNuvem.addEventListener('click', () => renderizarPresencaNavegadoresOpcoes());
+    }
+    if (btnSalvarApelidoNavegadorNuvem) {
+        btnSalvarApelidoNavegadorNuvem.addEventListener('click', async () => {
+            const ap = inputApelidoNavegadorNuvem ? inputApelidoNavegadorNuvem.value.trim() : '';
+            if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                await new Promise((res) => _comEnviarRuntime({ acao: 'PRESENCA_NUVEM_DEFINIR_APELIDO', apelido: ap }, () => { if (chrome.runtime) void chrome.runtime.lastError; res(); }));
+            } else if (gerenciadorPresencaNuvem && typeof chrome !== 'undefined') {
+                await gerenciadorPresencaNuvem.definirApelidoLocal(ap, chrome);
+            }
+            renderizarPresencaNavegadoresOpcoes();
+            if (typeof exibirToast === 'function') exibirToast('Apelido deste navegador salvo no registro em nuvem!');
+        });
+    }
     const selectPerfilAtivo = document.getElementById('selectPerfilAtivo');
     const btnNovoPerfil = document.getElementById('btnNovoPerfil');
     const btnRenomearPerfil = document.getElementById('btnRenomearPerfil');
@@ -585,6 +650,7 @@ const obterPromptF1GeminiPadrao = () => {
     const btnResetTodosPerfis = document.getElementById('btnResetTodosPerfis');
     const btnResetFabricaTotal = document.getElementById('btnResetFabricaTotal');
     const btnResetCancelar = document.getElementById('btnResetCancelar');
+    const btnFecharXModalResetPerfis = document.getElementById('btnFecharXModalResetPerfis');
     const modalGerenciarPerfil = document.getElementById('modalGerenciarPerfil');
     const tituloModalGerenciarPerfil = document.getElementById('tituloModalGerenciarPerfil');
     const inputNomePerfilModal = document.getElementById('inputNomePerfilModal');
@@ -592,17 +658,20 @@ const obterPromptF1GeminiPadrao = () => {
     const selectOrigemNovoPerfil = document.getElementById('selectOrigemNovoPerfil');
     const btnConfirmarGerenciarPerfil = document.getElementById('btnConfirmarGerenciarPerfil');
     const btnCancelarGerenciarPerfil = document.getElementById('btnCancelarGerenciarPerfil');
+    const btnFecharXModalGerenciarPerfil = document.getElementById('btnFecharXModalGerenciarPerfil');
     let cacheListaPerfis = [];
     let cachePerfilAtivoId = 'padrao';
     let cacheCatalogoPerfis = null;
     let salvandoConfigLocalAgora = false;
     let modoModalGerenciarPerfil = 'criar';
 
+    /* Obter Nome Perfil Ativo no escopo do modulo */
     function obterNomePerfilAtivo() {
         const encontrado = cacheListaPerfis.find(p => p && p.id === cachePerfilAtivoId);
         return (encontrado && encontrado.nome) ? encontrado.nome : 'Padrão';
     }
 
+    /* Atualizar Barra Perfis UI mantendo consistencia do estado */
     function atualizarBarraPerfisUI(listaPerfis, perfilAtivoId) {
         if (Array.isArray(listaPerfis) && listaPerfis.length > 0) {
             cacheListaPerfis = listaPerfis;
@@ -719,6 +788,7 @@ const obterPromptF1GeminiPadrao = () => {
     moduloMapeamento.inicializar({ adicionarOuvinteSeguro, exibirToast });
     moduloLaboratorio.inicializar({ adicionarOuvinteSeguro, exibirToast });
 
+    /* Rotina auxiliar: ativar aba por id */
     function ativarAbaPorId(idAlvo) {
         if (!idAlvo) return;
         const btn = Array.from(botoesAbas).find(b => b.getAttribute('data-aba') === idAlvo);
@@ -730,6 +800,11 @@ const obterPromptF1GeminiPadrao = () => {
             if (painel) painel.classList.add('ativa');
             if (idAlvo === 'abaLaboratorio') {
                 atualizarVisorClipboardPassivo();
+            }
+            if (idAlvo === 'abaKernel') {
+                ativarPainelKernelUltimaAba();
+            } else {
+                desativarPainelKernelUltimaAba();
             }
         }
     }
@@ -749,6 +824,46 @@ const obterPromptF1GeminiPadrao = () => {
 
     let autoAprendizadoOpcoes = null;
     let nivelDetalheOpcoes = 'detalhado'; // 'detalhado' (padrão expandido) | 'sintese' | 'analitico'
+
+    /* Rotina auxiliar: inicializar cartoes colapsaveis */
+    /* ADR-253: Painel do Kernel sempre na ÚLTIMA aba (abaKernel) com vínculo 100% passivo on-demand (sinaliza abertura ao entrar e fechamento ao sair) */
+    let _instPainelKernelOpcoes = null;
+    function ativarPainelKernelUltimaAba() {
+        const hostK = document.getElementById('hostPainelKernelTriadeOpcoes');
+        if (!hostK || _instPainelKernelOpcoes || typeof window.JusGovKernelPainelTriadeUi !== 'function') return;
+        _instPainelKernelOpcoes = new window.JusGovKernelPainelTriadeUi({ owner: 'options' });
+        _instPainelKernelOpcoes.renderizarPainel(hostK, {
+            owner: 'options',
+            uiId: 'options_aba_kernel_' + Date.now().toString(36),
+            nomeUi: 'Opções · Última Aba (Núcleo)',
+            badgeCabecalhoEl: document.getElementById('badgeStatusKernelOpcoes'),
+            titulo: '🛡️ Módulos do Sistema, Memória & Tríade de Resiliência'
+        });
+    }
+    function desativarPainelKernelUltimaAba() {
+        if (_instPainelKernelOpcoes) {
+            try { _instPainelKernelOpcoes.destruir(); } catch (_) { }
+            _instPainelKernelOpcoes = null;
+        }
+        const hostK = document.getElementById('hostPainelKernelTriadeOpcoes');
+        if (hostK) { while (hostK.firstChild) hostK.removeChild(hostK.firstChild); }
+    }
+    function inicializarPainelKernelOpcoesELaboratorio() {
+        const abaKEl = document.getElementById('abaKernel');
+        if (abaKEl && abaKEl.classList.contains('ativa')) ativarPainelKernelUltimaAba();
+        const btnFlutOpt = document.getElementById('btnAbrirMinistatusFlutuanteOpcoes');
+        if (btnFlutOpt) {
+            btnFlutOpt.addEventListener('click', () => {
+                if (window.__JUSGOV_MINISTATUS_DESTAQUE__ && typeof window.__JUSGOV_MINISTATUS_DESTAQUE__.abrir === 'function') {
+                    window.__JUSGOV_MINISTATUS_DESTAQUE__.abrir({ kernel: true, automate: false });
+                    window.__JUSGOV_MINISTATUS_DESTAQUE__.definirPaineis({ kernel: true, automate: false }, true);
+                } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    _comEnviarRuntime({ acao: 'POPUP_FLUTUANTE_ABRIR_OU_FOCAR', painel: 'kernel', tabId: 0 }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
+                }
+            });
+        }
+        window.addEventListener('pagehide', () => desativarPainelKernelUltimaAba(), { once: true });
+    }
 
     function inicializarCartoesColapsaveis() {
         const cartoes = document.querySelectorAll('section.cartao');
@@ -806,8 +921,8 @@ const obterPromptF1GeminiPadrao = () => {
             btnAutoUi.textContent = modo === 'fixado' ? '📌 Fixo' : '🧠 Auto';
             btnAutoUi.classList.toggle('fixado', modo === 'fixado');
             btnAutoUi.title = (modo === 'fixado'
-                ? 'Layout fixado manualmente — clique para reativar Autoaprendizado entre sessões'
-                : 'Autoaprendizado UI ativo (EMA + limiar; aplica somente entre sessões) — clique para Fixar') + '\nBotão Direito (ou Shift+Clique): Limpar todo o aprendizado e restaurar visualização padrão.';
+                ? 'Layout fixado manualmente - clique para reativar Autoaprendizado entre sessões'
+                : 'Autoaprendizado UI ativo (EMA + limiar; aplica somente entre sessões) - clique para Fixar') + '\nBotão Direito (ou Shift+Clique): Limpar todo o aprendizado e restaurar visualização padrão.';
         };
         const aplicarEstadoCartao = (cartao, h2, colapsado) => {
             cartao.classList.toggle('colapsado', Boolean(colapsado));
@@ -820,12 +935,13 @@ const obterPromptF1GeminiPadrao = () => {
             });
             try {
                 if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                    chrome.storage.local.set({
+                    const pCartDia = chrome.storage.local.set({
                         jusgovOpcoesCartoesColapsadosDia: {
                             data: obterChaveDataLocalOpcoes(),
                             mapa: mapaAtual
                         }
                     });
+                    if (pCartDia && typeof pCartDia.catch === 'function') pCartDia.catch(() => { });
                 } else if (typeof localStorage !== 'undefined') {
                     localStorage.setItem('jusgovOpcoesCartoesColapsadosDia', JSON.stringify({
                         data: obterChaveDataLocalOpcoes(),
@@ -952,7 +1068,8 @@ const obterPromptF1GeminiPadrao = () => {
             });
             try {
                 if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                    chrome.storage.local.remove(['jusgovOpcoesCartoesColapsadosDia']);
+                    const pRemCol = chrome.storage.local.remove(['jusgovOpcoesCartoesColapsadosDia']);
+                    if (pRemCol && typeof pRemCol.catch === 'function') pRemCol.catch(() => { });
                 } else if (typeof localStorage !== 'undefined') {
                     localStorage.removeItem('jusgovOpcoesCartoesColapsadosDia');
                 }
@@ -1041,6 +1158,7 @@ const obterPromptF1GeminiPadrao = () => {
         } catch (_) { }
     }
 
+    /* Configurar Navegacao Abas mantendo consistencia do estado */
     function configurarNavegacaoAbas() {
         /* Passo 2.2: Vincular clique em cada botao de aba */
         botoesAbas.forEach(btn => {
@@ -1059,9 +1177,20 @@ const obterPromptF1GeminiPadrao = () => {
             if (abaInicial && abaInicial !== 'abaConfiguracoes') {
                 ativarAbaPorId(abaInicial);
             }
+            const resolverAbaPorHash = () => {
+                const h = String(window.location.hash || '').toLowerCase();
+                if (!h) return;
+                if (typeof JusGovBlockAddon !== 'undefined' && typeof JusGovBlockAddon.obterAbaPorParametro === 'function') {
+                    ativarAbaPorId(JusGovBlockAddon.obterAbaPorParametro(h));
+                } else if (h.includes('kernel') || h.includes('nucleo')) {
+                    ativarAbaPorId('abaKernel');
+                }
+            };
+            window.addEventListener('hashchange', resolverAbaPorHash);
         } catch (_) { }
     }
 
+    /* Atualizar Icone Modo Options mantendo consistencia do estado */
     function atualizarIconeModoOptions(modoAtivo) {
         if (!iconeOptionsBg || !iconeOptionsRaio) return;
         if (modoAtivo === 'url') {
@@ -1079,6 +1208,7 @@ const obterPromptF1GeminiPadrao = () => {
         }
     }
 
+    /* Rotina auxiliar: converter ms para indice slider conferencia */
     function converterMsParaIndiceSliderConferencia(msBruto) {
         const valor = Number(msBruto);
         if (!Number.isFinite(valor)) return 6;
@@ -1099,6 +1229,7 @@ const obterPromptF1GeminiPadrao = () => {
         return melhorIdx;
     }
 
+    /* Obter Tempo Conferencia Ms Do Slider no escopo do modulo */
     function obterTempoConferenciaMsDoSlider() {
         if (!optTempoConferenciaDocumentos) {
             return (optValidacaoMatematicaAtiva && !optValidacaoMatematicaAtiva.checked) ? 0 : -1;
@@ -1110,6 +1241,7 @@ const obterPromptF1GeminiPadrao = () => {
         return -1;
     }
 
+    /* Atualizar Rotulo Slider Conferencia mantendo consistencia do estado */
     function atualizarRotuloSliderConferencia() {
         if (!lblValorTempoConferencia || !optTempoConferenciaDocumentos) return;
         const idx = parseInt(optTempoConferenciaDocumentos.value, 10);
@@ -1117,6 +1249,7 @@ const obterPromptF1GeminiPadrao = () => {
         lblValorTempoConferencia.textContent = ROTULOS_TEMPO_CONFERENCIA_DOCUMENTOS_HTML[idxSeguro];
     }
 
+    /* Rotina auxiliar: normalizar cor hex fundo marcador */
     function normalizarCorHexFundoMarcador(corBruta) {
         if (typeof corBruta === 'string' && /^#[0-9a-fA-F]{6}$/.test(corBruta.trim())) {
             return corBruta.trim().toLowerCase();
@@ -1124,12 +1257,14 @@ const obterPromptF1GeminiPadrao = () => {
         return COR_PADRAO_FUNDO_MARCADOR;
     }
 
+    /* Rotina auxiliar: normalizar preset marcador colado */
     function normalizarPresetMarcadorColado(val) {
         const v = String(val || '').trim().toLowerCase();
         if (obterPresetsMarcadorConteudoColado()[v]) return v;
         return 'verde_forense';
     }
 
+    /* Rotina auxiliar: normalizar estilo badge marcador colado */
     function normalizarEstiloBadgeMarcadorColado(val) {
         const v = String(val || '').trim().toLowerCase();
         const lista = (typeof JusGovConstantes !== 'undefined' && Array.isArray(JusGovConstantes.ESTILOS_BADGE_MARCADOR_COLADO))
@@ -1139,6 +1274,7 @@ const obterPromptF1GeminiPadrao = () => {
         return 'sobrescrito';
     }
 
+    /* Rotina auxiliar: normalizar modo aviso pomodoro */
     function normalizarModoAvisoPomodoro(val) {
         const v = String(val || '').trim().toLowerCase();
         const lista = (typeof JusGovConstantes !== 'undefined' && Array.isArray(JusGovConstantes.MODOS_AVISO_POMODORO))
@@ -1148,12 +1284,14 @@ const obterPromptF1GeminiPadrao = () => {
         return 'completo';
     }
 
+    /* Rotina auxiliar: normalizar tipo contorno marcador colado */
     function normalizarTipoContornoMarcadorColado(val) {
         const v = String(val || '').trim().toLowerCase();
         if (['solido', 'tracejado', 'sem_borda', 'ondulado', 'taxado'].includes(v)) return v;
         return 'solido';
     }
 
+    /* Atualizar Previews Visuais Marcador EFlash mantendo consistencia do estado */
     function atualizarPreviewsVisuaisMarcadorEFlash() {
         const corFlash = optCorFlashBorder ? normalizarCorHex(optCorFlashBorder.value) : '#0d9488';
         const tipoContornoFlash = optTipoContornoFlashBorder ? normalizarTipoContornoMarcadorColado(optTipoContornoFlashBorder.value) : 'solido';
@@ -1250,6 +1388,7 @@ const obterPromptF1GeminiPadrao = () => {
         { valor: 'sem_borda', rotulo: 'Sem Borda' }
     ];
 
+    /* Criar Amostra Contorno Dom na interface do usuario */
     function criarAmostraContornoDom(tipo, corHex) {
         const sp = document.createElement('span');
         sp.textContent = 'Abc';
@@ -1273,6 +1412,7 @@ const obterPromptF1GeminiPadrao = () => {
         return sp;
     }
 
+    /* Criar Amostra Tema Dom na interface do usuario */
     function criarAmostraTemaDom(chavePreset) {
         const p = obterPresetsMarcadorConteudoColado()[chavePreset] || obterPresetsMarcadorConteudoColado().verde_forense;
         const sp = document.createElement('span');
@@ -1281,6 +1421,7 @@ const obterPromptF1GeminiPadrao = () => {
         return sp;
     }
 
+    /* Atualizar Botoes Seletores Visuais mantendo consistencia do estado */
     function atualizarBotoesSeletoresVisuais() {
         const corFlash = optCorFlashBorder ? normalizarCorHex(optCorFlashBorder.value) : '#0d9488';
         const tipoFlash = optTipoContornoFlashBorder ? normalizarTipoContornoMarcadorColado(optTipoContornoFlashBorder.value) : 'solido';
@@ -1316,12 +1457,14 @@ const obterPromptF1GeminiPadrao = () => {
         }
     }
 
+    /* Fechar Todos Popovers Visuais na interface do usuario */
     function fecharTodosPopoversVisuais() {
         [popoverContornoFlashVisual, popoverContornoMarcadorVisual, popoverTemaMarcadorVisual].forEach((p) => {
             if (p) p.style.display = 'none';
         });
     }
 
+    /* Vincular Popover Contorno Visual mantendo consistencia do estado */
     function vincularPopoverContornoVisual(btn, popover, selectBacking, obterCorFn) {
         if (!btn || !popover || !selectBacking) return;
         adicionarOuvinteSeguro(btn, 'click', (e) => {
@@ -1395,6 +1538,7 @@ const obterPromptF1GeminiPadrao = () => {
         salvarConfiguracoes();
     });
 
+    /* Atualizar Visibilidade Sub Opcoes Marcador Colado mantendo consistencia do estado */
     function atualizarVisibilidadeSubOpcoesMarcadorColado() {
         const ativo = optMarcadorConteudoColadoAtivo ? optMarcadorConteudoColadoAtivo.checked : true;
         if (optPresetMarcadorColado) optPresetMarcadorColado.disabled = !ativo;
@@ -1411,6 +1555,7 @@ const obterPromptF1GeminiPadrao = () => {
         atualizarPreviewsVisuaisMarcadorEFlash();
     }
 
+    /* Atualizar Calculo Pomodoro UI mantendo consistencia do estado */
     function atualizarCalculoPomodoroUI() {
         const ativo = optPomodoroAtivo ? optPomodoroAtivo.checked : false;
         const proporcao = optPomodoroProporcao ? (Number(optPomodoroProporcao.value) || 4.5) : 4.5;
@@ -1427,6 +1572,7 @@ const obterPromptF1GeminiPadrao = () => {
         if (optPomodoroBeepConclusaoAtivo) optPomodoroBeepConclusaoAtivo.disabled = !ativo;
     }
 
+    /* Rotina auxiliar: formatar minutos hhmm */
     function formatarMinutosHHMM(totalMin) {
         const mTotal = Math.max(0, Math.floor(Number(totalMin) || 0));
         const hh = String(Math.floor(mTotal / 60)).padStart(2, '0');
@@ -1438,7 +1584,9 @@ const obterPromptF1GeminiPadrao = () => {
         ? new window.JusGovModuloProdutividade()
         : null;
 
-    function atualizarStatusProdutividadeUI() {
+    /* Atualizar Status Produtividade UI mantendo consistencia do estado */
+    let _cacheProdOpcoes = null;
+    function atualizarStatusProdutividadeUI(somenteLocal = false) {
         if (!lblStatusProdutividadeTrabalho || typeof chrome === 'undefined') return;
         const renderizarEstado = (st, cfgBase = null, nuvemMeta = null, agoraSrv = null) => {
             if (!st) return;
@@ -1462,15 +1610,24 @@ const obterPromptF1GeminiPadrao = () => {
                 ? `👉 Corrido ${formatarDuracaoMinutosHM(corridoMin)}`
                 : '';
         };
+        if (somenteLocal) {
+            if (_cacheProdOpcoes && _cacheProdOpcoes.estado) {
+                const delta = Math.max(0, Date.now() - _cacheProdOpcoes.recebidoEm);
+                renderizarEstado(_cacheProdOpcoes.estado, _cacheProdOpcoes.config, _cacheProdOpcoes.nuvemMeta, _cacheProdOpcoes.agoraSrv + delta);
+            }
+            return;
+        }
         if (chrome.runtime && chrome.runtime.sendMessage) {
             _comEnviarRuntime({ acao: 'OBTER_STATUS_TRABALHO' }, (resp) => {
                 if (!chrome.runtime.lastError && resp && resp.ok && resp.estado) {
+                    _cacheProdOpcoes = { estado: resp.estado, config: resp.config || null, nuvemMeta: resp.nuvemMeta || null, agoraSrv: Number(resp.agoraServidor || Date.now()), recebidoEm: Date.now() };
                     renderizarEstado(resp.estado, resp.config || null, resp.nuvemMeta || null, resp.agoraServidor || null);
                     return;
                 }
                 if (chrome.storage && chrome.storage.local) {
                     chrome.storage.local.get(['jusgovTrabalhoEstado', 'jusgovProdNuvemMeta'], (dados) => {
                         if (!chrome.runtime.lastError && dados && dados.jusgovTrabalhoEstado) {
+                            _cacheProdOpcoes = { estado: dados.jusgovTrabalhoEstado, config: null, nuvemMeta: dados.jusgovProdNuvemMeta || null, agoraSrv: Date.now(), recebidoEm: Date.now() };
                             renderizarEstado(dados.jusgovTrabalhoEstado, null, dados.jusgovProdNuvemMeta || null);
                         }
                     });
@@ -1508,9 +1665,15 @@ const obterPromptF1GeminiPadrao = () => {
         });
     }
     if (typeof window !== 'undefined' && lblStatusProdutividadeTrabalho) {
-        setInterval(atualizarStatusProdutividadeUI, 1000);
+        /* NAT-04 / R3-03: Pausa quando oculta e limpa o timer em pagehide */
+        const idTimerProdUi = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            atualizarStatusProdutividadeUI(true);
+        }, 1000);
+        window.addEventListener('pagehide', () => clearInterval(idTimerProdUi), { once: true });
     }
 
+    /* Rotina auxiliar: normalizar tempo flash ms */
     function normalizarTempoFlashMs(valorBruto) {
         const num = Number(valorBruto);
         if (num === -1 || num === 5250) return -1;
@@ -1520,6 +1683,7 @@ const obterPromptF1GeminiPadrao = () => {
         return Math.max(0, Math.min(5000, arredondado));
     }
 
+    /* Rotina auxiliar: normalizar cor hex */
     function normalizarCorHex(corBruta) {
         if (typeof corBruta === 'string' && /^#[0-9a-fA-F]{6}$/.test(corBruta.trim())) {
             return corBruta.trim().toLowerCase();
@@ -1915,7 +2079,8 @@ const obterPromptF1GeminiPadrao = () => {
             if (optSentidoOrdenacaoGuiasSwitch) optSentidoOrdenacaoGuiasSwitch.checked = (sentidoEfetivo === 'esq_dir');
             aplicarRotuloSentidoOrdenacao(sentidoEfetivo === 'esq_dir');
             if (optFecharHierarquiaEmCascata) optFecharHierarquiaEmCascata.checked = Boolean(dados.fecharHierarquiaEmCascata);
-            if (optDescarteGuiasInativas) optDescarteGuiasInativas.checked = false;
+            /* REV-04: Carrega preferencia real do usuario para Descarte de Guias Inativas */
+            if (optDescarteGuiasInativas) optDescarteGuiasInativas.checked = Boolean(dados.descarteGuiasInativasAtivo);
             if (optTempoInatividadeDescarteMinutos) {
                 optTempoInatividadeDescarteMinutos.value = String(dados.tempoInatividadeDescarteMinutos || '20');
             }
@@ -2083,15 +2248,17 @@ const obterPromptF1GeminiPadrao = () => {
                     const agora = new Date();
                     const pad = (n) => String(n).padStart(2, '0');
                     dataInicio = `${pad(agora.getDate())}/${pad(agora.getMonth() + 1)}/${agora.getFullYear()} ${pad(agora.getHours())}:${pad(agora.getMinutes())}:${pad(agora.getSeconds())}`;
-                    chrome.storage.local.set({ dataInicioContadores: dataInicio });
+                    const pIniCont = chrome.storage.local.set({ dataInicioContadores: dataInicio });
+                    if (pIniCont && typeof pIniCont.catch === 'function') pIniCont.catch(() => { });
                 }
                 if (lblDataInicioContadores) lblDataInicioContadores.textContent = dataInicio;
 
                 if (statusCopias.sofreuResetOverflow || statusAlertas.sofreuResetOverflow) {
-                    chrome.storage.local.set({
+                    const pResOv = chrome.storage.local.set({
                         totalCopias: statusCopias.valorSeguro,
                         totalAlertas: statusAlertas.valorSeguro
                     });
+                    if (pResOv && typeof pResOv.catch === 'function') pResOv.catch(() => { });
                 }
             });
             /* Higienizacao preventiva: remover contadores legados do sync para nao poluir a nuvem */
@@ -2221,7 +2388,8 @@ const obterPromptF1GeminiPadrao = () => {
             sentidoOrdenacaoGuias: optSentidoOrdenacaoGuias ? optSentidoOrdenacaoGuias.value : 'esq_dir',
             ordenarGuiasFixadas: false,
             fecharHierarquiaEmCascata: optFecharHierarquiaEmCascata ? optFecharHierarquiaEmCascata.checked : false,
-            descarteGuiasInativasAtivo: false,
+            /* REV-04: Salva o estado real do switch optDescarteGuiasInativas */
+            descarteGuiasInativasAtivo: optDescarteGuiasInativas ? optDescarteGuiasInativas.checked : false,
             tempoInatividadeDescarteMinutos: optTempoInatividadeDescarteMinutos ? Number(optTempoInatividadeDescarteMinutos.value) : 20,
             validacaoMatematicaAtiva: validacaoAtivaEfetiva,
             tempoConferenciaDocumentosMs: tempoConferenciaMs,
@@ -2286,6 +2454,7 @@ const obterPromptF1GeminiPadrao = () => {
             salvandoConfigLocalAgora = true;
             if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 _comEnviarRuntime({ acao: 'AGENDAR_SYNC_NUVEM_DIFERIDO', payload }, () => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
                     setTimeout(() => { salvandoConfigLocalAgora = false; }, 120);
                     atualizarStatusProdutividadeUI();
                     exibirToast('Configurações salvas!');
@@ -2432,7 +2601,7 @@ const obterPromptF1GeminiPadrao = () => {
             if (optAgruparGuiasAutomatico && !optAgruparGuiasAutomatico.checked) {
                 _comEnviarRuntime({ acao: 'desagruparGuiasAgora' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             } else if (crit && crit !== 'nenhum') {
-                _comEnviarRuntime({ acao: 'ordenarGuiasAgora', criterio: crit, sentido: sent, ordenarFixadas: false }, () => { });
+                _comEnviarRuntime({ acao: 'ordenarGuiasAgora', criterio: crit, sentido: sent, ordenarFixadas: false }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             }
         } catch (_) { }
     });
@@ -2455,6 +2624,7 @@ const obterPromptF1GeminiPadrao = () => {
                     sentido: sent,
                     ordenarFixadas: false
                 }, () => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
                     if (feedbackAcoesGuias) {
                         feedbackAcoesGuias.textContent = 'Guias ordenadas imediatamente!';
                         feedbackAcoesGuias.style.display = 'inline';
@@ -2489,6 +2659,7 @@ const obterPromptF1GeminiPadrao = () => {
                     sentido: sent,
                     ordenarFixadas: false
                 }, () => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
                     if (feedbackAcoesGuias) {
                         feedbackAcoesGuias.textContent = 'Sentido atualizado e guias reordenadas!';
                         feedbackAcoesGuias.style.display = 'inline';
@@ -2604,6 +2775,7 @@ const obterPromptF1GeminiPadrao = () => {
             atualizarVisibilidadeSubOpcoesOrdenacaoGuias();
             salvarConfiguracoes();
             _comEnviarRuntime({ acao: 'restaurarOrdemGuiasPadrao' }, () => {
+                if (chrome.runtime) void chrome.runtime.lastError;
                 if (feedbackAcoesGuias) {
                     feedbackAcoesGuias.textContent = 'Ordenação desativada e guias desagrupadas!';
                     feedbackAcoesGuias.style.display = 'inline';
@@ -2616,6 +2788,7 @@ const obterPromptF1GeminiPadrao = () => {
     adicionarOuvinteSeguro(btnDescartarGuiasInativasAgora, 'click', () => {
         try {
             _comEnviarRuntime({ acao: 'descartarGuiasInativasAgora' }, (res) => {
+                if (chrome.runtime) void chrome.runtime.lastError;
                 const total = res ? res.totalDescartadas || 0 : 0;
                 if (feedbackDescarteGuias) {
                     feedbackDescarteGuias.textContent = (total > 0)
@@ -2890,6 +3063,18 @@ const obterPromptF1GeminiPadrao = () => {
         if (modalConfirmarResetPerfis) modalConfirmarResetPerfis.classList.remove('aberto');
     }
 
+    /* UI-17: Permite fechar os modais de Perfil e Reset com a tecla Escape */
+    document.addEventListener('keydown', (ev) => {
+        if (!ev || ev.key !== 'Escape') return;
+        if (modalGerenciarPerfil && modalGerenciarPerfil.classList.contains('aberto')) {
+            ev.preventDefault();
+            fecharModalGerenciarPerfil();
+        } else if (modalConfirmarResetPerfis && modalConfirmarResetPerfis.classList.contains('aberto')) {
+            ev.preventDefault();
+            fecharModalResetPerfis();
+        }
+    });
+
     function abrirModalGerenciarPerfil(modo) {
         if (!modalGerenciarPerfil || !inputNomePerfilModal) return;
         modoModalGerenciarPerfil = modo === 'renomear' ? 'renomear' : 'criar';
@@ -2958,6 +3143,7 @@ const obterPromptF1GeminiPadrao = () => {
     });
 
     adicionarOuvinteSeguro(btnCancelarGerenciarPerfil, 'click', fecharModalGerenciarPerfil);
+    adicionarOuvinteSeguro(btnFecharXModalGerenciarPerfil, 'click', fecharModalGerenciarPerfil);
     adicionarOuvinteSeguro(modalGerenciarPerfil, 'click', (e) => {
         if (e.target === modalGerenciarPerfil) fecharModalGerenciarPerfil();
     });
@@ -3009,6 +3195,7 @@ const obterPromptF1GeminiPadrao = () => {
     });
 
     adicionarOuvinteSeguro(btnResetCancelar, 'click', fecharModalResetPerfis);
+    adicionarOuvinteSeguro(btnFecharXModalResetPerfis, 'click', fecharModalResetPerfis);
     adicionarOuvinteSeguro(modalConfirmarResetPerfis, 'click', (e) => {
         if (e.target === modalConfirmarResetPerfis) fecharModalResetPerfis();
     });
@@ -3212,16 +3399,17 @@ const obterPromptF1GeminiPadrao = () => {
                 const urlFb = URL.createObjectURL(blobFb);
                 const aFb = document.createElement('a');
                 aFb.href = urlFb; aFb.download = `${nomeBaseSemExt}.json`;
-                document.body.appendChild(aFb); aFb.click(); document.body.removeChild(aFb);
-                URL.revokeObjectURL(urlFb);
+                /* CYC-03: Monta na raiz HTML e adia revokeObjectURL (1000ms) para nao truncar o download */
+                (document.documentElement || document.body).appendChild(aFb); aFb.click(); aFb.remove();
+                setTimeout(() => URL.revokeObjectURL(urlFb), 1000);
             }
         } else {
             const blob = new Blob([conteudoFinal], { type: 'application/json;charset=utf-8' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url; a.download = `${nomeBaseSemExt}.json`;
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            (document.documentElement || document.body).appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
         exibirToast(totalMods > 0
             ? `Configurações exportadas em .${extExportada} (${totalMods} ajustes)!`
@@ -3318,6 +3506,7 @@ const obterPromptF1GeminiPadrao = () => {
         atualizarVisorClipboardPassivo();
     }
 
+    /* Atualizar Estado Visual Opcoes Descarte mantendo consistencia do estado */
     function atualizarEstadoVisualOpcoesDescarte() {
         const ativo = optDescarteGuiasInativas ? optDescarteGuiasInativas.checked : false;
         if (containerOpcoesDescarte) {
@@ -3327,12 +3516,14 @@ const obterPromptF1GeminiPadrao = () => {
         if (optTempoInatividadeDescarteMinutos) optTempoInatividadeDescarteMinutos.disabled = !ativo;
     }
 
+    /* Alternar Colar Botao Meio na interface do usuario */
     async function alternarColarBotaoMeio() {
         if (!optColarBotaoMeio) return;
         salvarConfiguracoes();
         atualizarVisualAtencaoSwitches();
     }
 
+    /* Rotina auxiliar: inicializar monitor permissao clipboard */
     async function inicializarMonitorPermissaoClipboard() {
         atualizarCoresEBotoesClipboard();
         atualizarVisualAtencaoSwitches();
@@ -3622,6 +3813,7 @@ const obterPromptF1GeminiPadrao = () => {
         }
         configurarNavegacaoAbas();
         inicializarCartoesColapsaveis();
+        inicializarPainelKernelOpcoesELaboratorio();
         carregarConfiguracoesDoStorage();
                             recarregarStudioAutomateEmbed();
         inicializarMonitorPermissaoClipboard();
@@ -3696,13 +3888,12 @@ const obterPromptF1GeminiPadrao = () => {
             menu.setAttribute('data-jusgov-ignore', 'true');
             menu.style.cssText = 'position:fixed;z-index:2147483647;min-width:210px;max-width:340px;background:#0f172a;color:#f8fafc;border:1px solid #38bdf8;border-radius:7px;padding:4px;box-shadow:0 12px 28px rgba(0,0,0,0.62);font-family:Inter,system-ui,sans-serif;font-size:11.5px;display:flex;flex-direction:column;gap:2px;';
 
+            /* ENG-00.2 / NAT-09: Delega copia de texto a BaseModulo.copiarTextoNativo (Async Clipboard API nativa) */
             const copiarAgora = async (valor, rot) => {
-                try { await navigator.clipboard.writeText(valor); } catch (_) {
-                    try {
-                        const ta = document.createElement('textarea');
-                        ta.value = valor; ta.style.cssText = 'position:fixed;opacity:0;';
-                        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-                    } catch (_e) { }
+                if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.copiarTextoNativo === 'function') {
+                    await JusGovBaseModulo.copiarTextoNativo(valor);
+                } else {
+                    try { await navigator.clipboard.writeText(valor); } catch (_) { }
                 }
                 if (typeof exibirToast === 'function') exibirToast(rot || 'Texto copiado!');
             };
@@ -3730,7 +3921,8 @@ const obterPromptF1GeminiPadrao = () => {
                 addBtn(`🏷️ Copiar ID (#${tg.id})`, () => copiarAgora('#' + tg.id, `ID #${tg.id} copiado!`), '#c4b5fd');
             }
 
-            document.body.appendChild(menu);
+            /* UI-17: Montagem do menu de contexto Beta na raiz HTML (documentElement) */
+            (document.documentElement || document.body).appendChild(menu);
             const rc = menu.getBoundingClientRect();
             menu.style.left = Math.max(8, Math.min(ev.clientX, (window.innerWidth || 1280) - rc.width - 8)) + 'px';
             menu.style.top = Math.max(8, Math.min(ev.clientY, (window.innerHeight || 720) - rc.height - 8)) + 'px';
@@ -3745,7 +3937,7 @@ const obterPromptF1GeminiPadrao = () => {
     });
 });
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
@@ -3862,3 +4054,405 @@ const obterPromptF1GeminiPadrao = () => {
         });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));
+/* FEAT-168: Painel completo de Calendario & Feriados em Opcoes (Fontes .ics, Listagem de Feriados por Categoria e Pessoais) */
+(function () {
+    'use strict';
+    async function inicializarPainelCalendarioFeriados() {
+        const det = document.getElementById('detCalendarioFeriados');
+        const cal = (typeof window !== 'undefined' && window.JusGovInstanciaCalendarioFeriados) || null;
+        if (!det || !cal || typeof cal.inicializar !== 'function') return;
+        await cal.inicializar();
+
+        const wrapCats = document.getElementById('calCategoriasWrap');
+        const inpData = document.getElementById('calInputData');
+        const inpDesc = document.getElementById('calInputDesc');
+        const btnAdd = document.getElementById('calBtnAdicionar');
+        const listaEl = document.getElementById('calListaPessoais');
+        const inpTeste = document.getElementById('calInputTesteData');
+        const resTeste = document.getElementById('calResultadoTeste');
+        const btnExp = document.getElementById('calBtnExportarJson');
+        const btnImpJ = document.getElementById('calBtnImportarJson');
+        const btnImpIcs = document.getElementById('calBtnImportarIcs');
+        const fileInp = document.getElementById('calFileInput');
+
+        const UFS_BR = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+        const fmtDataBr = (s) => {
+            const v = String(s || '').trim();
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return `${v.slice(8, 10)}/${v.slice(5, 7)}/${v.slice(0, 4)}`;
+            if (/^\d{2}-\d{2}$/.test(v)) return `${v.slice(3, 5)}/${v.slice(0, 2)}`;
+            return v || '-';
+        };
+
+        if (typeof cal.verificarAtualizacaoMensalAutomatica === 'function') {
+            cal.verificarAtualizacaoMensalAutomatica().catch(() => { });
+        }
+
+        const renderizar = () => {
+            const resumo = typeof cal.obterResumoCategorias === 'function'
+                ? cal.obterResumoCategorias()
+                : { optInIcsOnline: false, atualizacaoMensal: true, ufEstadual: 'PI', ufMunicipal: 'PI', cidadeMunicipal: 'Parnaíba', categorias: [] };
+
+            if (wrapCats) {
+                wrapCats.textContent = '';
+                wrapCats.style.flexDirection = 'column';
+                wrapCats.style.width = '100%';
+
+
+
+                /* Cards expansiveis por categoria em ordem de prioridade (menor numero = maior prioridade) */
+                resumo.categorias.forEach((cat) => {
+                    const ufEstAtiva = String(resumo.ufEstadual || 'PI').toUpperCase();
+                    const ufMunAtiva = String(resumo.ufMunicipal || 'PI').toUpperCase();
+                    const cidMunAtiva = String(resumo.cidadeMunicipal || 'Parnaíba').trim();
+
+                    const fixasFiltradas = (cat.datasFixasRecorrentes || []).filter((d) => {
+                        if (cat.id === 'estadual' && d.uf) return String(d.uf).toUpperCase() === ufEstAtiva;
+                        if (cat.id === 'municipal') {
+                            if (d.uf && String(d.uf).toUpperCase() !== ufMunAtiva) return false;
+                            if (d.cidade && cidMunAtiva && String(d.cidade).trim().toLowerCase() !== cidMunAtiva.toLowerCase()) return false;
+                        }
+                        return true;
+                    });
+                    const totalItens = fixasFiltradas.length + cat.datasMoveisPascoa.length + cat.intervalosRecorrentes.length + cat.datasIcs.length + cat.feriadosPessoais.length;
+
+                    const card = document.createElement('details');
+                    card.style.cssText = 'border:1px solid rgba(148,163,184,0.28);border-radius:6px;padding:6px 8px;margin-bottom:4px;';
+
+                    const sum = document.createElement('summary');
+                    sum.style.cssText = 'cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:600;list-style:none;';
+                    const esqS = document.createElement('span');
+                    esqS.style.cssText = 'display:inline-flex;align-items:center;gap:6px;';
+                    const cbCat = document.createElement('input');
+                    cbCat.type = 'checkbox'; cbCat.checked = cat.habilitada;
+                    cbCat.addEventListener('click', (ev) => ev.stopPropagation());
+                    cbCat.addEventListener('change', async () => {
+                        await cal.alternarCategoria(cat.id, cbCat.checked);
+                        atualizarTeste();
+                    });
+                    const sufixoLoc = cat.id === 'estadual' ? ` [${ufEstAtiva}]` : (cat.id === 'municipal' ? ` [${cidMunAtiva}/${ufMunAtiva}]` : '');
+                    esqS.append(cbCat, document.createTextNode(`▸ ${cat.nome}${sufixoLoc} (${totalItens} feriado(s))`));
+                    const dirS = document.createElement('span');
+                    dirS.style.cssText = 'display:inline-flex;align-items:center;gap:5px;font-size:10.5px;';
+                    if (cat.id === 'nacional' || cat.id === 'forense') {
+                        const stCab = document.createElement('span');
+                        stCab.style.cssText = 'opacity:0.75;';
+                        stCab.textContent = cat.datasIcs.length > 0 ? `(.ics: +${cat.datasIcs.length})` : '';
+                        const btnSyncCab = document.createElement('button');
+                        btnSyncCab.type = 'button'; btnSyncCab.className = 'btn btn-secundario';
+                        btnSyncCab.style.cssText = 'padding:1px 6px;font-size:10.5px;';
+                        btnSyncCab.textContent = '🔄 Atualizar';
+                        btnSyncCab.title = 'Atualizar feriados online a partir da fonte padrão';
+                        btnSyncCab.addEventListener('click', async (ev) => {
+                            ev.stopPropagation(); ev.preventDefault();
+                            const url = String(cat.fonteIcs || '').trim();
+                            if (!url) return;
+                            if (!resumo.optInIcsOnline) await cal.definirOptInIcsOnline(true, resumo.atualizacaoMensal);
+                            btnSyncCab.textContent = '⏳...';
+                            await cal.atualizarFonteIcsOnline(cat.id, url);
+                            renderizar(); atualizarTeste();
+                        });
+                        const btnResetCab = document.createElement('button');
+                        btnResetCab.type = 'button'; btnResetCab.className = 'btn btn-secundario';
+                        btnResetCab.style.cssText = 'padding:1px 6px;font-size:10.5px;';
+                        btnResetCab.textContent = '↩ Padrão';
+                        btnResetCab.title = 'Limpar dados importados e restaurar apenas o padrão fixo';
+                        btnResetCab.addEventListener('click', async (ev) => {
+                            ev.stopPropagation(); ev.preventDefault();
+                            if (typeof cal.resetarCategoriaParaPadrao === 'function') await cal.resetarCategoriaParaPadrao(cat.id);
+                            renderizar(); atualizarTeste();
+                        });
+                        dirS.append(stCab, btnSyncCab, btnResetCab);
+                    } else if (cat.id === 'pessoal') {
+                        const btnSyncP = document.createElement('button');
+                        btnSyncP.type = 'button'; btnSyncP.className = 'btn btn-secundario';
+                        btnSyncP.style.cssText = 'padding:1px 6px;font-size:10.5px;';
+                        btnSyncP.textContent = '🔄 Atualizar';
+                        btnSyncP.title = 'Atualizar online todos os calendários .ics particulares';
+                        btnSyncP.addEventListener('click', async (ev) => {
+                            ev.stopPropagation(); ev.preventDefault();
+                            btnSyncP.textContent = '⏳...';
+                            if (typeof cal.atualizarFontesIcsPessoais === 'function') await cal.atualizarFontesIcsPessoais();
+                            renderizar(); atualizarTeste();
+                        });
+                        const btnClrP = document.createElement('button');
+                        btnClrP.type = 'button'; btnClrP.className = 'btn btn-secundario';
+                        btnClrP.style.cssText = 'padding:1px 6px;font-size:10.5px;';
+                        btnClrP.textContent = '🗑️ Limpar tudo';
+                        btnClrP.title = 'Apagar todos os feriados e calendários .ics particulares';
+                        btnClrP.addEventListener('click', async (ev) => {
+                            ev.stopPropagation(); ev.preventDefault();
+                            if (typeof cal.limparTudoPessoal === 'function') await cal.limparTudoPessoal();
+                            renderizar(); atualizarTeste();
+                        });
+                        dirS.append(btnSyncP, btnClrP);
+                    }
+                    sum.append(esqS, dirS);
+                    card.appendChild(sum);
+
+                    /* Atualizacao mensal automatica dentro de Nacional (padrao: ON) e Forense (padrao: OFF) */
+                    if (cat.id === 'nacional' || cat.id === 'forense') {
+                        const linMensal = document.createElement('div');
+                        linMensal.style.cssText = 'display:flex;align-items:center;gap:6px;margin:6px 0;font-size:11.5px;';
+                        const lbM = document.createElement('label');
+                        lbM.style.cssText = 'display:inline-flex;align-items:center;gap:5px;cursor:pointer;';
+                        const cbM = document.createElement('input');
+                        cbM.type = 'checkbox'; cbM.checked = Boolean(cat.atualizacaoMensal);
+                        cbM.addEventListener('change', async () => {
+                            if (typeof cal.definirAtualizacaoMensalCategoria === 'function') await cal.definirAtualizacaoMensalCategoria(cat.id, cbM.checked);
+                        });
+                        lbM.append(cbM, document.createTextNode('🔄 Atualização mensal automática (1ª data do mês)'));
+                        linMensal.appendChild(lbM);
+                        card.appendChild(linMensal);
+                    }
+
+                    /* Controles de Localidade: UF no Estadual, Cidade + UF no Municipal */
+                    if (cat.id === 'estadual') {
+                        const linUf = document.createElement('div');
+                        linUf.style.cssText = 'display:flex;gap:8px;align-items:center;margin:6px 0;font-size:11.5px;';
+                        const lbUf = document.createElement('label'); lbUf.textContent = 'UF (Estado):';
+                        const selUf = document.createElement('select');
+                        selUf.style.cssText = 'padding:2px 6px;font-size:11.5px;';
+                        UFS_BR.forEach((u) => {
+                            const op = document.createElement('option'); op.value = u; op.textContent = u;
+                            if (u === ufEstAtiva) op.selected = true;
+                            selUf.appendChild(op);
+                        });
+                        selUf.addEventListener('change', async () => {
+                            if (typeof cal.definirLocalidadeEstadual === 'function') await cal.definirLocalidadeEstadual(selUf.value);
+                            renderizar(); atualizarTeste();
+                        });
+                        linUf.append(lbUf, selUf);
+                        card.appendChild(linUf);
+                    } else if (cat.id === 'municipal') {
+                        const cidadesDoEstado = [];
+                        (cat.datasFixasRecorrentes || []).forEach((it) => {
+                            if (it && String(it.uf || '').toUpperCase() === ufEstAtiva && it.cidade && !cidadesDoEstado.includes(it.cidade)) {
+                                cidadesDoEstado.push(it.cidade);
+                            }
+                        });
+                        const linMun = document.createElement('div');
+                        linMun.style.cssText = 'display:flex;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap;font-size:11.5px;';
+                        const lbCid = document.createElement('label'); lbCid.textContent = `Cidade (${ufEstAtiva}):`;
+                        const selCid = document.createElement('select');
+                        selCid.style.cssText = 'padding:2px 6px;font-size:11.5px;min-width:190px;';
+                        cidadesDoEstado.forEach((cid) => {
+                            const op = document.createElement('option'); op.value = cid; op.textContent = cid;
+                            if (cid.toLowerCase() === cidMunAtiva.toLowerCase()) op.selected = true;
+                            selCid.appendChild(op);
+                        });
+                        selCid.addEventListener('change', async () => {
+                            if (typeof cal.definirLocalidadeMunicipal === 'function') await cal.definirLocalidadeMunicipal(selCid.value, ufEstAtiva);
+                            renderizar(); atualizarTeste();
+                        });
+                        linMun.append(lbCid, selCid);
+                        card.appendChild(linMun);
+                    }
+
+                    /* Multiplos calendarios .ics particulares dentro de Outros / Pessoal */
+                    if (cat.id === 'pessoal') {
+                        const linIcs = document.createElement('div');
+                        linIcs.style.cssText = 'display:flex;gap:5px;align-items:center;margin:6px 0;flex-wrap:wrap;';
+                        const inpUrl = document.createElement('input');
+                        inpUrl.type = 'url';
+                        inpUrl.placeholder = 'Adicionar URL https://... .ics particular';
+                        inpUrl.style.cssText = 'flex:1;min-width:210px;padding:3px 6px;font-size:11px;font-family:Consolas,monospace;';
+                        const btnAddIcs = document.createElement('button');
+                        btnAddIcs.type = 'button'; btnAddIcs.className = 'btn btn-secundario';
+                        btnAddIcs.style.cssText = 'padding:3px 8px;font-size:11px;';
+                        btnAddIcs.textContent = '+ Adicionar .ics';
+                        const stSync = document.createElement('span');
+                        stSync.style.cssText = 'font-size:10.5px;opacity:0.8;';
+                        btnAddIcs.addEventListener('click', async () => {
+                            const url = String(inpUrl.value || '').trim();
+                            if (!url) { stSync.textContent = 'Informe uma URL https:// .ics'; return; }
+                            stSync.textContent = 'Adicionando...';
+                            const r = typeof cal.adicionarFonteIcsPessoal === 'function' ? await cal.adicionarFonteIcsPessoal(url) : null;
+                            stSync.textContent = (r && r.ok) ? `OK (${r.totalEventos || 0} eventos)` : `Erro: ${(r && r.motivo) || 'falha'}`;
+                            renderizar(); atualizarTeste();
+                        });
+                        linIcs.append(inpUrl, btnAddIcs, stSync);
+                        card.appendChild(linIcs);
+
+                        const fontesP = Array.isArray(cat.fontesIcsPessoais) ? cat.fontesIcsPessoais : [];
+                        if (fontesP.length > 0) {
+                            const listaF = document.createElement('div');
+                            listaF.style.cssText = 'display:flex;flex-direction:column;gap:3px;margin:4px 0 6px 0;font-size:10.5px;';
+                            fontesP.forEach((fp) => {
+                                const rowF = document.createElement('div');
+                                rowF.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 6px;border-radius:4px;background:rgba(148,163,184,0.08);';
+                                const spF = document.createElement('span');
+                                spF.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:Consolas,monospace;';
+                                spF.textContent = `📅 ${fp.url} (${fp.totalEventos || 0} ev.)`;
+                                spF.title = fp.url;
+                                const bDelF = document.createElement('button');
+                                bDelF.type = 'button'; bDelF.className = 'btn btn-secundario';
+                                bDelF.style.cssText = 'padding:0 5px;font-size:10px;flex-shrink:0;'; bDelF.textContent = '✕';
+                                bDelF.title = 'Remover este calendário .ics';
+                                bDelF.addEventListener('click', async () => {
+                                    if (typeof cal.removerFonteIcsPessoal === 'function') await cal.removerFonteIcsPessoal(fp.id);
+                                    renderizar(); atualizarTeste();
+                                });
+                                rowF.append(spF, bDelF);
+                                listaF.appendChild(rowF);
+                            });
+                            card.appendChild(listaF);
+                        }
+                    }
+
+                    /* Tabela alinhada e organizada de feriados da categoria */
+                    const ul = document.createElement('div');
+                    ul.style.cssText = 'max-height:220px;overflow-y:auto;border:1px solid rgba(148,163,184,0.22);border-radius:5px;';
+                    if (totalItens === 0) {
+                        const vz = document.createElement('div');
+                        vz.style.cssText = 'padding:8px;font-size:11px;opacity:0.65;';
+                        vz.textContent = 'Nenhuma data cadastrada nesta categoria/localidade. Cole uma URL .ics acima ou importe um arquivo .ics.';
+                        ul.appendChild(vz);
+                    } else {
+                        const tbl = document.createElement('table');
+                        tbl.style.cssText = 'width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed;';
+                        const thead = document.createElement('thead');
+                        thead.innerHTML = '<tr style="background:rgba(148,163,184,0.14);text-align:left;position:sticky;top:0;">'
+                            + '<th style="width:42px;padding:4px 6px;text-align:center;">Ativo</th>'
+                            + '<th style="width:125px;padding:4px 6px;">Data / Regra</th>'
+                            + '<th style="width:74px;padding:4px 6px;">Origem</th>'
+                            + '<th style="padding:4px 6px;">Descrição</th>'
+                            + '</tr>';
+                        tbl.appendChild(thead);
+                        const tbody = document.createElement('tbody');
+
+                        const addLinha = (idItem, dataRegra, origem, descricao, habilitadoPadrao, ehPessoal) => {
+                            const desab = Boolean(cat.datasDesabilitadas && cat.datasDesabilitadas[idItem]);
+                            const ativo = ehPessoal ? true : (habilitadoPadrao !== false && !desab);
+                            const tr = document.createElement('tr');
+                            tr.style.cssText = 'border-top:1px solid rgba(148,163,184,0.14);';
+
+                            const tdAt = document.createElement('td');
+                            tdAt.style.cssText = 'padding:3px 6px;text-align:center;';
+                            const cb = document.createElement('input');
+                            cb.type = 'checkbox'; cb.checked = !desab && (habilitadoPadrao !== false);
+                            cb.addEventListener('change', async () => {
+                                await cal.alternarDataDesabilitada(cat.id, idItem, !cb.checked);
+                                atualizarTeste();
+                            });
+                            tdAt.appendChild(cb);
+
+                            const tdDt = document.createElement('td');
+                            tdDt.style.cssText = 'padding:3px 6px;font-family:Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+                            tdDt.textContent = dataRegra;
+                            tdDt.title = dataRegra;
+
+                            const tdOr = document.createElement('td');
+                            tdOr.style.cssText = 'padding:3px 6px;opacity:0.8;white-space:nowrap;';
+                            tdOr.textContent = origem;
+
+                            const tdDs = document.createElement('td');
+                            tdDs.style.cssText = 'padding:3px 6px;display:flex;align-items:center;justify-content:space-between;gap:6px;';
+                            const spDs = document.createElement('span');
+                            spDs.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
+                            spDs.textContent = descricao || 'Feriado';
+                            spDs.title = descricao || 'Feriado';
+                            tdDs.appendChild(spDs);
+                            if (ehPessoal || cat.id === 'pessoal') {
+                                const bRm = document.createElement('button');
+                                bRm.type = 'button'; bRm.className = 'btn btn-secundario';
+                                bRm.style.cssText = 'padding:0 5px;font-size:10px;flex-shrink:0;'; bRm.textContent = '✕';
+                                bRm.title = 'Deletar feriado';
+                                bRm.addEventListener('click', async () => {
+                                    if (ehPessoal) await cal.removerFeriadoPessoal(idItem);
+                                    else if (typeof cal.removerDataIcsPessoal === 'function') await cal.removerDataIcsPessoal(idItem);
+                                    renderizar(); atualizarTeste();
+                                });
+                                tdDs.appendChild(bRm);
+                            }
+
+                            tr.append(tdAt, tdDt, tdOr, tdDs);
+                            tbody.appendChild(tr);
+                        };
+
+                        fixasFiltradas.forEach((d) => addLinha(d.id, `${fmtDataBr(d.mmdd)} (anual)`, 'Tabela', d.descricao, d.habilitada, false));
+                        cat.datasMoveisPascoa.forEach((d) => addLinha(d.id, `Páscoa ${d.offsetDias >= 0 ? '+' : ''}${d.offsetDias}d`, 'Páscoa', d.descricao, d.habilitada, false));
+                        cat.intervalosRecorrentes.forEach((d) => addLinha(d.id, `${fmtDataBr(d.inicio)} a ${fmtDataBr(d.fim)}`, 'Recesso', d.descricao, d.habilitada, false));
+                        cat.datasIcs.forEach((d, idx) => {
+                            const dtIcs = d.recorrente ? `${fmtDataBr(d.mmdd)} (anual)` : fmtDataBr(d.data || d.mmdd);
+                            addLinha(d.id || `ics_${idx}`, dtIcs, '.ics', d.descricao || 'Feriado', true, false);
+                        });
+                        cat.feriadosPessoais.forEach((f) => addLinha(f.id, f.recorrente ? `${fmtDataBr(f.mmdd)} (anual)` : fmtDataBr(f.data || f.mmdd), 'Pessoal', f.descricao || 'Feriado', true, true));
+
+                        tbl.appendChild(tbody);
+                        ul.appendChild(tbl);
+                    }
+                    card.appendChild(ul);
+                    wrapCats.appendChild(card);
+                });
+            }
+
+            if (listaEl) listaEl.textContent = '';
+        };
+
+        const atualizarTeste = () => {
+            if (!inpTeste || !resTeste) return;
+            const v = String(inpTeste.value || '').trim();
+            if (!v) { resTeste.textContent = ''; return; }
+            const info = cal.consultarFeriado(v);
+            if (info && info.ehFeriado) {
+                resTeste.style.color = '#a855f7';
+                resTeste.textContent = `Feriado (${info.categoriaNome || 'Calendário'}): ${info.descricao || ''}`;
+            } else if (cal.ehFimDeSemana(v)) {
+                resTeste.style.color = '#0284c7';
+                resTeste.textContent = 'Final de Semana';
+            } else {
+                resTeste.style.color = '#16a34a';
+                resTeste.textContent = 'Dia Útil';
+            }
+        };
+
+        if (btnAdd) {
+            btnAdd.addEventListener('click', async () => {
+                const d = String((inpData && inpData.value) || '').trim();
+                const desc = String((inpDesc && inpDesc.value) || '').trim();
+                if (!d || !desc) return;
+                const item = /^\d{2}-\d{2}$/.test(d) ? { mesDia: d, descricao: desc } : { data: d, descricao: desc };
+                await cal.adicionarFeriadoPessoal(item);
+                if (inpData) inpData.value = '';
+                if (inpDesc) inpDesc.value = '';
+                renderizar();
+                atualizarTeste();
+            });
+        }
+        if (inpTeste) inpTeste.addEventListener('change', atualizarTeste);
+        if (btnExp) {
+            btnExp.addEventListener('click', () => {
+                const blob = new Blob([cal.exportarConfiguracaoJson()], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = 'jusgovbr-calendario-feriados.json'; a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            });
+        }
+        let modoImp = 'json';
+        if (btnImpJ && fileInp) btnImpJ.addEventListener('click', () => { modoImp = 'json'; fileInp.value = ''; fileInp.click(); });
+        if (btnImpIcs && fileInp) btnImpIcs.addEventListener('click', () => { modoImp = 'ics'; fileInp.value = ''; fileInp.click(); });
+        if (fileInp) {
+            fileInp.addEventListener('change', async () => {
+                const f = fileInp.files && fileInp.files[0];
+                if (!f) return;
+                const texto = await f.text();
+                if (modoImp === 'ics' || /\.ics$/i.test(f.name)) {
+                    const evs = cal.parsearIcsLocal(texto);
+                    for (let i = 0; i < evs.length; i++) {
+                        await cal.adicionarFeriadoPessoal({ data: evs[i].data, descricao: evs[i].descricao || 'Feriado .ics' });
+                    }
+                } else {
+                    await cal.importarConfiguracaoJson(texto);
+                }
+                renderizar();
+                atualizarTeste();
+            });
+        }
+
+        renderizar();
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inicializarPainelCalendarioFeriados);
+    else inicializarPainelCalendarioFeriados();
+})();

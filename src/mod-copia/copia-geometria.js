@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-geometria.js
-- Hash: 7e01a8ff08a215f8a75de00d9e153b81
-- Sign: 7321e861a48832a4089ea9d2d396801ee37e323b2c184d58b731e42c05cf5970
+- Hash: e1c2a8653b6f6a0c69a0333d9e26885f
+- Sign: 7d8268bdaeed2bd89989709107da7511accad9022975aaf604f14881167c1265
 - ============================================================================ */
 
 /*
@@ -68,7 +68,7 @@
          * Localiza o elemento ancestral semântico de bloco que contém o nó clicado.
          */
         obterBlocoAncestralContextual(noAlvo) {
-            if (!noAlvo) return document.body;
+            if (!noAlvo) return document.body || document.documentElement;
             let atual = (noAlvo.nodeType === Node.ELEMENT_NODE) ? noAlvo : noAlvo.parentElement;
             const docOwner = (noAlvo.ownerDocument) || document;
 
@@ -78,7 +78,7 @@
                 }
                 atual = atual.parentElement;
             }
-            return docOwner.body || document.body;
+            return docOwner.body || docOwner.documentElement || document.body || document.documentElement;
         }
 
         /**
@@ -110,6 +110,13 @@
             const elControleSobPonto = (elSobPonto && typeof elSobPonto.closest === 'function')
                 ? elSobPonto.closest(SELETOR_CONTROLE_OU_ROTULO_INTERATIVO)
                 : null;
+
+            /* COP-18: Descarta nos internos de overlays da propria extensao (data-jusgov-ignore="true") devolvidos por caretRangeFromPoint */
+            const elNoRef = (no && no.nodeType === Node.TEXT_NODE) ? no.parentElement : no;
+            if (elNoRef && typeof elNoRef.closest === 'function' && elNoRef.closest('[data-jusgov-ignore="true"]')) {
+                no = null;
+                offset = 0;
+            }
 
             /* BUG-66: Se o ponteiro está fisicamente fora de <label>/controle (ex.: margem/espaço vazio de <td> ou <div>),
              * descartar TextNode interno de controle/rótulo devolvido por magnetismo de caretRangeFromPoint. */
@@ -178,8 +185,10 @@
          */
         localizarPontoTextoDentroDeElemento(elRaiz, x, y) {
             if (!elRaiz) return null;
+            /* SEL-08: Usa ownerDocument do elemento raiz para operar corretamente dentro de iframes same-origin */
+            const docRaiz = elRaiz.ownerDocument || document;
             const raizEhControle = pertenceAControleOuRotuloInterativo(elRaiz);
-            const walker = document.createTreeWalker(elRaiz, NodeFilter.SHOW_TEXT, null);
+            const walker = docRaiz.createTreeWalker(elRaiz, NodeFilter.SHOW_TEXT, null);
             let melhorNo = null;
             let melhorOffset = 0;
             let menorDist = Infinity;
@@ -188,7 +197,7 @@
             let n;
             let totalTestesRect = 0;
             const LIMITE_TESTES_RECT = 160;
-            const r = document.createRange();
+            const r = docRaiz.createRange();
 
             while ((n = walker.nextNode())) {
                 /* BUG-66: Nunca invadir <label>, <button>, <a> ou controles filhos ao procurar texto em célula/contêiner pai */
@@ -262,7 +271,11 @@
                 });
             };
 
-            const walker = document.createTreeWalker(
+            /* SEL-08: Usa ownerDocument do bloco (iframes) e rejeita elementos ocultos (hidden / aria-hidden / display:none / checkVisibility) */
+            const docBloco = (bloco && bloco.ownerDocument) || (noAlvo && noAlvo.ownerDocument) || document;
+            const winBloco = (docBloco && docBloco.defaultView) || (typeof window !== 'undefined' ? window : null);
+            const ehHeadlessGeo = Boolean(typeof window !== 'undefined' && window.__TESTE_HEADLESS__);
+            const walker = docBloco.createTreeWalker(
                 bloco,
                 NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
                 {
@@ -272,8 +285,14 @@
                             if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEMPLATE') {
                                 return NodeFilter.FILTER_REJECT;
                             }
-                            if (node.hasAttribute && node.hasAttribute('data-jusgov-ignore')) {
+                            if (node.hasAttribute && (node.hasAttribute('data-jusgov-ignore') || node.hasAttribute('hidden') || node.getAttribute('aria-hidden') === 'true')) {
                                 return NodeFilter.FILTER_REJECT;
+                            }
+                            if (node.style && (node.style.display === 'none' || node.style.visibility === 'hidden')) {
+                                return NodeFilter.FILTER_REJECT;
+                            }
+                            if (!ehHeadlessGeo && node !== bloco && node.isConnected && typeof node.checkVisibility === 'function') {
+                                try { if (!node.checkVisibility({ checkVisibilityCSS: true })) return NodeFilter.FILTER_REJECT; } catch (_) { }
                             }
                             if (node.className && typeof node.className === 'string' && /(?:^|\s)(?:label-copy|icone-copy|hidden)(?:\s|$)/i.test(node.className)) {
                                 return NodeFilter.FILTER_REJECT;
@@ -330,8 +349,8 @@
                     if (elPai) {
                         if (elPai.tagName === 'PRE' || elPai.tagName === 'TEXTAREA') {
                             ehPreFormatado = true;
-                        } else if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-                            const ws = (window.getComputedStyle(elPai).whiteSpace || '').toLowerCase();
+                        } else if (winBloco && typeof winBloco.getComputedStyle === 'function') {
+                            const ws = (winBloco.getComputedStyle(elPai).whiteSpace || '').toLowerCase();
                             if (ws.indexOf('pre') !== -1) ehPreFormatado = true;
                         }
                     }
@@ -488,7 +507,8 @@
             if (!noIni || !noFim) return null;
 
             try {
-                const range = document.createRange();
+                const docRange = (noIni && noIni.ownerDocument) || (mapa.bloco && mapa.bloco.ownerDocument) || document;
+                const range = docRange.createRange();
                 range.setStart(noIni, offIni);
                 range.setEnd(noFim, offFim);
                 return range;
@@ -502,7 +522,7 @@
     window.JusGovGeometriaDOM = Object.freeze(GeometriaDOM);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

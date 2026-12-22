@@ -67,12 +67,12 @@ Clique sobre informações estruturadas em textos de leitura ou PDFs para seleci
 
 ```text
 AddonChrome-GovBR/
-├── manifest.json             # Manifesto da extensão (Manifest V3 - Chromium 116+)
+├── manifest.json             # Manifesto da extensão (Manifest V3 - Chromium 159+)
 ├── README.md                 # Apresentação e guia de instalação
 └── src/                      # Código-fonte modular da extensão (cada pasta possui seu MODULO.md)
-    ├── cfg/                  # Service Worker, configurações padrão, Popup, Opções, Onboarding e CSS global
+    ├── cfg/                  # Service Worker, Offscreen Unificado, Side Panel, Popup, Opções, Onboarding e Suíte Debug
     ├── ico/                  # Ícones oficiais da extensão (16px, 48px, 128px)
-    ├── lib/                  # Bibliotecas compartilhadas (base, URLs, injeção, montagem de UI, tema e componentes)
+    ├── lib/                  # Bibliotecas core (Concorrência em Raias, Comunicador, Interface, Sync UI 60 FPS, Offscreen, Injeção MV3)
     ├── lib-config/           # Gestão de configurações, perfis de uso, sincronização e ícone/menus
     ├── lib-constantes/       # Constantes compartilhadas e dicionários de validação
     ├── lib-seletor/          # Motor genérico de resolução de seletores (CSS, XPath, híbrido e cross-frame)
@@ -80,7 +80,7 @@ AddonChrome-GovBR/
     ├── mod/                  # Motor de Estilos e Temas Personalizados por site/URL
     ├── mod-XPath/            # Mapeamento manual visual (CSS/XPath) e inspetor em tempo real
     ├── mod-anti-ampulheta/   # Neutralização de cortinas de carregamento multissistema
-    ├── mod-automate/         # Motor de automação por contextos, parser Marca, Studio e pacotes externos
+    ├── mod-automate/         # Linguagem Marca (7 níveis, Matrizes [], 592 funções Pipe), Studio, Health Central, Watchdog Paralelo e Observer
     ├── mod-colar/            # Colagem inteligente, memória de 2 níveis e filtro HTML em 5 níveis
     ├── mod-copia/            # Seleção contextual em 1 clique, acumulador e contorno visual
     ├── mod-fullscreen/       # Controles e menu de tela cheia inteligente

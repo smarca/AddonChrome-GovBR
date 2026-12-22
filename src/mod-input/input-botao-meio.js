@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Teclado e Mouse
 - Origem: src/mod-input/input-botao-meio.js
-- Hash: b4840cc75f05ae7fefd7347da5ad2e89
-- Sign: a64ab567f9f3b377f44310fd9fbfe9ad0d0d5b0c030a94239f6c25d193973bcc
+- Hash: 8760285315588fbdb8f51af8e4b674ec
+- Sign: 85579447617ed8ec161f822346b64e17a469960e04bfc143bee7727552da10bc
 - ============================================================================ */
 
 /*
@@ -68,6 +68,7 @@
         #ultimoDisparoTimestamp = 0;
         #intervaloMinimoDisparoMs = 120;
         #alvoPendenteAlt = null;
+        #instanciaColagemShift = null;
 
         /**
          * @param {Object} [opcoes={}]
@@ -327,6 +328,38 @@
 
             /* PRIORIDADE 1: Elementos clássicos de formulário (INPUT e TEXTAREA) */
             if (tag === 'INPUT' || tag === 'TEXTAREA') {
+                const winDoc = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
+                const definirValorNativo = (el, val) => {
+                    try {
+                        const Ctor = tag === 'TEXTAREA'
+                            ? ((winDoc && winDoc.HTMLTextAreaElement) || (typeof HTMLTextAreaElement !== 'undefined' ? HTMLTextAreaElement : null))
+                            : ((winDoc && winDoc.HTMLInputElement) || (typeof HTMLInputElement !== 'undefined' ? HTMLInputElement : null));
+                        const desc = (Ctor && Ctor.prototype) ? Object.getOwnPropertyDescriptor(Ctor.prototype, 'value') : null;
+                        if (desc && desc.set) { desc.set.call(el, val); return; }
+                    } catch (_) { }
+                    el.value = val;
+                };
+                /* CI-05: Suporte a campos temporais (date, datetime-local, time) */
+                const tipoInp = (elEditavel.getAttribute && elEditavel.getAttribute('type') || elEditavel.type || 'text').toLowerCase();
+                if (tag === 'INPUT' && ['date', 'datetime-local', 'month', 'week', 'time'].includes(tipoInp)) {
+                    let valTemp = texto.trim();
+                    if (tipoInp === 'date') {
+                        const mD = valTemp.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})(?:\s+.*)?$/);
+                        if (mD) valTemp = `${mD[3]}-${mD[2].padStart(2, '0')}-${mD[1].padStart(2, '0')}`;
+                    } else if (tipoInp === 'datetime-local') {
+                        const mDt = valTemp.match(/^(\d{1,2})[\/\.-](\d{1,2})[\/\.-](\d{4})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+                        if (mDt) valTemp = `${mDt[3]}-${mDt[2].padStart(2, '0')}-${mDt[1].padStart(2, '0')}T${(mDt[4] || '00').padStart(2, '0')}:${(mDt[5] || '00').padStart(2, '0')}`;
+                    } else if (tipoInp === 'time') {
+                        const mH = valTemp.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+                        if (mH) valTemp = `${mH[1].padStart(2, '0')}:${mH[2]}${mH[3] ? ':' + mH[3] : ''}`;
+                    }
+                    definirValorNativo(elEditavel, valTemp);
+                    try {
+                        elEditavel.dispatchEvent(new Event('input', { bubbles: true, cancelable: true, composed: true }));
+                        elEditavel.dispatchEvent(new Event('change', { bubbles: true, cancelable: true, composed: true }));
+                    } catch (_) { }
+                    return true;
+                }
                 /* Prioridade nativa Blink (Desfazer Ctrl+Z preservado via execCommand 'insertText'):
                  * Comandos antigos (mantidos abaixo como fallback):
                  *   elEditavel.setRangeText(texto, inicio, fim, 'end');
@@ -359,7 +392,7 @@
 
                     if (inicio !== null && fim !== null) {
                         const novoValor = valorAnterior.slice(0, inicio) + texto + valorAnterior.slice(fim);
-                        elEditavel.value = novoValor;
+                        definirValorNativo(elEditavel, novoValor);
                         const novaPosicao = inicio + texto.length;
                         try {
                             if (typeof elEditavel.setSelectionRange === 'function') {
@@ -367,13 +400,13 @@
                             }
                         } catch (_) { }
                     } else {
-                        elEditavel.value = valorAnterior + texto;
+                        definirValorNativo(elEditavel, valorAnterior + texto);
                     }
 
-                    /* Despacho de eventos sintéticos para frameworks reativos (React, Angular, Vue, JSF) */
+                    /* Despacho de eventos sintéticos para frameworks reativos (React, Angular, Vue, JSF, Shadow DOM) */
                     try {
-                        elEditavel.dispatchEvent(new Event('input', { bubbles: true, cancelable: true }));
-                        elEditavel.dispatchEvent(new Event('change', { bubbles: true, cancelable: true }));
+                        elEditavel.dispatchEvent(new Event('input', { bubbles: true, cancelable: true, composed: true }));
+                        elEditavel.dispatchEvent(new Event('change', { bubbles: true, cancelable: true, composed: true }));
                     } catch (_) { }
                     return true;
                 } catch (_) { }
@@ -489,19 +522,24 @@
                 let textoParaColar = this.#obterTextoDoHistorico(slotIndex, bufferUltimaSelecao, bufferPenultimaSelecao);
                 if (aplicarFiltroShift && textoParaColar && typeof window !== 'undefined' && typeof window.JusGovModuloColagem === 'function') {
                     try {
-                        const modColagemTemp = new window.JusGovModuloColagem();
-                        textoParaColar = modColagemTemp.aplicarFiltroShiftParaColagem(textoParaColar);
+                        if (!this.#instanciaColagemShift) this.#instanciaColagemShift = new window.JusGovModuloColagem();
+                        textoParaColar = this.#instanciaColagemShift.aplicarFiltroShiftParaColagem(textoParaColar);
                     } catch (_) { }
                 }
-                /* BLIND-01 (Seção 6.104): Se nulo ou vazio, operação no-op silenciosa */
+                /* BLIND-01 (Seção 6.104) / CI-05: Espelha bandeira cross-world data-jusgov-colagem-interna na raiz HTML */
                 if (textoParaColar && typeof textoParaColar === 'string' && textoParaColar.length > 0) {
+                    const docConf = (alvoConfirmado && alvoConfirmado.ownerDocument) || (typeof document !== 'undefined' ? document : null);
                     const prevInterna = (typeof window !== 'undefined') ? Boolean(window.__JUSGOV_COLAGEM_INTERNA_ATIVA__) : false;
                     if (typeof window !== 'undefined') window.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = true;
+                    if (typeof document !== 'undefined' && document.documentElement) document.documentElement.setAttribute('data-jusgov-colagem-interna', '1');
+                    if (docConf && docConf !== document && docConf.documentElement) docConf.documentElement.setAttribute('data-jusgov-colagem-interna', '1');
                     let colou = false;
                     try {
                         colou = this.#inserirTextoNoCursor(alvoConfirmado, textoParaColar);
                     } finally {
                         if (typeof window !== 'undefined') window.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = prevInterna;
+                        if (!prevInterna && typeof document !== 'undefined' && document.documentElement) document.documentElement.removeAttribute('data-jusgov-colagem-interna');
+                        if (!prevInterna && docConf && docConf !== document && docConf.documentElement) docConf.documentElement.removeAttribute('data-jusgov-colagem-interna');
                     }
                     if (colou && typeof window !== 'undefined' && window.JusGovMotorSelecaoTeste && typeof window.JusGovMotorSelecaoTeste.confirmarColagemDeConteudo === 'function') {
                         try { window.JusGovMotorSelecaoTeste.confirmarColagemDeConteudo(textoParaColar, slotIndex); } catch (_) { }
@@ -539,7 +577,7 @@
     return Object.freeze(BotaoMeioColagem);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

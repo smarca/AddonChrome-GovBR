@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-estatisticas-inteligente.js
-- Hash: 943b715ecfa04910ce9f69cceb3afc02
-- Sign: 2b4792bef8240dddac46f573261d197f81a8a573030adebe51ecde68b1eb868c
+- Hash: a3ba17380bd546232f4b6e0c3ef885c2
+- Sign: bf0bf308963babd89a3d4b584fc899b45c3268a8593321279ef1cc415a851e05
 - ============================================================================ */
 
 /*
@@ -57,6 +57,18 @@
             });
         }
 
+        /* PROD-03: Calcula data do dia logico local (virada as 04:00 local conforme RN-06, jamais UTC que vira as 21:00 no Brasil) */
+        obterChaveDiaLogicoLocal(agoraTs = Date.now()) {
+            const d = new Date(Number(agoraTs) || Date.now());
+            if (d.getHours() < 4) {
+                d.setDate(d.getDate() - 1);
+            }
+            const ano = d.getFullYear();
+            const mes = String(d.getMonth() + 1).padStart(2, '0');
+            const dia = String(d.getDate()).padStart(2, '0');
+            return `${ano}-${mes}-${dia}`;
+        }
+
         constructor() {
             super('JusGovEstatisticaInteligenteDB');
             // Registradores tipados estaticos (Zero-CPU hot-path: 0 alocacao no heap)
@@ -64,7 +76,7 @@
             this._regBio = new Uint32Array(8);
             this._ultimoInputTs = 0;
             this._estado = {
-                dataIso: new Date().toISOString().slice(0, 10),
+                dataIso: this.obterChaveDiaLogicoLocal(Date.now()),
                 contextoNuvem: 'trabalho',
                 inicioSessaoRealTs: Date.now(),
                 ultimoSwVivoTs: Date.now(),
@@ -86,8 +98,10 @@
         }
 
         registrarDeltaBio(indice, delta = 1) {
-            if (indice >= 0 && indice < 8) {
-                this._regBio[indice] = (this._regBio[indice] + (delta >>> 0)) >>> 0;
+            /* PROD-03: Clamp seguro evita underflow Uint32 em deltas negativos */
+            const inc = Math.max(0, Math.floor(Number(delta) || 0));
+            if (indice >= 0 && indice < 8 && inc > 0) {
+                this._regBio[indice] = Math.min(0xFFFFFFFF, this._regBio[indice] + inc) >>> 0;
                 this._ultimoInputTs = Date.now();
             }
         }
@@ -128,21 +142,31 @@
         }
 
         obterResumoDia() {
-            return JSON.parse(JSON.stringify(this._estado));
+            return ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : structuredClone)(this._estado);
         }
 
         async carregarEstado() {
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                const st = await new Promise((res) => chrome.storage.local.get([CHAVE_LOCAL], (r) => res(r || {})));
+                const st = await new Promise((res) => chrome.storage.local.get([CHAVE_LOCAL], (r) => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
+                    res(r || {});
+                }));
                 if (st && st[CHAVE_LOCAL] && typeof st[CHAVE_LOCAL] === 'object') {
-                    this._estado = Object.assign({}, this._estado, st[CHAVE_LOCAL]);
+                    const salvo = st[CHAVE_LOCAL];
+                    /* PROD-03: Merge profundo preserva chaves padrao de totaisDia e mediasHistoricas contra NaN */
+                    this._estado = Object.assign({}, this._estado, salvo, {
+                        totaisDia: Object.assign({}, this._estado.totaisDia, (salvo.totaisDia && typeof salvo.totaisDia === 'object') ? salvo.totaisDia : {}),
+                        mediasHistoricas: Object.assign({}, this._estado.mediasHistoricas, (salvo.mediasHistoricas && typeof salvo.mediasHistoricas === 'object') ? salvo.mediasHistoricas : {}),
+                        badgesSessao: Array.isArray(salvo.badgesSessao) ? salvo.badgesSessao : this._estado.badgesSessao,
+                        miniLog: Array.isArray(salvo.miniLog) ? salvo.miniLog : this._estado.miniLog
+                    });
                 }
             }
             return this._estado;
         }
 
         async persistirCoalescido() {
-            const hoje = new Date().toISOString().slice(0, 10);
+            const hoje = this.obterChaveDiaLogicoLocal(Date.now());
             if (this._estado.dataIso !== hoje) {
                 const med = this._estado.mediasHistoricas || { ativoMinDia: 360, corridoMinDia: 480, diasAmostra: 1 };
                 const n = Math.min(30, (med.diasAmostra || 1) + 1);
@@ -224,8 +248,15 @@
             this._estado.badgesSessao = [];
             this._estado.miniLog = [];
             if (typeof chrome !== 'undefined' && chrome.storage) {
-                if (chrome.storage.local) chrome.storage.local.remove([CHAVE_LOCAL]);
-                if (chrome.storage.sync) chrome.storage.sync.remove([CHAVE_SYNC]);
+                /* PROD-03: Aguarda e protege remocoes de storage contra rejeicoes nao tratadas */
+                try {
+                    if (chrome.storage.local && typeof chrome.storage.local.remove === 'function') {
+                        await Promise.resolve(chrome.storage.local.remove([CHAVE_LOCAL])).catch(() => { });
+                    }
+                    if (chrome.storage.sync && typeof chrome.storage.sync.remove === 'function') {
+                        await Promise.resolve(chrome.storage.sync.remove([CHAVE_SYNC])).catch(() => { });
+                    }
+                } catch (_) { }
             }
             if (typeof indexedDB !== 'undefined') {
                 try { indexedDB.deleteDatabase(DB_NOME); } catch (_) { }
@@ -238,7 +269,7 @@
     return JusGovEstatisticaInteligenteDB;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

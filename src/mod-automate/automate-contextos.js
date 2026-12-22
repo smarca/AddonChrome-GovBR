@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-contextos.js
-- Hash: b3ff416b83863ce61162d2c03f2de3ba
-- Sign: dd397837658d8daeaa668af30911a2fcc1c4a35dd2f5b42a0f95d0d742ec59c4
+- Hash: c6de42ffe705ada47d2b94ab0a414963
+- Sign: da26493486713004d3a28ca3c5af79a3ae0af481fe12ed38af970907b3b02293
 - ============================================================================ */
 
 /*
@@ -36,11 +36,22 @@
             destruir() { return true; }
         };
 
+    const NULL_CONTEXTOS = Object.freeze({
+        correspondeDominio: () => false,
+        listarContextosCompativeisComUrl: () => [],
+        resolverHerancaContextos: (l) => (Array.isArray(l) ? l : []),
+        destruir: () => true
+    });
+
+    /* Classe AutomateContextos: encapsula a logica e o estado de automate contextos */
     class AutomateContextos extends Base {
+        static get NULL_OBJECT() { return NULL_CONTEXTOS; }
+
         constructor() {
             super('AutomateContextos');
         }
 
+        /* Rotina auxiliar: instalar em */
         static instalarEm(proto) {
             if (!proto || typeof proto !== 'object') return false;
             const nomes = Object.getOwnPropertyNames(AutomateContextos.prototype);
@@ -96,7 +107,7 @@
          */
         aplicarSobrescritasContextos(overrides = {}) {
             if (!overrides || typeof overrides !== 'object') return;
-            this.contextosOverrides = JSON.parse(JSON.stringify(overrides));
+            this.contextosOverrides = ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(overrides);
             const percorrer = (nos) => {
                 if (!Array.isArray(nos)) return;
                 for (let i = 0; i < nos.length; i++) {
@@ -200,7 +211,7 @@
             const base = Array.isArray(this.dadosAutomate && this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : [];
             const usr = Array.isArray(this.dadosAutomate && this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : [];
             base.forEach((c) => {
-                if (c && c.id && !excluidos.has(c.id)) mapa.set(c.id, JSON.parse(JSON.stringify(c)));
+                if (c && c.id && !excluidos.has(c.id)) mapa.set(c.id, ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(c));
             });
             usr.forEach((cu) => {
                 if (!cu || !cu.id || excluidos.has(cu.id)) return;
@@ -209,20 +220,23 @@
                     const pPrev = (prev.parametrosInicializacao && typeof prev.parametrosInicializacao === 'object') ? prev.parametrosInicializacao : {};
                     const pUsr = (cu.parametrosInicializacao && typeof cu.parametrosInicializacao === 'object') ? cu.parametrosInicializacao : {};
                     const pMerged = Object.assign({}, pPrev, pUsr, {
-                        variaveisIniciais: Object.assign({}, pPrev.variaveisIniciais || {}, pUsr.variaveisIniciais || {})
+                        variaveisIniciais: Object.assign({}, pPrev.variaveisIniciais || {}, pUsr.variaveisIniciais || {}),
+                        variaveisIniciaisDesabilitadas: Array.isArray(pUsr.variaveisIniciaisDesabilitadas) ? pUsr.variaveisIniciaisDesabilitadas.slice() : (Array.isArray(pPrev.variaveisIniciaisDesabilitadas) ? pPrev.variaveisIniciaisDesabilitadas.slice() : [])
                     });
-                    mapa.set(cu.id, Object.assign({}, prev, JSON.parse(JSON.stringify(cu)), {
+                    mapa.set(cu.id, Object.assign({}, prev, ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(cu), {
                         subtelas: Array.isArray(cu.subtelas) && cu.subtelas.length > 0 ? cu.subtelas : prev.subtelas,
                         eventos: Array.isArray(cu.eventos) ? cu.eventos : prev.eventos,
+                        variaveisDesabilitadas: Array.isArray(cu.variaveisDesabilitadas) ? cu.variaveisDesabilitadas.slice() : (Array.isArray(prev.variaveisDesabilitadas) ? prev.variaveisDesabilitadas.slice() : []),
                         parametrosInicializacao: pMerged
                     }));
                 } else {
-                    mapa.set(cu.id, JSON.parse(JSON.stringify(cu)));
+                    mapa.set(cu.id, ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(cu));
                 }
             });
             return Array.from(mapa.values());
         }
 
+        /* Rotina auxiliar: casar padrao flexivel */
         _casarPadraoFlexivel(texto, padraoBruto) {
             const t = String(texto || '');
             const p = String(padraoBruto || '').trim();
@@ -239,9 +253,13 @@
                 }
             }
             if (p.endsWith('?') && p.indexOf('*') === -1) {
-                const baseP = p.slice(0, -1).replace(/[.+^${}()|[\]\\]/g, '\\$&');
-                const ok = new RegExp('(?:^|/)' + baseP.replace(/^\/+/, '') + '(?:\\?.*)?$', 'i').test(t) || new RegExp('^' + baseP + '(?:\\?.*)?$', 'i').test(t);
-                return { ok, valor: ok ? t : '' };
+                try {
+                    const baseP = p.slice(0, -1).replace(/[.+^${}()|[\]\\]/g, '\\$&');
+                    const ok = new RegExp('(?:^|/)' + baseP.replace(/^\/+/, '') + '(?:\\?.*)?$', 'i').test(t) || new RegExp('^' + baseP + '(?:\\?.*)?$', 'i').test(t);
+                    return { ok, valor: ok ? t : '' };
+                } catch (_) {
+                    return { ok: false, valor: '' };
+                }
             }
             if (p.indexOf('*') === -1 && p.indexOf('?') === -1) {
                 const ok = t.toLowerCase().startsWith(p.toLowerCase()) || t.toLowerCase().includes(p.toLowerCase());
@@ -258,6 +276,7 @@
             }
         }
 
+        /* Rotina auxiliar: casar rota simples contexto */
         _casarRotaSimplesContexto(urlCompleta, caminhoRel, padraoBruto, pertenceBase, basesCtx = []) {
             const p = String(padraoBruto || '').trim();
             if (!p) return false;
@@ -283,6 +302,7 @@
             return Boolean(pertenceBase) && this._casarPadraoFlexivel(caminhoRel, p).ok;
         }
 
+        /* Rotina auxiliar: casar titulo subtela */
         _casarTituloSubtela(tituloAtual, padroesTitulo) {
             const tit = String(tituloAtual || '').trim();
             const lista = Array.isArray(padroesTitulo) ? padroesTitulo : String(padroesTitulo || '').split('|');
@@ -293,6 +313,7 @@
             return { ok: false, valor: '' };
         }
 
+        /* Rotina auxiliar: subtela corresponde pagina */
         _subtelaCorrespondePagina(st, urlCompleta, caminhoRel, tituloAtual, pertenceBase, basesCtx = []) {
             if (!st) return false;
             const excluirRotas = (Array.isArray(st.excluirRotas) ? st.excluirRotas : []).map((r) => String(r || '').trim()).filter(Boolean);
@@ -305,6 +326,7 @@
             return okUrl && okTit;
         }
 
+        /* Listar Contextos Compativeis Com Url no escopo do modulo */
         listarContextosCompativeisComUrl(urlOpcional = '', tituloOpcional = '') {
             const url = String(
                 urlOpcional ||
@@ -328,7 +350,7 @@
                 .concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.comandosInternos) ? this.dadosAutomate.comandosInternos : [])
                 .concat(Array.isArray(this.dadosAutomate && this.dadosAutomate.comandosUsuario) ? this.dadosAutomate.comandosUsuario : []);
 
-            const todos = this.listarTodosContextosDeclarados();
+            const todos = AutomateContextos.expandirSubAutomacoesParaExecucao(this.listarTodosContextosDeclarados());
             const compativeis = [];
 
             for (let i = 0; i < todos.length; i++) {
@@ -352,6 +374,7 @@
                     return bases.some((b) => {
                         const bl = String(b || '').trim().replace(/\/+$/, '').toLowerCase();
                         if (!bl) return false;
+                        if (bl.includes('*.')) { try { const hU = new URL(uTest).hostname.toLowerCase(); const suf = bl.replace(/^https?:\/\//, '').replace(/^\/\//, '').replace(/^\*\./, '').split('/')[0]; if (suf && (hU === suf || hU.endsWith('.' + suf))) return true; } catch (_) { } }
                         if (bl.startsWith('//')) return uSemProto.startsWith(bl);
                         return uTest.toLowerCase().startsWith(bl);
                     });
@@ -365,11 +388,12 @@
                     while (cur && cur.paiSubtelaId && mapaSubCtx.has(cur.paiSubtelaId) && !vis.has(cur.id)) { vis.add(cur.id); prof++; cur = mapaSubCtx.get(cur.paiSubtelaId); }
                     return prof;
                 };
-                let subtelasAtivas = subtelas
+                const subtelasHabilitadas = subtelas.filter((st) => st && !st.desabilitado);
+                let subtelasAtivas = subtelasHabilitadas
                     .filter((st) => this._subtelaCorrespondePagina(st, url, caminhoRel, tituloAtual, pertenceBase || pertenceDom, bases))
                     .sort((a, b) => obterProfundidade(b) - obterProfundidade(a));
                 if (subtelasAtivas.length === 0 && emSubframe && urlTopo) {
-                    subtelasAtivas = subtelas
+                    subtelasAtivas = subtelasHabilitadas
                         .filter((st) => this._subtelaCorrespondePagina(st, urlTopo, camRelTopo, this._tituloTopoAba || tituloAtual, true, bases))
                         .sort((a, b) => obterProfundidade(b) - obterProfundidade(a));
                 }
@@ -401,7 +425,7 @@
                 });
 
                 const rotasFilhas = [];
-                subtelas.forEach((st) => {
+                subtelasHabilitadas.forEach((st) => {
                     if (!st || !Array.isArray(st.rotas)) return;
                     const temEvSub = cmdsCtx.some((c) => c.subtelaId === st.id);
                     if (!temEvSub) {
@@ -423,8 +447,12 @@
                     nomeCurto,
                     permitirExecucoesParalelas: ctx.permitirExecucoesParalelas === true,
                     sempreAtivo: ctx.sempreAtivo === true,
-                    escopoExecucao: ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser',
-                    modoPartida: ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia',
+                    escopoExecucao: ctx.escopoExecucao === 'global_browser' ? 'global_browser' : (ctx.escopoExecucao === 'apenas_principal' ? 'apenas_principal' : 'guia_mestre'),
+                    cicloMain: ctx.cicloMain === 'unica_vez' ? 'unica_vez' : 'loop_reativo',
+                    modoPartida: ctx.modoPartida === 'manual_guia' ? 'manual_guia' : 'auto_url',
+                    modoMotorVm: ctx.modoMotorVm === 'declarativo' ? 'declarativo' : 'modo1_interpretado',
+                    idiomaCodigo: ctx.idiomaCodigo === 'en_US' ? 'en_US' : 'pt_BR',
+                    autoCuraAtiva: ctx.autoCuraAtiva !== false,
                     dataModificacao: String(ctx.dataModificacao || ''),
                     urlsBase: bases,
                     subtelas,
@@ -436,10 +464,10 @@
                     telasDialogo: (ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {},
                     parametrosInicializacao: (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object') ? ctx.parametrosInicializacao : {},
                     temTelaConfiguracao: Boolean(
-                        (ctx.telasDialogo && typeof ctx.telasDialogo === 'object' && Object.keys(ctx.telasDialogo).length > 0) ||
+                        (ctx.telasDialogo && typeof ctx.telasDialogo === 'object' && Object.values(ctx.telasDialogo).some((tl) => tl && !tl.desabilitado)) ||
                         (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object' && (
-                            Boolean(ctx.parametrosInicializacao.dialogoInicialId) ||
-                            (ctx.parametrosInicializacao.variaveisIniciais && Object.keys(ctx.parametrosInicializacao.variaveisIniciais).length > 0)
+                            Boolean(ctx.parametrosInicializacao.dialogoInicialId && !(ctx.telasDialogo && ctx.telasDialogo[ctx.parametrosInicializacao.dialogoInicialId] && ctx.telasDialogo[ctx.parametrosInicializacao.dialogoInicialId].desabilitado)) ||
+                            (ctx.parametrosInicializacao.variaveisIniciais && Object.keys(ctx.parametrosInicializacao.variaveisIniciais).some((kI) => !(Array.isArray(ctx.parametrosInicializacao.variaveisIniciaisDesabilitadas) && ctx.parametrosInicializacao.variaveisIniciaisDesabilitadas.includes(kI))))
                         ))
                     )
                 });
@@ -447,10 +475,12 @@
             return compativeis;
         }
 
+        /* Verifica condicao ou integridade: tem contexto compativel na url */
         temContextoCompativelNaUrl(urlOpcional = '') {
             return this.listarContextosCompativeisComUrl(urlOpcional).length > 0;
         }
 
+        /* Verifica condicao ou integridade: esta efetivamente ativo na url */
         estaEfetivamenteAtivoNaUrl(urlOpcional = '') {
             if (!this.temContextoCompativelNaUrl(urlOpcional)) return false;
             return Boolean(this.ativo || this.deveAtivarAutomaticamenteNaUrl(urlOpcional));
@@ -505,7 +535,379 @@
             if (!ctx.variaveisGlobais || typeof ctx.variaveisGlobais !== 'object') ctx.variaveisGlobais = {};
             if (!ctx.variaveisContexto || typeof ctx.variaveisContexto !== 'object') ctx.variaveisContexto = {};
             if (!ctx.variaveisLocais || typeof ctx.variaveisLocais !== 'object') ctx.variaveisLocais = {};
+            if (!Array.isArray(ctx.herdaContextos)) ctx.herdaContextos = [];
             return ctx;
+        }
+
+        /**
+         * FEAT-155 / ADR-150: Resolve heranca declarativa de contextos Base (somente Objetos DOM,
+         * Subtelas, Vinculos DOM, Constantes e URLs Base - nunca algoritmos) com protecao anti-ciclo.
+         */
+        static resolverHerancaContextos(listaContextos = []) {
+            if (!Array.isArray(listaContextos) || listaContextos.length === 0) return listaContextos || [];
+            const clonarVal = (v) => {
+                if (typeof Base === 'function' && typeof Base.clonarSeguro === 'function') return Base.clonarSeguro(v);
+                try { return structuredClone(v); } catch (_) { return v; }
+            };
+            const porId = new Map();
+            listaContextos.forEach((c) => {
+                if (c && c.id) porId.set(String(c.id).toLowerCase(), c);
+            });
+            const resolvidos = new Set();
+
+            const resolverUm = (ctx, trilha) => {
+                if (!ctx || !ctx.id) return;
+                const kId = String(ctx.id).toLowerCase();
+                if (resolvidos.has(kId) || trilha.has(kId)) return;
+                const pais = Array.isArray(ctx.herdaContextos) ? ctx.herdaContextos : [];
+                if (pais.length === 0) { resolvidos.add(kId); return; }
+                trilha.add(kId);
+
+                const objsHerd = {};
+                const subsMap = new Map();
+                const bindsMap = new Map();
+                const constsHerd = {};
+                const varsFnMap = new Map();
+                const urlsHerd = [];
+                const domsHerd = [];
+                const matsHerd = {};
+                const telasHerd = {};
+                const varsPadHerd = {};
+                const intSemMap = new Map();
+                const cmdsMap = new Map();
+                const cssMap = new Map();
+                const prefsHerd = {};
+                const tabsPersSet = new Set();
+                const varsDesabHerd = new Set();
+                const varsInitHerd = {};
+                const varsInitDesabHerd = new Set();
+                let dlgInitHerd = '';
+
+                pais.forEach((idPaiRaw) => {
+                    const pai = porId.get(String(idPaiRaw || '').trim().toLowerCase());
+                    if (!pai || pai === ctx) return;
+                    resolverUm(pai, trilha);
+                    const idPai = pai.id;
+
+                    if (Array.isArray(pai.urlsBase)) {
+                        pai.urlsBase.forEach((u) => { if (u && !urlsHerd.includes(u)) urlsHerd.push(u); });
+                    }
+                    if (Array.isArray(pai.subtelas)) {
+                        pai.subtelas.forEach((st) => {
+                            if (st && st.id && !subsMap.has(st.id)) {
+                                subsMap.set(st.id, Object.assign(clonarVal(st), { _herdadoDe: idPai }));
+                            }
+                        });
+                    }
+                    if (pai.repositorioObjetos && typeof pai.repositorioObjetos === 'object') {
+                        Object.keys(pai.repositorioObjetos).forEach((oId) => {
+                            const o = pai.repositorioObjetos[oId];
+                            if (o) objsHerd[oId] = Object.assign(clonarVal(o), { _herdadoDe: idPai });
+                        });
+                    }
+                    if (Array.isArray(pai.variaveisVinculadasDom)) {
+                        pai.variaveisVinculadasDom.forEach((b) => {
+                            if (b && b.variavel) {
+                                bindsMap.set(String(b.variavel).toLowerCase(), Object.assign(clonarVal(b), { _herdadoDe: idPai }));
+                            }
+                        });
+                    }
+                    if (pai.constantesContexto && typeof pai.constantesContexto === 'object') {
+                        Object.keys(pai.constantesContexto).forEach((ck) => {
+                            constsHerd[ck] = Object.assign(clonarVal(pai.constantesContexto[ck]), { _herdadoDe: idPai });
+                        });
+                    }
+                    /* AUD-34 / FEAT-156: Herda Variaveis Funcao de contextos Base */
+                    if (Array.isArray(pai.variaveisFuncao)) {
+                        pai.variaveisFuncao.forEach((vf) => {
+                            if (vf && vf.nome && vf.expressao) varsFnMap.set(String(vf.nome).toLowerCase(), Object.assign(clonarVal(vf), { _herdadoDe: idPai }));
+                        });
+                    }
+                    if (Array.isArray(pai.dominiosAutoAtivacao)) {
+                        pai.dominiosAutoAtivacao.forEach((d) => { if (d && !domsHerd.includes(d)) domsHerd.push(d); });
+                    }
+                    if (pai.matrizes && typeof pai.matrizes === 'object') {
+                        Object.keys(pai.matrizes).forEach((mk) => { matsHerd[mk] = clonarVal(pai.matrizes[mk]); });
+                    }
+                    if (pai.telasDialogo && typeof pai.telasDialogo === 'object') {
+                        Object.keys(pai.telasDialogo).forEach((tk) => { const tl = pai.telasDialogo[tk]; if (tl) telasHerd[tk] = Object.assign(clonarVal(tl), { _herdadoDe: idPai }); });
+                    }
+                    const vpPai = (pai.estadoInicial && pai.estadoInicial.variaveis) ? pai.estadoInicial.variaveis : (pai.variaveisPadrao || null);
+                    const desabPaiSet = new Set(Array.isArray(pai.variaveisDesabilitadas) ? pai.variaveisDesabilitadas : []);
+                    if (vpPai && typeof vpPai === 'object') {
+                        Object.keys(vpPai).forEach((vk) => {
+                            varsPadHerd[vk] = clonarVal(vpPai[vk]);
+                            if (!desabPaiSet.has(vk)) varsDesabHerd.delete(vk);
+                        });
+                    }
+                    desabPaiSet.forEach((dk) => { if (dk) varsDesabHerd.add(String(dk)); });
+                    const pInitPai = (pai.parametrosInicializacao && typeof pai.parametrosInicializacao === 'object') ? pai.parametrosInicializacao : null;
+                    if (pInitPai) {
+                        if (pInitPai.dialogoInicialId) dlgInitHerd = String(pInitPai.dialogoInicialId);
+                        const desabInitPai = new Set(Array.isArray(pInitPai.variaveisIniciaisDesabilitadas) ? pInitPai.variaveisIniciaisDesabilitadas : []);
+                        if (pInitPai.variaveisIniciais && typeof pInitPai.variaveisIniciais === 'object') {
+                            Object.keys(pInitPai.variaveisIniciais).forEach((ik) => {
+                                varsInitHerd[ik] = clonarVal(pInitPai.variaveisIniciais[ik]);
+                                if (!desabInitPai.has(ik)) varsInitDesabHerd.delete(ik);
+                            });
+                        }
+                        desabInitPai.forEach((ik) => { if (ik) varsInitDesabHerd.add(String(ik)); });
+                    }
+                    if (Array.isArray(pai.variaveisInternasSemaforo)) {
+                        pai.variaveisInternasSemaforo.forEach((v) => { if (v && v.nome) intSemMap.set(String(v.nome).toLowerCase(), Object.assign(clonarVal(v), { _herdadoDe: idPai })); });
+                    }
+                    if (Array.isArray(pai.comandosInternos)) {
+                        pai.comandosInternos.forEach((cm) => { if (cm && cm.id) cmdsMap.set(cm.id, Object.assign(clonarVal(cm), { _herdadoDe: idPai })); });
+                    }
+                    if (Array.isArray(pai.estilosCss)) {
+                        pai.estilosCss.forEach((es, idxEs) => { if (es && es.css) cssMap.set(`${idPai}::${es.id || idxEs}`, Object.assign(clonarVal(es), { _herdadoDe: idPai })); });
+                    }
+                    if (pai.preferenciasDeclaradas && typeof pai.preferenciasDeclaradas === 'object') {
+                        Object.keys(pai.preferenciasDeclaradas).forEach((pk) => { const pv = pai.preferenciasDeclaradas[pk]; if (pv !== undefined) prefsHerd[pk] = (pv && typeof pv === 'object') ? Object.assign(clonarVal(pv), { _herdadoDe: idPai }) : { valorPadrao: pv, _herdadoDe: idPai }; });
+                    }
+                    if (Array.isArray(pai.tabelasPersistentes)) pai.tabelasPersistentes.forEach((tp) => { if (tp) tabsPersSet.add(String(tp)); });
+                });
+
+                /* Filho sempre prevalece sobre a Base em colisoes de ID */
+                if ((!Array.isArray(ctx.urlsBase) || ctx.urlsBase.length === 0) && urlsHerd.length > 0) {
+                    ctx.urlsBase = urlsHerd.slice();
+                }
+                const subsProprias = Array.isArray(ctx.subtelas) ? ctx.subtelas : [];
+                subsProprias.forEach((st) => { if (st && st.id) subsMap.set(st.id, st); });
+                ctx.subtelas = Array.from(subsMap.values());
+
+                const objsProprios = (ctx.repositorioObjetos && typeof ctx.repositorioObjetos === 'object') ? ctx.repositorioObjetos : {};
+                ctx.repositorioObjetos = Object.assign({}, objsHerd, objsProprios);
+
+                const bindsProprios = Array.isArray(ctx.variaveisVinculadasDom) ? ctx.variaveisVinculadasDom : [];
+                bindsProprios.forEach((b) => { if (b && b.variavel) bindsMap.set(String(b.variavel).toLowerCase(), b); });
+                ctx.variaveisVinculadasDom = Array.from(bindsMap.values());
+
+                const constsProprias = (ctx.constantesContexto && typeof ctx.constantesContexto === 'object') ? ctx.constantesContexto : {};
+                ctx.constantesContexto = Object.assign({}, constsHerd, constsProprias);
+
+                const varsFnProprias = Array.isArray(ctx.variaveisFuncao) ? ctx.variaveisFuncao : [];
+                varsFnProprias.forEach((vf) => {
+                    if (vf && vf.nome && vf.expressao) varsFnMap.set(String(vf.nome).toLowerCase(), vf);
+                });
+                if (varsFnMap.size > 0) ctx.variaveisFuncao = Array.from(varsFnMap.values());
+                if (domsHerd.length > 0) {
+                    const domsProp = Array.isArray(ctx.dominiosAutoAtivacao) ? ctx.dominiosAutoAtivacao : [];
+                    ctx._dominiosHerdados = domsHerd.filter((d) => !domsProp.includes(d));
+                    if (domsProp.length === 0) ctx.dominiosAutoAtivacao = domsHerd.slice();
+                }
+                const matsProp = (ctx.matrizes && typeof ctx.matrizes === 'object') ? ctx.matrizes : {};
+                ctx._matrizesHerdadas = Object.keys(matsHerd).filter((mk) => !(mk in matsProp));
+                if (Object.keys(matsHerd).length > 0) ctx.matrizes = Object.assign({}, matsHerd, matsProp);
+                const telasProp = (ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {};
+                if (Object.keys(telasHerd).length > 0) ctx.telasDialogo = Object.assign({}, telasHerd, telasProp);
+                const vpProp = (ctx.estadoInicial && ctx.estadoInicial.variaveis) ? ctx.estadoInicial.variaveis : (ctx.variaveisPadrao || {});
+                ctx._variaveisHerdadas = Object.keys(varsPadHerd).filter((vk) => !(vk in vpProp));
+                if (Object.keys(varsPadHerd).length > 0) {
+                    ctx.variaveisPadrao = Object.assign({}, varsPadHerd, vpProp);
+                    if (ctx.estadoInicial && typeof ctx.estadoInicial === 'object') ctx.estadoInicial.variaveis = Object.assign({}, varsPadHerd, ctx.estadoInicial.variaveis || {});
+                }
+                const desabPropSet = new Set(Array.isArray(ctx.variaveisDesabilitadas) ? ctx.variaveisDesabilitadas : []);
+                const desabFinalSet = new Set(desabPropSet);
+                varsDesabHerd.forEach((dk) => { if (!(dk in vpProp)) desabFinalSet.add(dk); });
+                if (desabFinalSet.size > 0) ctx.variaveisDesabilitadas = Array.from(desabFinalSet);
+                const pInitProp = (ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object') ? ctx.parametrosInicializacao : null;
+                const varsInitProp = (pInitProp && pInitProp.variaveisIniciais && typeof pInitProp.variaveisIniciais === 'object') ? pInitProp.variaveisIniciais : {};
+                if (Object.keys(varsInitHerd).length > 0 || dlgInitHerd) {
+                    if (!ctx.parametrosInicializacao || typeof ctx.parametrosInicializacao !== 'object') {
+                        ctx.parametrosInicializacao = { dialogoInicialId: '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} };
+                    }
+                    if (!ctx.parametrosInicializacao.dialogoInicialId && dlgInitHerd) ctx.parametrosInicializacao.dialogoInicialId = dlgInitHerd;
+                    ctx._variaveisIniciaisHerdadas = Object.keys(varsInitHerd).filter((ik) => !(ik in varsInitProp));
+                    ctx.parametrosInicializacao.variaveisIniciais = Object.assign({}, varsInitHerd, varsInitProp);
+                    const desabInitProp = new Set(Array.isArray(ctx.parametrosInicializacao.variaveisIniciaisDesabilitadas) ? ctx.parametrosInicializacao.variaveisIniciaisDesabilitadas : []);
+                    varsInitDesabHerd.forEach((ik) => { if (!(ik in varsInitProp)) desabInitProp.add(ik); });
+                    if (desabInitProp.size > 0) ctx.parametrosInicializacao.variaveisIniciaisDesabilitadas = Array.from(desabInitProp);
+                }
+                (Array.isArray(ctx.variaveisInternasSemaforo) ? ctx.variaveisInternasSemaforo : []).forEach((v) => { if (v && v.nome) intSemMap.set(String(v.nome).toLowerCase(), v); });
+                if (intSemMap.size > 0) ctx.variaveisInternasSemaforo = Array.from(intSemMap.values());
+                (Array.isArray(ctx.comandosInternos) ? ctx.comandosInternos : []).forEach((cm) => { if (cm && cm.id) cmdsMap.set(cm.id, cm); });
+                if (cmdsMap.size > 0) ctx.comandosInternos = Array.from(cmdsMap.values());
+                (Array.isArray(ctx.estilosCss) ? ctx.estilosCss : []).forEach((es, idxEs) => { if (es && es.css) cssMap.set(`own::${es.id || idxEs}`, es); });
+                if (cssMap.size > 0) ctx.estilosCss = Array.from(cssMap.values());
+                const prefsProp = (ctx.preferenciasDeclaradas && typeof ctx.preferenciasDeclaradas === 'object') ? ctx.preferenciasDeclaradas : {};
+                if (Object.keys(prefsHerd).length > 0) ctx.preferenciasDeclaradas = Object.assign({}, prefsHerd, prefsProp);
+                (Array.isArray(ctx.tabelasPersistentes) ? ctx.tabelasPersistentes : []).forEach((tp) => { if (tp) tabsPersSet.add(String(tp)); });
+                if (tabsPersSet.size > 0) ctx.tabelasPersistentes = Array.from(tabsPersSet);
+
+                if (typeof root !== 'undefined' && root && root.JusGovPonteWitContexto && typeof root.JusGovPonteWitContexto.aplicarCascataDesabilitados === 'function') {
+                    try { root.JusGovPonteWitContexto.aplicarCascataDesabilitados(ctx); } catch (_) { }
+                }
+                trilha.delete(kId);
+                resolvidos.add(kId);
+            };
+
+            listaContextos.forEach((c) => resolverUm(c, new Set()));
+            return listaContextos;
+        }
+
+        /* Resolver Heranca Contextos no escopo do modulo */
+        /* Fonte unica estatica para filtrar contextos compativeis com URL (usada no Offscreen e no Content Script) */
+        /* Projeta cada Layer (Sub-Automacao) ativa com isolamento real de Janelas, Objetos DOM, Eventos, Comandos e Configuracoes */
+        static expandirSubAutomacoesParaExecucao(listaContextos = []) {
+            if (!Array.isArray(listaContextos) || listaContextos.length === 0) return [];
+            const clonar = (v) => { try { return structuredClone(v); } catch (_) { return JSON.parse(JSON.stringify(v)); } };
+            const saida = [];
+            for (let i = 0; i < listaContextos.length; i++) {
+                const ctx = listaContextos[i];
+                if (!ctx || !ctx.id) continue;
+                const subs = Array.isArray(ctx.subAutomacoes) ? ctx.subAutomacoes.filter((s) => s && s.id) : [];
+                if (subs.length === 0) {
+                    saida.push(ctx);
+                    continue;
+                }
+                const todosCmds = Array.isArray(ctx.comandosInternos) ? ctx.comandosInternos : (Array.isArray(ctx.comandos) ? ctx.comandos : []);
+                const todosEvs = Array.isArray(ctx.eventos) ? ctx.eventos : [];
+                const todasSubs = Array.isArray(ctx.subtelas) ? ctx.subtelas : [];
+                const mapaSub = new Map(todasSubs.filter((st) => st && st.id).map((st) => [st.id, st]));
+                const todosObjs = (ctx.repositorioObjetos && typeof ctx.repositorioObjetos === 'object') ? ctx.repositorioObjetos : {};
+                const todosVincs = Array.isArray(ctx.variaveisVinculadasDom) ? ctx.variaveisVinculadasDom : [];
+
+                for (let j = 0; j < subs.length; j++) {
+                    const sa = subs[j];
+                    if (sa.ativo === false) continue;
+                    const proj = clonar(ctx);
+                    proj.id = `${ctx.id}::${sa.id}`;
+                    proj.nome = `${ctx.nome || ctx.id} ▸ ${sa.nome || sa.id}`;
+                    proj.nomeCurto = String(sa.nome || sa.id);
+                    proj._contextoPaiId = ctx.id;
+                    proj._subAutomacaoId = sa.id;
+                    proj._subAutomacaoGrupo = sa.grupo || '';
+                    proj._subAutomacaoMain = String(sa.main || '').trim();
+                    /* Configuracoes migradas para o Layer (auto-iniciar, escopo, ciclo, concorrencia) */
+                    proj.modoPartida = String(sa.modoPartida || ctx.modoPartida || 'manual_guia');
+                    proj.escopoExecucao = String(sa.escopoExecucao || ctx.escopoExecucao || 'guia_mestre');
+                    proj.cicloMain = String(sa.cicloMain || ctx.cicloMain || 'loop_reativo');
+                    proj.permitirConcorrencia = Boolean(sa.permitirConcorrencia === true);
+                    proj.permitirExecucoesParalelas = proj.permitirConcorrencia;
+                    proj.subAutomacoes = [];
+
+                    /* Isolamento de Eventos: apenas os eventos vinculados a este Layer disparam */
+                    const evLista = Array.isArray(sa.eventos) ? sa.eventos : [];
+                    if (evLista.includes('*')) {
+                        proj.eventos = clonar(todosEvs);
+                    } else if (evLista.length === 0) {
+                        proj.eventos = [];
+                    } else {
+                        const evSet = new Set(evLista.map((x) => String(x).toLowerCase()));
+                        proj.eventos = clonar(todosEvs.filter((ev) => ev && ev.id && evSet.has(String(ev.id).toLowerCase())));
+                    }
+
+                    /* Comandos vinculados ao Layer (main + eventos + lista explicita + chamadas internas transitivas) */
+                    const cmdLista = Array.isArray(sa.comandos) ? sa.comandos : [];
+                    if (!cmdLista.includes('*')) {
+                        const permitidos = new Set(cmdLista.map((x) => String(x).toLowerCase()));
+                        if (sa.main) permitidos.add(String(sa.main).toLowerCase());
+                        proj.eventos.forEach((ev) => {
+                            if (ev && Array.isArray(ev.comandos)) ev.comandos.forEach((cid) => { if (cid) permitidos.add(String(cid).toLowerCase()); });
+                        });
+                        let cresceu = true, guarda = 0;
+                        while (cresceu && guarda++ < 12) {
+                            cresceu = false;
+                            todosCmds.forEach((cm) => {
+                                if (!cm || !cm.id || !permitidos.has(String(cm.id).toLowerCase())) return;
+                                const src = String(cm.codigoFonteMarca || '');
+                                todosCmds.forEach((cand) => {
+                                    if (!cand || !cand.id || permitidos.has(String(cand.id).toLowerCase())) return;
+                                    if (src.includes(cand.id + '(')) { permitidos.add(String(cand.id).toLowerCase()); cresceu = true; }
+                                });
+                            });
+                        }
+                        proj.comandosInternos = clonar(todosCmds.filter((cm) => cm && cm.id && permitidos.has(String(cm.id).toLowerCase())));
+                    }
+                    if (sa.main && Array.isArray(proj.comandosInternos)) {
+                        proj.comandosInternos.forEach((cm) => {
+                            if (!cm) return;
+                            cm.primaria = (String(cm.id || '') === String(sa.main));
+                        });
+                    }
+
+                    /* Visibilidade e Acesso de Janelas/Subtelas e seus Objetos DOM + Vinculos */
+                    const stLista = Array.isArray(sa.subtelas) ? sa.subtelas : [];
+                    if (!stLista.includes('*')) {
+                        const stSelecionadas = new Set(stLista.map((x) => String(x).trim()).filter(Boolean));
+                        const incluirRaizCtx = stSelecionadas.has('__contexto__');
+                        const stParaNavegacao = new Set();
+                        stSelecionadas.forEach((stId) => {
+                            if (stId === '__contexto__') return;
+                            let cur = mapaSub.get(stId), g = 0;
+                            while (cur && g++ < 10) {
+                                stParaNavegacao.add(cur.id);
+                                cur = cur.paiSubtelaId ? mapaSub.get(cur.paiSubtelaId) : null;
+                            }
+                        });
+                        proj.subtelas = clonar(todasSubs.filter((st) => st && stParaNavegacao.has(st.id)));
+                        const objsFiltrados = {};
+                        Object.keys(todosObjs).forEach((oId) => {
+                            const ob = todosObjs[oId];
+                            if (!ob) return;
+                            const subObj = String(ob.subtelaId || '').trim();
+                            const visivel = subObj ? stSelecionadas.has(subObj) : incluirRaizCtx;
+                            if (visivel) objsFiltrados[oId] = clonar(ob);
+                        });
+                        proj.repositorioObjetos = objsFiltrados;
+                        proj.variaveisVinculadasDom = clonar(todosVincs.filter((b) => {
+                            if (!b) return false;
+                            const oRef = String(b.objeto || '').replace(/^@_?/, '').trim();
+                            return !oRef || oRef === '__page__' || Object.prototype.hasOwnProperty.call(objsFiltrados, oRef);
+                        }));
+                    }
+
+                    /* Sobrescrita opcional de dialogo inicial por Layer */
+                    if (sa.dialogoInicialId) {
+                        if (!proj.parametrosInicializacao || typeof proj.parametrosInicializacao !== 'object') {
+                            proj.parametrosInicializacao = { dialogoInicialId: '', modoPadrao: 'Perguntar', minimizarAoIniciar: false, variaveisIniciais: {} };
+                        }
+                        proj.parametrosInicializacao.dialogoInicialId = sa.dialogoInicialId === '-' ? '' : sa.dialogoInicialId;
+                    }
+                    saida.push(proj);
+                }
+            }
+            return saida;
+        }
+
+        static filtrarContextosCompativeisComUrl(listaContextos = [], urlAlvo = '') {
+            if (!Array.isArray(listaContextos) || listaContextos.length === 0) return [];
+            const url = String(urlAlvo || '').trim();
+            const ehHttp = /^https?:\/\//i.test(url);
+            if (url && !ehHttp) return [];
+            const proto = AutomateContextos.prototype;
+            let caminhoRel = url;
+            if (url) {
+                try { const uo = new URL(url); caminhoRel = (uo.pathname || '/') + (uo.search || '') + (uo.hash || ''); } catch (_) { }
+            }
+            const out = [];
+            const listaExpandida = AutomateContextos.expandirSubAutomacoesParaExecucao(listaContextos);
+            for (let i = 0; i < listaExpandida.length; i++) {
+                const c = listaExpandida[i];
+                if (!c || !c.id || c.id === 'navegador_geral' || c._quebradoCritico === true || c.habilitado === false || c.somenteBase === true) continue;
+                const temCmdAtivo = (Array.isArray(c.comandosInternos) && c.comandosInternos.some((x) => x && x.ativo !== false && !x.desabilitado))
+                    || (Array.isArray(c.comandos) && c.comandos.some((x) => x && x.ativo !== false && !x.desabilitado));
+                if (!temCmdAtivo) continue;
+                if (!url) { out.push(c); continue; }
+                const bases = Array.isArray(c.urlsBase) ? c.urlsBase : [];
+                const doms = Array.isArray(c.dominiosAutoAtivacao) ? c.dominiosAutoAtivacao : [];
+                const bateBase = bases.some((b) => proto._casarRotaSimplesContexto(url, caminhoRel, b, true, []));
+                const bateDom = doms.length > 0 && proto.correspondeDominio(url, doms);
+                const subtelas = Array.isArray(c.subtelas) ? c.subtelas.filter((s) => s && !s.desabilitado) : [];
+                const bateSubtela = subtelas.some((st) => {
+                    const excluir = Array.isArray(st.excluirRotas) ? st.excluirRotas : [];
+                    if (excluir.some((rx) => rx && proto._casarRotaSimplesContexto(url, caminhoRel, rx, true, bases))) return false;
+                    const rotas = Array.isArray(st.rotas) ? st.rotas : [];
+                    return rotas.some((rt) => rt && proto._casarRotaSimplesContexto(url, caminhoRel, rt, bateBase || bateDom, bases));
+                });
+                if (bateBase || bateDom || bateSubtela) out.push(c);
+            }
+            return out;
+        }
+
+        resolverHerancaContextos(listaContextos = []) {
+            return AutomateContextos.resolverHerancaContextos(listaContextos);
         }
     }
 
@@ -513,7 +915,7 @@
     return Object.freeze(AutomateContextos);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

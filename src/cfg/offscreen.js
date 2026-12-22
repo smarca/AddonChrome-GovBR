@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Núcleo Base (Offscreen Unificado Modular)
 - Origem: src/cfg/offscreen.js
-- Hash: 97bec9b84ee15e119775ea2614d2c699
-- Sign: f27658c9a1422b074a09adf84f68f30cdaa7b854d79eba190b5e7ef0c435351f
+- Hash: a5a0a4771655910aff46416e2d0b169b
+- Sign: 3d836757734fa87507928e0e230dd804b3dca10cdb12a0e449d6921c3a8be06d
 - ============================================================================ */
 
 /*
@@ -15,7 +15,7 @@
  *   preguiçoso (lazy-loading) de submódulos locais empacotados:
  *   - 'pomodoro': carrega `../mod-produt/produt-audio-offscreen.js` (beeps PC Speaker);
  *   - 'automate': carrega compilador/motor CSP-safe (`ast.js`, `lexer.js`, `parser.js`,
- *     `ir-ast-normalizada.js`, `otimizador.js`, `transpilador-ast-js.js`, `signals-reativos.js`,
+ *     `ir-ast-normalizada.js`, `otimizador.js`, `signals-reativos.js`, `replay-debugger.js`,
  *     `interpretador-ast.js`) para execução isolada em segundo plano sem `eval` e sem `'unsafe-eval'`.
  * - Referências: ROOT-00 (Prioridade -99), ROOT-22 (Safe-Delete), ADR-059, ARQ-90.
  */
@@ -28,61 +28,56 @@
     }
 }(typeof self !== 'undefined' ? self : this, function (root) {
     'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_offscreen', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_offscreen', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_offscreen', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_offscreen', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
+const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('offscreen');
 
     const SCRIPTS_POR_MODULO = Object.freeze({
         pomodoro: [
             '../mod-produt/produt-audio-offscreen.js'
         ],
         supervisao: [
-            '../mod-automate/automate-barramento-observer.js',
-            '../mod-automate/runtime/barramento-protocolo.js',
-            '../mod-automate/automate-watchdog.js',
-            '../mod-automate/automate-watchdog-paralelo.js',
-            '../mod-automate/automate-health-central.js',
-            '../mod-automate/automate-monitor-global.js'
+            '../mod-kernel/kernel-supervisor.js',
+            '../mod-kernel/kernel-supervisor-fachadas.js',
+            '../mod-kernel/kernel-memoria.js',
+            '../mod-kernel/kernel-resiliencia-clone.js',
+            '../mod-kernel/mod-kernel.js'
         ],
-        monitor_ui: [
-            '../mod-automate/automate-monitor-painel-ui.js'
-        ],
+
         automate: [
             '../mod-automate/compiler/lexer.js',
             '../mod-automate/compiler/ast.js',
+                '../mod-automate/compiler/ast-visual-adapter.js',
             '../mod-automate/compiler/parser.js',
             '../mod-automate/compiler/normalizador-sintaxe.js',
-            '../mod-automate/compiler/frontend-powerfx.js',
+  '../mod-automate/compiler/tradutor-importacao.js',
             '../mod-automate/compiler/otimizador.js',
-            '../mod-automate/compiler/parser-js-estree.js',
-            '../mod-automate/compiler/parser-pascal-canonico.js',
-            '../mod-automate/compiler/adaptador-estree.js',
             '../mod-automate/compiler/tipos.js',
             '../mod-automate/compiler/semantico.js',
             '../mod-automate/compiler/ir-ast-normalizada.js',
             '../mod-automate/compiler/analisador-cfg-ssa.js',
-            '../mod-automate/compiler/transpilador-ast-js.js',
             '../mod-automate/runtime/signals-reativos.js',
+            '../mod-automate/runtime/stdlib-crypto-nativo.js',
+            '../mod-automate/runtime/stdlib-matriz-engine.js',
+            '../mod-automate/runtime/stdlib-ajuda-introspeccao.js',
             '../mod-automate/runtime/stdlib-crypto-ambiente.js',
             '../mod-automate/runtime/pipe-engine.js',
             '../mod-automate/runtime/pipe-engine-async.js',
             '../mod-automate/runtime/barramento-protocolo.js',
+            '../mod-automate/runtime/ponte-wit-contexto.js',
+            '../lib/lib-calendario-feriados.js',
+            '../lib/lib-valor-extenso.js',
+            '../mod-automate/runtime/storage-db-bridge.js',
             '../mod-automate/runtime/ponte-wit-webidl.js',
+            '../mod-automate/runtime/automatos-statechart.js',
+            '../mod-automate/runtime/pipe-mv3-bridge.js',
+            '../mod-automate/automate-parser-md.js',
+            '../mod-automate/automate-contextos.js',
+            '../mod-automate/runtime/replay-debugger.js',
+            '../mod-automate/runtime/automate-scheduler.js',
             '../mod-automate/runtime/interpretador-ast.js'
         ]
     });
 
+    /* Classe JusGovOffscreenHost: encapsula a logica e o estado de jus gov offscreen host */
     class JusGovOffscreenHost {
         #carregados = new Set();
         #promessasCarga = new Map();
@@ -91,7 +86,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         #tarefasExecutadas = 0;
         #emAndamento = 0;
         #totalErros = 0;
+        #workerNucleoHost = null;
+        #schedulerAutomate = null;
 
+        /* Rotina auxiliar: carregar script local */
         _carregarScriptLocal(caminhoRel) {
             if (this.#scriptsInjetados.has(caminhoRel)) return Promise.resolve(true);
             if (typeof document === 'undefined' || !document.head) return Promise.resolve(false);
@@ -105,6 +103,16 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             });
         }
 
+        /* Obter Ou Iniciar Worker Nucleo no escopo do modulo */
+        _obterOuIniciarWorkerNucleo() {
+            if (!this.#workerNucleoHost && root && typeof root.JusGovWorkerNucleoHost === 'function') {
+                this.#workerNucleoHost = new root.JusGovWorkerNucleoHost();
+                this.#workerNucleoHost.iniciar();
+            }
+            return this.#workerNucleoHost;
+        }
+
+        /* Rotina auxiliar: garantir modulo carregado */
         async garantirModuloCarregado(moduloId) {
             const id = String(moduloId || '').trim().toLowerCase();
             if (!id || !Object.prototype.hasOwnProperty.call(SCRIPTS_POR_MODULO, id)) {
@@ -131,6 +139,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             }
         }
 
+        /* Executa rotina operacional: executar automate isolado */
         async executarAutomateIsolado(msg) {
             const carga = await this.garantirModuloCarregado('automate');
             if (!carga.ok) return { ok: false, erro: 'Módulo automate indisponível no Offscreen (Safe-Delete).' };
@@ -141,45 +150,34 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
 
             let unidade = msg.unidadeIrAst || null;
             const NormCls = root && root.JusGovMarcaNormalizadorSintaxe;
-            const ParJsCls = root && root.JusGovMarcaParserJsEstree;
-            const ParPasCls = root && root.JusGovMarcaParserPascal;
-            const AdpCls = root && root.JusGovMarcaAdaptadorEstree;
             const dialetoOff = String(msg.dialeto || 'marca').toLowerCase();
-            if (!unidade && msg.codigoFonte && typeof IrCls === 'function') {
+            if (!unidade && msg.codigoFonte && typeof IrCls === 'function' && typeof ParserCls === 'function') {
                 const fonteOff = String(msg.codigoFonte);
-                if ((dialetoOff === 'js' || dialetoOff === 'javascript') && ParJsCls && AdpCls) {
-                    try {
-                        const astJ = ParJsCls.parse(fonteOff, { sourceType: 'module' });
-                        unidade = new IrCls().construirUnidadeNormalizada(AdpCls.normalizar(astJ), { arquivo: msg.arquivo || 'offscreen.js' });
-                    } catch (eJ) { return { ok: false, erro: `JS ESTree: ${(eJ && eJ.message) || eJ}` }; }
-                } else if ((dialetoOff === 'pascal' || dialetoOff === 'pas') && ParPasCls && AdpCls) {
-                    try {
-                        const astP = ParPasCls.parse(fonteOff);
-                        unidade = new IrCls().construirUnidadeNormalizada(AdpCls.normalizar(astP), { arquivo: msg.arquivo || 'offscreen.pas' });
-                    } catch (eP) { return { ok: false, erro: `Pascal: ${(eP && eP.message) || eP}` }; }
-                } else if (typeof ParserCls === 'function') {
-                    const codNormOff = NormCls ? NormCls.normalizarLinhasParaCompilador(fonteOff.split(/\r?\n/), dialetoOff).linhas.join('\n') : fonteOff;
-                    const pr = new ParserCls().analisarCodigo(codNormOff, { arquivo: msg.arquivo || 'offscreen.marca' });
-                    if (pr && pr.erros && pr.erros.length > 0) return { ok: false, erro: pr.erros[0].mensagem, erros: pr.erros };
-                    unidade = new IrCls().construirUnidadeNormalizada(pr.ast, { arquivo: msg.arquivo || 'offscreen.marca' });
-                }
+                const codNormOff = NormCls ? NormCls.normalizarLinhasParaCompilador(fonteOff.split(/\r?\n/), dialetoOff).linhas.join('\n') : fonteOff;
+                const pr = new ParserCls().analisarCodigo(codNormOff, { arquivo: msg.arquivo || 'offscreen.marca' });
+                if (pr && pr.erros && pr.erros.length > 0) return { ok: false, erro: pr.erros[0].mensagem, erros: pr.erros };
+                unidade = new IrCls().construirUnidadeNormalizada(pr.ast, { arquivo: msg.arquivo || 'offscreen.marca' });
             }
             if (!unidade) return { ok: false, erro: 'Unidade AST/IR ou código ausente.' };
 
-            const modo = String(msg.modoExecucao || 'modo2_hibrido');
+            const modo = String(msg.modoExecucao || 'modo1_interpretado');
             const motor = new InterpCls({ modoExecucao: modo, limitePassosSeguranca: Number(msg.maxPassos || 25000) });
             const estado = Object.assign({}, msg.estado || {});
             const res = await motor.executarUnidade(unidade, {
                 contextoId: msg.contextoId || 'offscreen_isolado',
                 modoExecucao: modo,
                 variaveisContexto: estado,
+                constantes: msg.constantes || {},
+                variaveisFuncao: msg.variaveisFuncao || [],
+                variaveisLocais: msg.variaveisLocais || [],
                 maxGas: Number(msg.maxGas || 0),
-                maxTempoMs: Number(msg.maxTempoMs || 5000),
+                maxTempoMs: msg.maxTempoMs !== undefined ? Number(msg.maxTempoMs) : 5000,
                 capturarTrilha: Boolean(msg.capturarTrilha)
             });
             return Object.assign({ offscreenIsolado: true, estadoAtualizado: res.variaveis || estado }, res);
         }
 
+        /* Executa rotina operacional: processar mensagem */
         async processarMensagem(msg) {
             if (!msg || typeof msg !== 'object') return null;
             this.#emAndamento++;
@@ -187,74 +185,80 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             try { return await this._processarMensagemInterno(msg); } catch (eP) { this.#totalErros++; throw eP; } finally { this.#emAndamento = Math.max(0, this.#emAndamento - 1); }
         }
 
+        /* Executa rotina operacional: processar mensagem interno */
         async _processarMensagemInterno(msg) {
             if (msg.acao === 'OFFSCREEN_PING') {
+                const wkH = this._obterOuIniciarWorkerNucleo();
                 return {
                     ok: true,
                     modulosCarregados: Array.from(this.#carregados),
                     uptimeMs: Math.max(0, Date.now() - this.#iniciadoEm),
                     tarefasExecutadas: this.#tarefasExecutadas,
                     emAndamento: this.#emAndamento,
-                    totalErros: this.#totalErros
+                    totalErros: this.#totalErros,
+                    nucleoWorkerReal: Boolean(wkH && wkH.emThreadWorkerReal)
                 };
             }
-            /* ADR-122: Segunda Via (Espelho Offscreen) para Watchdog, Health, Comunicação e Painel UI do Monitor */
-            if (msg.acao === 'OFFSCREEN_SUPERVISAO_SYNC' || msg.acao === 'OFFSCREEN_SUPERVISAO_SONDAR') {
+            /* ADR-138: Web Worker Obrigatorio do Nucleo (Comunicacao, UI, Watchdog, Health, Monitor, Dockers, Sincronismo + Keepalive) */
+            if (msg.acao === 'OFFSCREEN_NUCLEO_WORKER_STATUS') {
+                const wkH = this._obterOuIniciarWorkerNucleo();
+                if (!wkH) return { ok: false, erro: 'WorkerNucleoHost indisponivel no Offscreen' };
+                return await wkH.obterStatus();
+            }
+            if (msg.acao === 'OFFSCREEN_NUCLEO_WORKER_EXEC') {
+                const wkH = this._obterOuIniciarWorkerNucleo();
+                if (!wkH) return { ok: false, erro: 'WorkerNucleoHost indisponivel no Offscreen' };
+                const plW = msg.payload || {};
+                const modAlvo = plW.moduloId || msg.dockerId || '';
+                if (modAlvo && typeof wkH.enviarParaWorkerDinamico === 'function') {
+                    return await wkH.enviarParaWorkerDinamico(modAlvo, msg.tipoComando || 'STATUS', plW, { timeoutMs: msg.timeoutMs || 6000 });
+                }
+                return await wkH.enviarComando(msg.tipoComando || 'STATUS', plW, { timeoutMs: msg.timeoutMs || 6000 });
+            }
+            if (msg.acao === 'OFFSCREEN_NUCLEO_WORKER_ESCALAR') {
+                const wkH = this._obterOuIniciarWorkerNucleo();
+                if (!wkH || typeof wkH.escalarWorkerDinamico !== 'function') return { ok: false, erro: 'WorkerNucleoHost indisponivel' };
+                return wkH.escalarWorkerDinamico(msg.dockerId || 'modulo', { ehNucleo: Boolean(msg.ehNucleo), ttlMs: Number(msg.ttlMs || 30000) });
+            }
+            if (msg.acao === 'OFFSCREEN_KEEPALIVE_AVALIAR') {
+                const wkH = this._obterOuIniciarWorkerNucleo();
+                if (!wkH) return { ok: false, erro: 'WorkerNucleoHost indisponivel' };
+                return await wkH.enviarComando('KEEPALIVE_AVALIAR', msg.payload || {});
+            }
+            /* ADR-122 / ROOT-41: Segunda Via (Espelho Offscreen) direto no Supervisor Unificado */
+            if (msg.acao === 'OFFSCREEN_SUPERVISAO_SYNC') {
                 try {
                     const cargaSup = await this.garantirModuloCarregado('supervisao');
-                    if (!this._instObserverOff && root && typeof root.JusGovAutomateBarramentoObserver === 'function') {
-                        try { this._instObserverOff = new root.JusGovAutomateBarramentoObserver(); } catch (_) { }
+                    const SupCls = root && root.JusGovAutomateSupervisor;
+                    if (!this._instSupOff && typeof SupCls === 'function') {
+                        this._instSupOff = (typeof SupCls.obterGlobal === 'function') ? SupCls.obterGlobal() : new SupCls();
                     }
-                    if (!this._instWdtParOff && root && typeof root.JusGovWatchdogParalelo === 'function') {
-                        try { this._instWdtParOff = new root.JusGovWatchdogParalelo({ observer: this._instObserverOff }); } catch (_) { }
-                    }
-                    if (!this._instHealthOff && root && typeof root.JusGovHealthCentral === 'function') {
-                        try {
-                            this._instHealthOff = new root.JusGovHealthCentral({
-                                observer: this._instObserverOff,
-                                watchdogParalelo: this._instWdtParOff
-                            });
-                        } catch (_) { }
-                    }
-                    if (msg.snapshotSw && this._instHealthOff && typeof this._instHealthOff.receberRelatoPassivo === 'function') {
+                    if (msg.snapshotSw && this._instSupOff && typeof this._instSupOff.receberRelatoPassivo === 'function') {
                         Object.keys(msg.snapshotSw).forEach((idM) => {
-                            try { this._instHealthOff.receberRelatoPassivo(idM, msg.snapshotSw[idM]); } catch (_) { }
+                            try { this._instSupOff.receberRelatoPassivo(idM, msg.snapshotSw[idM]); } catch (_) { }
                         });
                     }
-                    if (this._instWdtParOff && typeof this._instWdtParOff.alimentarProcesso === 'function') {
-                        this._instWdtParOff.alimentarProcesso('service_worker_principal', { nome: 'Service Worker (Via 1)', categoria: 'nucleo', nuncaFechar: true });
+                    if (this._instSupOff && typeof this._instSupOff.alimentarProcesso === 'function') {
+                        this._instSupOff.alimentarProcesso('service_worker_principal', { nome: 'Service Worker (Via 1)', categoria: 'nucleo', nuncaFechar: true });
                     }
-                    let resSonda = null;
-                    if (msg.acao === 'OFFSCREEN_SUPERVISAO_SONDAR' && this._instHealthOff && typeof this._instHealthOff.executarSondagemParalela === 'function') {
-                        resSonda = await this._instHealthOff.executarSondagemParalela(msg.snapshotSw || {});
-                    }
+                    let workerSync = null;
+                    try {
+                        const wkSup = this._obterOuIniciarWorkerNucleo();
+                        if (wkSup) workerSync = await wkSup.enviarComando('MONITOR_SYNC_ROOT', { snapshotSw: msg.snapshotSw || {} });
+                    } catch (_) { }
+                    const resumoSup = this._instSupOff && typeof this._instSupOff.obterResumo === 'function' ? this._instSupOff.obterResumo() : null;
                     return {
                         ok: true,
                         via: 'offscreen_segunda_via',
                         cargaOk: Boolean(cargaSup && cargaSup.ok),
-                        healthEspelho: this._instHealthOff ? this._instHealthOff.obterResumo() : null,
-                        watchdogEspelho: this._instWdtParOff ? this._instWdtParOff.obterResumo() : null,
-                        observerEspelho: this._instObserverOff ? this._instObserverOff.obterEstatisticasConexoes() : null,
-                        sonda: resSonda
+                        nucleoWorkerSync: workerSync,
+                        healthEspelho: resumoSup,
+                        watchdogEspelho: resumoSup && resumoSup.watchdogParalelo ? resumoSup.watchdogParalelo : null,
+                        observerEspelho: resumoSup && resumoSup.observer ? resumoSup.observer : null
                     };
                 } catch (errSup) {
                     /* Failback isolado: erro na supervisão espelho nunca derruba Pomodoro, Clipboard ou Automate */
                     return { ok: false, via: 'offscreen_segunda_via', erro: String((errSup && errSup.message) || errSup) };
-                }
-            }
-            if (msg.acao === 'OFFSCREEN_MONITOR_UI_SNAPSHOT') {
-                try {
-                    const cargaUi = await this.garantirModuloCarregado('monitor_ui');
-                    const PainelCls = root && root.JusGovAutomateMonitorPainelUi;
-                    if (!cargaUi.ok || typeof PainelCls !== 'function' || typeof document === 'undefined') {
-                        return { ok: false, erro: 'Painel UI do Monitor indisponível no Offscreen.' };
-                    }
-                    const hostTmp = document.createElement('div');
-                    PainelCls.renderizarCorpoMonitor(hostTmp, msg.snapshot || {}, {});
-                    const textoPlano = String(hostTmp.textContent || '').trim().slice(0, 8000);
-                    return { ok: true, via: 'offscreen_monitor_ui', textoPlano, tamanho: textoPlano.length };
-                } catch (errUi) {
-                    return { ok: false, via: 'offscreen_monitor_ui', erro: String((errUi && errUi.message) || errUi) };
                 }
             }
             if (msg.acao === 'OFFSCREEN_TOCAR_BEEP_POMODORO') {
@@ -270,6 +274,17 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             }
             if (msg.acao === 'OFFSCREEN_AUTOMATE_EXECUTAR_AST') {
                 return await this.executarAutomateIsolado(msg);
+            }
+            if (typeof msg.acao === 'string' && msg.acao.startsWith('OFFSCREEN_AUTOMATE_')) {
+                const carga = await this.garantirModuloCarregado('automate');
+                if (!carga.ok) return { ok: false, erro: 'Módulo automate indisponível no Offscreen (Safe-Delete).' };
+                if (!this.#schedulerAutomate && root && typeof root.JusGovAutomateScheduler === 'function') {
+                    this.#schedulerAutomate = new root.JusGovAutomateScheduler({
+                        enviarSw: (pay) => new Promise((res) => { try { _comEnviarRuntime(pay, (r) => res(r || { ok: false })); } catch (_) { res({ ok: false }); } })
+                    });
+                }
+                if (!this.#schedulerAutomate) return { ok: false, erro: 'AutomateScheduler indisponível no Offscreen.' };
+                return await this.#schedulerAutomate.tratarMensagemCoordenador(msg);
             }
             /* ADR-109 / BUG-183: Gravação silenciosa na área de transferência no contexto privilegiado da extensão (imune à Permissions-Policy da página) */
             if (msg.acao === 'OFFSCREEN_COPIAR_CLIPBOARD') {
@@ -296,7 +311,8 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     const ta = document.createElement('textarea');
                     ta.value = txtOff;
                     ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
-                    document.body.appendChild(ta);
+                    /* CYC-07: Monta textarea temporaria na raiz HTML */
+                    (document.documentElement || document.body).appendChild(ta);
                     ta.focus();
                     ta.select();
                     let okTxt = false;
@@ -397,6 +413,9 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     return { ok: false, erro: String((errT && errT.message) || errT) };
                 }
             }
+            if (msg.destinoOffscreen) {
+                return { ok: false, erro: `Acao offscreen nao reconhecida: ${String(msg.acao || 'vazia')}` };
+            }
             return null;
         }
     }
@@ -404,11 +423,11 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     const hostInst = new JusGovOffscreenHost();
     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
         chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-            if (!msg || (!msg.destinoOffscreen && msg.acao !== 'OFFSCREEN_TOCAR_BEEP_POMODORO' && msg.acao !== 'OFFSCREEN_AUTOMATE_EXECUTAR_AST' && msg.acao !== 'OFFSCREEN_COPIAR_CLIPBOARD' && msg.acao !== 'OFFSCREEN_PIPE_TASK' && msg.acao !== 'OFFSCREEN_PING' && msg.acao !== 'OFFSCREEN_SUPERVISAO_SYNC' && msg.acao !== 'OFFSCREEN_SUPERVISAO_SONDAR' && msg.acao !== 'OFFSCREEN_MONITOR_UI_SNAPSHOT')) {
+            if (!msg || (!msg.destinoOffscreen && msg.acao !== 'OFFSCREEN_TOCAR_BEEP_POMODORO' && !(typeof msg.acao === 'string' && msg.acao.startsWith('OFFSCREEN_AUTOMATE_')) && msg.acao !== 'OFFSCREEN_COPIAR_CLIPBOARD' && msg.acao !== 'OFFSCREEN_PIPE_TASK' && msg.acao !== 'OFFSCREEN_PING' && msg.acao !== 'OFFSCREEN_SUPERVISAO_SYNC' && msg.acao !== 'OFFSCREEN_NUCLEO_WORKER_STATUS' && msg.acao !== 'OFFSCREEN_NUCLEO_WORKER_EXEC' && msg.acao !== 'OFFSCREEN_KEEPALIVE_AVALIAR' && msg.acao !== 'OFFSCREEN_NUCLEO_WORKER_ESCALAR')) {
                 return false;
             }
             hostInst.processarMensagem(msg)
-                .then((r) => { if (r !== null) try { sendResponse(r); } catch (_) { } })
+                .then((r) => { try { sendResponse(r !== null ? r : { ok: false, erro: 'sem_handler_offscreen' }); } catch (_) { } })
                 .catch((e) => { try { sendResponse({ ok: false, erro: String((e && e.message) || e) }); } catch (_) { } });
             return true;
         });
@@ -417,7 +436,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     return JusGovOffscreenHost;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-estagio2.js
-- Hash: 8eeb79039935f490da6be09fc3818adc
-- Sign: 4a91ad075f1917cb59b5c118c9a4bd9f039259357174054f5e3f8a22ef66462c
+- Hash: f5d0e7db54cbd508eee7891701e4f9df
+- Sign: 026a174f391565330b1b48f95ca923dc14795f56a2e3eb2163b66e9a5c69a712
 - ============================================================================ */
 
 /*
@@ -131,11 +131,14 @@
 
             const rx = this.#constantes.EXPRESSOES_REGULARES || {};
             if (rx.SEQUENCIA_PALAVRAS_MAIUSCULAS) {
+                /* EST-01: Executa apenas na fatia da linha atual com guarda anti-loop de largura zero */
+                const fatiaLinhaM = texto.substring(iniLinha, fimLinha);
                 const regexSeqMaiusculas = new RegExp(rx.SEQUENCIA_PALAVRAS_MAIUSCULAS.source, 'gu');
                 let mSeq;
-                while ((mSeq = regexSeqMaiusculas.exec(texto)) !== null) {
-                    const iniSeq = Math.max(iniLinha, mSeq.index);
-                    const fimSeq = Math.min(fimLinha, mSeq.index + mSeq[0].length);
+                while ((mSeq = regexSeqMaiusculas.exec(fatiaLinhaM)) !== null) {
+                    if (mSeq[0].length === 0) { regexSeqMaiusculas.lastIndex++; continue; }
+                    const iniSeq = iniLinha + mSeq.index;
+                    const fimSeq = iniSeq + mSeq[0].length;
                     if (fimSeq <= iniSeq) continue;
                     if (idx >= (iniSeq - 1) && idx <= (fimSeq + 1)) {
                         const trecho = texto.substring(iniSeq, fimSeq).trim();
@@ -177,13 +180,16 @@
                 'B', 'STRONG', 'I', 'EM', 'DFN', 'VAR', 'U', 'INS', 'MARK', 'S', 'STRIKE', 'DEL', 'SUP', 'SUB', 'CODE', 'KBD', 'SAMP', 'CITE', 'Q', 'ABBR'
             ]);
 
+            /* SEL-10: Usa defaultView/ownerDocument do blocoBase para funcionar tambem em iframes same-origin */
+            const docBase = (blocoBase && blocoBase.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+            const winBase = (docBase && docBase.defaultView) || (typeof window !== 'undefined' ? window : null);
             let pesoBase = 400;
             let italicoBase = false;
             let sublinhadoBase = false;
             let bgBase = '';
             try {
-                if (blocoBase && blocoBase.nodeType === Node.ELEMENT_NODE) {
-                    const stBase = window.getComputedStyle(blocoBase);
+                if (blocoBase && blocoBase.nodeType === Node.ELEMENT_NODE && winBase && typeof winBase.getComputedStyle === 'function') {
+                    const stBase = winBase.getComputedStyle(blocoBase);
                     if (stBase) {
                         pesoBase = parseInt(stBase.fontWeight, 10) || (stBase.fontWeight === 'bold' ? 700 : 400);
                         italicoBase = stBase.fontStyle === 'italic' || stBase.fontStyle === 'oblique';
@@ -199,7 +205,7 @@
                 let atual = seg.no.parentElement;
                 let porTagInline = false;
 
-                while (atual && atual !== blocoBase && atual !== document.body && atual !== document.documentElement) {
+                while (atual && atual !== blocoBase && (!docBase || (atual !== docBase.body && atual !== docBase.documentElement))) {
                     if (TAGS_DESTAQUE.has(atual.tagName)) {
                         porTagInline = true;
                         break;
@@ -217,7 +223,7 @@
                 }
 
                 try {
-                    const st = window.getComputedStyle(elPai);
+                    const st = (winBase && typeof winBase.getComputedStyle === 'function') ? winBase.getComputedStyle(elPai) : null;
                     if (st) {
                         const peso = parseInt(st.fontWeight, 10) || (st.fontWeight === 'bold' || st.fontWeight === 'bolder' ? 700 : 400);
                         const fam = (st.fontFamily || '').toLowerCase();
@@ -401,12 +407,18 @@
 
                 for (let r = 0; r < grupo.regexes.length; r++) {
                     const padraoOriginal = grupo.regexes[r];
-                    const regex = new RegExp(padraoOriginal.source, padraoOriginal.flags);
+                    /* EST-01: Garante flag 'g' + guarda de largura zero + corte antecipado apos fimLinhaPadrao */
+                    const flagsSeg = padraoOriginal.flags && padraoOriginal.flags.includes('g')
+                        ? padraoOriginal.flags
+                        : ((padraoOriginal.flags || '') + 'g');
+                    const regex = new RegExp(padraoOriginal.source, flagsSeg);
                     let match;
 
                     while ((match = regex.exec(texto)) !== null) {
                         const textoMatch = match[0];
+                        if (textoMatch.length === 0) { regex.lastIndex++; continue; }
                         const inicioMatch = match.index;
+                        if (inicioMatch > fimLinhaPadrao) break;
                         const fimMatch = inicioMatch + textoMatch.length;
 
                         if (idx < inicioMatch || idx > fimMatch) continue;
@@ -562,7 +574,9 @@
                 const regexMultiNum = new RegExp(rx.MULTIPLOS_NUMEROS_ESPACADOS.source, 'gu');
                 let mNum;
                 while ((mNum = regexMultiNum.exec(texto)) !== null) {
+                    if (mNum[0].length === 0) { regexMultiNum.lastIndex++; continue; }
                     const iniM = mNum.index;
+                    if (iniM > fimLinhaPadrao) break;
                     const fimM = iniM + mNum[0].length;
                     if (idx >= iniM && idx <= fimM) {
                         const resMulti = finalizarMatchSemTransbordo(iniM, fimM, 'MULTIPLOS_NUMEROS_ESPACADOS', true);
@@ -579,7 +593,7 @@
     window.JusGovEstagioExpressoes = Object.freeze(EstagioExpressoes);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

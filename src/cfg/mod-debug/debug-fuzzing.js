@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Auditoria e Testes (Debug)
 - Origem: src/cfg/mod-debug/debug-fuzzing.js
-- Hash: e6eb8d5f19eceeb6ad56d3f700d7ead7
-- Sign: e3b9758cfbf3eb4db6a07d76cf5c7b3b969e9e0551d73f995431a44935452b76
+- Hash: e67c2c487ec81d19ba28c271fb508718
+- Sign: e3835887b7c8b2ddec3140482b23537a5ecd564dc37e0a2c62678460ab75f22a
 - ============================================================================ */
 
 /*
@@ -66,6 +66,10 @@
                 } catch (_) {
                     falhasCliquesFuzz++;
                 }
+            }
+            if (typeof ctx.expect_eq === 'function' && typeof ctx.expect_throws === 'function') {
+                ctx.expect_eq(falhasCliquesFuzz, 0, 'TEST22_FUZZING', 'expect_eq confirma 0 falhas no fuzzing de limites de cursor');
+                ctx.expect_throws(() => JSON.parse('{json_corrompido'), SyntaxError, 'TEST22_FUZZING', 'expect_throws captura JSON malformado sob fuzzing');
             }
             registrar(
                 falhasCliquesFuzz === 0,
@@ -584,7 +588,7 @@
     return Object.freeze(DebugFuzzing);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

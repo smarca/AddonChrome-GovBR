@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/barramento-protocolo.js
-- Hash: 8706910df0f7347405b2c9aadc1beaa4
-- Sign: 401f2883e530e561fb1c0a59a70addd84a9902741b442a144ff5182dab636fc1
+- Hash: 1b0fa9c0877c8c407201daf06a7ea4a7
+- Sign: 6d9c7ede989927ba402240d5800fce25281262bfd7ca26036bda173bbde51180
 - ============================================================================ */
 
 /*
@@ -12,11 +12,11 @@
  * - Arquivo: src/mod-automate/runtime/barramento-protocolo.js
  * - Exportado: self.JusGovStudioMessageBus, self.JusGovProtocolSchema,
  *   self.JusGovChromePortBridge, self.JusGovDiagnosticService
- * - Responsabilidade: Protocolo Unificado (`CMD` / `RES` / `EVENT`), Barramento Central
- *   (`JusGovStudioMessageBus`), Ponte Persistente Chrome MV3 com reconexão automática e fila
- *   (`JusGovChromePortBridge`) e Serviço de Diagnóstico em Tempo Real com debounce
- *   (`JusGovDiagnosticService` -> `Editor.compile` + `Diagnostic.reported`), 100% CSP-safe.
- * - Referências: ROOT-00 (CWS MV3), ROOT-24 (0.0.0-dev), ROOT-25 (Zero Bytecode), ADR-081, ADR-082, ARQ-111, ARQ-112.
+ * - Responsabilidade: Protocolo Unificado (CMD / RES / EVENT), Barramento Central
+ *   (JusGovStudioMessageBus com dispose() determinístico ROOT-38), Ponte Persistente Chrome MV3
+ *   (JusGovChromePortBridge) e Serviço de Diagnóstico Marca em Tempo Real (JusGovDiagnosticService
+ *   alinhado a ROOT-40: Marca única, normalização de objeto e detecção CHAMADA_SEM_OBJETO_PAI).
+ * - Referências: ROOT-00, ROOT-22, ROOT-38, ROOT-40, ADR-081, ADR-082, ADR-204.
  */
 
 (function (root, factory) {
@@ -52,12 +52,14 @@
             'Debugger.resumed': Object.freeze({}),
             'Debugger.breakpointsChanged': Object.freeze({ file: 'String', lines: 'Array<number>', origin: 'String' }),
             'Execution.finished': Object.freeze({ result: 'Any', durationMs: 'number' }),
-            'Diagnostic.reported': Object.freeze({ file: 'String', errors: 'Array', valid: 'Boolean' }),
+            'Diagnostic.reported': Object.freeze({ file: 'String', errors: 'Array', warnings: 'Array', valid: 'Boolean' }),
             'Runtime.console': Object.freeze({ level: 'log|warn|error', args: 'Array', line: 'number' }),
             'DOM.actionTrace': Object.freeze({ action: 'click|type|wait|query', selector: 'String', status: 'ok|fail', durationMs: 'number' }),
             'Profiler.frame': Object.freeze({ name: 'String', durationMs: 'number', depth: 'number', linha: 'number' })
         })
     });
+
+    const RX_CHAMADA_SEM_OBJETO_R40 = /(?<![.\w$])(concat|trim|upper|lower|add|sub|mul|div|sum|avg|isBlank|isEmpty|coalesce|wait|sleep|status|stop|checkStop|msgbox|waitForElements|waitForPageLoad|waitForWindow)\s*\(/i;
 
     let _seqUidBp = 0;
     function _calcularHashProtocolo(event, payload) {
@@ -71,7 +73,8 @@
     }
 
     class JusGovStudioMessageBus {
-        static get NULL_OBJECT() { return Object.freeze({ on: () => () => {}, emit: () => 0, attachBridge: () => {}, dispose: () => {} }); }
+        static get NULL_OBJECT() { return Object.freeze({ on: () => () => { }, emit: () => 0, attachBridge: () => () => { }, dispose: () => { } }); }
+
         constructor(opcoes = {}) {
             this.handlers = new Map();
             this.subscribers = new Map();
@@ -136,7 +139,12 @@
         }
 
         _emitInterno(event, payload = {}, meta = { source: 'local' }) {
-            const packet = { kind: 'EVENT', event: String(event || ''), payload, owner: String((meta && meta.owner) || (payload && payload.owner) || (meta && meta.origem) || 'barramento').trim(), eventoUid: (meta && meta.eventoUid) || '', eventHash: (meta && meta.eventHash) || '', timestamp: Date.now(), dataMensagemIso: new Date().toISOString() };
+            const packet = {
+                kind: 'EVENT', event: String(event || ''), payload,
+                owner: String((meta && meta.owner) || (payload && payload.owner) || (meta && meta.origem) || 'barramento').trim(),
+                eventoUid: (meta && meta.eventoUid) || '', eventHash: (meta && meta.eventHash) || '',
+                timestamp: Date.now(), dataMensagemIso: new Date().toISOString()
+            };
             this._historicoEventos.push(packet);
             if (this._historicoEventos.length > this._limiteHistorico) this._historicoEventos.shift();
 
@@ -150,6 +158,7 @@
                     try { if (bridge && typeof bridge.send === 'function') bridge.send(packet); } catch (_) { }
                 });
             }
+            return 1;
         }
 
         async _executarHandlerLocal(command, payload, meta = { source: 'local' }) {
@@ -233,13 +242,25 @@
         limparHistorico() {
             this._historicoEventos.length = 0;
         }
+
+        /* ROOT-38: Descarte determinístico de timers pendentes, assinantes e pontes */
+        dispose() {
+            this.pending.forEach((entry) => {
+                try { clearTimeout(entry.timer); entry.reject(new Error('Barramento encerrado (dispose).')); } catch (_) { }
+            });
+            this.pending.clear();
+            this.handlers.clear();
+            this.subscribers.clear();
+            this.interceptors.length = 0;
+            this.bridges.length = 0;
+            this._dedupEventosBus.clear();
+            this._historicoEventos.length = 0;
+        }
     }
 
-    /**
-     * ADR-082 / ARQ-112: Ponte Persistente Chrome MV3 (`ChromePortBridge`) com reconexão automática
-     * caso o Service Worker hiberne e fila de mensagens acumuladas durante desconexões.
-     */
     class JusGovChromePortBridge {
+        static get NULL_OBJECT() { return Object.freeze({ estaConectado: () => false, connect: () => false, send: () => false, onReceive: () => () => { }, disconnect: () => { } }); }
+
         constructor(channelName, targetTabId = null, opcoes = {}) {
             this.channelName = String(channelName || 'studio-ui:0');
             this.targetTabId = targetTabId !== null && targetTabId !== undefined ? Number(targetTabId) : null;
@@ -282,6 +303,12 @@
 
                 if (this.port.onMessage && typeof this.port.onMessage.addListener === 'function') {
                     this.port.onMessage.addListener((packet) => {
+                        if (packet && typeof packet === 'object' && packet.secSig && root && root.JusGovComunicador && typeof root.JusGovComunicador.verificarAssinatura === 'function') {
+                            const metaB = root.JusGovComunicador.obterMetadadosSeguranca ? root.JusGovComunicador.obterMetadadosSeguranca() : {};
+                            if (metaB && metaB.hidratada && !root.JusGovComunicador.verificarAssinatura(`${this.channelName}|${packet.type || ''}|${packet.name || ''}|${packet.id || ''}`, packet.secSig, 'protocol_bridge', packet.secMode || 'sessao')) {
+                                return;
+                            }
+                        }
                         this.listeners.forEach((fn) => { try { fn(packet); } catch (_) { } });
                     });
                 }
@@ -317,6 +344,14 @@
 
         send(packet) {
             if (this._encerrado) return false;
+            if (packet && typeof packet === 'object' && !packet.secSig && root && root.JusGovComunicador && typeof root.JusGovComunicador.assinarDados === 'function') {
+                const metaB = root.JusGovComunicador.obterMetadadosSeguranca ? root.JusGovComunicador.obterMetadadosSeguranca() : {};
+                packet = Object.assign({}, packet, {
+                    secMode: metaB.secMode || 'sessao',
+                    secKeyFp: metaB.secKeyFp || '',
+                    secSig: root.JusGovComunicador.assinarDados(`${this.channelName}|${packet.type || ''}|${packet.name || ''}|${packet.id || ''}`, 'protocol_bridge', metaB.secMode || 'sessao')
+                });
+            }
             if (this.port) {
                 try {
                     this.port.postMessage(packet);
@@ -349,34 +384,34 @@
                 this.port = null;
             }
             this.queue.length = 0;
+            this.listeners.clear();
         }
     }
 
-    /**
-     * ADR-082 / ARQ-112: Serviço de Diagnóstico em Tempo Real (`DiagnosticService`) com debounce,
-     * conectado ao `JusGovStudioMessageBus` (`Editor.compile` -> `Diagnostic.reported`), 100% local MV3.
-     */
+    /* ADR-082 / ROOT-40 / ADR-204: Serviço de Diagnóstico Marca em Tempo Real (padrão exclusivo Marca + alerta ROOT-40) */
     class JusGovDiagnosticService {
+        static get NULL_OBJECT() { return Object.freeze({ scheduleValidation: () => { }, cancelarPendentes: () => { }, validate: () => ({ file: 'rotina.marca', lang: 'marca', valid: true, ast: null, errors: [], warnings: [], ts: 0 }), obterUltimoDiagnostico: () => null, destruir: () => true }); }
+
         constructor(bus, opcoes = {}) {
             this.bus = bus || null;
             this.timers = new Map();
             this._ultimoPorArquivo = new Map();
-            this._ParserJsCls = opcoes.ParserJsCls || (root && root.JusGovMarcaParserJsEstree) || null;
-            this._ParserPascalCls = opcoes.ParserPascalCls || (root && root.JusGovMarcaParserPascal) || null;
-            this._AdaptEstreeCls = opcoes.AdaptEstreeCls || (root && root.JusGovMarcaAdaptadorEstree) || null;
+            this._ParserJsCls = opcoes.ParserJsCls || null;
+            this._ParserPascalCls = opcoes.ParserPascalCls || null;
+            this._AdaptEstreeCls = opcoes.AdaptEstreeCls || null;
             this._ParserMarcaCls = opcoes.ParserMarcaCls || (root && root.JusGovMarcaParser) || null;
             this._NormCls = opcoes.NormCls || (root && root.JusGovMarcaNormalizadorSintaxe) || null;
             if (this.bus && typeof this.bus.handle === 'function') {
                 this.bus.handle('Editor.compile', (p) => this.validate(
-                    String((p && p.file) || 'script.js'),
+                    String((p && p.file) || 'rotina.marca'),
                     String((p && p.code) || ''),
-                    String((p && p.lang) || 'js')
+                    String((p && p.lang) || 'marca')
                 ));
             }
         }
 
-        scheduleValidation(file, code, lang = 'js', delayMs = 280) {
-            const arq = String(file || 'script.js');
+        scheduleValidation(file, code, lang = 'marca', delayMs = 280) {
+            const arq = String(file || 'rotina.marca');
             if (this.timers.has(arq)) clearTimeout(this.timers.get(arq));
             const tid = setTimeout(() => {
                 this.timers.delete(arq);
@@ -394,20 +429,37 @@
             this.timers.clear();
         }
 
-        validate(file = 'script.js', code = '', lang = 'js') {
-            const arq = String(file || 'script.js');
+        validate(file = 'rotina.marca', code = '', lang = 'marca') {
+            const arq = String(file || 'rotina.marca');
             const src = String(code || '');
-            const lNorm = String(lang || 'js').trim().toLowerCase();
+            const lNorm = String(lang || 'marca').trim().toLowerCase() || 'marca';
             const errors = [];
+            const warnings = [];
             let normalizedAst = null;
 
-            const ParJs = this._ParserJsCls || (root && root.JusGovMarcaParserJsEstree) || null;
-            const ParPas = this._ParserPascalCls || (root && root.JusGovMarcaParserPascal) || null;
-            const AdaptE = this._AdaptEstreeCls || (root && root.JusGovMarcaAdaptadorEstree) || null;
+            const ParJs = this._ParserJsCls || null;
+            const ParPas = this._ParserPascalCls || null;
+            const AdaptE = this._AdaptEstreeCls || null;
             const ParMarca = this._ParserMarcaCls || (root && root.JusGovMarcaParser) || null;
             const NormSint = this._NormCls || (root && root.JusGovMarcaNormalizadorSintaxe) || null;
+            const PmdCls = (root && root.JusGovAutomateParserMd) || null;
 
             if (src.trim()) {
+                /* ROOT-40: Alerta não-bloqueante para chamadas nativas sem objeto pai (ex.: concat -> text.concat) */
+                const linhasSrc = src.split(/\r?\n/);
+                for (let li = 0; li < linhasSrc.length; li++) {
+                    const semComL = linhasSrc[li].replace(/\/\/[^\n]*/g, '').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
+                    const mBare = semComL.match(RX_CHAMADA_SEM_OBJETO_R40);
+                    if (mBare) {
+                        warnings.push({
+                            line: li + 1, col: (mBare.index || 0) + 1, endLine: li + 1, endCol: (mBare.index || 0) + mBare[1].length + 1,
+                            code: 'CHAMADA_SEM_OBJETO_PAI',
+                            message: `ROOT-40: use a forma de objeto para "${mBare[1]}()" (ex.: text.concat, math.add, flow.wait, type.isBlank).`,
+                            severity: 'warning'
+                        });
+                    }
+                }
+
                 try {
                     if ((lNorm === 'js' || lNorm === 'javascript') && ParJs && typeof ParJs.parse === 'function') {
                         const rawAst = ParJs.parse(src, { sourceType: 'module' });
@@ -420,47 +472,42 @@
                         if (NormSint && typeof NormSint.normalizarLinhasParaCompilador === 'function' && lNorm !== 'marca') {
                             codPrep = NormSint.normalizarLinhasParaCompilador(src.split(/\r?\n/), lNorm).linhas.join('\n');
                         }
+                        if (PmdCls && typeof PmdCls.normalizarChamadasParaFormaObjeto === 'function') {
+                            codPrep = PmdCls.normalizarChamadasParaFormaObjeto(codPrep);
+                        }
                         const pr = new ParMarca().analisarCodigo(codPrep, { arquivo: arq });
                         normalizedAst = pr && pr.ast ? pr.ast : null;
                         if (pr && Array.isArray(pr.erros) && pr.erros.length > 0) {
                             pr.erros.forEach((eM) => {
                                 const ln = Math.max(1, Number((eM && (eM.linha || (eM.loc && eM.loc.linha))) || 1));
                                 const col = Math.max(1, Number((eM && (eM.coluna || (eM.loc && eM.loc.coluna))) || 1));
-                                errors.push({
-                                    line: ln,
-                                    col,
-                                    endLine: ln,
-                                    endCol: col + 2,
-                                    message: String((eM && eM.mensagem) || eM),
-                                    severity: 'error'
-                                });
+                                errors.push({ line: ln, col, endLine: ln, endCol: col + 2, message: String((eM && eM.mensagem) || eM), severity: 'error' });
                             });
                         }
                     }
                 } catch (err) {
                     const lnErr = Math.max(1, Number((err && (err.linha || (err.loc && (err.loc.line || err.loc.linha)))) || 1));
                     const colErr = Math.max(1, Number((err && (err.coluna || (err.loc && (err.loc.column !== undefined ? err.loc.column + 1 : err.loc.coluna)))) || 1));
-                    errors.push({
-                        line: lnErr,
-                        col: colErr,
-                        endLine: lnErr,
-                        endCol: colErr + 2,
-                        message: String((err && err.message) || err).replace(/\s*\(\d+:\d+\)$/, ''),
-                        severity: 'error'
-                    });
+                    errors.push({ line: lnErr, col: colErr, endLine: lnErr, endCol: colErr + 2, message: String((err && err.message) || err).replace(/\s*\(\d+:\d+\)$/, ''), severity: 'error' });
                 }
             }
 
-            const resultado = { file: arq, lang: lNorm, valid: errors.length === 0, ast: normalizedAst, errors, ts: Date.now() };
+            const resultado = { file: arq, lang: 'marca', valid: errors.length === 0, ast: normalizedAst, errors, warnings, ts: Date.now() };
             this._ultimoPorArquivo.set(arq, resultado);
             if (this.bus && typeof this.bus.emit === 'function') {
-                this.bus.emit('Diagnostic.reported', { file: arq, lang: lNorm, errors, valid: resultado.valid });
+                this.bus.emit('Diagnostic.reported', { file: arq, lang: 'marca', errors, warnings, valid: resultado.valid });
             }
             return resultado;
         }
 
         obterUltimoDiagnostico(file) {
             return this._ultimoPorArquivo.get(String(file || '')) || null;
+        }
+
+        destruir() {
+            this.cancelarPendentes();
+            this._ultimoPorArquivo.clear();
+            return true;
         }
     }
 
@@ -472,45 +519,15 @@
     });
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
         if (!rootRes || typeof rootRes !== 'object') return;
         const MOD_ID = "barramento_protocolo";
         const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
-        let _profSinal = 0;
-        let _seqSinal = 0;
-        const _hashEvento = (txt) => {
-            let h = 0x811c9dc5;
-            const s = String(txt || '').slice(0, 240);
-            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
-            return h.toString(16).padStart(8, '0');
-        };
-        const _despacharViaLocal = (ehAbort, msg, payload) => {
-            try {
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComunicacao === 'function') {
-                    const ackL = monObs.enviarComunicacao({
-                        origem: MOD_ID,
-                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
-                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
-                        payload,
-                        eventoUid: payload.eventoUid,
-                        eventHash: payload.eventHash
-                    });
-                    if (ackL && ackL.ok) return true;
-                }
-                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
-                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
-                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
-                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
-                    }
-                    return true;
-                }
-                return false;
-            } catch (_) { return false; }
-        };
+        let _profSinal = 0, _seqSinal = 0;
+        const _hashEvento = (txt) => { let h = 0x811c9dc5; const s = String(txt || '').slice(0, 240); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
         const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
             if (_profSinal >= 2) return null;
             _profSinal++;
@@ -518,332 +535,41 @@
                 const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
                 const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
                 const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
-                const payload = Object.assign({
-                    moduloId: MOD_ID,
-                    origem: MOD_ID,
-                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
-                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
-                    mensagem: msg,
-                    motivo: msg,
-                    eventHash,
-                    eventoUid
-                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
-                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
-                if (_despacharViaLocal(ehAbort, msg, payload)) {
+                const payload = Object.assign({ moduloId: MOD_ID, origem: MOD_ID, codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')), ehBugProprio: !(detalhes && detalhes.ehBugProprio === false), mensagem: msg, motivo: msg, eventHash, eventoUid }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
+                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
                     return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
                 }
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    try {
-                        chrome.runtime.sendMessage(Object.assign({
-                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
-                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
-                    } catch (_) { }
+                    try { chrome.runtime.sendMessage(Object.assign({ acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO' }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; }); } catch (_) { }
                 }
                 return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
-            } catch (_) {
-                return null;
-            } finally {
-                _profSinal = Math.max(0, _profSinal - 1);
-            }
-        };
-        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
-            try {
-                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
-                const destNorm = String(destino || '*').trim().toLowerCase();
-                const acaoNorm = String(acao || 'evento').trim();
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
-                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, owner: String((opts && opts.owner) || MOD_ID).trim(), destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
-                }
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    return new Promise((resolve) => {
-                        try {
-                            chrome.runtime.sendMessage({
-                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
-                                origem: MOD_ID,
-                                destino: destNorm,
-                                subacao: acaoNorm,
-                                payload: dados || {},
-                                modoAvisoEntrega: opts.modoAvisoEntrega,
-                                ttlAvisoMs: opts.ttlAvisoMs,
-                                timeoutRepasseMs: opts.timeoutRepasseMs,
-                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
-                            }, (resp) => {
-                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
-                                resolve(resp || { ok: false });
-                            });
-                        } catch (_) { resolve({ ok: false }); }
-                    });
-                }
-                return Promise.resolve({ ok: false });
-            } catch (_) {
-                return Promise.resolve({ ok: false });
-            }
+            } catch (_) { return null; } finally { _profSinal = Math.max(0, _profSinal - 1); }
         };
         reg[MOD_ID] = Object.freeze({
             moduloId: MOD_ID,
             origem: "src/mod-automate/runtime/barramento-protocolo.js",
             reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
-            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
-            enviarComunicacao: _enviarComunicacaoModulo
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx)
         });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));
 
-/* === FACHADA UNICA DE COMUNICACAO DAS UIs (ENG-15 / Direto-First Ultra-Baixa CPU + IPC Melhorado + DLQ) === */
+/* === ALIAS DE RETROCOMPATIBILIDADE PARA JusGovComunicador (ENG-15 / ADR-128 - ZERO DUPLICAÇÃO) === */
 (function (root) {
-    if (!root || (root.JusGovComunicacaoUi && typeof root.JusGovComunicacaoUi.obterMetricas === 'function' && root.JusGovComunicacaoUi._cpuOptV2)) return;
-    let _seqComUi = 0;
-    let _isoSegCache = -1;
-    let _isoStrCache = '';
-    const _ultimas = [];
-    const _handlers = new Map();
-    const _dedupMap = new Map();
-    const _dlq = [];
-    const _stats = { totalMemoria: 0, totalIpc: 0, totalDedup: 0, totalFalhas: 0, clonesRapidos: 0, latenciaTotalMs: 0, latenciaAmostras: 0, porOwner: {} };
-
-    const _obterIsoRapido = (agora) => {
-        const seg = Math.floor(agora / 1000);
-        if (seg !== _isoSegCache) {
-            _isoSegCache = seg;
-            _isoStrCache = new Date(agora).toISOString();
-        }
-        return _isoStrCache;
-    };
-
-    const _hashLeve = (txt) => {
-        let h = 2166136261;
-        const s = String(txt || '');
-        for (let i = 0; i < s.length; i++) {
-            h ^= s.charCodeAt(i);
-            h = (h * 16777619) >>> 0;
-        }
-        return h.toString(36);
-    };
-
-    const _clonarSeguro = (obj) => {
-        if (obj === null || typeof obj !== 'object') return obj;
-        if (!Array.isArray(obj)) {
-            const rasa = {};
-            let temAninhado = false;
-            const chaves = Object.keys(obj);
-            for (let i = 0; i < chaves.length; i++) {
-                const k = chaves[i];
-                const v = obj[k];
-                if (v !== null && typeof v === 'object') { temAninhado = true; break; }
-                rasa[k] = v;
-            }
-            if (!temAninhado) { _stats.clonesRapidos++; return rasa; }
-        }
-        try { if (typeof structuredClone === 'function') return structuredClone(obj); } catch (_) { }
-        try { return JSON.parse(JSON.stringify(obj)); } catch (_) { return obj; }
-    };
-
-    const _triadeCom = {
-        self: 'comunicador',
-        prioridade: 2,
-        modo: 'ativo+passivo+ocioso_cpu_opt',
-        ultimoPulsoOciosoTs: 0,
-        ultimaAtividadeTs: 0,
-        totalPulsosOciosos: 0,
-        pulsosPoupados: 0,
-        backoffMs: 15000,
-        pares: {
-            health: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' },
-            watchdog: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' }
-        }
-    };
-
-    const _registrarDlq = (owner, acao, eventoUid, erro) => {
-        _stats.totalFalhas++;
-        _triadeCom.backoffMs = 15000;
-        _dlq.push({
-            owner: String(owner || 'ui'),
-            acao: String(acao || 'msg'),
-            eventoUid: String(eventoUid || ''),
-            dataMensagemIso: _obterIsoRapido(Date.now()),
-            erro: String((erro && erro.message) || erro || 'falha_comunicacao')
-        });
-        if (_dlq.length > 50) _dlq.shift();
-    };
-
-    const _contarOwner = (owner) => {
-        const ow = String(owner || 'ui');
-        _stats.porOwner[ow] = (_stats.porOwner[ow] || 0) + 1;
-    };
-
-    const envelopar = (owner, msg) => {
-        if (!msg || typeof msg !== 'object') return msg;
-        const agora = Date.now();
-        _triadeCom.ultimaAtividadeTs = agora;
-        const uid = msg.eventoUid ? String(msg.eventoUid) : (`com_${agora.toString(36)}_${++_seqComUi}`);
-        const ow = String(msg.owner || owner || 'ui').trim();
-        const acaoStr = String(msg.acao || msg.tipo || 'msg');
-        const eHash = msg.eventHash ? String(msg.eventHash) : _hashLeve(`${ow}|${acaoStr}|${uid}`);
-        const env = Object.assign({}, msg, {
-            owner: ow,
-            eventoUid: uid,
-            eventHash: eHash,
-            prioridade: msg.prioridade || 'normal',
-            dataMensagemTs: msg.dataMensagemTs || agora,
-            dataMensagemIso: msg.dataMensagemIso || _obterIsoRapido(agora),
-            viaComunicacao: true
-        });
-        _contarOwner(ow);
-        _ultimas.push({ owner: ow, acao: acaoStr, eventoUid: uid, ts: agora });
-        if (_ultimas.length > 50) _ultimas.shift();
-        return env;
-    };
-
-    const registrarHandler = (acao, fn, opcoes = {}) => {
-        const k = String(acao || '').trim();
-        if (!k || typeof fn !== 'function') return false;
-        if (!_handlers.has(k)) _handlers.set(k, []);
-        _handlers.get(k).push({ fn, owner: String((opcoes && opcoes.owner) || 'local') });
-        return true;
-    };
-
-    const removerHandler = (acao, fn) => {
-        const k = String(acao || '').trim();
-        const arr = _handlers.get(k);
-        if (!arr) return false;
-        const idx = arr.findIndex((h) => h.fn === fn);
-        if (idx >= 0) arr.splice(idx, 1);
-        return idx >= 0;
-    };
-
-    const despacharLocal = (env, cb) => {
-        const lista = env && env.acao ? _handlers.get(String(env.acao)) : null;
-        if (!lista || lista.length === 0) return { atendido: false };
-        const t0 = Date.now();
-        try {
-            const payloadIsolado = _clonarSeguro(env);
-            const resp = lista[0].fn(payloadIsolado, { owner: env.owner, eventoUid: env.eventoUid, transporte: 'memoria' });
-            _stats.totalMemoria++;
-            _stats.latenciaTotalMs += Math.max(0, Date.now() - t0);
-            _stats.latenciaAmostras++;
-            if (typeof cb === 'function') {
-                if (resp && typeof resp.then === 'function') resp.then((r) => cb(r)).catch((e) => { _registrarDlq(env.owner, env.acao, env.eventoUid, e); cb({ ok: false }); });
-                else cb(resp);
-            }
-            return { atendido: true, resultado: (typeof cb === 'function') ? undefined : Promise.resolve(resp) };
-        } catch (e) {
-            _registrarDlq(env.owner, env.acao, env.eventoUid, e);
-            if (typeof cb === 'function') { cb({ ok: false, erro: String((e && e.message) || e) }); return { atendido: true }; }
-            return { atendido: true, resultado: Promise.reject(e) };
-        }
-    };
-
-    const receberSinalTriade = (origem, payload = {}) => {
-        const k = String(origem || '').toLowerCase();
-        if (_triadeCom.pares[k]) {
-            _triadeCom.pares[k].ultimoPassivoTs = Date.now();
-            _triadeCom.pares[k].ok = payload.ok !== false;
-            _triadeCom.pares[k].ultimoTipo = String(payload.tipo || 'sinal');
-        }
-        return { ok: true, self: 'comunicador', prioridade: 2 };
-    };
-
-    const enviarPulsoOciosoTudoCerto = (deadline = null) => {
-        if (typeof document !== 'undefined' && document.hidden) { _triadeCom.pulsosPoupados++; return _triadeCom; }
-        if (deadline && typeof deadline.timeRemaining === 'function' && deadline.timeRemaining() < 4) { _triadeCom.pulsosPoupados++; return _triadeCom; }
-        const agora = Date.now();
-        if (_triadeCom.totalPulsosOciosos > 0 && (agora - _triadeCom.ultimaAtividadeTs) < 10000) {
-            _triadeCom.pulsosPoupados++;
-            _triadeCom.backoffMs = Math.min(120000, _triadeCom.backoffMs * 2);
-            return _triadeCom;
-        }
-        _triadeCom.ultimoPulsoOciosoTs = agora;
-        _triadeCom.totalPulsosOciosos++;
-        _triadeCom.backoffMs = Math.min(120000, _triadeCom.backoffMs * 2);
-        const hc = root.JusGovInstanciaHealthCentral;
-        if (hc && typeof hc.receberSinalTriade === 'function') {
-            hc.receberSinalTriade('comunicador', { tipo: 'tudo_certo', prioridade: 2, owner: 'comunicador', ok: true });
-            _triadeCom.pares.health.ultimoAtivoTs = agora;
-            _triadeCom.pares.health.ok = true;
-        }
-        const wd = root.JusGovInstanciaWatchdogParalelo;
-        if (wd && typeof wd.receberSinalTriade === 'function') {
-            wd.receberSinalTriade('comunicador', { tipo: 'tudo_certo', prioridade: 2, owner: 'comunicador', ok: true });
-            _triadeCom.pares.watchdog.ultimoAtivoTs = agora;
-            _triadeCom.pares.watchdog.ok = true;
-        }
-        return _triadeCom;
-    };
-
-    if (typeof root.requestIdleCallback === 'function') {
-        try { root.requestIdleCallback((dl) => enviarPulsoOciosoTudoCerto(dl), { timeout: 5000 }); } catch (_) { }
-    } else if (typeof setTimeout === 'function') {
-        try { setTimeout(() => enviarPulsoOciosoTudoCerto(null), 15000); } catch (_) { }
-    }
-
-    root.JusGovComunicacaoUi = {
-        _cpuOptV2: true,
-        envelopar,
-        registrarHandler,
-        removerHandler,
-        receberSinalTriade,
-        enviarPulsoOciosoTudoCerto,
-        obterStatusTriade() { return _triadeCom; },
-        ultimasMensagens: _ultimas,
-        obterMetricas() {
-            const media = _stats.latenciaAmostras > 0 ? Math.round((_stats.latenciaTotalMs / _stats.latenciaAmostras) * 100) / 100 : 0;
-            return {
-                totalMemoria: _stats.totalMemoria,
-                totalIpc: _stats.totalIpc,
-                totalDedup: _stats.totalDedup,
-                totalFalhas: _stats.totalFalhas,
-                clonesRapidos: _stats.clonesRapidos,
-                pulsosPoupados: _triadeCom.pulsosPoupados,
-                dlqCount: _dlq.length,
-                latenciaMediaMs: media,
-                porOwner: Object.assign({}, _stats.porOwner),
-                dlq: _dlq.slice(-10)
-            };
-        },
-        enviarRuntime(owner, msg, cb) {
-            const env = envelopar(owner, msg);
-            if (env && env.dedup) {
-                const agora = Date.now();
-                if (_dedupMap.size > 64) {
-                    _dedupMap.forEach((ts, k) => { if ((agora - ts) > 1000) _dedupMap.delete(k); });
-                }
-                const chD = `${env.eventoUid}|${env.eventHash}`;
-                const ant = _dedupMap.get(chD);
-                if (ant && (agora - ant) < 250) {
-                    _stats.totalDedup++;
-                    if (typeof cb === 'function') { cb({ ok: true, deduplicado: true }); return undefined; }
-                    return Promise.resolve({ ok: true, deduplicado: true });
-                }
-                _dedupMap.set(chD, agora);
-            }
-            const local = despacharLocal(env, cb);
-            if (local.atendido) return local.resultado;
-            if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return undefined;
-            _stats.totalIpc++;
-            const t0 = Date.now();
-            if (typeof cb === 'function') {
-                return chrome.runtime.sendMessage(env, (r) => {
-                    _stats.latenciaTotalMs += Math.max(0, Date.now() - t0);
-                    _stats.latenciaAmostras++;
-                    if (chrome.runtime && chrome.runtime.lastError) _registrarDlq(env.owner, env.acao, env.eventoUid, chrome.runtime.lastError.message);
-                    cb(r);
-                });
-            }
-            const p = chrome.runtime.sendMessage(env);
-            if (p && typeof p.then === 'function') {
-                p.then(() => { _stats.latenciaTotalMs += Math.max(0, Date.now() - t0); _stats.latenciaAmostras++; })
-                 .catch((e) => _registrarDlq(env.owner, env.acao, env.eventoUid, e));
-            }
-            return p;
-        },
-        enviarAba(owner, tabId, msg, arg3, arg4) {
-            const env = envelopar(owner, msg);
-            if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.sendMessage !== 'function') return undefined;
-            _stats.totalIpc++;
-            if (arg4 !== undefined) return chrome.tabs.sendMessage(tabId, env, arg3, arg4);
-            if (arg3 !== undefined) return chrome.tabs.sendMessage(tabId, env, arg3);
-            return chrome.tabs.sendMessage(tabId, env);
-        }
-    };
+    'use strict';
+    if (!root || root.JusGovComunicacaoUi) return;
+    const obterCom = () => (root && root.JusGovComunicador) || null;
+    root.JusGovComunicacaoUi = Object.freeze({
+        _delegadoParaComunicador: true,
+        envelopar: (owner, msg) => { const c = obterCom(); return c && c.envelopar ? c.envelopar(owner, msg) : msg; },
+        registrarHandler: (acao, fn) => { const c = obterCom(); return c && c.registrarHandler ? c.registrarHandler(acao, fn) : false; },
+        removerHandler: (acao) => { const c = obterCom(); return c && c.removerHandler ? c.removerHandler(acao) : false; },
+        receberSinalTriade: (s) => { const c = obterCom(); return c && c.receberSinalTriade ? c.receberSinalTriade(s) : null; },
+        enviarPulsoOciosoTudoCerto: (dl) => { const c = obterCom(); return c && c.enviarPulsoOciosoTudoCerto ? c.enviarPulsoOciosoTudoCerto(dl) : null; },
+        obterStatusTriade: () => { const c = obterCom(); return c && c.obterStatusTriade ? c.obterStatusTriade() : null; },
+        obterMetricas: () => { const c = obterCom(); return c && c.obterMetricas ? c.obterMetricas() : {}; },
+        enviarRuntime: (owner, msg, cb) => { const c = obterCom(); return c && c.enviarRuntime ? c.enviarRuntime(owner, msg, cb) : undefined; },
+        enviarAba: (owner, tabId, msg, a3, a4) => { const c = obterCom(); return c && c.enviarAba ? c.enviarAba(owner, tabId, msg, a3, a4) : undefined; }
+    });
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

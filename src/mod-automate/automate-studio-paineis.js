@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio-paineis.js
-- Hash: bd812aa7fcf5a4de403f339670eadd7f
-- Sign: 19157d6867d817350e5eb079c0019447c036eeca6125da0ee9921edf28ddb6f2
+- Hash: c745db0cfa5146c0b9242a72799fbed5
+- Sign: eb90ee33bc6e46332e589f983a837e38b1734167bdb7699e5cd6c56016732022
 - ============================================================================ */
 
 /*
@@ -16,7 +16,7 @@
  * - Responsabilidade: Desacoplar do núcleo automate-studio.js os painéis administrativos
  *   de estrutura do contexto (Configurações, Parâmetros Iniciais, Diálogos, Visão Raiz,
  *   Subtelas/Janelas e Eventos Reativos).
- * - Regras / Seções: ADR-028, ADR-031, ARQ-51 (Modularização 1b — ~1.260 linhas extraídas)
+ * - Regras / Seções: ADR-028, ADR-031, ARQ-51 (Modularização 1b - ~1.260 linhas extraídas)
  */
 
 (function (raiz, fabrica) {
@@ -29,20 +29,7 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_studio_paineis', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio_paineis', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_studio_paineis', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio_paineis', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
+const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('studio');
 
     /* Helper DOM integrado ao tradutor de tokens de tema claro/escuro do Studio */
     function dom(tag, estilos, texto) {
@@ -59,11 +46,17 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
 
     /* Clonagem segura de objetos de rascunho */
     function clonar(v) {
-        return JSON.parse(JSON.stringify(v));
+        return ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(v);
     }
+
+    const NULL_STUDIO_PAINEIS = Object.freeze({
+        destruir: () => true
+    });
 
     /* Classe dedicada aos painéis de estrutura, configuração, telas, diálogos e eventos do Studio */
     class JusGovStudioPaineis {
+        static get NULL_OBJECT() { return NULL_STUDIO_PAINEIS; }
+
         constructor(hostIde) {
             this.ide = hostIde;
         }
@@ -94,23 +87,71 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 }
                 salvarCampoCtx({ habilitado: novoHab }, 'Contexto "' + (ctx.nome || ctx.id) + '" ' + (novoHab ? 'habilitado.' : 'desabilitado.'));
             }));
-            grpToggles.appendChild(ide._btnIde(permParalelo ? '⚡ Múltiplas Execuções Paralelas: SIM' : '🔒 Execução Única (Sem Paralelismo)', permParalelo ? '#0369a1' : '#334155', '#ffffff', () => {
-                salvarCampoCtx({ permitirExecucoesParalelas: !permParalelo }, 'Execuções paralelas ' + (!permParalelo ? 'permitidas' : 'desativadas') + ' para "' + (ctx.nome || ctx.id) + '".');
+            const temLayersCtx = Array.isArray(ctx.subAutomacoes) && ctx.subAutomacoes.length > 0;
+            if (!temLayersCtx) {
+                /* Contexto sem Layers: mantem configuracoes operacionais de partida/escopo/ciclo/concorrencia aqui */
+                grpToggles.appendChild(ide._btnIde(permParalelo ? '⚡ Múltiplas Execuções Paralelas: SIM' : '🔒 Execução Única (Sem Paralelismo)', permParalelo ? '#0369a1' : '#334155', '#ffffff', () => {
+                    salvarCampoCtx({ permitirExecucoesParalelas: !permParalelo }, 'Execuções paralelas ' + (!permParalelo ? 'permitidas' : 'desativadas') + ' para "' + (ctx.nome || ctx.id) + '".');
+                }));
+                grpToggles.appendChild(ide._btnIde(sempreAtivoAtual ? '♾️ Sempre Ativo: SIM (Contínuo)' : '1️⃣ Sempre Ativo: NÃO', sempreAtivoAtual ? '#0d9488' : '#334155', '#ffffff', () => {
+                    salvarCampoCtx({ sempreAtivo: !sempreAtivoAtual }, 'Modo Sempre Ativo ' + (!sempreAtivoAtual ? 'ativado' : 'desativado') + ' para "' + (ctx.nome || ctx.id) + '".');
+                }));
+                const cicloMainAtual = ctx.cicloMain === 'unica_vez' ? 'unica_vez' : 'loop_reativo';
+                grpToggles.appendChild(ide._btnIde(
+                    cicloMainAtual === 'loop_reativo' ? '🔄 Ciclo Main: Contínuo Reativo (Padrão · Zero-CPU)' : '1️⃣ Ciclo Main: Execução Única (1x)',
+                    cicloMainAtual === 'loop_reativo' ? '#0f766e' : '#334155', '#ffffff', () => {
+                        const proxCm = cicloMainAtual === 'loop_reativo' ? 'unica_vez' : 'loop_reativo';
+                        salvarCampoCtx({ cicloMain: proxCm }, 'Ciclo do main() alterado para ' + (proxCm === 'loop_reativo' ? 'Contínuo Reativo (Zero-CPU).' : 'Execução Única (1x).'));
+                    }
+                ));
+                const escAtual = ctx.escopoExecucao === 'global_browser' ? 'global_browser' : (ctx.escopoExecucao === 'apenas_principal' ? 'apenas_principal' : 'guia_mestre');
+                const rotEsc = escAtual === 'guia_mestre'
+                    ? '📑 Guias: Guia atual e suas filhas (Padrão)'
+                    : (escAtual === 'apenas_principal' ? '🎯 Guias: Apenas Guia Principal' : '🌐 Guias: Global (Todas as guias)');
+                const corEsc = escAtual === 'guia_mestre' ? '#0f766e' : (escAtual === 'apenas_principal' ? '#7c3aed' : '#4f46e5');
+                grpToggles.appendChild(ide._btnIde(rotEsc, corEsc, '#ffffff', () => {
+                    const prox = escAtual === 'guia_mestre' ? 'apenas_principal' : (escAtual === 'apenas_principal' ? 'global_browser' : 'guia_mestre');
+                    const descP = prox === 'guia_mestre' ? 'Guia atual e suas filhas.' : (prox === 'apenas_principal' ? 'Apenas Guia Principal.' : 'Global (Todas as guias).');
+                    salvarCampoCtx({ escopoExecucao: prox }, 'Escopo do contexto alterado para ' + descP);
+                }));
+                const partAtual = ctx.modoPartida === 'manual_guia' ? 'manual_guia' : 'auto_url';
+                grpToggles.appendChild(ide._btnIde(partAtual === 'auto_url' ? '⚡ Partida: Automático ao abrir o site (Padrão)' : '✋ Partida: Manual (guia atual e filhas)', partAtual === 'auto_url' ? '#b45309' : '#1e3a8a', '#ffffff', () => {
+                    const proxP = partAtual === 'auto_url' ? 'manual_guia' : 'auto_url';
+                    salvarCampoCtx({ modoPartida: proxP }, 'Modo de partida do contexto alterado para ' + (proxP === 'auto_url' ? 'Automático ao abrir o site.' : 'Manual (guia atual e filhas).'));
+                }));
+            } else {
+                /* Contexto com Layers: partida (auto-iniciar), escopo, ciclo e concorrencia pertencem a cada Layer */
+                const avisoMig = dom('div', { display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '5px 9px', borderRadius: '6px', background: '#0b172a', border: '1px solid #0d9488', color: '#99f6e4', fontSize: '11px' });
+                avisoMig.appendChild(dom('span', null, '🧩 Auto Iniciar, Escopo de Guias, Ciclo Main e Concorrência são definidos individualmente em cada Layer (' + ctx.subAutomacoes.length + ').'));
+                avisoMig.appendChild(ide._btnIde('🧩 Abrir Layers', '#0f766e', '#ffffff', () => ide.navegarPara({ tipo: 'layers', itemId: (ctx.subAutomacoes[0] && ctx.subAutomacoes[0].id) || null })));
+                grpToggles.appendChild(avisoMig);
+            }
+            const motorAtual = ctx.modoMotorVm === 'declarativo' ? 'declarativo' : 'modo1_interpretado';
+            const rotMotor = motorAtual === 'modo1_interpretado' ? '⚡ Motor: Único AST (Padrão)' : '📋 Motor: Declarativo (Fallback)';
+            grpToggles.appendChild(ide._btnIde(rotMotor, motorAtual === 'modo1_interpretado' ? '#0e7490' : '#475569', '#ffffff', () => {
+                const proxM = motorAtual === 'modo1_interpretado' ? 'declarativo' : 'modo1_interpretado';
+                salvarCampoCtx({ modoMotorVm: proxM }, 'Motor de execução do contexto alterado para ' + proxM + '.');
             }));
-            grpToggles.appendChild(ide._btnIde(sempreAtivoAtual ? '♾️ Sempre Ativo: SIM (Contínuo)' : '1️⃣ Sempre Ativo: NÃO', sempreAtivoAtual ? '#0d9488' : '#334155', '#ffffff', () => {
-                salvarCampoCtx({ sempreAtivo: !sempreAtivoAtual }, 'Modo Sempre Ativo ' + (!sempreAtivoAtual ? 'ativado' : 'desativado') + ' para "' + (ctx.nome || ctx.id) + '".');
+            const idiomaAtualCtx = ctx.idiomaCodigo === 'en_US' ? 'en_US' : 'pt_BR';
+            grpToggles.appendChild(ide._btnIde(idiomaAtualCtx === 'en_US' ? '🇺🇸 Comandos: Inglês (en_US)' : '🇧🇷 Comandos: Português (pt_BR)', '#1e293b', '#e2e8f0', () => {
+                const proxI = idiomaAtualCtx === 'en_US' ? 'pt_BR' : 'en_US';
+                ide.idiomaCodigoAutomate = proxI;
+                salvarCampoCtx({ idiomaCodigo: proxI }, 'Idioma de comandos do contexto alterado para ' + proxI + '.');
             }));
-            const escAtual = ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
-            grpToggles.appendChild(ide._btnIde(escAtual === 'global_browser' ? '🌐 Alcance: Todas as guias' : '📑 Alcance: Guia atual e filhas', escAtual === 'global_browser' ? '#4f46e5' : '#0f766e', '#ffffff', () => {
-                const prox = escAtual === 'global_browser' ? 'guia_mestre' : 'global_browser';
-                salvarCampoCtx({ escopoExecucao: prox }, 'Escopo alterado para ' + (prox === 'global_browser' ? 'Todas as guias.' : 'Guia atual e filhas.'));
-            }));
-            const partAtual = ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia';
-            grpToggles.appendChild(ide._btnIde(partAtual === 'auto_url' ? '⚡ Disparo: Automático na URL' : '✋ Disparo: Manual (Guia + Somente Filhas)', partAtual === 'auto_url' ? '#b45309' : '#1e3a8a', '#ffffff', () => {
-                const proxP = partAtual === 'auto_url' ? 'manual_guia' : 'auto_url';
-                salvarCampoCtx({ modoPartida: proxP }, 'Modo de disparo alterado para ' + (proxP === 'auto_url' ? 'Automático ao detectar URL.' : 'Manual (Guia Mestre + somente filhas dela).'));
+            const autoCuraCtx = ctx.autoCuraAtiva !== false;
+            grpToggles.appendChild(ide._btnIde(autoCuraCtx ? '🩹 Auto-Cura: ATIVA' : '🩹 Auto-Cura: DESATIVADA', autoCuraCtx ? '#065f46' : '#475569', '#ffffff', () => {
+                salvarCampoCtx({ autoCuraAtiva: !autoCuraCtx }, 'Auto-Cura do contexto ' + (!autoCuraCtx ? 'ativada.' : 'desativada.'));
             }));
             cardEst.appendChild(grpToggles);
+            const lblInstrCtx = dom('label', { display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '8px', fontSize: '11.5px', fontWeight: '700', color: '#cbd5e1' }, 'Instruções:');
+            const txtInstrCtx = dom('textarea', { width: '100%', minHeight: '72px', padding: '6px 8px', borderRadius: '5px', border: '1px solid #334155', background: '#020617', color: '#e2e8f0', fontSize: '11px', lineHeight: '1.4', resize: 'vertical', boxSizing: 'border-box' });
+            txtInstrCtx.placeholder = 'Descreva em detalhes o que este contexto faz na prática e a metodologia de implementação...';
+            txtInstrCtx.value = String(ctx.instrucoes || '');
+            txtInstrCtx.addEventListener('change', () => {
+                salvarCampoCtx({ instrucoes: txtInstrCtx.value }, 'Instruções do contexto atualizadas.');
+            });
+            lblInstrCtx.appendChild(txtInstrCtx);
+            cardEst.appendChild(lblInstrCtx);
             box.appendChild(cardEst);
 
             // 2. Propriedades / URLs Base
@@ -154,8 +195,8 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const bImpDiff = ide._btnIde('⬆+ Importar Parcial / Diff', '#0e7490', '#ffffff', () => ide.importarJson(ctx, true));
             bImpDiff.title = 'Anexa ao contexto atual: sobrescreve itens de mesmo ID, adiciona novos e mantém os demais';
             linIo.appendChild(bImpDiff);
-            linIo.appendChild(ide._btnIde('📑 Duplicar Contexto', '#1e3a8a', '#bfdbfe', () => ide._duplicarContexto(ctx)));
-            linIo.appendChild(ide._btnIde('🗑️ Excluir Contexto', '#7f1d1d', '#fecaca', () => ide.excluirContexto(ctx)));
+            linIo.appendChild(ide._btnIde('⧉ Duplicar Contexto', '#1e3a8a', '#bfdbfe', () => ide._duplicarContexto(ctx)));
+            if (!ctxHabAtual) linIo.appendChild(ide._btnIde('🗑️ Excluir Contexto', '#7f1d1d', '#fecaca', () => ide.excluirContexto(ctx)));
             cardIo.appendChild(linIo);
             box.appendChild(cardIo);
 
@@ -167,7 +208,8 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const ide = this.ide;
             if (!ctx.parametrosInicializacao || typeof ctx.parametrosInicializacao !== 'object') {
                 const telasInit = (ctx && ctx.telasDialogo && typeof ctx.telasDialogo === 'object') ? ctx.telasDialogo : {};
-                ctx.parametrosInicializacao = { dialogoInicialId: telasInit.cfg_inicial ? 'cfg_inicial' : '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} };
+                const primeiroDlgId = Object.keys(telasInit)[0] || '';
+                ctx.parametrosInicializacao = { dialogoInicialId: primeiroDlgId, modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} };
             }
             const p = ctx.parametrosInicializacao;
             if (!p.variaveisIniciais || typeof p.variaveisIniciais !== 'object') p.variaveisIniciais = {};
@@ -195,20 +237,21 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             ], p.modoPadrao || 'Perguntar');
             sModo.select.addEventListener('change', () => { p.modoPadrao = sModo.select.value; });
 
-            const btnCriarCfg = ide._btnIde('+ Criar Diálogo cfg_inicial', '#0284c7', '#ffffff', async () => {
+            const btnCriarCfg = ide._btnIde('+ Criar Diálogo Inicial', '#0284c7', '#ffffff', async () => {
                 if (!ctx.telasDialogo || typeof ctx.telasDialogo !== 'object') ctx.telasDialogo = {};
-                if (!ctx.telasDialogo.cfg_inicial) {
-                    ctx.telasDialogo.cfg_inicial = {
-                        id: 'cfg_inicial',
+                const idDlgNovo = 'dialogo_inicial';
+                if (!ctx.telasDialogo[idDlgNovo]) {
+                    ctx.telasDialogo[idDlgNovo] = {
+                        id: idDlgNovo,
                         titulo: 'Parâmetros Iniciais - ' + (ctx.nome || ctx.id),
                         compacta: true,
                         botoes: ['Automatizar', 'Silente', 'Cancel'],
-                        campos: [{ variavel: 'v_OpcaoInicial', tipo: 'text', rotulo: 'Opção Inicial', opcoes: [], grupo: 'Geral' }]
+                        campos: [{ variavel: 'OpcaoInicial', tipo: 'text', rotulo: 'Opção Inicial', opcoes: [], grupo: 'Geral' }]
                     };
                 }
-                p.dialogoInicialId = 'cfg_inicial';
-                await ide._salvarTelasDialogoContexto(ctx, 'Diálogo "cfg_inicial" criado!');
-                await ide._salvarParametrosIniciaisContexto(ctx, p, 'Diálogo "cfg_inicial" vinculado aos parâmetros de inicialização.');
+                p.dialogoInicialId = idDlgNovo;
+                await ide._salvarTelasDialogoContexto(ctx, 'Diálogo inicial criado!');
+                await ide._salvarParametrosIniciaisContexto(ctx, p, 'Diálogo inicial vinculado aos parâmetros de inicialização.');
             });
             g1.appendChild(sDlg.wrap); g1.appendChild(sModo.wrap); g1.appendChild(btnCriarCfg);
             box.appendChild(g1);
@@ -235,11 +278,11 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             if (ide.rascunhoNovoParamInit) {
                 const rn = ide.rascunhoNovoParamInit;
                 const fr = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1.5fr auto', gap: '6px', alignItems: 'end', padding: '6px', background: '#020617', border: '1px solid #38bdf8', borderRadius: '5px' });
-                const iCh = ide._inputIde('Nome da Variável (ex: v_Limite)', rn.chave);
+                const iCh = ide._inputIde('Nome da Variável (ex: Limite)', rn.chave);
                 const iVl = ide._inputIde('Valor Inicial', rn.valor);
                 const br = dom('div', { display: 'flex', gap: '4px' });
                 br.appendChild(ide._btnIde('Adicionar', '#059669', '#ffffff', async () => {
-                    const k = iCh.input.value.trim().replace(/^this\./, '').replace(/\s+/g, '_');
+                    const k = iCh.input.value.trim().replace(/^(?:this\.|\$\$_?|\$__?|&_)/, '').replace(/\s+/g, '_');
                     if (!k) return;
                     p.variaveisIniciais[k] = iVl.input.value;
                     ide.rascunhoNovoParamInit = null;
@@ -254,8 +297,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             if (chavesP.length === 0) {
                 secVars.appendChild(dom('div', { fontSize: '11px', color: '#64748b', fontStyle: 'italic' }, 'Nenhum parâmetro inicial cadastrado.'));
             } else {
+                if (!Array.isArray(p.variaveisIniciaisDesabilitadas)) p.variaveisIniciaisDesabilitadas = [];
                 chavesP.forEach((k) => {
-                    const rowP = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1.6fr auto', gap: '6px', alignItems: 'center', padding: '4px 8px', background: '#020617', border: '1px solid #1e293b', borderRadius: '4px' });
+                    const desabP = p.variaveisIniciaisDesabilitadas.includes(k);
+                    const rowP = dom('div', { display: 'grid', gridTemplateColumns: '1fr 1.6fr auto', gap: '6px', alignItems: 'center', padding: '4px 8px', background: '#020617', border: '1px solid #1e293b', borderRadius: '4px', opacity: desabP ? '0.5' : '1' });
                     rowP.appendChild(dom('strong', { color: '#93c5fd', fontFamily: 'Consolas, monospace', fontSize: '11px' }, k));
                     const inpV = document.createElement('input');
                     inpV.type = 'text';
@@ -266,10 +311,25 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     }
                     inpV.addEventListener('input', () => { p.variaveisIniciais[k] = inpV.value; });
                     rowP.appendChild(inpV);
-                    rowP.appendChild(ide._microBtn('×', 'Remover parâmetro', false, async () => {
-                        delete p.variaveisIniciais[k];
-                        await ide._salvarParametrosIniciaisContexto(ctx, p, 'Parâmetro "' + k + '" removido.');
-                    }, '#fca5a5'));
+                    rowP.appendChild(ide._criarGrupoAcoesEntidadePadrao({
+                        desabilitado: desabP,
+                        tipEditar: 'Editar valor do parâmetro',
+                        onEditar: () => { inpV.focus(); inpV.select(); },
+                        tipDesabilitar: 'Desabilitar variável de inicialização',
+                        tipHabilitar: 'Habilitar variável de inicialização',
+                        onAlternar: async () => {
+                            if (p.variaveisIniciaisDesabilitadas.includes(k)) p.variaveisIniciaisDesabilitadas = p.variaveisIniciaisDesabilitadas.filter((x) => x !== k);
+                            else p.variaveisIniciaisDesabilitadas.push(k);
+                            await ide._salvarParametrosIniciaisContexto(ctx, p, 'Parâmetro "' + k + '" ' + (p.variaveisIniciaisDesabilitadas.includes(k) ? 'desabilitado.' : 'habilitado.'));
+                        },
+                        tipExcluir: 'Excluir parâmetro desabilitado',
+                        onExcluir: async () => {
+                            if (!desabP) return;
+                            delete p.variaveisIniciais[k];
+                            p.variaveisIniciaisDesabilitadas = p.variaveisIniciaisDesabilitadas.filter((x) => x !== k);
+                            await ide._salvarParametrosIniciaisContexto(ctx, p, 'Parâmetro "' + k + '" excluído.');
+                        }
+                    }));
                     secVars.appendChild(rowP);
                 });
             }
@@ -296,7 +356,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     titulo: 'Novo Diálogo (' + novoId + ')',
                     compacta: true,
                     botoes: ['OK', 'Cancel'],
-                    campos: [{ variavel: 'v_Opcao', tipo: 'text', rotulo: 'Valor', opcoes: [], grupo: 'Geral' }]
+                    campos: [{ variavel: 'Opcao', tipo: 'text', rotulo: 'Valor', opcoes: [], grupo: 'Geral' }]
                 };
                 ide.dialogoSelecionadoId = novoId;
                 await ide._salvarTelasDialogoContexto(ctx, 'Diálogo "' + novoId + '" criado.');
@@ -319,14 +379,32 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     const abaixoD = ide._hierarquiaExpandidaPadrao && ide._hierarquiaExpandidaPadrao[chHD + ':f']
                         ? ide._criarPainelRefsHierarquia('filho', 'Variáveis / Campos', (Array.isArray(def.campos) ? def.campos : []).map((cp) => ({ rotulo: '$_' + String(cp.variavel || '').replace(/^\$_?/, '') + ' (' + (cp.tipo || 'text') + ')', cor: '#fbcfe8' })))
                         : null;
-                    const acsD = dom('div', { display: 'inline-flex', gap: '3px' });
-                    acsD.appendChild(ide._microBtn('✎', 'Selecionar / Editar diálogo', false, (eE) => { eE.stopPropagation(); ide.dialogoSelecionadoId = idT; ide.renderizar(); }, '#38bdf8'));
-                    acsD.appendChild(ide._microBtn('⧉', 'Duplicar diálogo', false, (eD) => { eD.stopPropagation(); ide._duplicarDialogoComoBase(ctx, idT); }, '#cbd5e1'));
+                    const desabDlg = Boolean(def.desabilitado);
+                    const acsD = ide._criarGrupoAcoesEntidadePadrao({
+                        desabilitado: desabDlg,
+                        extrasAntes: [ide._microBtn('⧉', 'Duplicar diálogo', false, (eD) => { eD.stopPropagation(); ide._duplicarDialogoComoBase(ctx, idT); }, '#cbd5e1')],
+                        tipEditar: 'Selecionar / Editar diálogo',
+                        onEditar: () => { ide.dialogoSelecionadoId = idT; ide.renderizar(); },
+                        tipDesabilitar: 'Desabilitar diálogo',
+                        tipHabilitar: 'Habilitar diálogo',
+                        onAlternar: async () => {
+                            def.desabilitado = !desabDlg;
+                            await ide._salvarTelasDialogoContexto(ctx, `Diálogo "${idT}" ${def.desabilitado ? 'desabilitado' : 'habilitado'}.`);
+                        },
+                        tipExcluir: 'Excluir diálogo desabilitado',
+                        onExcluir: async () => {
+                            if (!desabDlg) return;
+                            delete telas[idT];
+                            if (ide.dialogoSelecionadoId === idT) ide.dialogoSelecionadoId = '';
+                            await ide._salvarTelasDialogoContexto(ctx, `Diálogo "${idT}" excluído.`);
+                        }
+                    });
                     return {
                         chave: idT,
                         bg: ide.dialogoSelecionadoId === idT ? '#2e1065' : '#0f172a',
                         borda: ide.dialogoSelecionadoId === idT ? '#ec4899' : '#334155',
-                        bordaEsq: '#ec4899',
+                        bordaEsq: desabDlg ? '#64748b' : '#ec4899',
+                        opacidade: desabDlg ? '0.52' : '1',
                         diag: diagD,
                         acimaEl: acimaD,
                         abaixoEl: abaixoD,
@@ -399,13 +477,21 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                         ide.avisoTipo = 'ok';
                         ide.renderizar();
                     }));
-                    acs.appendChild(ide._btnIde('⧉ Base', '#334155', '#e2e8f0', () => ide._duplicarDialogoComoBase(ctx, idT)));
+                    const desabCardD = Boolean(def.desabilitado);
+                    acs.appendChild(ide._btnIde('⧉ Duplicar', '#334155', '#e2e8f0', () => ide._duplicarDialogoComoBase(ctx, idT)));
                     acs.appendChild(ide._btnIde('💾 Salvar', '#059669', '#ffffff', () => ide._salvarTelasDialogoContexto(ctx, `Diálogo "${idT}" salvo.`)));
-                    acs.appendChild(ide._btnIde('🗑️', '#7f1d1d', '#fecaca', async () => {
-                        delete telas[idT];
-                        if (ide.dialogoSelecionadoId === idT) ide.dialogoSelecionadoId = '';
-                        await ide._salvarTelasDialogoContexto(ctx, `Diálogo "${idT}" removido.`);
+                    acs.appendChild(ide._btnIde(desabCardD ? '▶ Habilitar' : '⏸ Desabilitar', desabCardD ? '#065f46' : '#78350f', desabCardD ? '#d1fae5' : '#fde68a', async () => {
+                        def.desabilitado = !desabCardD;
+                        await ide._salvarTelasDialogoContexto(ctx, `Diálogo "${idT}" ${def.desabilitado ? 'desabilitado' : 'habilitado'}.`);
                     }));
+                    if (desabCardD) {
+                        acs.appendChild(ide._btnIde('🗑️ Excluir', '#7f1d1d', '#fecaca', async () => {
+                            if (!def.desabilitado) return;
+                            delete telas[idT];
+                            if (ide.dialogoSelecionadoId === idT) ide.dialogoSelecionadoId = '';
+                            await ide._salvarTelasDialogoContexto(ctx, `Diálogo "${idT}" excluído.`);
+                        }));
+                    }
                     cab.appendChild(acs);
                     card.appendChild(cab);
 
@@ -431,7 +517,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     cabCp.appendChild(dom('span', { color: '#94a3b8', fontSize: '10.5px', fontWeight: '700' }, `Variáveis Alteradas / Campos (${(def.campos || []).length}):`));
                     cabCp.appendChild(ide._microBtn('+ Campo', 'Adicionar campo vinculado a variável', false, () => {
                         if (!Array.isArray(def.campos)) def.campos = [];
-                        def.campos.push({ variavel: 'v_NovoCampo', tipo: 'text', rotulo: 'Novo Campo', opcoes: [], grupo: 'Geral' });
+                        def.campos.push({ variavel: 'NovoCampo', tipo: 'text', rotulo: 'Novo Campo', opcoes: [], grupo: 'Geral' });
                         ide.renderizar();
                     }, '#34d399'));
                     boxCampos.appendChild(cabCp);
@@ -454,7 +540,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                         });
                         sTp.addEventListener('change', () => { cp.tipo = sTp.value; });
                         rowCp.append(
-                            mkInp(cp.variavel, 'v_Variavel', (v) => { cp.variavel = v.trim(); }, true),
+                            mkInp(cp.variavel, 'Variavel', (v) => { cp.variavel = v.trim(); }, true),
                             sTp,
                             mkInp(cp.rotulo, 'Rótulo', (v) => { cp.rotulo = v; }),
                             mkInp(Array.isArray(cp.opcoes) ? cp.opcoes.join(', ') : '', 'Opções (vírgula) ou escala slider (0..100:5)', (v) => { cp.opcoes = v.split(',').map((s) => s.trim()).filter(Boolean); }),
@@ -798,6 +884,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     const ehRx = /^\/.+\/[a-z]*$/i.test(tt) || /^\^|\$$|\\[dwsbDWBS]|[\(\)\[\]\{\}+|]/.test(tt);
                     boxRotasSt.appendChild(ide._pill((ehRx ? '🔎 Título RegExp: ' : '🏷️ Título: ') + tt, '#3b0764', '#e9d5ff'));
                 });
+                if (st.desabilitado) boxRotasSt.appendChild(ide._pill('⛔ Desabilitada', '#334155', '#cbd5e1'));
                 if (st.variavelRetornoTitulo) boxRotasSt.appendChild(ide._pill('↳ Retorno: ' + st.variavelRetornoTitulo, '#064e3b', '#6ee7b7'));
 
                 const acoesCard = [
@@ -818,38 +905,56 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                         ide.renderizar();
                     }, '#93c5fd'),
                     ide._microBtn('⧉', 'Duplicar / Criar nova janela com base nesta', false, (ev) => { ev.stopPropagation(); ide._duplicarSubtelaComoBase(ctx, st); }, '#cbd5e1'),
-                    ide._microBtn('✎', 'Editar URLs, Título, Tipo e Pai desta subtela', false, (ev) => {
-                        ev.stopPropagation();
-                        const mesmo = ide.rascunhoEdicaoSubtela && ide.rascunhoEdicaoSubtela.idx === idxSt;
-                        ide.rascunhoEdicaoSubtela = mesmo ? null : {
-                            idx: idxSt,
-                            nome: st.nome || st.id,
-                            tipoContainer: st.tipoContainer || 'janela',
-                            seletorFrame: st.seletorFrame || '',
-                            paiSubtelaId: st.paiSubtelaId || '',
-                            rotas: rotasSt.join(' | '),
-                            titulos: titsSt.join(' | '),
-                            variavelRetornoTitulo: st.variavelRetornoTitulo || ''
-                        };
-                        ide.renderizar();
-                    }, '#38bdf8'),
-                    ide._microBtn('🗑️', 'Excluir esta subtela', false, async (ev) => {
-                        ev.stopPropagation();
-                        if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-                            if (!window.confirm('Excluir a janela/subtela "' + (st.nome || st.id) + '"?')) return;
-                        }
-                        const copiaSubs = clonar(subtelas);
-                        const paiRemovido = copiaSubs[idxSt] ? (copiaSubs[idxSt].paiSubtelaId || '') : '';
-                        copiaSubs.splice(idxSt, 1);
-                        copiaSubs.forEach((s) => {
-                            if (s && s.paiSubtelaId === st.id) {
-                                if (paiRemovido) s.paiSubtelaId = paiRemovido;
-                                else delete s.paiSubtelaId;
+                    ide._criarGrupoAcoesEntidadePadrao({
+                        desabilitado: Boolean(st.desabilitado),
+                        tipEditar: 'Editar URLs, Título, Tipo e Pai desta subtela',
+                        onEditar: () => {
+                            const mesmo = ide.rascunhoEdicaoSubtela && ide.rascunhoEdicaoSubtela.idx === idxSt;
+                            ide.rascunhoEdicaoSubtela = mesmo ? null : {
+                                idx: idxSt,
+                                nome: st.nome || st.id,
+                                tipoContainer: st.tipoContainer || 'janela',
+                                seletorFrame: st.seletorFrame || '',
+                                paiSubtelaId: st.paiSubtelaId || '',
+                                rotas: rotasSt.join(' | '),
+                                titulos: titsSt.join(' | '),
+                                variavelRetornoTitulo: st.variavelRetornoTitulo || ''
+                            };
+                            ide.renderizar();
+                        },
+                        tipDesabilitar: 'Desabilitar janela/subtela',
+                        tipHabilitar: 'Habilitar janela/subtela',
+                        onAlternar: async () => {
+                            const novoDesabSt = !Boolean(st.desabilitado);
+                            if (typeof ide._aplicarCascataDesabilitacaoStudio === 'function') {
+                                await ide._aplicarCascataDesabilitacaoStudio(ctx, 'subtela', st.id, novoDesabSt, async () => {
+                                    await salvarSubtelasCtx(ctx.subtelas, 'Subtela "' + (st.nome || st.id) + '" ' + (novoDesabSt ? 'desabilitada em cascata.' : 'habilitada em cascata.'));
+                                });
+                            } else {
+                                const copiaSubs = clonar(subtelas);
+                                if (copiaSubs[idxSt]) copiaSubs[idxSt].desabilitado = novoDesabSt;
+                                await salvarSubtelasCtx(copiaSubs, 'Subtela "' + (st.nome || st.id) + '" ' + (novoDesabSt ? 'desabilitada.' : 'habilitada.'));
                             }
-                        });
-                        if (ide.rascunhoEdicaoSubtela && ide.rascunhoEdicaoSubtela.idx === idxSt) ide.rascunhoEdicaoSubtela = null;
-                        await salvarSubtelasCtx(copiaSubs, 'Subtela "' + (st.nome || st.id) + '" excluída.');
-                    }, '#fca5a5')
+                        },
+                        tipExcluir: 'Excluir subtela desabilitada',
+                        onExcluir: async () => {
+                            if (!st.desabilitado) return;
+                            if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+                                if (!window.confirm('Excluir a janela/subtela "' + (st.nome || st.id) + '"?')) return;
+                            }
+                            const copiaSubs = clonar(subtelas);
+                            const paiRemovido = copiaSubs[idxSt] ? (copiaSubs[idxSt].paiSubtelaId || '') : '';
+                            copiaSubs.splice(idxSt, 1);
+                            copiaSubs.forEach((s) => {
+                                if (s && s.paiSubtelaId === st.id) {
+                                    if (paiRemovido) s.paiSubtelaId = paiRemovido;
+                                    else delete s.paiSubtelaId;
+                                }
+                            });
+                            if (ide.rascunhoEdicaoSubtela && ide.rascunhoEdicaoSubtela.idx === idxSt) ide.rascunhoEdicaoSubtela = null;
+                            await salvarSubtelasCtx(copiaSubs, 'Subtela "' + (st.nome || st.id) + '" excluída.');
+                        }
+                    })
                 ];
 
                 const corpoExtra = dom('div', { display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' });
@@ -1047,6 +1152,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     corpoExtra: temExtra ? corpoExtra : null,
                     clickNavega: false
                 });
+                if (st.desabilitado && card && card.style) { card.style.opacity = '0.52'; card.style.borderLeftColor = '#64748b'; }
                 col.corpo.appendChild(card);
             });
             return area;
@@ -1103,7 +1209,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 const cabEdEv = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
                 cabEdEv.appendChild(dom('strong', { color: '#6ee7b7', fontSize: '12px' }, r._origId ? ('✎ Editar Evento: %_' + r._origId) : '✨ Novo Evento %_'));
                 if (r._origId) {
-                    cabEdEv.appendChild(ide._btnIde('⧉ Criar Novo Baseado Neste', '#334155', '#e2e8f0', () => ide._duplicarEventoComoBase(ctx, r)));
+                    cabEdEv.appendChild(ide._btnIde('⧉ Duplicar', '#334155', '#e2e8f0', () => ide._duplicarEventoComoBase(ctx, r)));
                 }
                 boxEd.appendChild(cabEdEv);
 
@@ -1371,7 +1477,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                             const descCmdShow = cObj ? (cObj.nome && cObj.nome !== cObj.id ? cObj.nome : (cObj.descricao || '')) : '';
                             const chip = dom('span', { padding: '1px 5px', borderRadius: '4px', background: '#1e1b4b', border: '1px solid #4338ca', color: '#c7d2fe', fontSize: '10px', fontFamily: 'Consolas, monospace', cursor: cObj ? 'pointer' : 'default', whiteSpace: 'nowrap' }, `${uidCmdShow}()`);
                             if (cObj) {
-                                chip.title = `${uidCmdShow}()${descCmdShow ? ' — ' + descCmdShow : ''}\nClique para abrir no editor`;
+                                chip.title = `${uidCmdShow}()${descCmdShow ? ' - ' + descCmdShow : ''}\nClique para abrir no editor`;
                                 chip.addEventListener('click', (eCk) => { eCk.stopPropagation(); ide.abrirItemEmAba('editor_comando', cObj.id, uidCmdShow + '()'); });
                             }
                             linCmds.appendChild(chip);
@@ -1388,20 +1494,37 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                         }
                     }, ev.ativo !== false ? '#34d399' : '#64748b');
 
-                    const dirL = dom('div', { display: 'inline-flex', alignItems: 'center', gap: '3px' });
-                    dirL.appendChild(ide._microBtn('+Sub', 'Criar sub-evento de objeto disparado após este evento', false, (eS) => {
-                        eS.stopPropagation();
-                        const firstO = Object.keys(objsCtx).sort().find((k) => !ev.subtelaId || (objsCtx[k] && objsCtx[k].subtelaId === ev.subtelaId)) || Object.keys(objsCtx).sort()[0] || '';
-                        ide.rascunhoEvento = { _origId: '', id: ide._removerPrefixoPadrao(firstO || 'Filho') + '_Criacao', nome: '', alvoTipo: 'objeto', subtelaId: ev.subtelaId || '', objetoId: firstO, tipoEvento: 'criacao', eventoPaiId: ev.id, modoExecucao: 'sequencial', comandos: [], ativo: true };
-                        ide.renderizar();
-                    }, '#6ee7b7'));
-                    dirL.appendChild(ide._microBtn('⧉', 'Duplicar evento', false, (eD) => { eD.stopPropagation(); ide._duplicarEventoComoBase(ctx, ev); }, '#cbd5e1'));
-                    dirL.appendChild(ide._microBtn('✎', 'Editar evento', false, (eE) => { eE.stopPropagation(); ide.rascunhoEvento = Object.assign(clonar(ev), { _origId: ev.id }); ide.renderizar(); }, '#38bdf8'));
-                    dirL.appendChild(ide._microBtn('×', 'Excluir evento', false, async (eX) => {
-                        eX.stopPropagation();
-                        const listaNov = clonar(evs).filter((x) => x && x.id !== ev.id);
-                        await ide._salvarEventosContexto(ctx, listaNov, 'Evento "%_' + uidEv + '" excluído.');
-                    }, '#fca5a5'));
+                    const evDesab = ev.ativo === false;
+                    const dirL = ide._criarGrupoAcoesEntidadePadrao({
+                        desabilitado: evDesab,
+                        extrasAntes: [
+                            ide._microBtn('+Sub', 'Criar sub-evento de objeto disparado após este evento', false, (eS) => {
+                                eS.stopPropagation();
+                                const firstO = Object.keys(objsCtx).sort().find((k) => !ev.subtelaId || (objsCtx[k] && objsCtx[k].subtelaId === ev.subtelaId)) || Object.keys(objsCtx).sort()[0] || '';
+                                ide.rascunhoEvento = { _origId: '', id: ide._removerPrefixoPadrao(firstO || 'Filho') + '_Criacao', nome: '', alvoTipo: 'objeto', subtelaId: ev.subtelaId || '', objetoId: firstO, tipoEvento: 'criacao', eventoPaiId: ev.id, modoExecucao: 'sequencial', comandos: [], ativo: true };
+                                ide.renderizar();
+                            }, '#6ee7b7'),
+                            ide._microBtn('⧉', 'Duplicar evento', false, (eD) => { eD.stopPropagation(); ide._duplicarEventoComoBase(ctx, ev); }, '#cbd5e1')
+                        ],
+                        tipEditar: 'Editar evento',
+                        onEditar: () => { ide.rascunhoEvento = Object.assign(clonar(ev), { _origId: ev.id }); ide.renderizar(); },
+                        tipDesabilitar: 'Desabilitar evento',
+                        tipHabilitar: 'Habilitar evento',
+                        onAlternar: async () => {
+                            const listaNov = clonar(evs);
+                            const ix = listaNov.findIndex((x) => x && x.id === ev.id);
+                            if (ix >= 0) {
+                                listaNov[ix].ativo = evDesab;
+                                await ide._salvarEventosContexto(ctx, listaNov, 'Evento "%_' + uidEv + '" ' + (listaNov[ix].ativo ? 'habilitado.' : 'desabilitado.'));
+                            }
+                        },
+                        tipExcluir: 'Excluir evento desabilitado',
+                        onExcluir: async () => {
+                            if (!evDesab) return;
+                            const listaNov = clonar(evs).filter((x) => x && x.id !== ev.id);
+                            await ide._salvarEventosContexto(ctx, listaNov, 'Evento "%_' + uidEv + '" excluído.');
+                        }
+                    });
 
                     const elUidEv = dom('strong', { color: '#f8fafc', fontFamily: 'Consolas, monospace', paddingLeft: (nivel * 12) + 'px' }, (nivel > 0 ? '↳ ' : '') + '%_' + uidEv);
                     elUidEv.title = `%_${uidEv}${descEv ? '\n' + descEv : ''}`;
@@ -1447,12 +1570,17 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             }
             return area;
         }
+
+        destruir() {
+            this.ide = null;
+            return true;
+        }
     }
 
     return JusGovStudioPaineis;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

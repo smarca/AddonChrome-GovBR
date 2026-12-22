@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca de Seletores DOM/XPath
 - Origem: src/lib-seletor/lib-seletor.js
-- Hash: e1d3344e21762dcfa4ca02e7f8b0fa36
-- Sign: 6b821594d773070c364c49db0948a12b9ded1e1b2ec5ec31671b1aa7ccb4e6db
+- Hash: 2cad2cfac59e6a7056adc9445f68dd8d
+- Sign: b890a1af8ebc49b4b9a370ad60ee6544467d2c8a3655f5cb4a2ff1c16a9f9f89
 - ============================================================================ */
 
 /*
@@ -13,7 +13,7 @@
  *
  * @MAPA-IA
  * - Arquivo: src/lib-seletor/lib-seletor.js
- * - Modulo: mod-automate (Submodulo de Resolucao de Seletores XPath / CSS / PAD-Custom e Iframes)
+ * - Modulo: mod-automate (Submodulo de Resolucao de Seletores XPath / CSS / Seletor Composto e Iframes)
  * - Contexto: Content Script / ISOLATED World e Runners Headless V8
  * - Dependencias: Opcional JusGovRegrasEInspetor (fallback autonomo se ausente)
  * - Responsabilidade: Resolver objetos de UI declarados em automate-dados.json (ou registrados
@@ -27,6 +27,7 @@
     if (typeof module === 'object' && module.exports) {
         module.exports = factory();
     } else {
+        if (root && typeof root.JusGovAutomateSeletores === 'function') return;
         const exp = factory();
         root.JusGovLibSeletor = exp;
         root.JusGovAutomateSeletores = exp;
@@ -47,7 +48,7 @@
          */
         constructor(opcoes = {}) {
             this.repositorioObjetos = (opcoes && opcoes.repositorioObjetos && typeof opcoes.repositorioObjetos === 'object')
-                ? JSON.parse(JSON.stringify(opcoes.repositorioObjetos))
+                ? ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : structuredClone)(opcoes.repositorioObjetos)
                 : {};
             this.resolvedorVariavel = (opcoes && typeof opcoes.resolvedorVariavel === 'function')
                 ? opcoes.resolvedorVariavel
@@ -65,9 +66,9 @@
         definirRepositorioObjetos(novoRepositorio, substituir = false) {
             if (!novoRepositorio || typeof novoRepositorio !== 'object') return;
             if (substituir) {
-                this.repositorioObjetos = JSON.parse(JSON.stringify(novoRepositorio));
+                this.repositorioObjetos = ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : structuredClone)(novoRepositorio);
             } else {
-                Object.assign(this.repositorioObjetos, JSON.parse(JSON.stringify(novoRepositorio)));
+                Object.assign(this.repositorioObjetos, ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : structuredClone)(novoRepositorio));
             }
         }
 
@@ -80,7 +81,7 @@
             if (!idObjeto || typeof idObjeto !== 'string' || !definicaoObjeto || typeof definicaoObjeto !== 'object') {
                 return false;
             }
-            this.repositorioObjetos[idObjeto] = JSON.parse(JSON.stringify(definicaoObjeto));
+            this.repositorioObjetos[idObjeto] = ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : structuredClone)(definicaoObjeto);
             return true;
         }
 
@@ -100,24 +101,39 @@
          * @param {Object} [variaveisLocais]
          * @returns {string}
          */
-        /* ADR-046: Suporte nativo ao sigilo canônico $Var (ex.: :eq($v_Idx), [title*="$_Etiqueta"]) mantendo ${Var} por compatibilidade */
+        /* ADR-046 / BUG-159: Suporte pleno aos sigilos canonicos ($__Local, $_Contexto, $$_Global, &_Const) mantendo ${Var} */
         interpolarTemplate(textoTemplate, variaveisLocais = {}) {
-            if (typeof textoTemplate !== 'string' || textoTemplate.indexOf('$') === -1) {
+            if (typeof textoTemplate !== 'string' || (textoTemplate.indexOf('$') === -1 && textoTemplate.indexOf('&_') === -1)) {
                 return textoTemplate || '';
             }
+            const CHAVES_INTERNAS_IGNORAR = new Set(['__proto__', 'prototype', 'constructor', '__argsPosicionais', '__meta', '__escopo']);
             const resolverNome = (nomeVarBruto) => {
-                const nomeVar = String(nomeVarBruto || '').trim().replace(/^(?:\$|this\.|local\.)/i, '');
-                if (!nomeVar) return undefined;
+                const bruto = String(nomeVarBruto || '').trim().replace(/^(?:this\.|local\.)/i, '');
+                if (!bruto) return undefined;
+                const semSigilo = bruto.replace(/^(?:\$\$_?|\$__?|&_)/, '');
+                const limpo = semSigilo.replace(/^_+/, '');
+                const candidatos = [];
+                [bruto, semSigilo, limpo, limpo ? ('_' + limpo) : '', limpo ? ('__' + limpo) : ''].forEach((c) => {
+                    if (c && !CHAVES_INTERNAS_IGNORAR.has(c) && !candidatos.includes(c)) candidatos.push(c);
+                });
                 if (variaveisLocais && typeof variaveisLocais === 'object') {
-                    if (Object.prototype.hasOwnProperty.call(variaveisLocais, nomeVar)) {
-                        return variaveisLocais[nomeVar];
+                    for (let i = 0; i < candidatos.length; i++) {
+                        if (Object.prototype.hasOwnProperty.call(variaveisLocais, candidatos[i])) {
+                            return variaveisLocais[candidatos[i]];
+                        }
                     }
-                    const nLow = nomeVar.toLowerCase();
-                    const kCi = Object.keys(variaveisLocais).find((k) => !k.startsWith('__') && k.toLowerCase() === nLow);
-                    if (kCi) return variaveisLocais[kCi];
+                    const chavesObj = Object.keys(variaveisLocais).filter((k) => !CHAVES_INTERNAS_IGNORAR.has(k));
+                    for (let i = 0; i < candidatos.length; i++) {
+                        const nLow = candidatos[i].toLowerCase();
+                        const kCi = chavesObj.find((k) => k.toLowerCase() === nLow);
+                        if (kCi) return variaveisLocais[kCi];
+                    }
                 }
                 if (typeof this.resolvedorVariavel === 'function') {
-                    return this.resolvedorVariavel(nomeVar);
+                    for (let i = 0; i < candidatos.length; i++) {
+                        const r = this.resolvedorVariavel(candidatos[i]);
+                        if (r !== undefined && r !== null) return r;
+                    }
                 }
                 return undefined;
             };
@@ -125,8 +141,8 @@
                 const v = resolverNome(nomeVarBruto);
                 return (v !== undefined && v !== null) ? String(v) : '';
             });
-            out = out.replace(/\$([A-Za-z_][A-Za-z0-9_.-]*)(?![=])/g, (match, nomeVarBruto) => {
-                const v = resolverNome(nomeVarBruto);
+            out = out.replace(/(?:\$\$|\$|&_)(_?[A-Za-z_][A-Za-z0-9_.-]*)(?![A-Za-z0-9_.-]|=)/g, (match) => {
+                const v = resolverNome(match);
                 return (v !== undefined && v !== null) ? String(v) : match;
             });
             return out;
@@ -227,6 +243,41 @@
          * @param {Object} [variaveisLocais]
          * @returns {boolean}
          */
+        /* FEAT-158 / ADR-147: Extracao unificada de Title e tooltips personalizados (title, data-*-title, data-tooltip, tooltip, aria-label) */
+        extrairTitleElemento(elemento) {
+            if (!elemento || typeof elemento.getAttribute !== 'function') return '';
+            const cands = ['title', 'data-original-title', 'data-bs-original-title', 'data-tooltip', 'data-tip', 'data-title', 'tooltip', 'aria-label'];
+            for (let i = 0; i < cands.length; i++) {
+                const v = elemento.getAttribute(cands[i]);
+                if (v && String(v).trim()) return String(v).replace(/\s+/g, ' ').trim();
+            }
+            if (elemento.attributes) {
+                for (let j = 0; j < elemento.attributes.length; j++) {
+                    const at = elemento.attributes[j];
+                    if (at && at.name && /^(?:tooltip|data-.*(?:title|tooltip|label))/i.test(at.name) && String(at.value || '').trim()) {
+                        return String(at.value).replace(/\s+/g, ' ').trim();
+                    }
+                }
+            }
+            return '';
+        }
+
+        /* Compara texto com suporte a mascara coringa * ("*" casa qualquer valor/palavra) */
+        _casarTextoOuCoringa(valorAtual, esperado, modoExato = false) {
+            const esp = String(esperado ?? '').trim();
+            if (!esp || esp === '*') return true;
+            const val = String(valorAtual ?? '');
+            if (esp.includes('*')) {
+                try {
+                    const esc = esp.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+                    const rx = new RegExp(modoExato ? ('^' + esc + '$') : esc, 'i');
+                    return rx.test(val);
+                } catch (_) { }
+            }
+            return modoExato ? (val.trim() === esp) : val.toLowerCase().includes(esp.toLowerCase());
+        }
+
+        /* Rotina auxiliar: avaliar filtros adicionais */
         avaliarFiltrosAdicionais(elemento, descritorSeletor, variaveisLocais = {}) {
             if (!elemento || !descritorSeletor) return false;
             const textoElemento = this.extrairTextoElemento(elemento, false);
@@ -237,12 +288,12 @@
 
             if (descritorSeletor.filtroTextoExato !== undefined && descritorSeletor.filtroTextoExato !== null) {
                 const esperado = this.interpolarTemplate(String(descritorSeletor.filtroTextoExato), variaveisLocais).trim();
-                if (textoElemento !== esperado) return false;
+                if (!this._casarTextoOuCoringa(textoElemento, esperado, true)) return false;
             }
 
             if (descritorSeletor.filtroTextoContem !== undefined && descritorSeletor.filtroTextoContem !== null) {
                 const trecho = this.interpolarTemplate(String(descritorSeletor.filtroTextoContem), variaveisLocais).trim();
-                if (trecho && !textoElemento.toLowerCase().includes(trecho.toLowerCase())) {
+                if (trecho && !this._casarTextoOuCoringa(textoElemento, trecho, false)) {
                     return false;
                 }
             }
@@ -259,14 +310,48 @@
                 }
             }
 
+            /* FEAT-158: Filtros declarativos condicionais por OwnText e Title (interpolados por variaveis, com coringa *) */
+            if (descritorSeletor.filtroOwnText !== undefined && descritorSeletor.filtroOwnText !== null) {
+                const ownEsp = this.interpolarTemplate(String(descritorSeletor.filtroOwnText), variaveisLocais).trim();
+                if (ownEsp && ownEsp !== '*') {
+                    const ownEl = this.extrairTextoElemento(elemento, true);
+                    if (!this._casarTextoOuCoringa(ownEl, ownEsp, Boolean(descritorSeletor.filtroOwnTextExato))) {
+                        return false;
+                    }
+                }
+            }
+
+            if (descritorSeletor.filtroTitle !== undefined && descritorSeletor.filtroTitle !== null) {
+                const titEsp = this.interpolarTemplate(String(descritorSeletor.filtroTitle), variaveisLocais).trim();
+                if (titEsp && titEsp !== '*') {
+                    const titEl = this.extrairTitleElemento(elemento);
+                    if (!this._casarTextoOuCoringa(titEl, titEsp, Boolean(descritorSeletor.filtroTitleExato))) {
+                        return false;
+                    }
+                }
+            }
+
             if (descritorSeletor.filtroAtributo && typeof descritorSeletor.filtroAtributo === 'object') {
                 const cfgAttr = descritorSeletor.filtroAtributo;
                 const nomeAttr = cfgAttr.nome || 'title';
-                const valorAttr = String(elemento.getAttribute(nomeAttr) || '');
+                const valorAttr = String(nomeAttr.toLowerCase() === 'title'
+                    ? (elemento.getAttribute('title') || this.extrairTitleElemento(elemento))
+                    : (elemento.getAttribute(nomeAttr) || ''));
 
-                if (cfgAttr.contem !== undefined) {
-                    const trechoAttr = this.interpolarTemplate(String(cfgAttr.contem), variaveisLocais);
-                    if (trechoAttr && !valorAttr.toLowerCase().includes(trechoAttr.toLowerCase())) {
+                /* AUD-33: Suporta formato canonico (exato/contem como string) e coringa * ("*" casa qualquer valor) */
+                if (typeof cfgAttr.exato === 'string') {
+                    const exatoAttr = this.interpolarTemplate(cfgAttr.exato, variaveisLocais).trim();
+                    if (exatoAttr && !this._casarTextoOuCoringa(valorAttr, exatoAttr, true)) return false;
+                }
+                if (typeof cfgAttr.contem === 'string') {
+                    const trechoAttr = this.interpolarTemplate(cfgAttr.contem, variaveisLocais);
+                    if (trechoAttr && !this._casarTextoOuCoringa(valorAttr, trechoAttr, false)) {
+                        return false;
+                    }
+                }
+                if (cfgAttr.valor !== undefined && cfgAttr.valor !== null && typeof cfgAttr.exato !== 'string' && typeof cfgAttr.contem !== 'string') {
+                    const valInterp = this.interpolarTemplate(String(cfgAttr.valor), variaveisLocais).trim();
+                    if (valInterp && !this._casarTextoOuCoringa(valorAttr, valInterp, cfgAttr.exato === true)) {
                         return false;
                     }
                 }
@@ -424,6 +509,7 @@
             return { tipo: 'css', expressao: s };
         }
 
+        /* Resolver Referencia Objeto no escopo do modulo */
         _resolverReferenciaObjeto(idOuDefinicaoObjeto, variaveisLocais = {}) {
             if (idOuDefinicaoObjeto && typeof idOuDefinicaoObjeto === 'object') {
                 return { definicao: idOuDefinicaoObjeto, indiceZero: null };
@@ -489,6 +575,7 @@
             return { definicao: null, indiceZero: null };
         }
 
+        /* Extrair Textos Visuais Elemento no escopo do modulo */
         _extrairTextosVisuaisElemento(el) {
             if (!el || el.nodeType !== 1) return [];
             const setTxt = new Set();
@@ -523,6 +610,7 @@
             return Array.from(setTxt);
         }
 
+        /* Executa rotina operacional: executar seletor texto visual */
         executarSeletorTextoVisual(expressao, contextoDOM) {
             if (!expressao || !contextoDOM || typeof contextoDOM.querySelectorAll !== 'function') return [];
             let raw = String(expressao || '').trim();
@@ -577,11 +665,47 @@
             return listaFinal.sort((a, b) => (ehInterativo(b) ? 1 : 0) - (ehInterativo(a) ? 1 : 0));
         }
 
+        /* Resolver Descritor Unico no escopo do modulo */
         resolverDescritorUnico(descritorSeletor, contextoDOM, variaveisLocais = {}) {
             if (!descritorSeletor || !contextoDOM || descritorSeletor.desabilitado === true || descritorSeletor.desativado === true) return [];
             let tipo = String(descritorSeletor.tipo || 'css').toLowerCase();
-            let expressaoInterpolada = this.interpolarTemplate(String(descritorSeletor.expressao || ''), variaveisLocais);
+            const exprOriginalRaw = String(descritorSeletor.expressao || '');
+            /* Em execucao real, se qualquer variavel condicional do seletor ou dos filtros estiver vazia/indefinida, assume-se que o elemento inexiste */
+            const faChk = (descritorSeletor.filtroAtributo && typeof descritorSeletor.filtroAtributo === 'object') ? descritorSeletor.filtroAtributo : null;
+            const fontesCondChk = [
+                exprOriginalRaw,
+                descritorSeletor.filtroTextoExato,
+                descritorSeletor.filtroTextoContem,
+                descritorSeletor.filtroOwnText,
+                descritorSeletor.filtroTitle,
+                faChk && faChk.exato,
+                faChk && faChk.contem,
+                faChk && faChk.valor
+            ];
+            for (let fc = 0; fc < fontesCondChk.length; fc++) {
+                const txtFonte = String(fontesCondChk[fc] ?? '');
+                if (!txtFonte || (txtFonte.indexOf('$') === -1 && txtFonte.indexOf('&_') === -1)) continue;
+                const tokensVar = txtFonte.match(/(?:\$\$_|\$__|\$_|&_)[A-Za-z0-9_-]+|\$\{[^}]+\}/g);
+                if (!tokensVar) continue;
+                for (let tv = 0; tv < tokensVar.length; tv++) {
+                    const tk = tokensVar[tv];
+                    const resTk = String(this.interpolarTemplate(tk, variaveisLocais) ?? '').trim();
+                    if (!resTk || resTk === tk) return [];
+                }
+            }
+            let expressaoInterpolada = this.interpolarTemplate(exprOriginalRaw, variaveisLocais);
             if (!expressaoInterpolada) return [];
+            /* Mascara coringa "*": quando uma variavel interpolada resolve para "*", casa qualquer texto/palavra em XPath e CSS */
+            if (expressaoInterpolada !== exprOriginalRaw && expressaoInterpolada.includes('*')) {
+                if (tipo === 'xpath') {
+                    expressaoInterpolada = expressaoInterpolada
+                        .replace(/translate\s*\(\s*["']\*["']\s*,\s*(?:"[^"]*"|'[^']*')\s*,\s*(?:"[^"]*"|'[^']*')\s*\)/gi, '""')
+                        .replace(/(contains\s*\([^,]+,\s*)["']\*["'](\s*\))/gi, '$1""$2')
+                        .replace(/=\s*["']\*["']/g, '!= ""');
+                } else if (tipo === 'css') {
+                    expressaoInterpolada = expressaoInterpolada.replace(/\[([a-zA-Z0-9_:-]+)\s*[*^$~|]?=\s*["']\*["']\s*\]/g, '[$1]');
+                }
+            }
             if (tipo !== 'xpath' && expressaoInterpolada.includes('>>>')) {
                 expressaoInterpolada = expressaoInterpolada.replace(/\s*>>>\s*/g, ' >> ');
             }
@@ -677,11 +801,11 @@
                 elementosBase = this.executarSeletorTextoVisual(expressaoInterpolada, contextoDOM);
             } else if (tipo === 'xpath') {
                 elementosBase = this.executarSeletorXpath(expressaoInterpolada, contextoDOM);
-            } else if (tipo === 'pad_custom') {
-                elementosBase = this.executarSeletorPadCustom(expressaoInterpolada, contextoDOM);
+            } else if (tipo === 'seletor_composto' || tipo === 'composto') {
+                elementosBase = this.executarSeletorComposto(expressaoInterpolada, contextoDOM);
             } else {
-                if (/:eq\(\d+\)|\[[A-Za-z]+@=|\[Text/i.test(expressaoInterpolada)) {
-                    elementosBase = this.executarSeletorPadCustom(expressaoInterpolada, contextoDOM);
+                if (/:eq\(\d+\)|\[[A-Za-z0-9_-]+![*@~^$]?=|\[[A-Za-z]+@=|\[(?:Text|OwnText|Title)/i.test(expressaoInterpolada)) {
+                    elementosBase = this.executarSeletorComposto(expressaoInterpolada, contextoDOM);
                 } else {
                     elementosBase = rodarCssComWildcard(contextoDOM, expressaoInterpolada);
                 }
@@ -724,6 +848,65 @@
             return filtrados;
         }
 
+        resolverTodosUnificado(alvoOuSeletor, raizCustomizada = null, variaveisLocais = {}) {
+            if (!alvoOuSeletor) return [];
+            const raiz = raizCustomizada || this.documentoRaiz || (typeof document !== 'undefined' ? document : null);
+            if (!raiz) return [];
+            if (typeof alvoOuSeletor === 'object') {
+                if (alvoOuSeletor.nodeType === 1) return alvoOuSeletor.isConnected === false ? [] : [alvoOuSeletor];
+                if (Array.isArray(alvoOuSeletor.seletores)) return this.localizarTodosElementos(alvoOuSeletor, variaveisLocais, raiz);
+                if (alvoOuSeletor.expressao || alvoOuSeletor.seletor) return this.resolverDescritorUnico(alvoOuSeletor, raiz, variaveisLocais);
+                return [];
+            }
+            const expr = String(alvoOuSeletor || '').trim();
+            if (!expr) return [];
+            if (expr.includes('>>>') || expr.includes('::shadow')) {
+                const partes = expr.split(/>>>|::shadow/).map((s) => s.trim()).filter(Boolean);
+                let atuais = [raiz];
+                for (let i = 0; i < partes.length && atuais.length > 0; i++) {
+                    const prox = [];
+                    for (let j = 0; j < atuais.length; j++) {
+                        const baseBusca = (i > 0 && atuais[j] && atuais[j].shadowRoot) ? atuais[j].shadowRoot : atuais[j];
+                        if (!baseBusca) continue;
+                        const ach = this.resolverTodosUnificado(partes[i], baseBusca, variaveisLocais);
+                        for (let k = 0; k < ach.length; k++) if (!prox.includes(ach[k])) prox.push(ach[k]);
+                    }
+                    atuais = prox;
+                }
+                return atuais;
+            }
+            if (/^aria=/i.test(expr)) {
+                const alvoAria = expr.slice(5).trim().toLowerCase();
+                if (!alvoAria || typeof raiz.querySelectorAll !== 'function') return [];
+                return Array.from(raiz.querySelectorAll('[aria-label], [role], button, a, input, select, textarea')).filter((el) => {
+                    const lbl = String((el.getAttribute && (el.getAttribute('aria-label') || el.getAttribute('title'))) || '').trim().toLowerCase();
+                    const txt = String(el.innerText !== undefined ? el.innerText : (el.textContent || '')).trim().toLowerCase();
+                    return lbl === alvoAria || lbl.includes(alvoAria) || txt === alvoAria;
+                });
+            }
+            const tipoDet = (expr.startsWith('/') || expr.startsWith('./') || expr.startsWith('../') || expr.startsWith('(')) ? 'xpath' : (/^(?:text|texto|visual|tip)=/i.test(expr) ? 'text' : 'css');
+            const achados = this.resolverDescritorUnico({ tipo: tipoDet, expressao: expr }, raiz, variaveisLocais);
+            if (achados.length > 0) return achados;
+            if (tipoDet === 'css' && typeof raiz.querySelectorAll === 'function') {
+                const encontradosShadow = [];
+                const visitarShadow = (noRaiz, prof) => {
+                    if (!noRaiz || prof > 6 || typeof noRaiz.querySelectorAll !== 'function') return;
+                    const todos = noRaiz.querySelectorAll('*');
+                    for (let i = 0; i < todos.length; i++) {
+                        const sr = todos[i] && todos[i].shadowRoot;
+                        if (!sr) continue;
+                        const locais = this.resolverDescritorUnico({ tipo: 'css', expressao: expr }, sr, variaveisLocais);
+                        for (let k = 0; k < locais.length; k++) if (!encontradosShadow.includes(locais[k])) encontradosShadow.push(locais[k]);
+                        visitarShadow(sr, prof + 1);
+                    }
+                };
+                try { visitarShadow(raiz, 0); } catch (_) { }
+                if (encontradosShadow.length > 0) return encontradosShadow;
+            }
+            return [];
+        }
+
+        /* Localizar Todos Elementos no escopo do modulo */
         localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
             const resolvido = this._resolverReferenciaObjeto(idOuDefinicaoObjeto, variaveisLocais);
             const definicao = resolvido.definicao;
@@ -793,16 +976,19 @@
             return [];
         }
 
+        /* Definir Auto Cura Ativa mantendo consistencia do estado */
         definirAutoCuraAtiva(ativa = true) {
             this._autoCuraAtiva = Boolean(ativa);
         }
 
+        /* Rotina auxiliar: consumir sinal auto cura usada */
         consumirSinalAutoCuraUsada() {
             const usada = Boolean(this._ultimaAutoCuraUsada);
             this._ultimaAutoCuraUsada = false;
             return usada;
         }
 
+        /* Obter Instancia Auto Cura no escopo do modulo */
         _obterInstanciaAutoCura() {
             if (this._instAutoCura) return this._instAutoCura;
             const ShCls = (typeof self !== 'undefined' && typeof self.JusGovAutomateSelfHealing === 'function')
@@ -814,7 +1000,7 @@
                     this._ultimaAutoCuraUsada = true;
                     try {
                         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_MONITOR_REGISTRAR_AUTOCURA', alerta }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('xpath', { acao: 'AUTOMATE_MONITOR_REGISTRAR_AUTOCURA', alerta }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                         }
                     } catch (_) { }
                 }
@@ -822,6 +1008,7 @@
             return this._instAutoCura;
         }
 
+        /* Localizar Elemento no escopo do modulo */
         localizarElemento(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
             const chaveObj = typeof idOuDefinicaoObjeto === 'string'
                 ? idOuDefinicaoObjeto
@@ -879,10 +1066,12 @@
             return escolhido;
         }
 
+        /* Rotina auxiliar: contem elemento */
         contemElemento(idOuDefinicaoObjeto, variaveisLocais = {}, raizCustomizada = null) {
             return this.localizarElemento(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada) !== null;
         }
 
+        /* Obter Titulo Pagina no escopo do modulo */
         obterTituloPagina(raizCustomizada = null) {
             const doc = raizCustomizada || this.documentoRaiz || (typeof document !== 'undefined' ? document : null);
             if (doc && typeof doc.title === 'string' && doc.title.trim()) return doc.title.trim();
@@ -894,6 +1083,7 @@
             return '';
         }
 
+        /* Extrair Numero De Texto no escopo do modulo */
         extrairNumeroDeTexto(txt) {
             const s = String(txt || '');
             const m = s.match(/-?\d{1,3}(?:\.\d{3})+,\d+|-?\d+(?:[.,]\d+)?/);
@@ -904,6 +1094,7 @@
             return Number.isFinite(n) ? n : null;
         }
 
+        /* Obter Detalhe Elemento no escopo do modulo */
         obterDetalheElemento(idOuDefinicaoObjeto, nomeAtributo = 'Own Text', variaveisLocais = {}, raizCustomizada = null) {
             const attrNorm = String(nomeAtributo || 'Own Text').trim().toLowerCase();
             if (attrNorm === 'pagetitle' || idOuDefinicaoObjeto === '__page__') {
@@ -928,6 +1119,9 @@
             }
             if (attrNorm === 'own text' || attrNorm === 'owntext') {
                 return this.extrairTextoElemento(elemento, true);
+            }
+            if (attrNorm === 'title') {
+                return this.extrairTitleElemento(elemento);
             }
             if (attrNorm === 'text' || attrNorm === 'innertext' || attrNorm === 'textcontent') {
                 return this.extrairTextoElemento(elemento, false);
@@ -1069,11 +1263,13 @@
             }
         }
 
+        /* Resolver Escopo Container no escopo do modulo */
         resolverEscopoContainer(caminhoContainers, raizInicial = null, variaveisLocais = {}) {
             const lista = Array.isArray(caminhoContainers) ? caminhoContainers : String(caminhoContainers || '').split('>>').map((s) => s.trim()).filter(Boolean);
             return this.resolverContextoFrames(lista, raizInicial, variaveisLocais);
         }
 
+        /* Listar Containers Navegaveis no escopo do modulo */
         listarContainersNavegaveis(raiz = null) {
             const doc = raiz || this.documentoRaiz || (typeof document !== 'undefined' ? document : null);
             if (!doc || typeof doc.querySelectorAll !== 'function') return [];
@@ -1094,6 +1290,7 @@
             return encontrados;
         }
 
+        /* Rotina auxiliar: clicar texto cascata */
         clicarTextoCascata(idOuDefinicaoObjeto, textoOuRegex, modo = 'cascata', variaveisLocais = {}, raizCustomizada = null) {
             const todos = this.localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
             if (!todos.length) return { clicado: false, nivel: 0, elemento: null };
@@ -1131,6 +1328,7 @@
             return { clicado: false, nivel: 0, elemento: null };
         }
 
+        /* Rotina auxiliar: clicar por padrao */
         clicarPorPadrao(idOuDefinicaoObjeto, padraoRegex, opcoes = {}, variaveisLocais = {}, raizCustomizada = null) {
             const todos = this.localizarTodosElementos(idOuDefinicaoObjeto, variaveisLocais, raizCustomizada);
             if (!todos.length) return 0;
@@ -1155,8 +1353,8 @@
     }
 
         const _ext_JusGovAutomateSeletores = [
-        { g: 'JusGovLibSeletorPad', p: './lib-seletor-pad.js' },
-        { g: 'JusGovAutomateSeletoresPad', p: './lib-seletor-pad.js' }
+        { g: 'JusGovLibSeletorComposto', p: './lib-seletor-composto.js' },
+        { g: 'JusGovAutomateSeletoresCompostos', p: './lib-seletor-composto.js' }
     ];
     for (let i = 0; i < _ext_JusGovAutomateSeletores.length; i++) {
         const it = _ext_JusGovAutomateSeletores[i];
@@ -1183,7 +1381,7 @@
     return JusGovAutomateSeletores;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

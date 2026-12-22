@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Anti-Ampulheta
 - Origem: src/mod-anti-ampulheta/MODULO.md
-- Hash: 9ccbd19b64637daaf669eab1556439d2
-- Sign: 5f0680b885ffd7f22c1aa2c666a21fd7ceb32ceb7642156927f447fd0e6ab5b0
+- Hash: 27a04dcc6a1b1f77430a62a9802fc684
+- Sign: 0b665ceba2b606fb17f004804b89f6ea0557c83046210862a06e7b12b6a099ef
 - ============================================================================ -->
 
 # MODULO / BIBLIOTECA: src/mod-anti-ampulheta
@@ -17,12 +17,12 @@ Escudo de fluidez e remocao de cortinas/ampulhetas de carregamento em sistemas j
 ## Inventario Real de Arquivos (9)
 | Arquivo | Linhas | Exportacao / Papel |
 | :--- | ---: | :--- |
-| `creta-anti-ampulheta.css` | 61 | - |
-| `eproc-anti-ampulheta.css` | 78 | - |
-| `generico-anti-ampulheta.css` | 95 | - |
-| `mod-anti-ampulheta.js` | 787 | ModuloAntiAmpulheta (window.JusGovModuloAntiAmpulheta) |
-| `pdpj-stf-stj-anti-ampulheta.css` | 69 | - |
-| `pje-anti-ampulheta.css` | 87 | - |
-| `popup.html` | 40 | Fragmento do Minipopup para Estilos e Temas Personalizados |
-| `saj-anti-ampulheta.css` | 71 | - |
-| `seeu-projudi-anti-ampulheta.css` | 72 | - |
+| `creta-anti-ampulheta.css` | 69 | - |
+| `eproc-anti-ampulheta.css` | 86 | - |
+| `generico-anti-ampulheta.css` | 103 | - |
+| `mod-anti-ampulheta.js` | 978 | ModuloAntiAmpulheta (window.JusGovModuloAntiAmpulheta) |
+| `pdpj-stf-stj-anti-ampulheta.css` | 77 | - |
+| `pje-anti-ampulheta.css` | 129 | - |
+| `popup.html` | 57 | Fragmento do Minipopup para Estilos e Temas Personalizados |
+| `saj-anti-ampulheta.css` | 79 | - |
+| `seeu-projudi-anti-ampulheta.css` | 80 | - |

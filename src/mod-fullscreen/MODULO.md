@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Modo Tela Cheia
 - Origem: src/mod-fullscreen/MODULO.md
-- Hash: 745a0d6a713aa56504f459f24cd04a2b
-- Sign: b606a92a8ee23c70494da791be6b20c55975b019262056d87ab53f710c0fb940
+- Hash: de8ca47bb5ffe6b0760112fbdb2bb945
+- Sign: 4ede26f898ed0af2036bd73b46c900e20c45700528c850b2a10e4acddd66f7cb
 - ============================================================================ -->
 
 # MODULO / BIBLIOTECA: src/mod-fullscreen
@@ -17,6 +17,6 @@ Barra flutuante compacta de guias e favoritos para navegacao em modo tela cheia.
 ## Inventario Real de Arquivos (3)
 | Arquivo | Linhas | Exportacao / Papel |
 | :--- | ---: | :--- |
-| `mod-fullscreen.js` | 420 | JusGovModuloFullscreen (self.JusGovModuloFullscreen / window.JusGovModuloFullscreen) extends BaseModulo |
-| `opcoes.html` | 78 | Fragmento de Opções do módulo Tela Cheia (F11) |
-| `options-fullscreen.js` | 89 | JusGovOptionsFullscreen (window.JusGovOptionsFullscreen) |
+| `mod-fullscreen.js` | 577 | JusGovModuloFullscreen (self.JusGovModuloFullscreen / window.JusGovModuloFullscreen) extends BaseModulo |
+| `opcoes.html` | 83 | Fragmento de Opções do módulo Tela Cheia (F11) |
+| `options-fullscreen.js` | 217 | JusGovOptionsFullscreen (window.JusGovOptionsFullscreen) |

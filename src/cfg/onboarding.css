@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/onboarding.css
-- Hash: 75dc7a23d962c2ccde10f2d6baae41b3
-- Sign: a84bb4655b824112520a3be07177edcbe8055383cee05e23f3a669e9b8753a32
+- Hash: 55b7bb52ac52bdfa8cd1a4017fd1b14e
+- Sign: 36973f1cf9dfc1bee81211be9dd0973fac08c6b9168e1b8e63a1670a8b88ef7c
 - ============================================================================ */
 
 @charset "UTF-8";
@@ -20,6 +20,7 @@
  * - Responsabilidade: Folha de estilos dedicada extraída de onboarding.html (ENG-00)
  * ========================================================================== */
 :root {
+    color-scheme: dark;
     --bg-pagina: #0f172a;
     --bg-card: #1e293b;
     --bg-card-hover: #26354d;

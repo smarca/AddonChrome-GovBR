@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação Web (Pipe Engine Unificado Bilíngue en_US / pt_BR)
 - Origem: src/mod-automate/runtime/pipe-engine.js
-- Hash: 194ff7d04ec4f48a5a8ec27c44cf483a
-- Sign: bb985b9c704468ac6cbc20346a967e760f9a4fb40d1e54d0a030572046f63311
+- Hash: b3ae71c9db3c449447df15553cfce366
+- Sign: 0a80c09fb924bde3e3ade70d7aef518ae30587ae6ca9aa37bc35b1187f154397
 - ============================================================================ */
 
 /*
@@ -68,11 +68,35 @@
         return set;
     }
 
+    function _somarPreciso(nums) {
+        const arr = (Array.isArray(nums) ? nums : []).map(Number).filter(Number.isFinite);
+        if (!arr.length) return 0;
+        const Sdb = (root && root.JusGovStorageDbBridge) || null;
+        if (Sdb && typeof Sdb.sumPrecise === 'function') return Sdb.sumPrecise(arr);
+        if (typeof Math.sumPrecise === 'function') return Math.sumPrecise(arr);
+        return arr.reduce((a, b) => a + b, 0);
+    }
+
+    function _plainDateNativo(entrada = '') {
+        const Sdb = (root && root.JusGovStorageDbBridge) || null;
+        if (Sdb && typeof Sdb.plainDate === 'function') return Sdb.plainDate(entrada);
+        const s = String(entrada || '').trim();
+        if (typeof Temporal !== 'undefined' && Temporal.PlainDate) {
+            try { return (s ? Temporal.PlainDate.from(s) : Temporal.Now.plainDateISO()).toString(); } catch (_) { }
+        }
+        const dt = s ? new Date(s) : new Date();
+        return Number.isNaN(dt.getTime()) ? '' : dt.toISOString().slice(0, 10);
+    }
+
     function ehDiaUtilBr(dt) {
         if (!(dt instanceof Date) || Number.isNaN(dt.getTime())) return false;
+        const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        const Cal = (root && root.JusGovLibCalendarioFeriados) || null;
+        if (Cal && typeof Cal.ehDiaUtil === 'function') {
+            try { return Boolean(Cal.ehDiaUtil(iso)); } catch (_) { }
+        }
         const dow = dt.getDay();
         if (dow === 0 || dow === 6) return false;
-        const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
         return !obterFeriadosBrAno(dt.getFullYear()).has(iso);
     }
 
@@ -214,14 +238,15 @@
     function avaliarExpressaoMatematicaSegura(exprStr, varsObj = {}) {
         const s = String(exprStr || '').replace(/\^/g, '**');
         const AvCls = (root && root.JusGovJsTsAvaliador) || null;
-        if (AvCls && typeof AvCls.avaliar === 'function') {
+        const fnAv = AvCls && (typeof AvCls.avaliarExpressao === 'function' ? AvCls.avaliarExpressao : (typeof AvCls.avaliar === 'function' ? AvCls.avaliar : null));
+        if (fnAv) {
             const envVars = Object.assign({
                 pi: Math.PI, PI: Math.PI, e: Math.E, E: Math.E,
                 sin: Math.sin, cos: Math.cos, tan: Math.tan, sqrt: Math.sqrt, cbrt: Math.cbrt,
                 abs: Math.abs, round: Math.round, floor: Math.floor, ceil: Math.ceil,
                 log: Math.log, log10: Math.log10, pow: Math.pow, min: Math.min, max: Math.max
             }, varsObj || {});
-            return Number(AvCls.avaliar(s, { resolverVar: (nm) => envVars[nm] }));
+            return Number(fnAv.call(AvCls, s, { resolverVar: (nm) => envVars[nm] }));
         }
         return Number(s) || 0;
     }
@@ -332,13 +357,13 @@
         ['inner_text', 'texto_interno'], ['inner_html', 'html'], ['input_value', 'valor_input'], ['attr', 'atributo'],
         ['dataset', 'data_attr'], ['is_visible', 'visivel'], ['is_enabled', 'habilitado'], ['exists', 'existe'],
         ['parent', 'pai'], ['child', 'filho'], ['next_sibling', 'proximo'],
-        ['default', 'padrao'], ['coalesce', 'coalescer'], ['type_of', 'tipo'], ['url_encode', 'url_encode'], ['url_decode', 'url_decode'],
+        ['default', 'padrao'], ['coalesce', 'coalescer'], ['ou_se_nulo', 'ou_se_nulo'], ['acesso_seguro', 'acesso_seguro'], ['between_all', 'extrair_todos_entre'], ['type_of', 'tipo'], ['url_encode', 'url_encode'], ['url_decode', 'url_decode'],
         ['base64_encode', 'base64_encode'], ['base64_decode', 'base64_decode'], ['md5', 'hash_md5'], ['log', 'log'],
         ['extract_cpf', 'cpf'], ['extract_cnpj', 'cnpj'], ['extract_cnj', 'cnj'], ['extract_oab', 'oab'], ['extract_cep', 'cep'],
         ['extract_phone', 'telefone'], ['extract_email', 'email'], ['mask_cpf', 'mascara_cpf'], ['mask_cnpj', 'mascara_cnpj'],
         ['mask_cnj', 'mascara_cnj'], ['mask_cep', 'mascara_cep'], ['is_valid_cpf', 'cpf_valido'], ['is_valid_cnpj', 'cnpj_valido'],
         ['is_valid_cnj', 'cnj_valido'], ['format_currency_br', 'moeda_br'], ['add_business_days', '+dias_uteis'], ['sub_business_days', '-dias_uteis'],
-        ['next_business_day', 'proximo_dia_util'], ['is_business_day', 'eh_dia_util'],
+        ['next_business_day', 'proximo_dia_util'], ['is_business_day', 'eh_dia_util'], ['plain_date', 'data_plana'], ['plain_add_days', '+dias_plano'], ['plain_diff_days', 'diff_dias_plano'],
         ['strip_html', 'remover_html'], ['escape_html', 'escapar_html'], ['normalize_spaces', 'normalizar_espacos'],
         ['slugify', 'slug'], ['camel_case', 'camel_case'], ['snake_case', 'snake_case'], ['pascal_case', 'pascal_case'],
         ['repeat', 'repetir'], ['reverse_str', 'inverter_texto'], ['truncate', 'truncar'], ['mask_sensitive', 'ocultar_dados'],
@@ -373,6 +398,7 @@
         ['to_base', 'para_base'], ['from_base', 'de_base'], ['char_code', 'codigo_char'], ['from_char_code', 'de_codigo_char'],
         ['where_eq', 'onde_igual'], ['where_in', 'onde_em'], ['inner_join', 'juntar_tabelas'], ['distinct_by', 'distintos_por'], ['pivot_count', 'contar_por'], ['paginate', 'paginar'],
         ['push', 'empilhar'], ['pop', 'desempilhar'], ['shift', 'desenfileirar'], ['transpose', 'transpor_matriz'],
+        ['matrix_get', 'matriz_obter'], ['matrix_set', 'matriz_definir'], ['matrix_has', 'matriz_existe'], ['matrix_delete', 'matriz_remover'], ['matrix_dims', 'matriz_dims'], ['matrix_depth', 'matriz_profundidade'], ['matrix_row', 'matriz_linha'], ['matrix_col', 'matriz_coluna'], ['matrix_sub', 'matriz_sub'], ['matrix_reshape', 'matriz_redimensionar'], ['matrix_find_coords', 'matriz_buscar_coords'], ['matrix_replace_all', 'matriz_substituir_todos'], ['matrix_fill', 'matriz_preencher'], ['matrix_pivot', 'matriz_pivotar'], ['matrix_to_csv', 'matriz_para_csv'], ['matrix_from_csv', 'matriz_de_csv'], ['matrix_to_md', 'matriz_para_md'], ['matrix_from_md', 'matriz_de_md'],
         ['deep_merge', 'mesclar_profundo'], ['deep_clone', 'clonar_profundo'], ['flatten_tree', 'achatar_arvore'],
         ['regex_groups', 'regex_grupos'], ['regex_replace_pipe', 'regex_sub_pipe'], ['regex_test', 'regex_testar'],
         ['jwt_decode', 'decodificar_jwt'], ['validate_schema', 'validar_esquema'],
@@ -542,6 +568,7 @@
                 { numero: 19, id: 'Browser Actions', titulo: 'Acoes Ativas no DOM e Automacao de Interface (Browser Actions)', tiposJs: ['element', 'object', 'string'], ehDomOuEfeito: true },
                 { numero: 27, id: 'Events, DOM Observers & Network Hooks', titulo: 'Eventos, Observadores Reativos e Interceptacao (Events, DOM Observers & Network Hooks)', tiposJs: ['element', 'object', 'string'], ehDomOuEfeito: true },
                 { numero: 28, id: 'Human-in-the-Loop & UI Prompts', titulo: 'Interacao Humana, UI Rapida e Caixa de Ferramentas (Human-in-the-Loop & UI Prompts)', tiposJs: ['any'], ehDomOuEfeito: true },
+                { numero: 30, id: 'Syntax Sugar & Ergonomics', titulo: 'Gramatica de Acucar Sintatico e Flexibilidade de Escrita (Syntax Sugar & Ergonomics)', tiposJs: ['any'] },
                 { numero: 52, id: 'Financial & Actuarial', titulo: 'Financas, Juros, Amortizacao e Correcao Monetaria (Financial & Actuarial)', tiposJs: ['number', 'object'] },
                 { numero: 64, id: 'Web Text & Markdown', titulo: 'Texto Web, Markdown e Extracao Estruturada (Web Text & Markdown)', tiposJs: ['string'] },
                 { numero: 88, id: 'Context Text & Document Cleanup', titulo: 'Extracao Contextual de Texto e Limpeza Documental (Context Text & Document Cleanup)', tiposJs: ['string'] },
@@ -573,12 +600,327 @@
             return { ok, contratoTipo: c.contratoTipo, tipoAtual, aviso: ok ? '' : ('Esperado ' + aceitos.join('/') + ', recebido ' + tipoAtual) };
         }
 
+        /* FEAT-166 (Cat. 30): Avaliador completo e autônomo de pipelines (`|>`, `|`, `-> $Var`, `??`, `?.`, `$item`/`@item`/`$index`, multilinha) */
+        static _executarPassoBaseAutonomo(passoBruto, valAtual, helpers = {}) {
+            const p = String(passoBruto || '').trim();
+            const mFn = p.match(/^([+-]?[A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ0-9_]*)(?:\s*\(([\s\S]*)\))?$/);
+            if (!mFn) return { tratado: false };
+            const fnEn = this.normalizarNomeEn(mFn[1]);
+            const argsRaw = mFn[2] !== undefined ? dividirArgsTopo(mFn[2]) : [];
+            const resArg = (i, defVal = undefined) => {
+                if (i >= argsRaw.length) return defVal;
+                const raw = String(argsRaw[i] || '').trim();
+                if (typeof helpers.resolverArg === 'function') return helpers.resolverArg(raw);
+                if (/^["'].*["']$/.test(raw)) return raw.slice(1, -1);
+                if (raw === 'true') return true;
+                if (raw === 'false') return false;
+                if (raw === 'null') return null;
+                if (raw === 'undefined') return undefined;
+                if (raw.startsWith('[') || raw.startsWith('{')) { try { return JSON.parse(raw); } catch (_) { } }
+                if (/^(?:\$|\$\$|@)[A-Za-zÀ-ÿ_]/.test(raw)) {
+                    const nmV = raw.replace(/^(?:\$\$_?|\$__?|\$_?|@_?)/, '');
+                    const snap = helpers.variaveisSnapshot || helpers.variaveis || {};
+                    if (nmV in snap) return snap[nmV];
+                    const nmLow = nmV.toLowerCase();
+                    if ((nmLow === 'item' || nmLow === 'param') && 'item' in snap) return snap.item;
+                    if (nmLow === 'index' && 'index' in snap) return snap.index;
+                    if (nmLow === 'acc' && 'acc' in snap) return snap.acc;
+                }
+                const num = Number(raw.replace(',', '.'));
+                return Number.isFinite(num) && raw !== '' ? num : raw;
+            };
+            const resStr = (i, defVal = '') => { const v = resArg(i, defVal); return v === undefined || v === null ? defVal : String(v); };
+            const resNum = (i, defVal = 0) => { const v = resArg(i, defVal); const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : defVal; };
+            const txt = valAtual === null || valAtual === undefined ? '' : String(valAtual);
+            const ok = (v) => ({ tratado: true, valor: v });
+
+            /* Cat. 30: Syntax Sugar & Ergonomics (ou_se_nulo / acesso_seguro) */
+            if (fnEn === 'ou_se_nulo' || fnEn === 'coalesce' || fnEn === 'default') {
+                if (valAtual !== null && valAtual !== undefined && (fnEn === 'ou_se_nulo' || txt !== '')) return ok(valAtual);
+                for (let ci = 0; ci < argsRaw.length; ci++) {
+                    const cand = resArg(ci, undefined);
+                    if (cand !== null && cand !== undefined && (fnEn === 'ou_se_nulo' || String(cand) !== '')) return ok(cand);
+                }
+                return ok(null);
+            }
+            if (fnEn === 'acesso_seguro' || fnEn === 'get') {
+                const cam = resStr(0, '');
+                if (!cam) return ok(valAtual);
+                const partes = cam.replace(/\?\./g, '.').split('.').filter(Boolean);
+                let cur = valAtual;
+                for (let pi = 0; pi < partes.length; pi++) {
+                    if (cur === null || cur === undefined || typeof cur !== 'object') return ok(undefined);
+                    const kP = partes[pi];
+                    if (kP === '__proto__' || kP === 'constructor' || kP === 'prototype') return ok(undefined);
+                    cur = cur[kP];
+                }
+                return ok(cur);
+            }
+
+            /* FEAT-163: Operações de Matriz Multidimensional (`matrix_*` / `matriz_*`) via MatrizEngine */
+            if (fnEn.startsWith('matrix_')) {
+                const StdP = (typeof self !== 'undefined' && self.JusGovMarcaStdlibCryptoAmbiente) || (typeof window !== 'undefined' && window.JusGovMarcaStdlibCryptoAmbiente) || null;
+                const M = StdP && StdP.MatrizEngine;
+                if (M) {
+                    const argsVals = argsRaw.map((_, ix) => resArg(ix));
+                    if (fnEn === 'matrix_get') return ok(M.lerCaminho(valAtual, argsVals.length === 1 && Array.isArray(argsVals[0]) ? argsVals[0] : argsVals));
+                    if (fnEn === 'matrix_set') return ok(M.definirCaminho(M.clone(valAtual), argsVals[0], argsVals[1], argsVals[2] || '=').raiz);
+                    if (fnEn === 'matrix_has') return ok(M.has(valAtual, argsVals.length === 1 && Array.isArray(argsVals[0]) ? argsVals[0] : argsVals));
+                    if (fnEn === 'matrix_delete') { const cp = M.clone(valAtual); M.remove(cp, argsVals.length === 1 && Array.isArray(argsVals[0]) ? argsVals[0] : argsVals); return ok(cp); }
+                    if (fnEn === 'matrix_dims') return ok(M.shape(valAtual));
+                    if (fnEn === 'matrix_depth') return ok(M.depth(valAtual));
+                    if (fnEn === 'matrix_row') return ok(M.row(valAtual, argsVals[0]));
+                    if (fnEn === 'matrix_col') return ok(M.col(valAtual, argsVals[0]));
+                    if (fnEn === 'matrix_sub') return ok(M.sub(valAtual, argsVals[0], argsVals[1], argsVals[2], argsVals[3]));
+                    if (fnEn === 'matrix_reshape') return ok(M.reshape(valAtual, ...argsVals));
+                    if (fnEn === 'matrix_find_coords') return ok(M.findCoords(valAtual, argsVals[0], argsVals[1] || {}));
+                    if (fnEn === 'matrix_replace_all') return ok(M.replaceAll(valAtual, argsVals[0], argsVals[1], argsVals[2] || {}));
+                    if (fnEn === 'matrix_fill') return ok(M.fill(valAtual, argsVals[0]));
+                    if (fnEn === 'matrix_pivot') return ok(M.pivot(valAtual, argsVals[0], argsVals[1], argsVals[2] ?? null, argsVals[3] || 'count'));
+                    if (fnEn === 'matrix_to_csv') return ok(M.toCsv(valAtual, argsVals[0] || ';'));
+                    if (fnEn === 'matrix_from_csv') return ok(M.fromCsv(txt, argsVals[0] || ';', Boolean(argsVals[1])));
+                    if (fnEn === 'matrix_to_md') return ok(M.toMarkdownTable(valAtual));
+                    if (fnEn === 'matrix_from_md') return ok(M.fromMarkdownTable(txt, argsVals[0] !== false));
+                }
+            }
+
+            /* Cat. 1..8: Operações núcleo autônomas */
+            if (fnEn === 'trim') return ok(txt.trim());
+            if (fnEn === 'trim_left') return ok(txt.trimStart());
+            if (fnEn === 'trim_right') return ok(txt.trimEnd());
+            if (fnEn === 'compact') return ok(txt.replace(/\s+/g, ' ').trim());
+            if (fnEn === 'words') return ok(txt.trim() ? txt.trim().split(/\s+/) : []);
+            if (fnEn === 'word') {
+                const ws = txt.trim() ? txt.trim().split(/\s+/) : [];
+                const idxRaw = String(resArg(0, 'first')).toLowerCase();
+                if (!ws.length) return ok('');
+                if (idxRaw === 'first' || idxRaw === 'primeiro') return ok(ws[0]);
+                if (idxRaw === 'last' || idxRaw === 'ultimo' || idxRaw === 'último') return ok(ws[ws.length - 1]);
+                const nI = Math.trunc(Number(idxRaw));
+                return ok(Number.isFinite(nI) ? (ws[nI < 0 ? ws.length + nI : nI] || '') : ws[0]);
+            }
+            if (fnEn === 'to_upper' || fnEn === 'upper') return ok(txt.toUpperCase());
+            if (fnEn === 'to_lower' || fnEn === 'lower') return ok(txt.toLowerCase());
+            if (fnEn === 'only_numbers') return ok(txt.replace(/\D+/g, ''));
+            if (fnEn === 'only_letters') return ok(txt.replace(/[^A-Za-zÀ-ÿ]+/g, ''));
+            if (fnEn === 'length') return ok(Array.isArray(valAtual) ? valAtual.length : txt.length);
+            if (fnEn === 'left') return ok(txt.slice(0, Math.max(0, Math.trunc(resNum(0, 0)))));
+            if (fnEn === 'right') { const nR = Math.max(0, Math.trunc(resNum(0, 0))); return ok(nR === 0 ? '' : txt.slice(-nR)); }
+            if (fnEn === 'slice') return ok(txt.slice(Math.trunc(resNum(0, 0)), argsRaw.length > 1 ? Math.trunc(resNum(1, txt.length)) : undefined));
+            if (fnEn === 'replace') return ok(txt.split(resStr(0, '')).join(resStr(1, '')));
+            if (fnEn === 'remove') return ok(txt.split(resStr(0, '')).join(''));
+            if (fnEn === 'prepend') return ok(resStr(0, '') + txt);
+            if (fnEn === 'append') return ok(txt + resStr(0, ''));
+            if (fnEn === 'split') return ok(txt.split(resStr(0, ',')));
+            if (fnEn === 'before') { const d = resStr(0, ''); const ix = d ? txt.indexOf(d) : -1; return ok(ix >= 0 ? txt.slice(0, ix) : txt); }
+            if (fnEn === 'after') { const d = resStr(0, ''); const ix = d ? txt.indexOf(d) : -1; return ok(ix >= 0 ? txt.slice(ix + d.length) : ''); }
+            if (fnEn === 'between') {
+                const a = resStr(0, ''), b = resStr(1, '');
+                const i1 = a ? txt.indexOf(a) : 0; if (i1 < 0) return ok('');
+                const s1 = i1 + a.length; const i2 = b ? txt.indexOf(b, s1) : txt.length;
+                return ok(i2 >= 0 ? txt.slice(s1, i2) : txt.slice(s1));
+            }
+            if (fnEn === 'between_all' || fnEn === 'extract_between_all') {
+                const a = resStr(0, ''), b = resStr(1, '');
+                if (!a || !b) return ok([]);
+                const resB = []; let posB = 0;
+                while (posB < txt.length) {
+                    const i1 = txt.indexOf(a, posB); if (i1 < 0) break;
+                    const s1 = i1 + a.length; const i2 = txt.indexOf(b, s1); if (i2 < 0) break;
+                    resB.push(txt.slice(s1, i2)); posB = i2 + b.length;
+                }
+                return ok(resB);
+            }
+            if (fnEn === 'contains') return ok(txt.toLowerCase().includes(resStr(0, '').toLowerCase()));
+            if (fnEn === 'not_contains') return ok(!txt.toLowerCase().includes(resStr(0, '').toLowerCase()));
+            if (fnEn === 'starts_with') return ok(txt.toLowerCase().startsWith(resStr(0, '').toLowerCase()));
+            if (fnEn === 'ends_with') return ok(txt.toLowerCase().endsWith(resStr(0, '').toLowerCase()));
+            if (fnEn === 'eq') return ok(valAtual == resArg(0));
+            if (fnEn === 'neq') return ok(valAtual != resArg(0));
+            if (fnEn === 'gt') return ok(Number(valAtual) > resNum(0, 0));
+            if (fnEn === 'lt') return ok(Number(valAtual) < resNum(0, 0));
+            if (fnEn === 'ge') return ok(Number(valAtual) >= resNum(0, 0));
+            if (fnEn === 'le') return ok(Number(valAtual) <= resNum(0, 0));
+            if (fnEn === 'is_empty') return ok(valAtual === null || valAtual === undefined || (Array.isArray(valAtual) ? valAtual.length === 0 : txt.trim() === ''));
+            if (fnEn === 'is_not_empty') return ok(!(valAtual === null || valAtual === undefined || (Array.isArray(valAtual) ? valAtual.length === 0 : txt.trim() === '')));
+            if (fnEn === 'not') return ok(!valAtual);
+            if (fnEn === 'add') return ok((Number(valAtual) || 0) + resNum(0, 0));
+            if (fnEn === 'sub') return ok((Number(valAtual) || 0) - resNum(0, 0));
+            if (fnEn === 'mul') return ok((Number(valAtual) || 0) * resNum(0, 1));
+            if (fnEn === 'div') { const d = resNum(0, 1); return ok(d !== 0 ? (Number(valAtual) || 0) / d : 0); }
+            if (fnEn === 'mod') { const d = resNum(0, 1); return ok(d !== 0 ? (Number(valAtual) || 0) % d : 0); }
+            if (fnEn === 'abs') return ok(Math.abs(Number(valAtual) || 0));
+            if (fnEn === 'round') { const cs = Math.max(0, Math.trunc(resNum(0, 0))); const f = Math.pow(10, cs); return ok(Math.round((Number(valAtual) || 0) * f) / f); }
+            if (fnEn === 'trunc') return ok(Math.trunc(Number(valAtual) || 0));
+            if (fnEn === 'ceil') return ok(Math.ceil(Number(valAtual) || 0));
+            if (fnEn === 'floor') return ok(Math.floor(Number(valAtual) || 0));
+            if (fnEn === 'to_number') return ok(Number(txt.replace(',', '.')) || 0);
+            if (fnEn === 'format_date_br') {
+                const mIso = txt.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (mIso) return ok(`${mIso[3]}/${mIso[2]}/${mIso[1]}`);
+                return ok(txt);
+            }
+            if (fnEn === 'join') return ok(Array.isArray(valAtual) ? valAtual.join(resStr(0, ',')) : txt);
+            if (fnEn === 'unique') return ok(Array.isArray(valAtual) ? Array.from(new Set(valAtual)) : [valAtual]);
+            if (fnEn === 'count') return ok(Array.isArray(valAtual) ? valAtual.length : (valAtual && typeof valAtual === 'object' ? Object.keys(valAtual).length : txt.length));
+            if (fnEn === 'first') return ok(Array.isArray(valAtual) ? valAtual[0] : txt.charAt(0));
+            if (fnEn === 'last') return ok(Array.isArray(valAtual) ? valAtual[valAtual.length - 1] : txt.slice(-1));
+            if (fnEn === 'at') return ok(Array.isArray(valAtual) ? valAtual[Math.trunc(resNum(0, 0))] : txt.charAt(Math.trunc(resNum(0, 0))));
+            if (fnEn === 'reverse') return ok(Array.isArray(valAtual) ? valAtual.slice().reverse() : txt.split('').reverse().join(''));
+            if (fnEn === 'sort') return ok(Array.isArray(valAtual) ? valAtual.slice().sort() : [valAtual]);
+            if (fnEn === 'includes') return ok(Array.isArray(valAtual) ? valAtual.includes(resArg(0)) : txt.includes(resStr(0, '')));
+            if (fnEn === 'parse_json') { try { return ok(JSON.parse(txt)); } catch (_) { return ok(null); } }
+            if (fnEn === 'to_json') { try { return ok(JSON.stringify(valAtual)); } catch (_) { return ok('null'); } }
+            if (fnEn === 'keys') return ok(valAtual && typeof valAtual === 'object' ? Object.keys(valAtual) : []);
+            if (fnEn === 'values') return ok(valAtual && typeof valAtual === 'object' ? Object.values(valAtual) : []);
+            if (fnEn === 'type_of') return ok(Array.isArray(valAtual) ? 'array' : (valAtual === null ? 'null' : typeof valAtual));
+            return { tratado: false };
+        }
+
+        static executar(valorEntrada, cadeiaPipe, helpers = {}) {
+            const exprLimpa = String(cadeiaPipe || '')
+                .split(/\r?\n/)
+                .map((ln) => ln.replace(/(^|\s)\/\/.*$/, '').trim())
+                .filter(Boolean)
+                .join(' ')
+                .replace(/\|>/g, '|')
+                .trim();
+            if (!exprLimpa) return valorEntrada;
+
+            const varsLoc = Object.assign({}, (helpers && (helpers.variaveisSnapshot || helpers.variaveis)) || {});
+            const gravarVar = (nm, v) => {
+                const k = String(nm || '').replace(/^(?:\$\$_?|\$__?|\$_?)/, '').trim();
+                if (!k) return;
+                varsLoc[k] = v;
+                if (helpers && helpers.variaveis && typeof helpers.variaveis === 'object') helpers.variaveis[k] = v;
+                if (helpers && typeof helpers.gravarVar === 'function') { try { helpers.gravarVar(k, v); } catch (_) { } }
+                if (helpers && typeof helpers.definirVar === 'function') { try { helpers.definirVar(k, v); } catch (_) { } }
+            };
+
+            const resolverExpressaoValor = (tokRaw, vCur) => {
+                const tk = String(tokRaw || '').trim();
+                if (!tk) return vCur;
+                if (/^(?:\$item|\$_item|@item|@param)$/i.test(tk)) return ('item' in varsLoc) ? varsLoc.item : vCur;
+                if (/^(?:\$index|\$_index)$/i.test(tk)) return ('index' in varsLoc) ? varsLoc.index : 0;
+                if (/^(?:\$acc|\$_acc)$/i.test(tk)) return ('acc' in varsLoc) ? varsLoc.acc : vCur;
+                /* Acesso opcional encadeado: $Obj?.a?.b ou @item?.prop */
+                if (tk.includes('?.')) {
+                    const partes = tk.split('?.').map((x) => x.trim()).filter(Boolean);
+                    let cur = resolverExpressaoValor(partes[0], vCur);
+                    for (let i = 1; i < partes.length; i++) {
+                        if (cur === null || cur === undefined || typeof cur !== 'object') return undefined;
+                        const kP = partes[i];
+                        if (kP === '__proto__' || kP === 'constructor' || kP === 'prototype') return undefined;
+                        cur = cur[kP];
+                    }
+                    return cur;
+                }
+                if (/^(?:\$|\$\$)[A-Za-zÀ-ÿ_]/.test(tk)) {
+                    const nm = tk.replace(/^(?:\$\$_?|\$__?|\$_?)/, '');
+                    return (nm in varsLoc) ? varsLoc[nm] : undefined;
+                }
+                if ((tk.startsWith('"') && tk.endsWith('"')) || (tk.startsWith("'") && tk.endsWith("'"))) return tk.slice(1, -1);
+                if (tk === 'true') return true;
+                if (tk === 'false') return false;
+                if (tk === 'null') return null;
+                if (/^-?\d+(?:\.\d+)?$/.test(tk)) return Number(tk);
+                return vCur;
+            };
+
+            const passos = dividirPipeTopo(exprLimpa);
+            let valAtual = valorEntrada;
+            const helpersExec = Object.assign({}, helpers || {}, {
+                variaveisSnapshot: varsLoc,
+                gravarVar,
+                parsearData: (helpers && typeof helpers.parsearData === 'function') ? helpers.parsearData : (v) => {
+                    const s = String(v || '').trim();
+                    const mBr = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+                    if (mBr) return { data: new Date(Number(mBr[3]), Number(mBr[2]) - 1, Number(mBr[1])), temData: true, temHora: false, temSeg: false };
+                    const mIso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                    if (mIso) return { data: new Date(Number(mIso[1]), Number(mIso[2]) - 1, Number(mIso[3])), temData: true, temHora: false, temSeg: false };
+                    const d = new Date(s);
+                    return Number.isNaN(d.getTime()) ? null : { data: d, temData: true, temHora: false, temSeg: false };
+                },
+                formatarData: (helpers && typeof helpers.formatarData === 'function') ? helpers.formatarData : (inf) => {
+                    if (!inf || !inf.data) return '';
+                    const d = inf.data;
+                    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+                },
+                executarSubPipe: (vIn, exprSub, varsExtra) => {
+                    const subVars = Object.assign({}, varsLoc, varsExtra || {});
+                    const exStr = String(exprSub || '').trim();
+                    if (!exStr) return vIn;
+                    /* Se a sub-expressão inicia com $item / @item / @param seguido de pipe, remove o prefixo para encadear diretamente */
+                    const mPref = exStr.match(/^(?:\$item|\$_item|@item|@param)\s*(?:\|>|\|)\s*([\s\S]+)$/);
+                    if (mPref) return this.executar(vIn, mPref[1], Object.assign({}, helpersExec, { variaveisSnapshot: subVars, variaveis: subVars }));
+                    if (exStr.includes('??') || exStr.includes('?.') || /^(?:\$item|\$_item|@item|@param|\$index|\$acc)\b/.test(exStr)) {
+                        const Av = (typeof self !== 'undefined' && self.JusGovJsTsAvaliador) || (typeof window !== 'undefined' && window.JusGovJsTsAvaliador) || null;
+                        if (Av && typeof Av.avaliar === 'function') {
+                            try { return Av.avaliar(exStr, { locais: subVars, resolverVar: (k) => subVars[String(k).replace(/^(?:\$|@)/, '')] }); } catch (_) { }
+                        }
+                    }
+                    return this.executar(vIn, exStr, Object.assign({}, helpersExec, { variaveisSnapshot: subVars, variaveis: subVars }));
+                }
+            });
+
+            for (let ip = 0; ip < passos.length; ip++) {
+                let passo = String(passos[ip] || '').trim();
+                if (!passo) continue;
+
+                /* Inline Binding no meio do pipe: `fn(args) -> $Var` ou `-> $Var` */
+                let alvoBind = '';
+                const mBind = passo.match(/^([\s\S]*?)\s*->\s*((?:\$\$?|\$_?)[A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ0-9_-]*)$/);
+                if (mBind) {
+                    passo = mBind[1].trim();
+                    alvoBind = mBind[2].trim();
+                }
+
+                if (passo) {
+                    /* Nullish coalescing quote/paren-aware no passo: `$A ?? $B ?? "Padrao"` (não quebra `"a??b"`) */
+                    const ramosNull = (() => {
+                        const outR = []; let bufR = '', aspaR = null, escR = false, pPar = 0, pCol = 0;
+                        for (let ci = 0; ci < passo.length; ci++) {
+                            const chR = passo[ci];
+                            if (aspaR) { bufR += chR; if (escR) escR = false; else if (chR === '\\') escR = true; else if (chR === aspaR) aspaR = null; continue; }
+                            if (chR === '"' || chR === "'" || chR === '`') { aspaR = chR; bufR += chR; continue; }
+                            if (chR === '(') pPar++; else if (chR === ')' && pPar > 0) pPar--;
+                            else if (chR === '[') pCol++; else if (chR === ']' && pCol > 0) pCol--;
+                            if (pPar === 0 && pCol === 0 && chR === '?' && passo[ci + 1] === '?') { outR.push(bufR.trim()); bufR = ''; ci++; continue; }
+                            bufR += chR;
+                        }
+                        if (bufR.trim()) outR.push(bufR.trim());
+                        return outR;
+                    })();
+                    if (ramosNull.length > 1) {
+                        let achou = (valAtual !== null && valAtual !== undefined) ? valAtual : undefined;
+                        for (let ri = 0; ri < ramosNull.length && (achou === null || achou === undefined); ri++) {
+                            achou = resolverExpressaoValor(ramosNull[ri], valAtual);
+                        }
+                        valAtual = achou !== undefined ? achou : null;
+                    } else if (ip === 0 && (/^(?:\$item|\$_item|@item|@param|\$index|\$acc|\$[A-Za-zÀ-ÿ_])/.test(passo) || passo.includes('?.'))) {
+                        valAtual = resolverExpressaoValor(passo, valAtual);
+                    } else {
+                        const txt = valAtual === null || valAtual === undefined ? '' : String(valAtual);
+                        const rExt = this.executarPassoExtendido(passo, { valAtual, txt, elDomAtual: null }, helpersExec);
+                        if (rExt && rExt.tratado) {
+                            valAtual = rExt.valor;
+                        } else {
+                            const rBase = this._executarPassoBaseAutonomo(passo, valAtual, helpersExec);
+                            if (rBase && rBase.tratado) valAtual = rBase.valor;
+                        }
+                    }
+                }
+                if (alvoBind) gravarVar(alvoBind, valAtual);
+            }
+            return valAtual;
+        }
+
         /* Executa 1 estagio de pipe preservando objetos DOM, Date, Array e Object sem serializacao */
         static executarEstagio(valorEntrada, fnNome, argsArray = [], helpers = {}) {
             const en = this.normalizarNomeEn(fnNome);
             const perm = this.operacaoPermitidaNoManifest(en);
             if (perm && !perm.permitida) {
-                throw new Error('Funcao "' + fnNome + '" desabilitada dinamicamente pelo manifest.json (requer permissao: ' + perm.faltantes.join(', ') + ').');
+                throw new Error('Funcao "' + fnNome + '" indisponivel com as permissoes atuais da extensao (requer: ' + perm.faltantes.join(', ') + ').');
             }
             if (!Array.isArray(argsArray) || argsArray.length === 0) {
                 return this.executar(valorEntrada, en, helpers);
@@ -593,6 +935,8 @@
 
         static get NULL_OBJECT() {
             return Object.freeze({
+                executar: (v) => v,
+                executarEstagio: (v) => v,
                 executarPassoExtendido: () => ({ tratado: false }),
                 traduzirPipe: (s) => String(s || ''),
                 ehOperacaoSuportada: () => false,
@@ -669,7 +1013,7 @@
             const fnEn = JusGovMarcaPipeEngine.normalizarNomeEn(mFn[1]);
             const gateP = JusGovMarcaPipeEngine.operacaoPermitidaNoManifest(fnEn);
             if (!gateP.permitida) {
-                throw new Error(`Função "${fnEn}" desabilitada dinamicamente pelo manifest.json (requer permissão: ${gateP.faltantes.join(', ')}).`);
+                throw new Error(`Função "${fnEn}" indisponível com as permissões atuais da extensão (requer: ${gateP.faltantes.join(', ')}).`);
             }
             const argsRaw = mFn[2] !== undefined ? dividirArgsTopo(mFn[2]) : [];
             const resArg = (i, defVal = undefined) => {
@@ -805,6 +1149,21 @@
                 return ok(fmtDt({ data: nd, temData: true, temHora: inf.temHora, temSeg: inf.temSeg }));
             }
             if (fnEn === 'is_business_day') { const inf = parseDt(txt); return ok(Boolean(inf && ehDiaUtilBr(inf.data))); }
+            if (fnEn === 'plain_date') { return ok(_plainDateNativo(txt || resStr(0, ''))); }
+            if (fnEn === 'plain_add_days') {
+                const Sdb = (root && root.JusGovStorageDbBridge) || null;
+                const iso0 = _plainDateNativo(txt), dias = Math.trunc(resNum(0, 0));
+                if (Sdb && typeof Sdb.plainAddDays === 'function') return ok(Sdb.plainAddDays(iso0, dias));
+                if (typeof Temporal !== 'undefined' && Temporal.PlainDate && iso0) { try { return ok(Temporal.PlainDate.from(iso0).add({ days: dias }).toString()); } catch (_) { } }
+                const dt = new Date(iso0 + 'T00:00:00Z'); dt.setUTCDate(dt.getUTCDate() + dias); return ok(dt.toISOString().slice(0, 10));
+            }
+            if (fnEn === 'plain_diff_days') {
+                const Sdb = (root && root.JusGovStorageDbBridge) || null;
+                const isoA = _plainDateNativo(txt), isoB = _plainDateNativo(resStr(0, ''));
+                if (Sdb && typeof Sdb.plainDiffDays === 'function') return ok(Sdb.plainDiffDays(isoA, isoB));
+                if (typeof Temporal !== 'undefined' && Temporal.PlainDate && isoA && isoB) { try { return ok(Temporal.PlainDate.from(isoA).until(Temporal.PlainDate.from(isoB), { largestUnit: 'days' }).days); } catch (_) { } }
+                return ok(Math.round((Date.parse(isoB + 'T00:00:00Z') - Date.parse(isoA + 'T00:00:00Z')) / 86400000) || 0);
+            }
             if (fnEn === 'parse_cnj') {
                 const d = mascaraCnj(txt).replace(/\D+/g, '');
                 if (d.length !== 20) return ok(null);
@@ -918,21 +1277,26 @@
                 return ok(prot.split(/(?<=[.!?])\s+/).map((x) => x.replace(/\u0001/g, '.').trim()).filter(Boolean));
             }
             if (fnEn === 'redact_pii') {
+                /* ADR-239: CNPJ sempre mascarado ANTES de CPF */
                 return ok(txt
-                    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[CPF]')
                     .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '[CNPJ]')
+                    .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '[CPF]')
                     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[EMAIL]')
                     .replace(/(?:\+?55\s*)?\(?\d{2}\)?\s*9?\d{4}-?\d{4}/g, '[TEL]'));
             }
             if (fnEn === 'highlight_terms') {
-                const termos = Array.isArray(resArg(0, [])) ? resArg(0, []) : [resStr(0, '')];
+                /* ADR-239: Passada única com alternância ordenada por comprimento evita corromper tags <mark> já inseridas */
+                const termos = (Array.isArray(resArg(0, [])) ? resArg(0, []) : [resStr(0, '')])
+                    .map((tm) => String(tm || '')).filter(Boolean)
+                    .sort((a, b) => b.length - a.length);
                 const tag = resStr(1, 'mark').replace(/[^a-z0-9]/gi, '') || 'mark';
-                let resH = txt;
-                termos.filter(Boolean).forEach((tm) => {
-                    const esc = String(tm).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                    resH = resH.replace(new RegExp(`(${esc})`, 'gi'), `<${tag}>$1</${tag}>`);
-                });
-                return ok(resH);
+                if (!termos.length) return ok(txt);
+                try {
+                    const padrao = termos.map((tm) => tm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+                    return ok(txt.replace(new RegExp(`(${padrao})`, 'gi'), `<${tag}>$1</${tag}>`));
+                } catch (_) {
+                    return ok(txt);
+                }
             }
             if (fnEn === 'word_frequency') {
                 const topN = Math.max(1, Math.trunc(resNum(0, 10)));
@@ -954,8 +1318,8 @@
             if (fnEn === 'clamp') return ok(Math.min(resNum(1, 100), Math.max(resNum(0, 0), Number(val) || 0)));
             if (fnEn === 'sign') return ok(Math.sign(Number(val) || 0));
             if (fnEn === 'random_int') { const mn = Math.ceil(resNum(0, 0)), mx = Math.floor(resNum(1, 100)); return ok(Math.floor(Math.random() * (mx - mn + 1)) + mn); }
-            if (fnEn === 'sum') return ok(toList().reduce((a, b) => a + (Number(b) || 0), 0));
-            if (fnEn === 'avg') { const arr = toList().map(Number).filter(Number.isFinite); return ok(arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0); }
+            if (fnEn === 'sum') return ok(_somarPreciso(toList()));
+            if (fnEn === 'avg') { const arr = toList().map(Number).filter(Number.isFinite); return ok(arr.length ? _somarPreciso(arr) / arr.length : 0); }
             if (fnEn === 'median') {
                 const arr = toList().map(Number).filter(Number.isFinite).sort((a, b) => a - b);
                 if (!arr.length) return ok(0);
@@ -966,8 +1330,8 @@
             if (fnEn === 'max_list') { const arr = toList().map(Number).filter(Number.isFinite); return ok(arr.length ? Math.max(...arr) : 0); }
             if (fnEn === 'std_dev') {
                 const arr = toList().map(Number).filter(Number.isFinite); if (!arr.length) return ok(0);
-                const med = arr.reduce((a, b) => a + b, 0) / arr.length;
-                return ok(Number(Math.sqrt(arr.reduce((a, b) => a + (b - med) ** 2, 0) / arr.length).toFixed(4)));
+                const med = _somarPreciso(arr) / arr.length;
+                return ok(Number(Math.sqrt(_somarPreciso(arr.map((b) => (b - med) ** 2)) / arr.length).toFixed(4)));
             }
             if (fnEn === 'eval_math') return ok(avaliarExpressaoMatematicaSegura(txt, resArg(0, {})));
             if (fnEn === 'factorial') { let n = Math.min(170, Math.max(0, Math.trunc(Number(val) || 0))), r = 1; for (let i = 2; i <= n; i++) r *= i; return ok(r); }
@@ -1160,7 +1524,7 @@
                 };
                 return ok(dm(toObj(), resArg(0, {})));
             }
-            if (fnEn === 'deep_clone') { try { return ok(typeof structuredClone === 'function' ? structuredClone(val) : JSON.parse(JSON.stringify(val))); } catch (_) { return ok(val); } }
+            if (fnEn === 'deep_clone') { try { return ok(structuredClone(val)); } catch (_) { return ok(val); } }
             if (fnEn === 'flatten_tree') {
                 const ck = resStr(0, 'children'), out = [];
                 const walk = (n) => {
@@ -1374,10 +1738,18 @@
             if (fnEn === 'file_extension') { const m = txt.split('?')[0].split('#')[0].match(/\.([A-Za-z0-9]+)$/); return ok(m ? m[1].toLowerCase() : ''); }
             if (fnEn === 'file_basename') return ok(txt.split('?')[0].split('#')[0].split(/[\\/]/).pop() || '');
             if (fnEn === 'fuzzy_match') {
-                const cands = Array.isArray(resArg(0, [])) ? resArg(0, []) : [], lim = resNum(1, 0.75);
+                const cands = Array.isArray(resArg(0, [])) ? resArg(0, []) : [], lim = resNum(1, 0.75), topN = Math.max(1, Math.trunc(resNum(2, 1)));
+                const Sdb = (root && root.JusGovStorageDbBridge) || null;
+                if (Sdb && typeof Sdb.fuzzyMatch === 'function') {
+                    const hits = Sdb.fuzzyMatch(txt, cands, { minScore: lim, limit: topN });
+                    if (topN > 1) return ok(hits);
+                    if (hits.length > 0) return ok(hits[0].item);
+                }
                 let best = '', bestSc = -1;
-                cands.forEach((c) => { const sc = levenshteinNorm(txt, c); if (sc > bestSc) { bestSc = sc; best = c; } });
-                return ok(bestSc >= lim ? best : '');
+                const normF = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+                const qN = normF(txt);
+                cands.forEach((c) => { const sc = levenshteinNorm(qN, normF(c)); if (sc > bestSc) { bestSc = sc; best = c; } });
+                return ok(topN > 1 ? (bestSc >= lim ? [{ item: best, text: String(best), score: bestSc }] : []) : (bestSc >= lim ? best : ''));
             }
             if (fnEn === 'extract_key_values') {
                 const sep = resStr(0, ':'), o = {};
@@ -1777,8 +2149,15 @@
             /* --- CAT 89: LOCALIZADORES VISUAIS 2D NO DOM --- */
             if (fnEn === 'query_visible' || fnEn === 'find_by_label' || fnEn === 'find_in_row' || fnEn === 'find_below' || fnEn === 'find_right_of') {
                 if (typeof document === 'undefined') return ok('', null);
+                /* ENG-00.1 / NAT-06: Fast-path C++ nativo via BaseModulo.elementoVisivelNativo (checkVisibility) */
                 const ehVis = (el) => {
+                    if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.elementoVisivelNativo === 'function') {
+                        return JusGovBaseModulo.elementoVisivelNativo(el);
+                    }
                     if (!el || el.nodeType !== 1) return false;
+                    if (typeof el.checkVisibility === 'function') {
+                        try { if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (_) { }
+                    }
                     const cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
                     if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0')) return false;
                     const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 1, height: 1 };
@@ -1854,7 +2233,7 @@
     return JusGovMarcaPipeEngine;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

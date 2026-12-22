@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Teclado e Mouse
 - Origem: src/mod-input/input-orquestrador-mouse.js
-- Hash: 6de138111a0c0f87c289ca417b9c098b
-- Sign: 5a016c06d415faa42bfa97ec875c85982c038c43a7ae21395c9120b4c7004c47
+- Hash: 9c39a161b1f5ca41fb13692c067a28ee
+- Sign: 2c042e20a9169cb4047d29becb52cecc0201842b89bbe153f49a466123b42f99
 - ============================================================================ */
 
 /*
@@ -62,6 +62,7 @@
         #pendenciaBotaoMeio = null;
         #ultimoCliqueDireitoTs = 0;
         #timerCliqueDireito = null;
+        #timerBotaoMeioAlt = null;
         #deps = {};
 
         constructor(deps = {}) {
@@ -116,15 +117,15 @@
             if (elLinkMeio) return true;
             if (!this.#colarBotaoMeioAtivo) return true;
 
-            try { e.__jusgovBotaoMeioDownProcessado = true; } catch (_) { }
-            e.preventDefault();
-            e.stopPropagation();
-            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
-
+            /* CI-03: Verifica alvo editavel ou Alt ANTES de chamar preventDefault (preserva autoscroll nativo em areas de leitura!) */
             const alvoEditavelMeio = (typeof this.#deps.resolverAlvoEditavel === 'function')
                 ? this.#deps.resolverAlvoEditavel(elAlvoEfetivo)
                 : null;
             if (alvoEditavelMeio || e.altKey) {
+                try { e.__jusgovBotaoMeioDownProcessado = true; } catch (_) { }
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
                 const alvoCapturado = alvoEditavelMeio || elAlvoEfetivo;
                 const shiftAtivoMeio = Boolean(e.shiftKey);
                 this.#pendenciaBotaoMeio = {
@@ -179,8 +180,15 @@
                         try { this.#deps.executarColagem(pend.alvo, pend.modo, pend.usarAnterior, opcoesColagemPend); } catch (_) { }
                     }
                 };
-                if (pend.comAlt) setTimeout(executar, 250);
-                else executar();
+                if (pend.comAlt) {
+                    if (this.#timerBotaoMeioAlt) clearTimeout(this.#timerBotaoMeioAlt);
+                    this.#timerBotaoMeioAlt = setTimeout(() => {
+                        this.#timerBotaoMeioAlt = null;
+                        executar();
+                    }, 250);
+                } else {
+                    executar();
+                }
             }
             return true;
         }
@@ -206,15 +214,15 @@
             }
 
             if (e.__jusgovBotaoMeioAuxProcessado) return true;
-            try { e.__jusgovBotaoMeioAuxProcessado = true; } catch (_) { }
-            e.preventDefault();
-            e.stopPropagation();
-            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
-
+            /* CI-03: Verifica alvo editavel ou Alt ANTES de suprimir auxclick nativo */
             const alvoEditavelAux = (typeof this.#deps.resolverAlvoEditavel === 'function')
                 ? this.#deps.resolverAlvoEditavel(e.target)
                 : null;
             if (alvoEditavelAux || e.altKey) {
+                try { e.__jusgovBotaoMeioAuxProcessado = true; } catch (_) { }
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
                 const usarAnt = Boolean(e.ctrlKey);
                 const shiftAtivoAux = Boolean(e.shiftKey);
                 const opcoesAux = {
@@ -231,7 +239,9 @@
                     if (typeof this.#deps.ativarComponenteParaColagem === 'function') {
                         this.#deps.ativarComponenteParaColagem(e.target, alvoEditavelAux);
                     }
-                    setTimeout(() => {
+                    if (this.#timerBotaoMeioAlt) clearTimeout(this.#timerBotaoMeioAlt);
+                    this.#timerBotaoMeioAlt = setTimeout(() => {
+                        this.#timerBotaoMeioAlt = null;
                         if (typeof this.#deps.confirmarFocarEColarBotaoMeio === 'function') {
                             this.#deps.confirmarFocarEColarBotaoMeio(alvoCap, modoAux, usarAnt, e.clientX, e.clientY, docAlvoAux, e.target, opcoesAux);
                         }
@@ -298,6 +308,10 @@
                 clearTimeout(this.#timerCliqueDireito);
                 this.#timerCliqueDireito = null;
             }
+            if (this.#timerBotaoMeioAlt) {
+                clearTimeout(this.#timerBotaoMeioAlt);
+                this.#timerBotaoMeioAlt = null;
+            }
             this.#pendenciaBotaoMeio = null;
             return super.destruir();
         }
@@ -307,7 +321,7 @@
     return Object.freeze(InputOrquestradorMouse);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Inspetor XPath e Estilos
 - Origem: src/mod-XPath/options-estilos-temas.js
-- Hash: dc018d0015e5a378ab0133531aa1ce8d
-- Sign: d814d9e08d550d1c1e92c1cd0d682d797ab3060060772d3ab5fb479759defbb3
+- Hash: cf7fe840a6f972f4160368099d74e90f
+- Sign: f011efaa9c659b11c1c56548e11fbe51f7c6580ffeaca46430a2df9e34e02bb6
 - ============================================================================ */
 
 /*
@@ -82,7 +82,7 @@
                 sels.forEach((s) => {
                     if (!s || !s.expressao) return;
                     temaAlvo.regras.push({
-                        id: 'reg_tema_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                        id: 'reg_tema_' + Date.now() + '_' + ((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36))),
                         tipoSeletor: String(s.tipo || 'CSS').toUpperCase().includes('XPATH') ? 'XPATH' : 'CSS',
                         expressao: String(s.expressao).trim(),
                         estiloId: estiloPadraoId,
@@ -141,17 +141,21 @@
                     return;
                 }
                 const alvo = abas.find((a) => !a.active) || abas[0];
-                chrome.tabs.update(alvo.id, { active: true }, () => {
-                    if (alvo.windowId && chrome.windows) chrome.windows.update(alvo.windowId, { focused: true }).catch(() => { });
-                    chrome.tabs.sendMessage(alvo.id, {
+                /* Roteia pelo Service Worker para garantir injecao de captura em todos os frames da guia alvo */
+                const _sendRtTema = (typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a);
+                _sendRtTema('xpath', {
+                    acao: 'JUSGOV_TROCAR_GUIA_SELETOR',
+                    tabId: alvo.id,
+                    windowId: alvo.windowId || 0,
+                    iniciarCapturaPayload: {
                         acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO',
-                abaOrigemId: (typeof window !== 'undefined' && window.__jusgovAbaOrigemId) || 0,
+                        abaOrigemId: (typeof window !== 'undefined' && window.__jusgovAbaOrigemId) || 0,
                         modoDestino: 'estilo_tema',
                         contextoId: temaId,
                         temaId
-                    }, () => {
-                        if (chrome.runtime) void chrome.runtime.lastError;
-                    });
+                    }
+                }, () => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
                 });
             });
         }
@@ -403,7 +407,7 @@
                     this.#temasAbertos.add(tema.id);
                     if (!Array.isArray(tema.regras)) tema.regras = [];
                     tema.regras.push({
-                        id: 'reg_usr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+                        id: 'reg_usr_' + Date.now() + '_' + ((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36))),
                         tipoSeletor: 'CSS',
                         expressao: '',
                         estiloId: (this.#estado.estilos[0] && this.#estado.estilos[0].id) || 'est_minimizar_modal',
@@ -548,10 +552,10 @@
             const a = document.createElement('a');
             a.href = url;
             a.download = 'jusgovbr-estilos-temas.json';
-            document.body.appendChild(a);
+            (document.documentElement || document.body).appendChild(a);
             a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
             this.#deps.exibirToast('Estilos e Temas exportados em .json!');
         }
     }
@@ -560,7 +564,7 @@
     return Object.freeze(OptionsEstilosTemas);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

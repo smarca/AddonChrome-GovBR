@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/background.js
-- Hash: 0f64255bd5c0b6e4501c1855812a3938
-- Sign: 009e6d5376d8b6b54511414361b1792f4590371ecd70a37063a468a9d3596c50
+- Hash: db7145a08c8affc98a2c1c52d4f341f7
+- Sign: 38385c36289b8b83cf656b8426ca848871502abe01d6ecf42caad8390a668bb8
 - ============================================================================ */
 
 /*
@@ -44,18 +44,27 @@
 // =====================================================================
 // SECAO 1: IMPORTACAO ISOLADA E INSTANCIACAO DAS FACHADAS
 // =====================================================================
-(function carregarScriptsComIsolamentoModular() {
+(function bootPrioritarioViaKernel() {
     if (typeof importScripts !== 'function') return;
-    const caminhosScripts = [
+    /* ADR-265 (PRIORIDADE 0 / BOOT FIRST): O Kernel é o ÚNICO ponto de entrada inicial do Service Worker,
+     * carregado e iniciado ANTES de qualquer outro módulo ou biblioteca do addon. */
+    importScripts('../mod-kernel/kernel-boot.js');
+    if (self.JusGovKernelBoot && typeof self.JusGovKernelBoot.iniciarKernelPrimeiro === 'function') {
+        self.JusGovKernelBoot.iniciarKernelPrimeiro(importScripts);
+    }
+    const caminhosHospedeiro = [
         './cfg-defaults.js',
         '../lib-constantes/lib-constantes-catalogo.js',
         '../lib-constantes/lib-constantes.js',
-        '../lib/lib-base-modulo.js',
+        '../lib/lib-container-modulo.js',
+        '../lib/lib-interface-usuario.js',
         '../lib/lib-block-addon.js',
         '../lib-verificadores/lib-verificadores-docs.js',
         '../lib-verificadores/lib-verificadores-boletos.js',
         '../lib-verificadores/lib-verificadores.js',
         '../lib/lib-geradores.js',
+        '../lib/lib-calendario-feriados.js',
+        '../lib/lib-valor-extenso.js',
         '../lib/lib-urls.js',
         '../lib/lib-injecao.js',
         '../lib/lib-offscreen.js',
@@ -65,6 +74,7 @@
         '../lib-config/lib-config-perfis.js',
         '../lib-config/lib-config-exportacao.js',
         '../lib-config/lib-config-icone.js',
+        '../lib-config/lib-config-presenca.js',
         '../lib-config/lib-config.js',
         '../mod-navegador/navegador-janela-unica.js',
         '../mod-navegador/navegador-urls-normalizacao.js',
@@ -76,7 +86,7 @@
         '../mod-navegador/navegador-historico-abas.js',
         '../mod-navegador/navegador-acoes-abas.js',
         '../mod-navegador/navegador-origens-aba.js',
-    '../mod-navegador/mod-navegador.js',
+        '../mod-navegador/mod-navegador.js',
         '../mod-manut/mod-manut.js',
         '../mod-produt/produt-bem-estar-cards.js',
         '../mod-produt/lib-produt-bem-estar.js',
@@ -94,24 +104,64 @@
         '../mod-produt/mod-produt.js',
         '../mod-produt/produt-ipc.js',
         '../mod-automate/runtime/nucleo-failback-ci.js',
-        '../mod-automate/automate-barramento-observer.js',
-        '../mod-automate/automate-watchdog.js',
-    '../mod-automate/automate-watchdog-paralelo.js',
-    '../mod-automate/automate-health-central.js',
-        '../mod-automate/runtime/observabilidade-otel.js',
-        '../mod-automate/runtime/replay-debugger.js',
-        '../mod-automate/automate-monitor-global.js',
-        '../mod-automate/automate-contextos.js',
-        '../mod-automate/automate-barra-pje.js',
         '../mod-automate/mod-automate.js',
-        '../mod-automate/runtime/pipe-engine.js',
+        '../mod-automate/runtime/stdlib-crypto-nativo.js',
+        '../mod-automate/runtime/stdlib-matriz-engine.js',
+        '../mod-automate/runtime/stdlib-ajuda-introspeccao.js',
+        '../mod-automate/runtime/stdlib-crypto-ambiente.js',
         '../mod-automate/runtime/pipe-mv3-bridge.js',
+        '../mod-automate/runtime/hal-frame-router-sw.js',
+        '../mod-automate/runtime/hal-tab-router-sw.js',
         './lib-background.js'
     ];
-    for (let i = 0; i < caminhosScripts.length; i++) {
-        try { importScripts(caminhosScripts[i]); } catch (_) { }
+    if (self.JusGovKernelBoot && typeof self.JusGovKernelBoot.carregarModulosHospedeiro === 'function') {
+        self.JusGovKernelBoot.carregarModulosHospedeiro(importScripts, caminhosHospedeiro);
     }
 })();
+
+/* ENG-00.1 / NAT-02: Camada fina de transporte para envio a abas via JusGovComunicador (zero chrome.tabs.sendMessage cru) */
+const _comEnviarAbaBg = (tabId, payload, a3, a4) => {
+    const com = (typeof self !== 'undefined' && self.JusGovComunicador) || null;
+    if (com && typeof com.enviarAbaSegura === 'function') return com.enviarAbaSegura('background', tabId, payload, a3, a4);
+    if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.sendMessage === 'function') {
+        if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, payload, a3, a4);
+        if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, payload, a3);
+        return chrome.tabs.sendMessage(tabId, payload);
+    }
+};
+/* ENG-00.1 / ROOT-34: Camada fina de transporte runtime no SW via JusGovComunicador */
+const _comEnviarRuntimeBg = (payload, cb) => {
+    const com = (typeof self !== 'undefined' && self.JusGovComunicador) || null;
+    if (com && typeof com.enviarRuntimeSegura === 'function') return com.enviarRuntimeSegura('background', payload, cb);
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') return chrome.runtime.sendMessage(payload, cb);
+};
+let _instanciaHalRouterSw = null;
+function obterInstanciaHalRouter() {
+    if (_instanciaHalRouterSw) return _instanciaHalRouterSw;
+    const ClsHalR = (typeof self !== 'undefined' && typeof self.JusGovHalFrameRouterSw === 'function') ? self.JusGovHalFrameRouterSw : null;
+    if (!ClsHalR) return null;
+    _instanciaHalRouterSw = new ClsHalR({
+        garantirHidratacao: () => garantirHidratacaoGenealogiaESessoes(),
+        obterSessoes: () => sessoesAutomateAtivas,
+        persistirSessoes: () => persistirSessoesAutomate(),
+        obterInjecao: () => instanciaInjecao,
+        enviarAba: (tabId, pay, opts, cb) => _comEnviarAbaBg(tabId, pay, opts, cb)
+    });
+    return _instanciaHalRouterSw;
+}
+let _instanciaHalTabRouterSw = null;
+function obterInstanciaHalTabRouter() {
+    if (_instanciaHalTabRouterSw) return _instanciaHalTabRouterSw;
+    const ClsTabR = (typeof self !== 'undefined' && typeof self.JusGovHalTabRouterSw === 'function') ? self.JusGovHalTabRouterSw : null;
+    if (!ClsTabR) return null;
+    _instanciaHalTabRouterSw = new ClsTabR({
+        garantirHidratacao: () => garantirHidratacaoGenealogiaESessoes(),
+        obterSessoes: () => sessoesAutomateAtivas,
+        obterDescendentes: (tid) => obterDescendentesRecursivosGuia(tid),
+        executarHalFrame: (m, s) => { const r = obterInstanciaHalRouter(); return r ? r.tratarMensagemHal(m, s) : Promise.resolve({ ok: false, erro: 'hal_router_indisponivel' }); }
+    });
+    return _instanciaHalTabRouterSw;
+}
 
 function instanciarModulo(nomeClasse, args, nomeGlobal) {
     try {
@@ -123,11 +173,42 @@ function instanciarModulo(nomeClasse, args, nomeGlobal) {
     } catch (_) { }
     return null;
 }
+const instanciaPresencaNuvem = instanciarModulo('JusGovLibConfigPresenca', undefined, 'JusGovInstanciaPresencaNuvem');
+const instanciaBrokerContainers = instanciarModulo('JusGovBrokerContainers', undefined, 'JusGovInstanciaBrokerContainers');
+if (instanciaBrokerContainers && typeof instanciaBrokerContainers.reidratarDeSessao === 'function') {
+    instanciaBrokerContainers.reidratarDeSessao(chrome).catch(() => { });
+}
+if (instanciaBrokerContainers && typeof JusGovContainerModulo === 'function') {
+    const _ctrPresenca = new JusGovContainerModulo('sw_presenca_nuvem', { nome: 'Presença Nuvem (SW)', concorrenciaMax: 1, obrigatorio: false, ttlBaseMs: 30000, pesoMemoria: 1 });
+    _ctrPresenca.registrarConsumidor('atualizar_presenca', async (dados) => {
+        if (!instanciaPresencaNuvem) return { ok: false };
+        return await instanciaPresencaNuvem.atualizarPresencaLocalPassiva(chrome, dados || {});
+    });
+    const _ctrSaude = new JusGovContainerModulo('sw_saude_telemetria', { nome: 'Saúde & Telemetria (SW)', concorrenciaMin: 1, concorrenciaMax: 1, concorrenciaTeto: 1, autoScaling: false, obrigatorio: true, pesoMemoria: 1 });
+    _ctrSaude.registrarConsumidor('coletar_saude', async () => {
+        const hcC = obterInstanciaHealthCentral();
+        return hcC ? hcC.obterResumo() : { estado: 'saudavel' };
+    });
+    const _ctrOrq = new JusGovContainerModulo('sw_orquestrador_eventos', { nome: 'Orquestrador Eventos (SW)', concorrenciaMin: 1, concorrenciaMax: 1, concorrenciaTeto: 1, autoScaling: false, modoExecucao: 'offscreen_worker', obrigatorio: true, pesoMemoria: 2 });
+    _ctrOrq.registrarConsumidor('evento_idle_mudou', async (dados) => ({ recebido: true, estado: dados && dados.estado }));
+    instanciaBrokerContainers.registrarContainer(_ctrPresenca, true);
+    instanciaBrokerContainers.registrarContainer(_ctrSaude, true);
+    instanciaBrokerContainers.registrarContainer(_ctrOrq, true);
+    instanciaBrokerContainers.inscrever('sw_presenca_nuvem', 'evento_idle_mudou', async (dados) => {
+        if (dados && dados.estado === 'active' && instanciaPresencaNuvem) {
+            return await instanciaPresencaNuvem.atualizarPresencaLocalPassiva(chrome);
+        }
+        return { ok: true, idle: true };
+    });
+    instanciaBrokerContainers.inscrever('sw_orquestrador_eventos', 'evento_idle_mudou');
+
+}
 
 const instanciaVerificadores = instanciarModulo('JusGovVerificadores', undefined, 'JusGovInstanciaVerificadores');
 const instanciaGeradores = instanciarModulo('JusGovGeradores', undefined, 'JusGovInstanciaGeradores');
 const instanciaUrls = instanciarModulo('JusGovUrls', undefined, 'JusGovInstanciaUrls');
 const instanciaOffscreen = instanciarModulo('JusGovOffscreenManager', undefined, 'instanciaOffscreen');
+if (instanciaOffscreen) self.JusGovInstanciaOffscreen = instanciaOffscreen;
 const instanciaInjecao = instanciarModulo('JusGovInjecaoScripts', { urls: instanciaUrls }, 'JusGovInstanciaInjecao');
 const instanciaUiTela = instanciarModulo('JusGovLibUiTela', undefined, 'JusGovInstanciaUiTela');
 const instanciaModuloNavegador = instanciarModulo('JusGovModuloNavegador', undefined, 'JusGovInstanciaNavegador');
@@ -146,115 +227,478 @@ const instanciaModuloProdutividade = instanciarModulo(
     { obterConfiguracoes: () => obterConfiguracoesGerais() },
     'JusGovInstanciaProdutividade'
 );
+/* BUG-210.8 / ADR-139: Registro dos containers 1b apos todas as instancias estarem inicializadas (zero TDZ) */
+if (instanciaBrokerContainers && typeof JusGovContainerModulo === 'function') {
+    const _ctrNavegador = new JusGovContainerModulo('mod_navegador', {
+        nome: 'Gestão de Navegador/Abas', dominio: 'modulos_funcionais',
+        obrigatorio: false, concorrenciaMin: 1, concorrenciaMax: 2, concorrenciaTeto: 4, autoScaling: true, ttlBaseMs: 35000, pesoMemoria: 2
+    });
+    _ctrNavegador.registrarConsumidor('fechar_duplicadas', async (d) => { const n = _obterNavSw(); return n ? await n.fecharGuiasDuplicadas(d && d.windowId, chrome) : { ok: false }; });
+    _ctrNavegador.registrarConsumidor('descartar_inativas', async (d) => { const n = _obterNavSw(); return n ? await n.descartarGuiasEmSegundoPlano(d && d.windowId, chrome) : { ok: false }; });
+
+    const _ctrProdut = new JusGovContainerModulo('mod_produt', {
+        nome: 'Produtividade & Pomodoro', dominio: 'modulos_funcionais',
+        obrigatorio: false, concorrenciaMin: 1, concorrenciaMax: 2, concorrenciaTeto: 3, autoScaling: true, ttlBaseMs: 45000, pesoMemoria: 2
+    });
+    _ctrProdut.registrarConsumidor('tick_trabalho', async () => { const p = _obterProdutSw(); return p ? await p.processarTickTrabalho(obterConfiguracoesGerais) : { ok: false }; });
+    _ctrProdut.registrarConsumidor('evento_idle_mudou', async (d) => ({ ok: true, estadoIdle: d && d.estado }));
+
+    const _ctrManut = new JusGovContainerModulo('mod_manut', {
+        nome: 'Manutenção & Cookies', dominio: 'modulos_funcionais',
+        obrigatorio: false, concorrenciaMin: 1, concorrenciaMax: 1, concorrenciaTeto: 2, autoScaling: true, ttlBaseMs: 25000, pesoMemoria: 3
+    });
+    _ctrManut.registrarConsumidor('auto_limpeza', async (d) => { const m = _obterManutSw(); return m ? await m.executarAutoLimpezaCacheECookies(Boolean(d && d.forcar), false, obterConfiguracoesGerais) : { ok: false }; });
+
+    const _ctrCopia = new JusGovContainerModulo('mod_copia', {
+        nome: 'Seleção & Cópia Inteligente (Bridge)', dominio: 'modulos_funcionais',
+        obrigatorio: false, concorrenciaMin: 1, concorrenciaMax: 2, concorrenciaTeto: 4, autoScaling: true, ttlBaseMs: 30000, pesoMemoria: 2
+    });
+    _ctrCopia.registrarConsumidor('estatistica_copia', async (d) => ({ ok: true, recebidoEmTs: Date.now(), resumo: d || {} }));
+
+    instanciaBrokerContainers.registrarContainer(_ctrNavegador, true);
+    instanciaBrokerContainers.registrarContainer(_ctrProdut, true);
+    instanciaBrokerContainers.registrarContainer(_ctrManut, true);
+    instanciaBrokerContainers.registrarContainer(_ctrCopia, true);
+    instanciaBrokerContainers.inscrever('mod_produt', 'evento_idle_mudou');
+}
 const instanciaModuloAutomate = instanciarModulo(
     'JusGovModuloAutomate',
     { ativo: false },
     'JusGovInstanciaAutomate'
 );
+/* ADR-244: Verificação estrita de vivacidade singleton (detecta _destruido sem criar instância por efeito colateral) */
+const _estaInstanciaAtivaSw = (inst) => Boolean(inst && typeof inst === 'object' && inst._destruido !== true && (typeof inst.estaVivo !== 'function' || inst.estaVivo()));
+/* ADR-266 (BUG-K24): Getters vivos via KernelRuntimeManager evitando referências estagnadas após recuperação */
+const _obterModuloVivoSw = (idMod, fallback) => {
+    const rtm = (typeof self !== 'undefined' && self.JusGovInstanciaKernelRuntimeManager) || null;
+    const vivo = (rtm && typeof rtm.obterInstancia === 'function') ? rtm.obterInstancia(idMod) : null;
+    return _estaInstanciaAtivaSw(vivo) ? vivo : (_estaInstanciaAtivaSw(fallback) ? fallback : null);
+};
+const _obterProdutSw = () => _obterModuloVivoSw('mod_produt', typeof instanciaModuloProdutividade !== 'undefined' ? instanciaModuloProdutividade : null);
+const _obterNavSw = () => _obterModuloVivoSw('mod_navegador', typeof instanciaModuloNavegador !== 'undefined' ? instanciaModuloNavegador : null);
+const _obterManutSw = () => _obterModuloVivoSw('mod_manut', typeof instanciaModuloManutencao !== 'undefined' ? instanciaModuloManutencao : null);
+const _obterAutomateSw = () => _obterModuloVivoSw('mod_automate_host', typeof instanciaModuloAutomate !== 'undefined' ? instanciaModuloAutomate : null);
+const _encerrarInstanciaAntigaSw = (inst) => {
+    if (!inst || inst._destruido === true) return;
+    try { if (typeof inst.destruir === 'function') inst.destruir({ intencional: true, silencioso: true, motivo: 'substituicao_singleton' }); else inst._destruido = true; } catch (_) { }
+};
+const _obterTriadeCoordSw = () => (typeof self !== 'undefined' && self.__JUSGOV_TRIADE_COORD__) || null;
+
 let _instanciaMonitorAutomateGlobalSw = null;
+let _instanciaWatchdogParaleloSw = null;
+let _instanciaHealthCentralSw = null;
+let _instanciaKernelMemoriaSw = null;
+let _instanciaKernelSw = null;
+function obterInstanciaKernelMemoria() {
+    if (_estaInstanciaAtivaSw(_instanciaKernelMemoriaSw)) return _instanciaKernelMemoriaSw;
+    /* ADR-268 (BUG-K36): Reutiliza o singleton criado no boot Prioridade 0 pelo JusGovModuloKernel (zero duplicação!) */
+    if (_estaInstanciaAtivaSw(self.JusGovInstanciaKernelMemoria)) {
+        _instanciaKernelMemoriaSw = self.JusGovInstanciaKernelMemoria;
+    } else {
+        _encerrarInstanciaAntigaSw(_instanciaKernelMemoriaSw);
+        _instanciaKernelMemoriaSw = instanciarModulo('JusGovKernelMemoria', undefined, 'JusGovInstanciaKernelMemoria');
+    }
+    if (_instanciaKernelMemoriaSw && typeof _instanciaKernelMemoriaSw.inicializar === 'function') {
+        if (!_instanciaKernelMemoriaSw._inicializado) _instanciaKernelMemoriaSw.inicializar().catch(() => { });
+        if (self.JusGovInstanciaAutomateSupervisor && typeof self.JusGovInstanciaAutomateSupervisor.podarMemoriaInterna === 'function') {
+            _instanciaKernelMemoriaSw.registrarPodador('supervisor', (op) => self.JusGovInstanciaAutomateSupervisor.podarMemoriaInterna(op));
+            if (typeof _instanciaKernelMemoriaSw.registrarMedidorMemoria === 'function') _instanciaKernelMemoriaSw.registrarMedidorMemoria('supervisor', () => self.JusGovInstanciaAutomateSupervisor.obterContagemCache());
+        }
+    }
+    return _instanciaKernelMemoriaSw;
+}
+function obterInstanciaKernel() {
+    if (_estaInstanciaAtivaSw(_instanciaKernelSw)) return _instanciaKernelSw;
+    const memSw = obterInstanciaKernelMemoria();
+    /* ADR-265: Reutiliza o singleton criado no boot Prioridade 0 pelo JusGovKernelBoot (zero recriação!) */
+    if (_estaInstanciaAtivaSw(self.JusGovInstanciaKernel)) {
+        _instanciaKernelSw = self.JusGovInstanciaKernel;
+        if (_instanciaKernelSw._inicializado) return _instanciaKernelSw;
+    } else {
+        _encerrarInstanciaAntigaSw(_instanciaKernelSw);
+        _instanciaKernelSw = instanciarModulo('JusGovModuloKernel', { memoria: memSw }, 'JusGovInstanciaKernel');
+    }
+    if (_instanciaKernelSw && typeof _instanciaKernelSw.inicializar === 'function') {
+        /* ADR-256 / ADR-264 (BUG-K11): Registra classificadores, páginas internas e coletores ANTES do inicializar() */
+        const abK = typeof _instanciaKernelSw.obterContextoAbas === 'function' ? _instanciaKernelSw.obterContextoAbas() : null;
+        const eBusK = typeof _instanciaKernelSw.obterEventBus === 'function' ? _instanciaKernelSw.obterEventBus() : null;
+        if (abK && typeof abK.registrarClassificadorUrl === 'function') {
+            [
+                ['pje', /(?:^|\.)pje[\w-]*\.|\/pje(?:\/|$|\?)/i],
+                ['eproc', /(?:^|\.)eproc[\w-]*\.|\/eproc(?:\/|$|\?)/i],
+                ['projudi', /projudi/i],
+                ['seeu', /(?:^|\.)seeu\.|\/seeu(?:\/|$)/i],
+                ['saj', /esaj|\/saj(?:pg|sg|c)/i],
+                ['creta', /creta\./i],
+                ['pdpj', /pdpj\.jus\.br/i],
+                ['stf', /(?:^|\.)stf\.jus\.br/i],
+                ['stj', /(?:^|\.)stj\.jus\.br/i]
+            ].forEach(([idS, rxS]) => abK.registrarClassificadorUrl(idS, rxS));
+            abK.registrarPaginaInterna('automate-studio.html', 'addon_studio', 'Studio');
+            abK.registrarPaginaInterna('sidepanel.html', 'addon_sidepanel', 'Painel Lateral');
+            abK.registrarPaginaInterna('options.html', 'addon_options', 'Opções');
+            abK.registrarPaginaInterna('popup.html', 'addon_popup', 'Popup');
+            abK.registrarPaginaInterna('ministatus.html', 'addon_ministatus', 'Monitor');
+            abK.registrarPaginaInterna('offscreen.html', 'addon_offscreen', 'Auxiliar (Offscreen)');
+            /* M1: Armazena e cancela assinatura anterior antes de re-assinar mudanças de abas */
+            if (typeof self._unsubAbasKernelSw === 'function') { try { self._unsubAbasKernelSw(); } catch (_) { } self._unsubAbasKernelSw = null; }
+            if (eBusK && typeof abK.assinarMudancas === 'function') {
+                self._unsubAbasKernelSw = abK.assinarMudancas((regAba) => { eBusK.emitir('aba:alterada', regAba, { origem: 'contexto_abas', reter: Boolean(regAba && regAba.ativa) }); });
+            }
+        }
+        const dgK = typeof _instanciaKernelSw.obterDiagnostico === 'function' ? _instanciaKernelSw.obterDiagnostico() : null;
+        if (dgK && typeof dgK.registrarColetorDiagnostico === 'function') {
+            dgK.registrarColetorDiagnostico('containers', () => (typeof instanciaBrokerContainers !== 'undefined' && instanciaBrokerContainers && typeof instanciaBrokerContainers.obterResumoGlobal === 'function') ? instanciaBrokerContainers.obterResumoGlobal() : null);
+            dgK.registrarColetorDiagnostico('offscreen', () => (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.obterStatus === 'function') ? instanciaOffscreen.obterStatus() : null);
+            dgK.registrarColetorDiagnostico('sessoes_ativas', () => (typeof sessoesAutomateAtivas !== 'undefined' && sessoesAutomateAtivas) ? { total: sessoesAutomateAtivas.size } : { total: 0 });
+            dgK.registrarColetorDiagnostico('boot_import_errors', () => (self.JusGovKernelBoot && typeof self.JusGovKernelBoot.obterStatusBoot === 'function') ? self.JusGovKernelBoot.obterStatusBoot() : { ok: true, totalErrosImport: 0 });
+        }
+        const ubK = typeof _instanciaKernelSw.obterUiBridgeHost === 'function' ? _instanciaKernelSw.obterUiBridgeHost() : null;
+        if (ubK && typeof ubK.definirColetorSnapshot === 'function') {
+            ubK.definirColetorSnapshot((reqS) => coletarTelemetriaPainelKernelSw((reqS && reqS.filtroPainel) || 'ocultar', 120));
+        }
+        _instanciaKernelSw.inicializar().then(() => {
+            if (abK && typeof abK.reclassificarTodasAbas === 'function') abK.reclassificarTodasAbas();
+        }).catch(() => { });
+    }
+    return _instanciaKernelSw;
+}
+const _recuperarKernelMemoriaSw = async () => {
+    _encerrarInstanciaAntigaSw(_instanciaKernelMemoriaSw);
+    _instanciaKernelMemoriaSw = null;
+    const memNovo = obterInstanciaKernelMemoria();
+    if (memNovo && _estaInstanciaAtivaSw(_instanciaKernelSw)) _instanciaKernelSw._memoria = memNovo;
+    return _estaInstanciaAtivaSw(memNovo);
+};
+const _recuperarModKernelSw = async () => {
+    if (typeof self._unsubAbasKernelSw === 'function') { try { self._unsubAbasKernelSw(); } catch (_) { } self._unsubAbasKernelSw = null; }
+    _encerrarInstanciaAntigaSw(_instanciaKernelSw);
+    _instanciaKernelSw = null;
+    const kNovo = obterInstanciaKernel();
+    if (typeof registrarModulosHospedeiroNoKernelRuntime === 'function') registrarModulosHospedeiroNoKernelRuntime(kNovo);
+    if (typeof registrarTarefasKernelSchedulerSw === 'function') registrarTarefasKernelSchedulerSw(kNovo);
+    return _estaInstanciaAtivaSw(kNovo);
+};
 function obterInstanciaMonitorAutomateGlobal() {
-    if (_instanciaMonitorAutomateGlobalSw) return _instanciaMonitorAutomateGlobalSw;
+    if (_estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw)) return _instanciaMonitorAutomateGlobalSw;
+    _encerrarInstanciaAntigaSw(_instanciaMonitorAutomateGlobalSw);
     _instanciaMonitorAutomateGlobalSw = instanciarModulo('JusGovAutomateMonitorGlobal', undefined, 'JusGovInstanciaMonitorAutomateGlobal');
+    if (_instanciaMonitorAutomateGlobalSw && typeof _instanciaMonitorAutomateGlobalSw.inicializar === 'function') {
+        _instanciaMonitorAutomateGlobalSw.inicializar().catch(() => { });
+    }
     return _instanciaMonitorAutomateGlobalSw;
 }
-let _instanciaWatchdogParaleloSw = null;
+const _revincularSupervisoresSw = (mNovo, wpNovo) => {
+    const mRef = _estaInstanciaAtivaSw(mNovo) ? mNovo : (_estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw) ? _instanciaMonitorAutomateGlobalSw : null);
+    const wpRef = _estaInstanciaAtivaSw(wpNovo) ? wpNovo : (_estaInstanciaAtivaSw(_instanciaWatchdogParaleloSw) ? _instanciaWatchdogParaleloSw : null);
+    if (mRef && mRef.watchdog && mRef.observer && typeof mRef.watchdog.definirObserver === 'function') mRef.watchdog.definirObserver(mRef.observer);
+    if (wpRef && mRef && typeof wpRef.vincularMonitorGlobal === 'function') wpRef.vincularMonitorGlobal(mRef);
+    if (_estaInstanciaAtivaSw(_instanciaHealthCentralSw) && typeof _instanciaHealthCentralSw.vincularDependencias === 'function') {
+        _instanciaHealthCentralSw.vincularDependencias({
+            monitorGlobal: mRef,
+            watchdogParalelo: wpRef,
+            observer: mRef ? mRef.observer : null
+        });
+    }
+};
+const _recuperarMonitorGlobalSw = async () => {
+    _encerrarInstanciaAntigaSw(_instanciaMonitorAutomateGlobalSw);
+    _instanciaMonitorAutomateGlobalSw = null;
+    const m = obterInstanciaMonitorAutomateGlobal();
+    if (m && typeof m.inicializar === 'function') await m.inicializar();
+    _revincularSupervisoresSw(m, null);
+    return _estaInstanciaAtivaSw(m);
+};
+const _recuperarObserverSw = async () => {
+    const m = obterInstanciaMonitorAutomateGlobal();
+    if (!m) return false;
+    if (!_estaInstanciaAtivaSw(m.observer) && typeof self.JusGovAutomateBarramentoObserver === 'function') {
+        _encerrarInstanciaAntigaSw(m.observer);
+        m.observer = new self.JusGovAutomateBarramentoObserver();
+    }
+    _revincularSupervisoresSw(m, null);
+    return _estaInstanciaAtivaSw(m.observer);
+};
+const _recuperarWatchdogPrimarioSw = async () => {
+    const m = obterInstanciaMonitorAutomateGlobal();
+    if (!m) return false;
+    if (typeof m.garantirSubmodulosVivos === 'function') m.garantirSubmodulosVivos();
+    if (!_estaInstanciaAtivaSw(m.watchdog) && typeof self.JusGovAutomateWatchdog === 'function') {
+        _encerrarInstanciaAntigaSw(m.watchdog);
+        m.watchdog = new self.JusGovAutomateWatchdog({ observer: m.observer });
+    }
+    if (m.watchdog && m.observer && typeof m.watchdog.definirObserver === 'function') m.watchdog.definirObserver(m.observer);
+    if (m.watchdog && typeof m.watchdog.hidratarDeSessao === 'function') await m.watchdog.hidratarDeSessao();
+    return _estaInstanciaAtivaSw(m.watchdog);
+};
+const _recuperarComunicadorSw = async () => {
+    const com = self.JusGovComunicador;
+    if (com && typeof com.tentarAutoRecuperacao === 'function') return Boolean(com.tentarAutoRecuperacao('recuperacao_externa_sw'));
+    return _estaInstanciaAtivaSw(com);
+};
+
 function obterInstanciaWatchdogParalelo() {
-    if (_instanciaWatchdogParaleloSw) return _instanciaWatchdogParaleloSw;
+    if (_estaInstanciaAtivaSw(_instanciaWatchdogParaleloSw)) return _instanciaWatchdogParaleloSw;
+    _encerrarInstanciaAntigaSw(_instanciaWatchdogParaleloSw);
     const mon = obterInstanciaMonitorAutomateGlobal();
     _instanciaWatchdogParaleloSw = instanciarModulo('JusGovWatchdogParalelo', { monitorGlobal: mon, observer: mon ? mon.observer : null }, 'JusGovInstanciaWatchdogParalelo');
+    if (_instanciaWatchdogParaleloSw && mon && typeof _instanciaWatchdogParaleloSw.vincularMonitorGlobal === 'function') {
+        _instanciaWatchdogParaleloSw.vincularMonitorGlobal(mon);
+    }
     if (_instanciaWatchdogParaleloSw && typeof _instanciaWatchdogParaleloSw.registrarProcessoCritico === 'function') {
         _instanciaWatchdogParaleloSw.inicializar().catch(() => { });
         _instanciaWatchdogParaleloSw.registrarProcessoCritico('monitor_global', {
-            nome: 'Monitor Global (Central)',
-            categoria: 'nucleo',
-            nuncaFechar: true,
-            sonda: () => Boolean(obterInstanciaMonitorAutomateGlobal()),
-            recuperar: async () => { _instanciaMonitorAutomateGlobalSw = null; const m = obterInstanciaMonitorAutomateGlobal(); if (m) await m.inicializar(); return Boolean(m); }
+            nome: 'Monitor Global (Central)', categoria: 'nucleo', nuncaFechar: true,
+            sonda: () => _estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw),
+            recuperar: _recuperarMonitorGlobalSw
         });
         _instanciaWatchdogParaleloSw.registrarProcessoCritico('observer_barramento', {
-            nome: 'Barramento Observer',
-            categoria: 'nucleo',
-            nuncaFechar: true,
-            sonda: () => { const m = obterInstanciaMonitorAutomateGlobal(); return Boolean(m && m.observer); },
-            recuperar: async () => { const m = obterInstanciaMonitorAutomateGlobal(); if (m && !m.observer && typeof self.JusGovAutomateBarramentoObserver === 'function') m.observer = new self.JusGovAutomateBarramentoObserver(); return Boolean(m && m.observer); }
+            nome: 'Barramento Observer', categoria: 'nucleo', nuncaFechar: true,
+            sonda: () => _estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw && _instanciaMonitorAutomateGlobalSw.observer),
+            recuperar: _recuperarObserverSw
         });
         _instanciaWatchdogParaleloSw.registrarProcessoCritico('watchdog_primario', {
-            nome: 'Auto-Watchdog Primário',
-            categoria: 'supervisao',
-            nuncaFechar: true,
-            sonda: () => { const m = obterInstanciaMonitorAutomateGlobal(); return Boolean(m && m.watchdog); },
-            recuperar: async () => { const m = obterInstanciaMonitorAutomateGlobal(); if (m && m.watchdog && typeof m.watchdog.hidratarDeSessao === 'function') await m.watchdog.hidratarDeSessao(); return Boolean(m && m.watchdog); }
+            nome: 'Watchdog Primário', categoria: 'supervisao', nuncaFechar: true,
+            sonda: () => _estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw && _instanciaMonitorAutomateGlobalSw.watchdog),
+            recuperar: _recuperarWatchdogPrimarioSw
+        });
+        _instanciaWatchdogParaleloSw.registrarProcessoCritico('comunicador', {
+            nome: 'Comunicação', categoria: 'nucleo', nuncaFechar: true,
+            sonda: () => _estaInstanciaAtivaSw(self.JusGovComunicador),
+            recuperar: _recuperarComunicadorSw
+        });
+        obterInstanciaKernel();
+        _instanciaWatchdogParaleloSw.registrarProcessoCritico('kernel_memoria', {
+            nome: 'Gestão de Memória (Kernel)', categoria: 'nucleo', nuncaFechar: true,
+            sonda: () => _estaInstanciaAtivaSw(_instanciaKernelMemoriaSw),
+            recuperar: _recuperarKernelMemoriaSw
+        });
+        _instanciaWatchdogParaleloSw.registrarProcessoCritico('mod_kernel', {
+            nome: 'Núcleo do Sistema (Kernel)', categoria: 'nucleo', nuncaFechar: true,
+            sonda: () => _estaInstanciaAtivaSw(_instanciaKernelSw),
+            recuperar: _recuperarModKernelSw
+        });
+        [
+            ['kernel_storage_sync', 'Storage Sync (Kernel)', 'JusGovInstanciaKernelStorageSync'],
+            ['kernel_contexto_abas', 'Contexto Abas (Kernel)', 'JusGovInstanciaKernelContextoAbas'],
+            ['kernel_scheduler', 'Scheduler (Kernel)', 'JusGovInstanciaKernelScheduler'],
+            ['kernel_permissoes', 'Permissões (Kernel)', 'JusGovInstanciaKernelPermissoes'],
+            ['kernel_diagnostico', 'Diagnóstico (Kernel)', 'JusGovInstanciaKernelDiagnostico'],
+            ['kernel_ui_bridge', 'Ponte UI (Kernel)', 'JusGovInstanciaKernelUiBridgeHost'],
+            ['kernel_resiliencia_clone', 'Clones CAS (Kernel)', 'JusGovInstanciaKernelResilienciaClone'],
+            ['kernel_event_bus', 'Barramento Eventos (Kernel)', 'JusGovInstanciaKernelEventBus'],
+            ['kernel_runtime_manager', 'Gerenciador Runtimes (Kernel)', 'JusGovInstanciaKernelRuntimeManager']
+        ].forEach(([kId, kNome, kGlob]) => {
+            _instanciaWatchdogParaleloSw.registrarProcessoCritico(kId, {
+                nome: kNome, categoria: 'nucleo', nuncaFechar: true,
+                sonda: () => _estaInstanciaAtivaSw(self[kGlob]),
+                recuperar: _recuperarModKernelSw
+            });
         });
         _instanciaWatchdogParaleloSw.registrarProcessoCritico('observador_interface', {
-            nome: 'Observador de Interface (DOM)',
-            categoria: 'interface_dom',
-            nuncaFechar: true,
-            limiteSilencioMs: 180000,
+            nome: 'Observador de Interface (DOM)', categoria: 'interface_dom', nuncaFechar: true, limiteSilencioMs: 180000,
             sonda: () => ({ ok: true })
         });
         _instanciaWatchdogParaleloSw.registrarProcessoCritico('offscreen_host', {
-            nome: 'Host Offscreen Unificado',
-            categoria: 'offscreen',
-            nuncaFechar: false,
+            nome: 'Host Offscreen Unificado', categoria: 'offscreen', nuncaFechar: false,
             sonda: () => Boolean(typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen)
         });
     }
     return _instanciaWatchdogParaleloSw;
 }
 
-let _instanciaHealthCentralSw = null;
 function obterInstanciaHealthCentral() {
-    if (_instanciaHealthCentralSw) return _instanciaHealthCentralSw;
+    if (_estaInstanciaAtivaSw(_instanciaHealthCentralSw)) return _instanciaHealthCentralSw;
+    _encerrarInstanciaAntigaSw(_instanciaHealthCentralSw);
     const mon = obterInstanciaMonitorAutomateGlobal();
     const wdtPar = obterInstanciaWatchdogParalelo();
     _instanciaHealthCentralSw = instanciarModulo('JusGovHealthCentral', {
-        monitorGlobal: mon,
-        watchdogParalelo: wdtPar,
-        observer: mon ? mon.observer : null
+        monitorGlobal: mon, watchdogParalelo: wdtPar, observer: mon ? mon.observer : null
     }, 'JusGovInstanciaHealthCentral');
+    const _recuperarWatchdogParaleloSw = async () => {
+        _encerrarInstanciaAntigaSw(_instanciaWatchdogParaleloSw);
+        _instanciaWatchdogParaleloSw = null;
+        const wp = obterInstanciaWatchdogParalelo();
+        _revincularSupervisoresSw(null, wp);
+        return _estaInstanciaAtivaSw(wp);
+    };
+    const _recuperarHealthCentralSw = async () => {
+        _encerrarInstanciaAntigaSw(_instanciaHealthCentralSw);
+        _instanciaHealthCentralSw = null;
+        return _estaInstanciaAtivaSw(obterInstanciaHealthCentral());
+    };
     if (_instanciaHealthCentralSw && typeof _instanciaHealthCentralSw.vincularDependencias === 'function') {
         _instanciaHealthCentralSw.inicializar().catch(() => { });
         _instanciaHealthCentralSw.vincularDependencias({
-            monitorGlobal: mon,
-            watchdogParalelo: wdtPar,
-            observer: mon ? mon.observer : null,
-            recuperarWatchdogPrimario: async () => {
-                const m = obterInstanciaMonitorAutomateGlobal();
-                if (m && typeof m.inicializar === 'function') await m.inicializar();
-                return Boolean(m && m.watchdog);
-            },
-            recuperarWatchdogParalelo: async () => {
-                _instanciaWatchdogParaleloSw = null;
-                const wp = obterInstanciaWatchdogParalelo();
-                return Boolean(wp);
-            },
-            recuperarMonitorGlobal: async () => {
-                _instanciaMonitorAutomateGlobalSw = null;
-                const m = obterInstanciaMonitorAutomateGlobal();
-                if (m && typeof m.inicializar === 'function') await m.inicializar();
-                return Boolean(m);
-            },
-            recuperarObserver: async () => {
-                const m = obterInstanciaMonitorAutomateGlobal();
-                if (m && !m.observer && typeof self.JusGovAutomateBarramentoObserver === 'function') {
-                    m.observer = new self.JusGovAutomateBarramentoObserver();
-                }
-                return Boolean(m && m.observer);
-            }
+            monitorGlobal: mon, watchdogParalelo: wdtPar, observer: mon ? mon.observer : null,
+            recuperarWatchdogPrimario: _recuperarWatchdogPrimarioSw,
+            recuperarWatchdogParalelo: _recuperarWatchdogParaleloSw,
+            recuperarMonitorGlobal: _recuperarMonitorGlobalSw,
+            recuperarObserver: _recuperarObserverSw
         });
-        /* Registra o Health Central no Watchdog Paralelo (supervisão mútua segura) */
         if (wdtPar && typeof wdtPar.registrarProcessoCritico === 'function') {
             wdtPar.registrarProcessoCritico('health_central', {
-                nome: 'Central de Saúde (Health)',
-                categoria: 'nucleo',
-                nuncaFechar: true,
-                sonda: () => Boolean(_instanciaHealthCentralSw),
-                recuperar: async () => { _instanciaHealthCentralSw = null; return Boolean(obterInstanciaHealthCentral()); }
+                nome: 'Central de Saúde (Health)', categoria: 'nucleo', nuncaFechar: true,
+                sonda: () => _estaInstanciaAtivaSw(_instanciaHealthCentralSw),
+                recuperar: _recuperarHealthCentralSw
+            });
+        }
+        const coordSw = _obterTriadeCoordSw();
+        if (coordSw) {
+            coordSw.registrarSondaExterna('health_central', () => _estaInstanciaAtivaSw(_instanciaHealthCentralSw));
+            coordSw.registrarRecuperadorExterno('health_central', _recuperarHealthCentralSw);
+            coordSw.registrarSondaExterna('watchdog_paralelo', () => _estaInstanciaAtivaSw(_instanciaWatchdogParaleloSw));
+            coordSw.registrarRecuperadorExterno('watchdog_paralelo', _recuperarWatchdogParaleloSw);
+            coordSw.registrarSondaExterna('watchdog_primario', () => _estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw && _instanciaMonitorAutomateGlobalSw.watchdog));
+            coordSw.registrarRecuperadorExterno('watchdog_primario', _recuperarWatchdogPrimarioSw);
+            coordSw.registrarSondaExterna('observer_barramento', () => _estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw && _instanciaMonitorAutomateGlobalSw.observer));
+            coordSw.registrarRecuperadorExterno('observer_barramento', _recuperarObserverSw);
+            coordSw.registrarSondaExterna('monitor_global', () => _estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw));
+            coordSw.registrarRecuperadorExterno('monitor_global', _recuperarMonitorGlobalSw);
+            coordSw.registrarSondaExterna('comunicador', () => _estaInstanciaAtivaSw(self.JusGovComunicador));
+            coordSw.registrarRecuperadorExterno('comunicador', _recuperarComunicadorSw);
+            coordSw.registrarSondaExterna('kernel_memoria', () => _estaInstanciaAtivaSw(_instanciaKernelMemoriaSw));
+            coordSw.registrarRecuperadorExterno('kernel_memoria', _recuperarKernelMemoriaSw);
+            coordSw.registrarSondaExterna('mod_kernel', () => _estaInstanciaAtivaSw(_instanciaKernelSw));
+            coordSw.registrarRecuperadorExterno('mod_kernel', _recuperarModKernelSw);
+            ['kernel_storage_sync:JusGovInstanciaKernelStorageSync', 'kernel_contexto_abas:JusGovInstanciaKernelContextoAbas', 'kernel_scheduler:JusGovInstanciaKernelScheduler', 'kernel_permissoes:JusGovInstanciaKernelPermissoes', 'kernel_diagnostico:JusGovInstanciaKernelDiagnostico', 'kernel_ui_bridge:JusGovInstanciaKernelUiBridgeHost', 'kernel_resiliencia_clone:JusGovInstanciaKernelResilienciaClone', 'kernel_event_bus:JusGovInstanciaKernelEventBus', 'kernel_runtime_manager:JusGovInstanciaKernelRuntimeManager'].forEach((par) => {
+                const [kId, kGlob] = par.split(':');
+                coordSw.registrarSondaExterna(kId, () => _estaInstanciaAtivaSw(self[kGlob]));
+                coordSw.registrarRecuperadorExterno(kId, _recuperarModKernelSw);
             });
         }
     }
     return _instanciaHealthCentralSw;
 }
+
+const coletarTelemetriaPainelKernelSw = (filtroPainel = 'ocultar', limite = 120) => {
+    const hcP = obterInstanciaHealthCentral();
+    const wpP = obterInstanciaWatchdogParalelo();
+    const monP = obterInstanciaMonitorAutomateGlobal();
+    const kP = obterInstanciaKernel();
+    const comP = self.JusGovComunicador;
+    const coordP = _obterTriadeCoordSw();
+    if (hcP && typeof hcP.receberRelatoPassivo === 'function') {
+        const snapP = coletarSnapshotModulosSw();
+        Object.keys(snapP).forEach((idS) => hcP.receberRelatoPassivo(idS, Object.assign({ heartbeat: Boolean(snapP[idS].rodando) }, snapP[idS])));
+    }
+    return {
+        ok: true,
+        health: (hcP && typeof hcP.obterStatusPublicoErros === 'function') ? hcP.obterStatusPublicoErros() : null,
+        watchdog: (wpP && typeof wpP.obterStatusPublicoModulos === 'function') ? wpP.obterStatusPublicoModulos() : null,
+        resiliencia: coordP ? coordP.obterResumoResiliencia() : null,
+        trafego: (comP && typeof comP.obterTrafegoRecente === 'function') ? comP.obterTrafegoRecente({ filtroPainel, limite }) : [],
+        comunicador: (comP && typeof comP.obterMetricas === 'function') ? comP.obterMetricas() : null,
+        triade: (comP && typeof comP.obterStatusTriade === 'function') ? comP.obterStatusTriade() : null,
+        saudeMonitor: monP && typeof monP.obterResumoSaude === 'function' ? anexarOffscreenSaude(monP.obterResumoSaude()) : null,
+        executandoQtd: (typeof sessoesAutomateAtivas !== 'undefined' && sessoesAutomateAtivas) ? sessoesAutomateAtivas.size : 0,
+        atividade: (hcP && typeof hcP.obterResumo === 'function') ? hcP.obterResumo() : null,
+        containers: (typeof instanciaBrokerContainers !== 'undefined' && instanciaBrokerContainers && typeof instanciaBrokerContainers.obterResumoGlobal === 'function') ? instanciaBrokerContainers.obterResumoGlobal() : null,
+        workers: (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.obterStatus === 'function') ? instanciaOffscreen.obterStatus() : null,
+        kernel: (kP && typeof kP.obterResumoConsolidado === 'function') ? kP.obterResumoConsolidado() : null,
+        ts: Date.now()
+    };
+};
+/* BUG-185: Promovidos ao escopo global para acesso seguro em tick, onConnect (hidratação/passivo) e onMessage */
+const coletarSnapshotModulosSw = () => {
+    /* ADR-244: Leitura puramente passiva sem recriar módulos fechados por efeito colateral */
+    const mon = _estaInstanciaAtivaSw(_instanciaMonitorAutomateGlobalSw) ? _instanciaMonitorAutomateGlobalSw : null;
+    const wdtPar = _estaInstanciaAtivaSw(_instanciaWatchdogParaleloSw) ? _instanciaWatchdogParaleloSw : null;
+    const offSt = (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.obterStatus === 'function')
+        ? instanciaOffscreen.obterStatus()
+        : { modulosAtivos: [], tarefasEmAndamento: 0 };
+    /* BUG-217: Usa metodo real obterEstatisticasConexoes() do Barramento Observer */
+    const obsStats = (mon && mon.observer && typeof mon.observer.obterEstatisticasConexoes === 'function') ? mon.observer.obterEstatisticasConexoes() : {};
+    const wpRes = (wdtPar && typeof wdtPar.obterResumo === 'function') ? wdtPar.obterResumo() : {};
+    const uiObs = wpRes.observadorInterface || {};
+    const abasUi = uiObs.abasObservadas ? Object.keys(uiObs.abasObservadas).length : 0;
+    const temSessao = (typeof sessoesAutomateAtivas !== 'undefined' && sessoesAutomateAtivas && sessoesAutomateAtivas.size > 0);
+    const mapaAtiv = (self.JusGovBaseModulo && typeof self.JusGovBaseModulo.obterMapaAtividadeModulos === 'function')
+        ? self.JusGovBaseModulo.obterMapaAtividadeModulos(15000)
+        : {};
+    const comAtiv = (self.JusGovComunicador && typeof self.JusGovComunicador.obterEstadoAtividade === 'function')
+        ? self.JusGovComunicador.obterEstadoAtividade(15000)
+        : { ultimoTrabalhoTs: 0, totalTrabalhos: 0 };
+    const mesclarTrab = (idMod, baseObj) => {
+        const regT = mapaAtiv[idMod] || null;
+        if (!regT) return baseObj;
+        return Object.assign({}, baseObj, {
+            ultimoTrabalhoTs: Number(regT.ultimoTrabalhoTs || 0),
+            totalTrabalhos: Number(regT.totalTrabalhos || 0),
+            ultimaAcaoTrabalho: String(regT.ultimaAcaoTrabalho || '')
+        });
+    };
+    const outSnap = {
+        monitor_global: { funcional: _estaInstanciaAtivaSw(mon), rodando: _estaInstanciaAtivaSw(mon), ultimoTrabalhoTs: Number(comAtiv.ultimoTrabalhoTs || 0) },
+        observer_barramento: { funcional: _estaInstanciaAtivaSw(mon && mon.observer), rodando: _estaInstanciaAtivaSw(mon && mon.observer) },
+        watchdog_primario: { funcional: _estaInstanciaAtivaSw(mon && mon.watchdog), rodando: _estaInstanciaAtivaSw(mon && mon.watchdog) },
+        watchdog_paralelo: { funcional: _estaInstanciaAtivaSw(wdtPar), rodando: _estaInstanciaAtivaSw(wdtPar) },
+        comunicador: { funcional: _estaInstanciaAtivaSw(self.JusGovComunicador), rodando: _estaInstanciaAtivaSw(self.JusGovComunicador), ultimoTrabalhoTs: Number(comAtiv.ultimoTrabalhoTs || 0) },
+        kernel_memoria: { funcional: _estaInstanciaAtivaSw(_instanciaKernelMemoriaSw), rodando: _estaInstanciaAtivaSw(_instanciaKernelMemoriaSw) },
+        kernel_storage_sync: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelStorageSync), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelStorageSync) },
+        kernel_contexto_abas: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelContextoAbas), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelContextoAbas) },
+        kernel_scheduler: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelScheduler), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelScheduler) },
+        kernel_permissoes: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelPermissoes), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelPermissoes) },
+        kernel_diagnostico: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelDiagnostico), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelDiagnostico) },
+        kernel_ui_bridge: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelUiBridgeHost), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelUiBridgeHost) },
+        kernel_resiliencia_clone: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelResilienciaClone), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelResilienciaClone) },
+        kernel_event_bus: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelEventBus), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelEventBus) },
+        kernel_runtime_manager: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelRuntimeManager), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaKernelRuntimeManager) },
+        kernel_supervisor: { funcional: _estaInstanciaAtivaSw(self.JusGovInstanciaAutomateSupervisor), rodando: _estaInstanciaAtivaSw(self.JusGovInstanciaAutomateSupervisor) },
+        kernel_boot: { funcional: Boolean(self.JusGovKernelBoot && typeof self.JusGovKernelBoot.obterStatusBoot === 'function'), rodando: Number(self.__JUSGOV_KERNEL_BOOT_TS__ || 0) > 0 },
+        mod_kernel: { funcional: _estaInstanciaAtivaSw(_instanciaKernelSw), rodando: _estaInstanciaAtivaSw(_instanciaKernelSw) },
+        observador_interface: { funcional: true, rodando: abasUi > 0, ultimoHeartbeatTs: Number(uiObs.ultimoHeartbeatTs || 0) },
+        /* BUG-217: Usa propriedade real mon.observabilidade (mantendo fallback mon._otel) */
+        observabilidade_otel: { funcional: Boolean(mon && (mon.observabilidade || mon._otel)), rodando: Boolean(mon && (mon.observabilidade || mon._otel)) },
+        offscreen_host: { funcional: Boolean(typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen), rodando: Boolean((offSt.modulosAtivos || []).length > 0 || (offSt.tarefasEmAndamento || 0) > 0) },
+        /* ADR-216: Pipe Engine roda sob demanda em abas/Offscreen/Studio (não carregado no SW por economia de RAM ENG-00.1) */
+        pipe_engine: { funcional: true, rodando: typeof self.JusGovMarcaPipeEngine === 'function' },
+        pipe_mv3_bridge: { funcional: typeof self.JusGovMarcaPipeMv3Bridge === 'function', rodando: typeof self.JusGovMarcaPipeMv3Bridge === 'function' },
+        browser_hal_driver: { funcional: true, rodando: temSessao },
+        lib_config: { funcional: Boolean(typeof instanciaConfig !== 'undefined' && instanciaConfig), rodando: Boolean(typeof instanciaConfig !== 'undefined' && instanciaConfig) },
+        lib_config_presenca: { funcional: Boolean(typeof instanciaPresencaNuvem !== 'undefined' && instanciaPresencaNuvem), rodando: Boolean(typeof instanciaPresencaNuvem !== 'undefined' && instanciaPresencaNuvem) },
+        lib_container_modulo: { funcional: Boolean(typeof instanciaBrokerContainers !== 'undefined' && instanciaBrokerContainers), rodando: Boolean(typeof instanciaBrokerContainers !== 'undefined' && instanciaBrokerContainers) },
+        lib_infra_nativa: { funcional: Boolean(typeof self.JusGovInfraNativa !== 'undefined'), rodando: Boolean(typeof self.JusGovInfraNativa !== 'undefined') },
+        lib_nucleo_worker: { funcional: true, rodando: Boolean(offSt && offSt.nucleoWorkerAtivo) },
+        lib_worker_nucleo_host: { funcional: Boolean(typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen), rodando: Boolean(offSt && offSt.nucleoWorkerAtivo) },
+        mod_produt: (() => { const v = Boolean(_obterProdutSw()); return { funcional: v, rodando: v }; })(),
+        mod_navegador: (() => { const v = Boolean(_obterNavSw()); return { funcional: v, rodando: v }; })(),
+        mod_manut: (() => { const v = Boolean(_obterManutSw()); return { funcional: v, rodando: v }; })()
+    };
+    Object.keys(outSnap).forEach((kS) => { outSnap[kS] = mesclarTrab(kS, outSnap[kS]); });
+    Object.keys(mapaAtiv).forEach((kA) => {
+        if (!outSnap[kA]) {
+            const ra = mapaAtiv[kA];
+            outSnap[kA] = { funcional: true, rodando: !ra.emIdle, ultimoTrabalhoTs: Number(ra.ultimoTrabalhoTs || 0), totalTrabalhos: Number(ra.totalTrabalhos || 0), ultimaAcaoTrabalho: String(ra.ultimaAcaoTrabalho || '') };
+        }
+    });
+    return outSnap;
+};
+const anexarOffscreenSaude = (saudeObj) => {
+    if (!saudeObj || typeof saudeObj !== 'object') return saudeObj;
+    try {
+        if (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.obterStatus === 'function') {
+            saudeObj.offscreen = instanciaOffscreen.obterStatus();
+        }
+        const wdtParS = obterInstanciaWatchdogParalelo();
+        if (wdtParS && typeof wdtParS.obterResumo === 'function') {
+            saudeObj.watchdogParalelo = wdtParS.obterResumo();
+        }
+        const hcInv = obterInstanciaHealthCentral();
+        const snapSw = coletarSnapshotModulosSw();
+        if (hcInv && typeof hcInv.obterInventarioModulos === 'function') {
+            Object.keys(snapSw).forEach((idS) => hcInv.receberRelatoPassivo(idS, Object.assign({ heartbeat: Boolean(snapSw[idS].rodando) }, snapSw[idS])));
+            saudeObj.healthCentral = hcInv.obterResumo();
+            saudeObj.modulosOnline = hcInv.obterInventarioModulos();
+        } else {
+            const monInv = obterInstanciaMonitorAutomateGlobal();
+            if (monInv && typeof monInv.obterInventarioModulosOnline === 'function') {
+                saudeObj.modulosOnline = monInv.obterInventarioModulosOnline(snapSw);
+            }
+        }
+    } catch (_) { }
+    return saudeObj;
+};
 
 /* ADR-116 / ADR-119 / ADR-120: Ciclo top-level do Auto-Watchdog + Watchdog Paralelo + Health Central */
 async function executarTickWatchdogMonitorAutomate() {
@@ -297,6 +741,11 @@ async function executarTickWatchdogMonitorAutomate() {
         wdtPar && typeof wdtPar.executarCicloParalelo === 'function' ? wdtPar.executarCicloParalelo() : Promise.resolve(null),
         (() => { const hc = obterInstanciaHealthCentral(); return hc && typeof hc.executarSondagemParalela === 'function' ? hc.executarSondagemParalela() : Promise.resolve(null); })()
     ]);
+    try {
+        if (mon && mon.observer && typeof mon.observer.publicar === 'function') {
+            mon.observer.publicar('saude_completa', anexarOffscreenSaude(mon.obterResumoSaude()));
+        }
+    } catch (_) { }
     return {
         primario: resPrim.status === 'fulfilled' ? resPrim.value : null,
         paralelo: resPar.status === 'fulfilled' ? resPar.value : null
@@ -314,29 +763,30 @@ const sincronizarEstado = async () => {
         ? await instanciaConfig.sincronizarEstado(chrome, {
             urls: instanciaUrls,
             injecao: instanciaInjecao,
-            navegador: instanciaModuloNavegador
+            navegador: _obterNavSw()
         })
         : null;
-    if (instanciaModuloProdutividade && cfg) {
-        if (!cfg.pomodoroAtivo) {
-            instanciaModuloProdutividade.fecharModalProdutividadeEmTodasJanelas().catch(() => { });
-        }
-        instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfg, null, 'todas').catch(() => { });
+    const _pSync = _obterProdutSw();
+    if (_pSync && cfg) {
+        if (!cfg.pomodoroAtivo) _pSync.fecharModalProdutividadeEmTodasJanelas().catch(() => { });
+        _pSync.sincronizarIndicadoresGlobaisPomodoro(cfg, null, 'todas').catch(() => { });
     }
     return cfg;
 };
 
 const garantirConfigModuloNavegador = async () => {
-    if (!instanciaModuloNavegador) return {};
-    if (instanciaModuloNavegador.configuracoes && Object.keys(instanciaModuloNavegador.configuracoes).length > 0) {
-        return instanciaModuloNavegador.configuracoes;
+    const navIni = _obterNavSw();
+    if (!navIni) return {};
+    if (navIni.configuracoes && Object.keys(navIni.configuracoes).length > 0) {
+        return navIni.configuracoes;
     }
     let cfg = await obterConfiguracoesGerais();
     if (!cfg || Object.keys(cfg).length === 0) {
         cfg = await sincronizarEstado();
     }
-    if (cfg && typeof cfg === 'object' && Object.keys(cfg).length > 0) {
-        instanciaModuloNavegador.atualizarConfiguracoes(cfg);
+    const navPos = _obterNavSw();
+    if (navPos && cfg && typeof cfg === 'object' && Object.keys(cfg).length > 0) {
+        navPos.atualizarConfiguracoes(cfg);
     }
     return cfg || {};
 };
@@ -365,6 +815,7 @@ const instanciaLibBackground = instanciarModulo(
         manutencao: instanciaModuloManutencao,
         produtividade: instanciaModuloProdutividade,
         automate: instanciaModuloAutomate,
+        obterHalRouter: obterInstanciaHalRouter,
         uiTela: instanciaUiTela,
         obterConfiguracoesGerais,
         sincronizarEstado
@@ -446,7 +897,7 @@ async function executarStopECleanGlobalSessao(motivo = 'reset', opcoes = {}) {
             const abas = await chrome.tabs.query({}).catch(() => []);
             (abas || []).forEach((a) => {
                 if (a && a.id && a.url && /^https?:\/\//i.test(a.url)) {
-                    chrome.tabs.sendMessage(a.id, { acao: 'AUTOMATE_DEBUG_STOP' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    _comEnviarAbaBg(a.id, { acao: 'AUTOMATE_DEBUG_STOP', _silenciarSemReceptor: true }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                 }
             });
         }
@@ -459,6 +910,7 @@ async function executarStopECleanGlobalSessao(motivo = 'reset', opcoes = {}) {
         if (self.jusgovUltimoDebugEventoPorAba instanceof Map) self.jusgovUltimoDebugEventoPorAba.clear();
         if (self.jusgovSidePanelAbasForcadas instanceof Set) self.jusgovSidePanelAbasForcadas.clear();
         if (self.jusgovBolinhaEstadoPorPai instanceof Map) self.jusgovBolinhaEstadoPorPai.clear();
+if (self.jusgovFilhasNotificadasPorPai instanceof Map) self.jusgovFilhasNotificadasPorPai.clear();
         if (self.jusgovStudioPorts instanceof Map) self.jusgovStudioPorts.forEach((pr) => { if (pr && pr.ultimosEventos) pr.ultimosEventos.length = 0; });
         self.jusgovSidePanelFamiliaAtiva = null;
         if (self.jusgovSidePanelCatalogoCache) self.jusgovSidePanelCatalogoCache = { ts: 0, itens: [] };
@@ -510,8 +962,9 @@ async function verificarEResetarSeAtualizacaoBeta(detalhes) {
             await executarStopECleanGlobalSessao('beta_auto_reset', { limparCacheConfig: true });
             let resetOk = false;
             try {
-                if (typeof self !== 'undefined' && typeof self.JusGovConfigPerfis === 'function') {
-                    const instPerf = new self.JusGovConfigPerfis();
+                const ClsPerfReset = (typeof self !== 'undefined' && (self.JusGovLibConfigPerfis || self.JusGovConfigPerfis)) || null;
+                if (typeof ClsPerfReset === 'function') {
+                    const instPerf = new ClsPerfReset();
                     if (typeof instPerf.limparTodasConfiguracoesFabrica === 'function') {
                         const rLimpa = await instPerf.limparTodasConfiguracoesFabrica(chrome);
                         resetOk = Boolean(rLimpa && rLimpa.ok);
@@ -548,17 +1001,16 @@ chrome.runtime.onInstalled.addListener(async (detalhes) => {
             await chrome.storage.local.set({ jusgovSessaoEntradaTs: Date.now() });
         }
     } catch (_) { }
-    if (instanciaModuloProdutividade && typeof instanciaModuloProdutividade.recuperarResumoProdutividadeNuvemAoAbrir === 'function') {
-        try { await instanciaModuloProdutividade.recuperarResumoProdutividadeNuvemAoAbrir(chrome); } catch (_) { }
+    const pInst = _obterProdutSw();
+    if (pInst && typeof pInst.recuperarResumoProdutividadeNuvemAoAbrir === 'function') {
+        try { await pInst.recuperarResumoProdutividadeNuvemAoAbrir(chrome); } catch (_) { }
     }
     await executarRecargaLimpaExtensao(`onInstalled:${(detalhes && detalhes.reason) || 'reload'}`);
     await sincronizarEstado();
-    if (instanciaModuloNavegador) {
-        try { await instanciaModuloNavegador.inicializarSessaoAbas(chrome); } catch (_) { }
-    }
-    if (instanciaModuloManutencao) {
-        try { await instanciaModuloManutencao.inicializarRastreamentoCookies(); } catch (_) { }
-    }
+    const nInst = _obterNavSw();
+    if (nInst) { try { await nInst.inicializarSessaoAbas(chrome); } catch (_) { } }
+    const mInst = _obterManutSw();
+    if (mInst) { try { await mInst.inicializarRastreamentoCookies(); } catch (_) { } }
     if (instanciaConfig) {
         await instanciaConfig.sincronizarMenusContexto(chrome, false);
         atualizarMenuContextoAbaAtiva().catch(() => { });
@@ -586,17 +1038,19 @@ chrome.runtime.onStartup.addListener(async () => {
             await chrome.storage.local.set({ jusgovSessaoEntradaTs: Date.now() });
         }
     } catch (_) { }
-    if (instanciaModuloProdutividade && typeof instanciaModuloProdutividade.recuperarResumoProdutividadeNuvemAoAbrir === 'function') {
-        try { await instanciaModuloProdutividade.recuperarResumoProdutividadeNuvemAoAbrir(chrome); } catch (_) { }
+    const pStUp = _obterProdutSw();
+    if (pStUp && typeof pStUp.recuperarResumoProdutividadeNuvemAoAbrir === 'function') {
+        try { await pStUp.recuperarResumoProdutividadeNuvemAoAbrir(chrome); } catch (_) { }
     }
     await executarRecargaLimpaExtensao('onStartup');
     await sincronizarEstado();
-    if (instanciaModuloNavegador) {
-        try { await instanciaModuloNavegador.inicializarSessaoAbas(chrome); } catch (_) { }
-    }
+    const nStUp = _obterNavSw();
+    if (nStUp) { try { await nStUp.inicializarSessaoAbas(chrome); } catch (_) { } }
     try {
-        if (instanciaModuloProdutividade) await instanciaModuloProdutividade.registrarAtividadeTrabalho();
-        if (instanciaModuloManutencao) await instanciaModuloManutencao.inicializarRastreamentoCookies();
+        const pStUp2 = _obterProdutSw();
+        if (pStUp2) await pStUp2.registrarAtividadeTrabalho();
+        const mStUp = _obterManutSw();
+        if (mStUp) await mStUp.inicializarRastreamentoCookies();
         if (typeof chrome !== 'undefined' && chrome.alarms) {
             try { await chrome.alarms.clear('JUSGOV_AUTO_LIMPEZA_1M'); } catch (_) { }
             try { await chrome.alarms.clear('JUSGOV_AUTO_LIMPEZA_15M'); } catch (_) { }
@@ -612,7 +1066,15 @@ self.jusgovMonitorSnapshotPorAba = new Map();
 self.jusgovUltimoDebugEventoPorAba = new Map();
 self.jusgovSidePanelCatalogoCache = { ts: 0, itens: [] };
 self.jusgovSidePanelAbasForcadas = new Set();
+/* ADR-131: Chave única de segurança das comunicações (versão + sal + nome do addon + UID startup) */
+try {
+    if (chrome.storage && chrome.storage.session && typeof chrome.storage.session.setAccessLevel === 'function') {
+        chrome.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_AND_UNTRUSTED_CONTEXTS' }).catch(() => { });
+    }
+} catch (_) { }
+
 self.jusgovBolinhaEstadoPorPai = new Map();
+self.jusgovFilhasNotificadasPorPai = new Map();
 self.jusgovSidePanelFamiliaAtiva = null;
 
 async function obterCatalogoContextosSidePanelSw(forcar = false) {
@@ -647,18 +1109,33 @@ async function obterCatalogoContextosSidePanelSw(forcar = false) {
     } catch (_) { }
     if (lista.length === 0 && typeof fetch === 'function' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
         try {
-            const rMd = await fetch(chrome.runtime.getURL('src/mod-automate/pacotes/1.md')).catch(() => null);
-            const txtMd = (rMd && rMd.ok) ? await rMd.text().catch(() => '') : '';
-            if (txtMd) {
+            /* ROOT-MENOS-99 / ADR-243: Leitura sequencial automatica (Base.md opcional + 1.md..N.md) sem indice.json */
+            const textosMdLidos = [];
+            const tentarLerMdPac = async (nmArq) => {
+                const rMd = await fetch(chrome.runtime.getURL('src/mod-automate/pacotes/' + nmArq)).catch(() => null);
+                if (!rMd || !rMd.ok) return false;
+                const txtMd = await rMd.text().catch(() => '');
+                if (!txtMd) return false;
+                textosMdLidos.push(txtMd);
+                return true;
+            };
+            /* Leitura sequencial estrita 0, 1, 2, 3, 4... ate existir (cada .md e 100% independente, sem Base.md) */
+            for (let nSeq = 0; nSeq <= 200; nSeq++) {
+                if (!(await tentarLerMdPac(nSeq + '.md'))) break;
+            }
+            const porIdLeve = new Map();
+            const lidosLeve = [];
+            for (const txtMd of textosMdLidos) {
                 let atual = null, emCab = false;
                 txtMd.replace(/\r\n?/g, '\n').split('\n').forEach((ln0) => {
                     const ln = ln0.trim();
                     if (/^#\s*(?:Contexto|Classe):/i.test(ln)) {
                         const resto = ln.replace(/^#\s*(?:Contexto|Classe):/i, '').trim();
                         const pH = resto.indexOf(' - ');
-                        atual = { id: (pH >= 0 ? resto.slice(0, pH) : resto).trim(), habilitado: true, urlsBase: [], dominiosAutoAtivacao: [] };
+                        atual = { id: (pH >= 0 ? resto.slice(0, pH) : resto).trim(), habilitado: true, somenteBase: false, herda: [], urlsBase: [], dominiosAutoAtivacao: [] };
                         emCab = true;
-                        adicionar(atual);
+                        porIdLeve.set(atual.id.toLowerCase(), atual);
+                        lidosLeve.push(atual);
                         return;
                     }
                     if (!atual) return;
@@ -666,11 +1143,24 @@ async function obterCatalogoContextosSidePanelSw(forcar = false) {
                     if (!emCab) return;
                     const mp = ln.match(/^-\s*([A-Za-z0-9_]+)\s*:\s*(.+)$/);
                     if (!mp) return;
-                    if (mp[1] === 'habilitado' && mp[2].trim().toLowerCase() === 'false') atual.habilitado = false;
-                    else if (mp[1] === 'urlsBase') atual.urlsBase = mp[2].split('|').map((x) => x.trim()).filter(Boolean);
-                    else if (mp[1] === 'dominiosAutoAtivacao') atual.dominiosAutoAtivacao = mp[2].split('|').map((x) => x.trim()).filter(Boolean);
+                    const chL = mp[1], vlL = mp[2].trim();
+                    if (chL === 'habilitado' && vlL.toLowerCase() === 'false') atual.habilitado = false;
+                    else if (chL === 'somenteBase' && vlL.toLowerCase() === 'true') atual.somenteBase = true;
+                    else if (chL === 'herda' || chL === 'herdaContextos') atual.herda = vlL.split(/[|,]/).map((x) => x.trim()).filter(Boolean);
+                    else if (chL === 'urlsBase') atual.urlsBase = vlL.split('|').map((x) => x.trim()).filter(Boolean);
+                    else if (chL === 'dominiosAutoAtivacao') atual.dominiosAutoAtivacao = vlL.split('|').map((x) => x.trim()).filter(Boolean);
                 });
             }
+            lidosLeve.forEach((ctxL) => {
+                if (ctxL.somenteBase) return;
+                (ctxL.herda || []).forEach((idPai) => {
+                    const pai = porIdLeve.get(String(idPai || '').toLowerCase());
+                    if (!pai) return;
+                    if (ctxL.urlsBase.length === 0 && pai.urlsBase.length > 0) ctxL.urlsBase = pai.urlsBase.slice();
+                    if (ctxL.dominiosAutoAtivacao.length === 0 && pai.dominiosAutoAtivacao.length > 0) ctxL.dominiosAutoAtivacao = pai.dominiosAutoAtivacao.slice();
+                });
+                adicionar(ctxL);
+            });
         } catch (_) { }
     }
     self.jusgovSidePanelCatalogoCache = { ts: agora, itens: lista };
@@ -686,6 +1176,7 @@ function urlCasaComContextoSidePanel(urlRaw, ctxItem) {
     if (bases.some((b) => {
         const bl = String(b || '').trim().replace(/\/+$/, '').toLowerCase();
         if (!bl) return false;
+        if (bl.includes('*.')) { try { const hU = new URL(u).hostname.toLowerCase(); const suf = bl.replace(/^https?:\/\//, '').replace(/^\/\//, '').replace(/^\*\./, '').split('/')[0]; if (suf && (hU === suf || hU.endsWith('.' + suf))) return true; } catch (_) { } }
         return bl.startsWith('//') ? uSemProto.startsWith(bl) : u.startsWith(bl);
     })) return true;
     return doms.some((d) => {
@@ -695,7 +1186,76 @@ function urlCasaComContextoSidePanel(urlRaw, ctxItem) {
 }
 
 
-/* ADR-075 / ARQ-107: Resolve a guia Pai autoritativa, todas as suas guias Filhas e as guias do Studio */
+/* BUG-191: Verifica se uma aba possui de fato uma automacao em execucao ativa ou pausada */
+function obterExecucaoAtivaAbaAutomate(tabId) {
+    const tid = Number(tabId || 0);
+    if (!tid) return { ativa: false, inicioTs: 0, contextoId: '' };
+    const stB = (self.jusgovBolinhaEstadoPorPai && self.jusgovBolinhaEstadoPorPai.get(tid)) || null;
+    if (stB && (stB.executando === true || stB.pausado === true)) {
+        return { ativa: true, inicioTs: Number(stB.inicioTs || stB.ts || 0), contextoId: String(stB.contextoId || '') };
+    }
+    const snP = (self.jusgovMonitorSnapshotPorAba && self.jusgovMonitorSnapshotPorAba.get(tid)) || null;
+    if (snP && snP.ok && (snP.executando === true || snP.pausado === true)) {
+        return { ativa: true, inicioTs: Number(snP.inicioTs || snP.ts || 0), contextoId: String(snP.contextoId || '') };
+    }
+    if (typeof sessoesAutomateAtivas !== 'undefined') {
+        for (const s of sessoesAutomateAtivas.values()) {
+            if (s && s.ativo !== false && (Number(s.tabOrigemId) === tid || Number(s.tabMestreId) === tid)) {
+                return { ativa: true, inicioTs: Number(s.inicioTs || 0), contextoId: String(s.contextoId || '') };
+            }
+        }
+    }
+    return { ativa: false, inicioTs: 0, contextoId: '' };
+}
+
+function tabFoiAbertaPelaAutomacaoSw(tabId, tabPaiId) {
+    try {
+        const instAuto = _obterAutomateSw();
+        const mapaAb = instAuto && instAuto._abasAbertasAutomacao;
+        if (!(mapaAb instanceof Map)) return false;
+        const reg = mapaAb.get(Number(tabId));
+        if (!reg) return false;
+        if (Number(tabPaiId) > 0 && Number(reg.tabMaeId || 0) > 0) {
+            return Number(reg.tabMaeId) === Number(tabPaiId);
+        }
+        return true;
+    } catch (_) {
+        return false;
+    }
+}
+
+function urlsCompartilhamDominioAutomate(urlA, urlB) {
+    try {
+        if (!urlA || !urlB) return false;
+        const hA = new URL(String(urlA)).hostname.toLowerCase();
+        const hB = new URL(String(urlB)).hostname.toLowerCase();
+        if (!hA || !hB) return false;
+        if (hA === hB) return true;
+        const pA = hA.split('.').slice(-3).join('.');
+        const pB = hB.split('.').slice(-3).join('.');
+        return Boolean(pA && pB && pA === pB && pA.includes('.'));
+    } catch (_) {
+        return false;
+    }
+}
+
+function ehFilhaGenuinaDeExecucao(abCand, tabPaiId, execPai, defCtx, abPai) {
+    if (!abCand || !abCand.id || Number(abCand.id) === Number(tabPaiId)) return false;
+    if (!execPai || !execPai.ativa) return false;
+    const tid = Number(abCand.id);
+    if (tabFoiAbertaPelaAutomacaoSw(tid, tabPaiId)) return true;
+    const urlCand = String(abCand.url || '').trim();
+    if (!urlCand || /^(?:chrome|edge|devtools|view-source|chrome-extension):/i.test(urlCand)) return false;
+    if (defCtx && urlCasaComContextoSidePanel(urlCand, defCtx)) return true;
+    if (abPai && abPai.url && urlsCompartilhamDominioAutomate(urlCand, abPai.url)) return true;
+    if (/^(?:about:blank|blob:)/i.test(urlCand)) {
+        const metaG = mapaGenealogiaGuias.get(tid);
+        if (metaG && (!execPai.inicioTs || Number(metaG.criadaEm || 0) >= (execPai.inicioTs - 2000))) return true;
+    }
+    return false;
+}
+
+/* ADR-075 / ARQ-107 / BUG-191: Resolve a guia Pai autoritativa e SOMENTE guias Filhas genuinas de execucao ativa */
 async function resolverFamiliaContextoGuia(tabOrigemId, contextoIdHint = '', tabPaiHint = 0) {
     try { await garantirHidratacaoGenealogiaESessoes(); } catch (_) { }
     const tOrig = Number(tabOrigemId || 0);
@@ -706,121 +1266,104 @@ async function resolverFamiliaContextoGuia(tabOrigemId, contextoIdHint = '', tab
         ? await chrome.tabs.query({}).catch(() => [])
         : [];
     const mapaAbas = new Map((todasAbas || []).filter((a) => a && a.id).map((a) => [Number(a.id), a]));
+    const urlStudioBase = (chrome.runtime && chrome.runtime.getURL) ? chrome.runtime.getURL('src/mod-automate/automate-studio.html') : '';
+    const abOrig = mapaAbas.get(tOrig) || null;
+    const origEhStudio = Boolean(abOrig && abOrig.url && urlStudioBase && String(abOrig.url).startsWith(urlStudioBase));
 
-    /* Se tabPaiHint foi fechado, descarta */
     if (tabPaiId > 0 && !mapaAbas.has(tabPaiId)) tabPaiId = 0;
 
-    /* 1) Tenta achar ancestral/pai via genealogia + sessões ativas + snapshots de monitoramento + estado de bolinha */
+    const catsCache = await obterCatalogoContextosSidePanelSw(false);
     const ancestraisOrig = tOrig > 0 ? obterAncestralidadeGuia(tOrig) : [];
-    const buscarPaiNosAncestrais = () => {
+
+    /* 1) Busca ancestral que esteja EFETIVAMENTE em execucao ativa e cuja aba filha seja genuina dessa automacao */
+    if (!tabPaiId && ancestraisOrig.length > 0 && !origEhStudio) {
         for (let i = 0; i < ancestraisOrig.length; i++) {
             const anc = Number(ancestraisOrig[i]);
             if (!mapaAbas.has(anc)) continue;
-            if (self.jusgovBolinhaEstadoPorPai && self.jusgovBolinhaEstadoPorPai.has(anc)) return anc;
-            if (self.jusgovMonitorSnapshotPorAba && self.jusgovMonitorSnapshotPorAba.has(anc)) return anc;
-            let bateuSes = false;
-            if (typeof sessoesAutomateAtivas !== 'undefined') {
-                sessoesAutomateAtivas.forEach((s) => {
-                    if (s && s.ativo !== false && (Number(s.tabOrigemId) === anc || Number(s.tabMestreId) === anc)) {
-                        bateuSes = true;
-                        if (!contextoId && s.contextoId) contextoId = String(s.contextoId);
-                    }
-                });
+            const execAnc = obterExecucaoAtivaAbaAutomate(anc);
+            if (!execAnc.ativa) continue;
+            const ctxIdAnc = execAnc.contextoId || contextoId;
+            const defAnc = ctxIdAnc ? catsCache.find((c) => c && c.id === ctxIdAnc) : null;
+            if (ehFilhaGenuinaDeExecucao(abOrig, anc, execAnc, defAnc, mapaAbas.get(anc))) {
+                tabPaiId = anc;
+                if (!contextoId && ctxIdAnc) contextoId = ctxIdAnc;
+                break;
             }
-            if (bateuSes) return anc;
         }
-        return 0;
-    };
-
-    if (!tabPaiId) {
-        const paiAnc = buscarPaiNosAncestrais();
-        if (paiAnc > 0) tabPaiId = paiAnc;
     }
 
-    /* 2) Se ainda não achou, verifica sessões ativas pelo contextoId ou pela aba */
+    /* 2) Verifica sessoes ativas (somente se tOrig for o proprio mestre OU filha genuina de mestre em execucao) */
     if (!tabPaiId && typeof sessoesAutomateAtivas !== 'undefined') {
-        sessoesAutomateAtivas.forEach((s) => {
-            if (tabPaiId || !s || s.ativo === false) return;
+        for (const s of sessoesAutomateAtivas.values()) {
+            if (tabPaiId || !s || s.ativo === false) continue;
             const tM = Number(s.tabMestreId || s.tabOrigemId || 0);
-            if (!tM || !mapaAbas.has(tM)) return;
-            if ((contextoId && s.contextoId === contextoId) || tM === tOrig || ancestraisOrig.includes(tM)) {
+            if (!tM || !mapaAbas.has(tM)) continue;
+            if (tM === tOrig) {
                 tabPaiId = tM;
                 if (!contextoId && s.contextoId) contextoId = String(s.contextoId);
+                break;
             }
-        });
+            if (!origEhStudio && ancestraisOrig.includes(tM)) {
+                const execM = { ativa: true, inicioTs: Number(s.inicioTs || 0), contextoId: String(s.contextoId || '') };
+                const defM = execM.contextoId ? catsCache.find((c) => c && c.id === execM.contextoId) : null;
+                if (ehFilhaGenuinaDeExecucao(abOrig, tM, execM, defM, mapaAbas.get(tM))) {
+                    tabPaiId = tM;
+                    if (!contextoId && s.contextoId) contextoId = String(s.contextoId);
+                    break;
+                }
+            }
+        }
     }
 
-    /* 3) Se ainda não achou, tenta snapshot do monitor ou estado de bolinha por contextoId */
-    if (!tabPaiId && contextoId) {
-        if (self.jusgovBolinhaEstadoPorPai) {
+    /* 3) Para o proprio Studio, permite resolver a familia ativa ou a aba principal pelo contextoId */
+    if (!tabPaiId && origEhStudio) {
+        if (contextoId && self.jusgovBolinhaEstadoPorPai) {
             self.jusgovBolinhaEstadoPorPai.forEach((stB, tidB) => {
                 if (!tabPaiId && stB && stB.contextoId === contextoId && mapaAbas.has(Number(tidB))) {
                     tabPaiId = Number(tidB);
                 }
             });
         }
-        if (!tabPaiId && self.jusgovMonitorSnapshotPorAba) {
-            self.jusgovMonitorSnapshotPorAba.forEach((sn, tidS) => {
-                if (!tabPaiId && sn && sn.ok && sn.contextoId === contextoId && mapaAbas.has(Number(tidS))) {
-                    tabPaiId = Number(tidS);
-                }
-            });
+        if (!tabPaiId && self.jusgovSidePanelFamiliaAtiva && mapaAbas.has(Number(self.jusgovSidePanelFamiliaAtiva.tabPaiId))) {
+            tabPaiId = Number(self.jusgovSidePanelFamiliaAtiva.tabPaiId);
+            if (!contextoId) contextoId = String(self.jusgovSidePanelFamiliaAtiva.contextoId || '');
         }
     }
 
-    /* 4) Se tOrig é uma guia filha cujo ancestral imediato ainda está aberto e tem contexto compatível, sobe ao pai */
-    if (!tabPaiId && ancestraisOrig.length > 0) {
-        const cats = await obterCatalogoContextosSidePanelSw(false);
-        for (let i = 0; i < ancestraisOrig.length; i++) {
-            const anc = Number(ancestraisOrig[i]);
-            const abAnc = mapaAbas.get(anc);
-            if (!abAnc || !abAnc.url) continue;
-            const ctxHit = cats.find((c) => urlCasaComContextoSidePanel(abAnc.url, c));
-            if (ctxHit) {
-                tabPaiId = anc;
-                if (!contextoId) contextoId = ctxHit.id;
-                break;
-            }
-        }
-    }
-
-    /* 5) Fallback: se tOrig for o próprio Studio, usa a família ativa ou a 1ª guia compatível */
-    const urlStudioBase = (chrome.runtime && chrome.runtime.getURL) ? chrome.runtime.getURL('src/mod-automate/automate-studio.html') : '';
-    const abOrig = mapaAbas.get(tOrig) || null;
-    const origEhStudio = Boolean(abOrig && abOrig.url && urlStudioBase && String(abOrig.url).startsWith(urlStudioBase));
-    if (!tabPaiId && origEhStudio && self.jusgovSidePanelFamiliaAtiva && mapaAbas.has(Number(self.jusgovSidePanelFamiliaAtiva.tabPaiId))) {
-        tabPaiId = Number(self.jusgovSidePanelFamiliaAtiva.tabPaiId);
-        if (!contextoId) contextoId = String(self.jusgovSidePanelFamiliaAtiva.contextoId || '');
-    }
-
-    /* 6) Se tOrig é a própria guia Pai (não é filha nem Studio) */
+    /* 4) Se tOrig nao e filha genuina de nenhuma automacao em execucao, tOrig e sua propria guia principal */
     if (!tabPaiId && tOrig > 0 && !origEhStudio && mapaAbas.has(tOrig)) {
         tabPaiId = tOrig;
     }
 
-    /* Descobre contextoId se ainda vazio */
+    /* Descobre contextoId do Pai se ainda vazio */
     if (!contextoId && tabPaiId > 0) {
         const stB = self.jusgovBolinhaEstadoPorPai && self.jusgovBolinhaEstadoPorPai.get(tabPaiId);
         const snP = self.jusgovMonitorSnapshotPorAba && self.jusgovMonitorSnapshotPorAba.get(tabPaiId);
         if (stB && stB.contextoId) contextoId = String(stB.contextoId);
         else if (snP && snP.contextoId) contextoId = String(snP.contextoId);
         else if (mapaAbas.get(tabPaiId) && mapaAbas.get(tabPaiId).url) {
-            const cats = await obterCatalogoContextosSidePanelSw(false);
-            const hitC = cats.find((c) => urlCasaComContextoSidePanel(mapaAbas.get(tabPaiId).url, c));
+            const hitC = catsCache.find((c) => urlCasaComContextoSidePanel(mapaAbas.get(tabPaiId).url, c));
             if (hitC) contextoId = hitC.id;
         }
     }
 
-    /* Coleta TODAS as guias filhas (descendentes recursivos na genealogia + guias da mesma família/contexto) */
+    /* 5) Coleta guias filhas SOMENTE quando o Pai tem execucao ativa real e cada candidata e filha genuina */
     const filhasSet = new Set();
-    if (tabPaiId > 0) {
+    const abPai = mapaAbas.get(tabPaiId) || null;
+    const execPai = tabPaiId > 0 ? obterExecucaoAtivaAbaAutomate(tabPaiId) : { ativa: false, inicioTs: 0, contextoId: '' };
+    const defCtxPai = contextoId ? catsCache.find((c) => c && c.id === contextoId) : null;
+
+    const escopoPaiEfetivo = (defCtxPai && defCtxPai.escopoExecucao) || '';
+    if (tabPaiId > 0 && execPai.ativa && escopoPaiEfetivo !== 'apenas_principal') {
         const desc = obterDescendentesRecursivosGuia(tabPaiId);
         desc.forEach((d) => {
-            if (d && d.tabId && Number(d.tabId) !== tabPaiId && mapaAbas.has(Number(d.tabId))) {
-                filhasSet.add(Number(d.tabId));
+            const tidD = Number(d && d.tabId);
+            if (!tidD || tidD === tabPaiId) return;
+            const abD = mapaAbas.get(tidD);
+            if (ehFilhaGenuinaDeExecucao(abD, tabPaiId, execPai, defCtxPai, abPai)) {
+                filhasSet.add(tidD);
             }
         });
-        /* Inclui também abas abertas cujo openerTabId aponta para o pai ou alguma filha já coletada */
         let cresceu = true;
         while (cresceu) {
             cresceu = false;
@@ -828,27 +1371,13 @@ async function resolverFamiliaContextoGuia(tabOrigemId, contextoIdHint = '', tab
                 if (!ab || !ab.id || Number(ab.id) === tabPaiId || filhasSet.has(Number(ab.id))) return;
                 const opId = Number(ab.openerTabId || 0);
                 if (opId > 0 && (opId === tabPaiId || filhasSet.has(opId))) {
-                    filhasSet.add(Number(ab.id));
-                    cresceu = true;
+                    if (ehFilhaGenuinaDeExecucao(ab, tabPaiId, execPai, defCtxPai, abPai)) {
+                        filhasSet.add(Number(ab.id));
+                        cresceu = true;
+                    }
                 }
             });
         }
-        /* Se há sessão global ativa ou contexto conhecido, inclui também outras guias filhas/compatíveis do mesmo contexto */
-        if (contextoId) {
-            const cats = await obterCatalogoContextosSidePanelSw(false);
-            const defC = cats.find((c) => c && c.id === contextoId);
-            if (defC) {
-                (todasAbas || []).forEach((ab) => {
-                    if (!ab || !ab.id || Number(ab.id) === tabPaiId) return;
-                    if (urlCasaComContextoSidePanel(ab.url, defC)) {
-                        filhasSet.add(Number(ab.id));
-                    }
-                });
-            }
-        }
-    }
-    if (tOrig > 0 && tabPaiId > 0 && tOrig !== tabPaiId && !origEhStudio && mapaAbas.has(tOrig)) {
-        filhasSet.add(tOrig);
     }
 
     /* Coleta todas as guias abertas do Studio */
@@ -861,13 +1390,14 @@ async function resolverFamiliaContextoGuia(tabOrigemId, contextoIdHint = '', tab
         });
     }
 
-    const abPai = mapaAbas.get(tabPaiId) || null;
+    const ehFilhaFinal = Boolean(tOrig > 0 && tabPaiId > 0 && tOrig !== tabPaiId && !origEhStudio && execPai.ativa && filhasSet.has(tOrig));
     return {
         tabPaiId: tabPaiId || 0,
         windowPaiId: (abPai && abPai.windowId) || (abOrig && abOrig.windowId) || 0,
         contextoId,
-        ehFilha: Boolean(tOrig > 0 && tabPaiId > 0 && tOrig !== tabPaiId && !origEhStudio),
+        ehFilha: ehFilhaFinal,
         origEhStudio,
+        execucaoAtiva: Boolean(execPai.ativa),
         filhasIds: Array.from(filhasSet),
         studioIds
     };
@@ -877,21 +1407,58 @@ async function propagarEstadoBolinhaParaFilhas(tabPaiId, estadoBolinha) {
     const tPai = Number(tabPaiId || 0);
     if (!tPai || !estadoBolinha || typeof estadoBolinha !== 'object') return;
     const estFinal = Object.assign({}, estadoBolinha, { tabPaiId: tPai, ts: Date.now() });
-    if (self.jusgovBolinhaEstadoPorPai) self.jusgovBolinhaEstadoPorPai.set(tPai, estFinal);
+    const estaAtiva = Boolean(estFinal.executando === true || estFinal.pausado === true);
+
+    if (estaAtiva) {
+        if (self.jusgovBolinhaEstadoPorPai) self.jusgovBolinhaEstadoPorPai.set(tPai, estFinal);
+    } else {
+        if (self.jusgovBolinhaEstadoPorPai) self.jusgovBolinhaEstadoPorPai.delete(tPai);
+    }
+
+    const anteriores = (self.jusgovFilhasNotificadasPorPai && self.jusgovFilhasNotificadasPorPai.get(tPai))
+        ? new Set(self.jusgovFilhasNotificadasPorPai.get(tPai))
+        : new Set();
+
+    if (!estaAtiva) {
+        anteriores.forEach((fId) => {
+            if (!fId || fId === tPai) return;
+            try {
+                _comEnviarAbaBg(fId, { acao: 'AUTOMATE_ESPELHAR_BOLINHA_FILHA', limpar: true }, () => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
+                });
+            } catch (_) { }
+        });
+        if (self.jusgovFilhasNotificadasPorPai) self.jusgovFilhasNotificadasPorPai.delete(tPai);
+        return;
+    }
+
     const fam = await resolverFamiliaContextoGuia(tPai, estFinal.contextoId || '', tPai);
-    const filhas = Array.isArray(fam && fam.filhasIds) ? fam.filhasIds : [];
-    for (let i = 0; i < filhas.length; i++) {
-        const fId = Number(filhas[i]);
-        if (!fId || fId === tPai) continue;
+    const filhasAtuais = new Set(Array.isArray(fam && fam.filhasIds) ? fam.filhasIds.map(Number).filter((x) => x > 0 && x !== tPai) : []);
+
+    anteriores.forEach((antId) => {
+        if (!filhasAtuais.has(antId)) {
+            try {
+                _comEnviarAbaBg(antId, { acao: 'AUTOMATE_ESPELHAR_BOLINHA_FILHA', limpar: true }, () => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
+                });
+            } catch (_) { }
+        }
+    });
+
+    filhasAtuais.forEach((fId) => {
         if (chrome.sidePanel && typeof chrome.sidePanel.setOptions === 'function') {
             chrome.sidePanel.setOptions({ tabId: fId, path: 'src/cfg/sidepanel.html', enabled: true }).catch(() => { });
         }
         try {
-            chrome.tabs.sendMessage(fId, {
+            _comEnviarAbaBg(fId, {
                 acao: 'AUTOMATE_ESPELHAR_BOLINHA_FILHA',
                 estadoPai: estFinal
             }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
         } catch (_) { }
+    });
+
+    if (self.jusgovFilhasNotificadasPorPai) {
+        self.jusgovFilhasNotificadasPorPai.set(tPai, filhasAtuais);
     }
 }
 
@@ -1008,7 +1575,10 @@ function notificarAbasPresencaSidePanel(ativo, tabIdEspecifico = null) {
     if (typeof chrome === 'undefined' || !chrome.tabs) return;
     const enviar = (tId) => {
         try {
-            chrome.tabs.sendMessage(tId, { acao: 'AUTOMATE_SIDEPANEL_PRESENCA_ALTERADA', ativo: Boolean(ativo) }, () => {
+            const ctxAb = self.JusGovInstanciaKernelContextoAbas;
+            const metaT = (ctxAb && typeof ctxAb.obterAba === 'function') ? ctxAb.obterAba(tId) : null;
+            if (metaT && metaT.url && !/^https?:\/\//i.test(metaT.url)) return;
+            _comEnviarAbaBg(tId, { acao: 'AUTOMATE_SIDEPANEL_PRESENCA_ALTERADA', ativo: Boolean(ativo), _silenciarSemReceptor: true }, () => {
                 if (chrome.runtime) void chrome.runtime.lastError;
             });
         } catch (_) { }
@@ -1028,9 +1598,24 @@ self.jusgovStudioPorts = new Map(); // tabId -> { uiPorts: Set<Port>, contentPor
 
 if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onConnect) {
     chrome.runtime.onConnect.addListener((port) => {
+    if (port && port.sender && port.sender.id && chrome.runtime && chrome.runtime.id && port.sender.id !== chrome.runtime.id) {
+        try { port.disconnect(); } catch (_) { }
+        return;
+    }
         if (!port || !port.name) return;
 
-        /* 0) Canal Oficial do Barramento Observer (`JUSGOV_OBSERVER::<perfil>`) — ADR-116 */
+        /* 0A) Canal Genérico On-Demand da Ponte UI do Kernel (`JUSGOV_KERNEL_UI_BRIDGE::<uiId>`) - ADR-253 */
+        if (port.name.startsWith('JUSGOV_KERNEL_UI_BRIDGE::')) {
+            const kBridge = obterInstanciaKernel();
+            const hostUi = kBridge && typeof kBridge.obterUiBridgeHost === 'function' ? kBridge.obterUiBridgeHost() : self.JusGovInstanciaKernelUiBridgeHost;
+            if (hostUi && typeof hostUi.conectarPorta === 'function') {
+                hostUi.definirColetorSnapshot((reqS) => coletarTelemetriaPainelKernelSw((reqS && reqS.filtroPainel) || 'ocultar', 120));
+                hostUi.inicializar().catch(() => { });
+                hostUi.conectarPorta(port);
+            }
+            return;
+        }
+        /* 0) Canal Oficial do Barramento Observer (`JUSGOV_OBSERVER::<perfil>`) - ADR-116 */
         if (port.name.startsWith('JUSGOV_OBSERVER::')) {
             const perfilObs = port.name.split('::')[1] || 'studio';
             const monObs = obterInstanciaMonitorAutomateGlobal();
@@ -1040,6 +1625,57 @@ if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onConnect)
                 if (port.onMessage && typeof port.onMessage.addListener === 'function') {
                     port.onMessage.addListener((pkt) => {
                         if (!pkt || typeof pkt !== 'object') return;
+                        if (pkt.secSig && self.JusGovComunicador && typeof self.JusGovComunicador.verificarAssinatura === 'function') {
+                            const metaSecP = self.JusGovComunicador.obterMetadadosSeguranca();
+                            if (metaSecP && metaSecP.hidratada && !self.JusGovComunicador.verificarAssinatura(`${pkt.acao || ''}|${pkt.perfil || ''}|${pkt.reqId || ''}`, pkt.secSig, 'observer_port', pkt.secMode || 'sessao')) {
+                                return;
+                            }
+                        }
+                        if (pkt.acao === 'OBSERVER_ATIVAR_BATCH' && monObs.observer && typeof monObs.observer.ativarModoBatchPorta === 'function') {
+                            monObs.observer.ativarModoBatchPorta(portIdObs, true);
+                            if (Array.isArray(pkt.topicos) && typeof monObs.observer.atualizarTopicosPorta === 'function') {
+                                monObs.observer.atualizarTopicosPorta(portIdObs, pkt.topicos);
+                            }
+                            return;
+                        }
+                        if (pkt.acao === 'OBSERVER_HIDRATAR_UNICO') {
+                            monObs.inicializar().then(() => {
+                                const saudeHid = anexarOffscreenSaude(monObs.obterResumoSaude());
+                                try {
+                                    port.postMessage({
+                                        __jusgovBatch: true,
+                                        __jusgovObserver: true,
+                                        tipo: 'hidratacao_unica',
+                                        ts: Date.now(),
+                                        itens: [{ topico: 'saude_completa', ts: Date.now(), prioridade: 'P0', dados: saudeHid }]
+                                    });
+                                } catch (_) { }
+                            }).catch(() => { });
+                            return;
+                        }
+                        if (pkt.acao === 'OBSERVER_SOLICITAR_PASSIVO' && pkt.reqId) {
+                            (async () => {
+                                let dadosR = { ok: false };
+                                const sub = String(pkt.subacao || '');
+                                if (sub === 'AUTOMATE_MONITOR_OBTER_SAUDE') {
+                                    await monObs.inicializar();
+                                    dadosR = { ok: true, saude: anexarOffscreenSaude(monObs.obterResumoSaude()) };
+                                } else if (sub === 'AUTOMATE_HEALTH_SONDAR_AGORA') {
+                                    const hcP = obterInstanciaHealthCentral();
+                                    const snapP = coletarSnapshotModulosSw();
+                                    const resP = hcP && typeof hcP.executarSondagemParalela === 'function' ? await hcP.executarSondagemParalela(snapP) : null;
+                                    dadosR = { ok: true, healthCentral: resP, saude: anexarOffscreenSaude(monObs.obterResumoSaude()) };
+                                } else if (sub === 'AUTOMATE_WATCHDOG_PARALELO_VERIFICAR_AGORA') {
+                                    const wpP = obterInstanciaWatchdogParalelo();
+                                    const relP = wpP && typeof wpP.executarCicloParalelo === 'function' ? await wpP.executarCicloParalelo() : null;
+                                    dadosR = { ok: true, watchdogParalelo: relP, saude: anexarOffscreenSaude(monObs.obterResumoSaude()) };
+                                }
+                                try { port.postMessage({ __jusgovRespPassiva: true, reqId: pkt.reqId, ok: Boolean(dadosR.ok), dados: dadosR }); } catch (_) { }
+                            })().catch(() => {
+                                try { port.postMessage({ __jusgovRespPassiva: true, reqId: pkt.reqId, ok: false, dados: { ok: false } }); } catch (_) { }
+                            });
+                            return;
+                        }
                         if (pkt.acao === 'OBSERVER_ATUALIZAR_FILTRO' && Array.isArray(pkt.topicos) && monObs.observer && typeof monObs.observer.atualizarTopicosPorta === 'function') {
                             monObs.observer.atualizarTopicosPorta(portIdObs, pkt.topicos);
                         }
@@ -1150,8 +1786,9 @@ if (chrome.runtime && chrome.runtime.onSuspend) {
 
 if (typeof chrome !== 'undefined' && chrome.commands && chrome.commands.onCommand) {
     chrome.commands.onCommand.addListener((command) => {
-        if (command === 'switch-to-last-tab' && instanciaModuloNavegador) {
-            instanciaModuloNavegador.alternarParaUltimaAbaAtiva(null, chrome).catch(() => { });
+        const nCmd = _obterNavSw();
+        if (command === 'switch-to-last-tab' && nCmd) {
+            nCmd.alternarParaUltimaAbaAtiva(null, chrome).catch(() => { });
         }
     });
 }
@@ -1225,6 +1862,21 @@ if (chrome.contextMenus) {
             chrome.tabs.create({ url: urlStudio, active: true });
             return;
         }
+        /* Parte 2.2 (ARQ-142 / ADR-187): Despacho de menus dinâmicos (hidrata de storage.session apos suspensao SW MV3) */
+        if (menuId.startsWith('automate-dyn-')) {
+            if ((!self.__JUSGOV_MENUS_DINAMICOS__ || self.__JUSGOV_MENUS_DINAMICOS__.size === 0) && chrome.storage && chrome.storage.session) {
+                const stMd = await chrome.storage.session.get(['jusgovMenusDinamicosV1']).catch(() => ({}));
+                if (stMd && stMd.jusgovMenusDinamicosV1 && typeof stMd.jusgovMenusDinamicosV1 === 'object') {
+                    self.__JUSGOV_MENUS_DINAMICOS__ = new Map(Object.entries(stMd.jusgovMenusDinamicosV1));
+                }
+            }
+            const regM = self.__JUSGOV_MENUS_DINAMICOS__ && self.__JUSGOV_MENUS_DINAMICOS__.get(menuId);
+            const payEv = { evento: (regM && regM.evento) || menuId, menuId, selectionText: String((info && info.selectionText) || ''), linkUrl: String((info && info.linkUrl) || ''), pageUrl: String((info && info.pageUrl) || (tab && tab.url) || ''), contextoId: (regM && regM.contextoId) || '', sessaoId: (regM && regM.sessaoId) || '', ts: Date.now() };
+            if (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.enviarParaModulo === 'function') {
+                instanciaOffscreen.enviarParaModulo('automate', 'OFFSCREEN_AUTOMATE_EVENTO_BINDINGS', { tabId: (tab && tab.id) || 0, payload: payEv }, chrome).catch(() => { });
+            }
+            return;
+        }
         if (!menuId.startsWith('automate-ctx-')) return;
         let alvoTab = tab;
         if ((!alvoTab || !alvoTab.id) && chrome.tabs && chrome.tabs.query) {
@@ -1238,7 +1890,7 @@ if (chrome.contextMenus) {
         if (!alvoTab || !alvoTab.id) return;
         const tabId = alvoTab.id;
         if (menuId === 'automate-ctx-console') {
-            chrome.tabs.sendMessage(tabId, { acao: 'AUTOMATE_ABRIR_CONSOLE' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            _comEnviarAbaBg(tabId, { acao: 'AUTOMATE_ABRIR_CONSOLE' }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             return;
         }
         if (menuId === 'automate-ctx-pausar') {
@@ -1249,20 +1901,21 @@ if (chrome.contextMenus) {
             await encerrarSessoesAutomate({ tabMestreId: tabId });
             return;
         }
+        /* Estabilizacao Base (Dual-Plane): Menu de contexto aciona o Coordenador Offscreen diretamente */
         if (menuId === 'automate-ctx-iniciar-guia' || menuId === 'automate-ctx-iniciar-global') {
             const escopoForcado = menuId === 'automate-ctx-iniciar-global' ? 'global_browser' : 'guia_mestre';
             await chrome.storage.sync.set({ automatePjeAtivo: true }).catch(() => { });
-            if (instanciaInjecao && typeof instanciaInjecao.agendarInjecaoSeguraNaAba === 'function') {
-                instanciaInjecao.agendarInjecaoSeguraNaAba(tabId, null, chrome);
+            if (instanciaInjecao && typeof instanciaInjecao.garantirModuloAutomateNaAba === 'function') {
+                await instanciaInjecao.garantirModuloAutomateNaAba(tabId, chrome).catch(() => { });
             }
-            setTimeout(() => {
-                chrome.tabs.sendMessage(tabId, {
-                    acao: 'AUTOMATE_PLAY_CONTEXTO',
-                    contextoId: '',
-                    escopoExecucao: escopoForcado,
-                    origemDisparo: 'context_menu'
-                }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
-            }, 180);
+            const tabUrlCtx = (tab && (tab.url || tab.pendingUrl)) || '';
+            const payloadCtx = { tabId, tabAlvoId: tabId, url: tabUrlCtx, contextoId: '', escopoExecucao: escopoForcado, origemDisparo: 'context_menu' };
+            if (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.enviarParaModulo === 'function') {
+                const rMenuPlay = await instanciaOffscreen.enviarParaModulo('automate', 'OFFSCREEN_AUTOMATE_PLAY_CONTEXTO', payloadCtx, chrome).catch(() => null);
+                if (rMenuPlay && rMenuPlay.contextoIndefinido) {
+                    ativarSidePanelFamiliaCompleta(tabId, '', { modoInicial: 'monitor' }).catch(() => { });
+                }
+            }
         }
     });
 }
@@ -1272,13 +1925,17 @@ chrome.storage.onChanged.addListener(async (changes, namespace) => {
         sincronizarVisibilidadeSidePanelTodasAbas(true).catch(() => { });
     }
     if (namespace === 'sync') {
-        if (!instanciaConfig || instanciaConfig.houveMudancaDeConfiguracao(changes)) {
+        if (changes && changes.jusgovPresencaNavegadoresCloud && instanciaPresencaNuvem && typeof instanciaPresencaNuvem.processarSincronizacaoRecebida === 'function') {
+            instanciaPresencaNuvem.processarSincronizacaoRecebida(changes.jusgovPresencaNavegadoresCloud.newValue, chrome).catch(() => { });
+        }
+        /* CYC-02: Re-sincroniza scripts imediatamente quando modulosDesabilitados mudar no sync */
+        if (!instanciaConfig || instanciaConfig.houveMudancaDeConfiguracao(changes) || (changes && changes.modulosDesabilitados)) {
             await sincronizarEstado();
         }
         if ((changes.automatePjeAtivo && changes.automatePjeAtivo.newValue === false) || (changes.ativo && changes.ativo.newValue === false)) {
             encerrarSessoesAutomate({ escopo: 'todas' }).catch(() => { });
         }
-        if (instanciaModuloProdutividade && (
+        if (_obterProdutSw() && (
             changes.tempoTrabalhoCorridoAtivo || changes.tempoTrabalhoCorridoHoras ||
             changes.tempoTrabalhoAtivoAtivo || changes.tempoTrabalhoAtivoHoras ||
             changes.pomodoroAtivo || changes.pomodoroProporcao || changes.pomodoroFocoMinutos ||
@@ -1286,34 +1943,38 @@ chrome.storage.onChanged.addListener(async (changes, namespace) => {
             changes.pomodoroEstiloMinipopup || changes.pomodoroBeepConclusaoAtivo || changes.pomodoroBeepIntensidade
         )) {
             (async () => {
-                if (changes.pomodoroEstiloMinipopup) {
+                const pCh1 = _obterProdutSw();
+                if (pCh1 && changes.pomodoroEstiloMinipopup) {
                     const estNovo = changes.pomodoroEstiloMinipopup.newValue;
                     const ehMicro = (estNovo === 'micro');
                     const nivel = (estNovo === 'normal') ? 1 : ((estNovo === 'expandido') ? 2 : 0);
-                    await instanciaModuloProdutividade.atualizarEstadoGlobalBarraPomodoro({
+                    await pCh1.atualizarEstadoGlobalBarraPomodoro({
                         minimizadoMicro: ehMicro,
                         ...(ehMicro ? {} : { minimizadoDescansoAdiadoTs: 0 }),
                         nivelDetalhe: nivel
                     });
                 }
                 const cfg = await obterConfiguracoesGerais();
-                if (!cfg || !cfg.pomodoroAtivo) {
-                    await instanciaModuloProdutividade.fecharModalProdutividadeEmTodasJanelas();
+                const pCh2 = _obterProdutSw();
+                if (pCh2) {
+                    if (!cfg || !cfg.pomodoroAtivo) await pCh2.fecharModalProdutividadeEmTodasJanelas();
+                    await pCh2.sincronizarIndicadoresGlobaisPomodoro(cfg, null, 'todas');
                 }
-                await instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfg, null, 'todas');
             })().catch(() => { });
         }
     } else if (namespace === 'local') {
+        if (changes.perfilAtivoId && instanciaPresencaNuvem && typeof instanciaPresencaNuvem.atualizarPresencaLocalPassiva === 'function') {
+            instanciaPresencaNuvem.atualizarPresencaLocalPassiva(chrome).catch(() => { });
+        }
         if (changes.perfilAtivoId || changes.jusgovConfigSyncPendente) {
             obterConfiguracoesGerais().then(async (cfg) => {
                 if (!cfg || !cfg.automatePjeAtivo || cfg.ativo === false) {
                     await encerrarSessoesAutomate({ escopo: 'todas' }).catch(() => { });
                 }
-                if (instanciaModuloProdutividade) {
-                    if (!cfg || !cfg.pomodoroAtivo) {
-                        await instanciaModuloProdutividade.fecharModalProdutividadeEmTodasJanelas();
-                    }
-                    await instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfg, null, 'todas');
+                const pLoc = _obterProdutSw();
+                if (pLoc) {
+                    if (!cfg || !cfg.pomodoroAtivo) await pLoc.fecharModalProdutividadeEmTodasJanelas();
+                    await pLoc.sincronizarIndicadoresGlobaisPomodoro(cfg, null, 'todas');
                 }
             }).catch(() => { });
         }
@@ -1323,9 +1984,168 @@ chrome.storage.onChanged.addListener(async (changes, namespace) => {
 // =====================================================================
 // SECAO 5: ROTEADOR DE MENSAGENS IPC (DESPACHANTE FINO PARA MODULOS)
 // =====================================================================
+/* ENG-00.2 / ROOT-35 / ADR-143: Rejeita nativamente qualquer mensagem externa de outros addons ou paginas */
+if (chrome.runtime && chrome.runtime.onMessageExternal && typeof chrome.runtime.onMessageExternal.addListener === 'function') {
+    chrome.runtime.onMessageExternal.addListener((_msgExt, _senderExt, sendResponseExt) => {
+        try { if (typeof sendResponseExt === 'function') sendResponseExt({ ok: false, erro: 'origem_externa_bloqueada' }); } catch (_) { }
+        return false;
+    });
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg || typeof msg !== 'object') return false;
-    /* ADR-068: Hub Global — repassa snapshots do Monitor e eventos de Debug em tempo real para todos os Side Panels conectados */
+    /* ENG-17: Blindagem contra origens externas e modulos desconhecidos */
+    if (sender && sender.id && chrome.runtime && chrome.runtime.id && sender.id !== chrome.runtime.id) {
+        if (self.JusGovComunicador && typeof self.JusGovComunicador.validarEnvelopeRecebido === 'function') {
+            self.JusGovComunicador.validarEnvelopeRecebido(msg, sender);
+        }
+        sendResponse({ ok: false, erro: 'origem_externa_bloqueada' });
+        return false;
+    }
+    if ((msg.viaComunicacao || msg.owner) && self.JusGovComunicador && typeof self.JusGovComunicador.validarEnvelopeRecebido === 'function') {
+        const valEnv = self.JusGovComunicador.validarEnvelopeRecebido(msg, sender);
+        if (!valEnv.ok) {
+            sendResponse({ ok: false, erro: valEnv.motivo || 'modulo_desconhecido' });
+            return false;
+        }
+    }
+    /* ADR-247: Registra todo tráfego real que chega ao Service Worker (exceto polling interno marcado _monitorInterno) */
+    if (self.JusGovComunicador && typeof self.JusGovComunicador.registrarTrafegoRecebido === 'function') {
+        self.JusGovComunicador.registrarTrafegoRecebido(msg, sender);
+    }
+    /* ADR-132: Consulta do histórico circular unificado de todos os módulos no Service Worker */
+    if (msg.acao === 'MODULOS_OBTER_HISTORICO_GLOBAL') {
+        const histG = (self.JusGovBaseModulo && typeof self.JusGovBaseModulo.obterHistoricoGlobal === 'function')
+            ? self.JusGovBaseModulo.obterHistoricoGlobal(msg.limite || 80, msg.modulo || '')
+            : [];
+        sendResponse({ ok: true, total: histG.length, itens: histG, historico: histG });
+        return false;
+    }
+    /* ADR-068: Hub Global - repassa snapshots do Monitor e eventos de Debug em tempo real para todos os Side Panels conectados */
+    if (msg.acao === 'INTERFACE_USUARIO_RETORNO_FALLBACK' && msg.correlationId) {
+        if (msg.origemTabId && self.JusGovComunicador && typeof self.JusGovComunicador.enviarAba === 'function') {
+            self.JusGovComunicador.enviarAba('comunicador', Number(msg.origemTabId), msg);
+        }
+        sendResponse({ ok: true, roteado: true });
+        return false;
+    }
+    if (msg.acao === 'INTERFACE_USUARIO_EXIBIR_REMOTO' && msg.payloadUi) {
+        sendResponse({ ok: true });
+        return false;
+    }
+    if (msg.acao === 'INTERFACE_USUARIO_REFRESH_BIDIRECIONAL') {
+        const monRef = obterInstanciaMonitorAutomateGlobal();
+        const hcRef = obterInstanciaHealthCentral();
+        const snapSwRef = coletarSnapshotModulosSw();
+        if (hcRef && typeof hcRef.receberRelatoPassivo === 'function') {
+            Object.keys(snapSwRef).forEach((idS) => hcRef.receberRelatoPassivo(idS, Object.assign({ heartbeat: Boolean(snapSwRef[idS].rodando) }, snapSwRef[idS])));
+        }
+        const saudeRef = monRef ? anexarOffscreenSaude(monRef.obterResumoSaude()) : null;
+        const temSesAtiva = Boolean(typeof sessoesAutomateAtivas !== 'undefined' && sessoesAutomateAtivas.size > 0);
+        const stResp = (saudeRef && saudeRef.healthCentral && saudeRef.healthCentral.totalComBugProprio > 0)
+            ? 'erro'
+            : (temSesAtiva ? 'executando' : 'conectado');
+        if (monRef && monRef.observer && typeof monRef.observer.publicar === 'function') {
+            monRef.observer.publicar('estado', { origem: msg.origem || 'refresh_bidirecional', ts: Date.now(), status: stResp, refreshManual: true });
+        }
+        const totalTrabAtv = Number((saudeRef && saudeRef.healthCentral && saudeRef.healthCentral.totalTrabalhandoAtivo) || 0);
+        const emIdleResp = !temSesAtiva && totalTrabAtv === 0;
+        sendResponse({ ok: true, status: stResp, emIdle: emIdleResp, totalTrabalhandoAtivo: totalTrabAtv, ts: Date.now(), saude: saudeRef });
+        return false;
+    }
+    if (msg.acao === 'PRESENCA_NUVEM_OBTER_ESTADO') {
+        (async () => {
+            if (!instanciaPresencaNuvem) { sendResponse({ ok: false, motivo: 'presenca_indisponivel' }); return; }
+            const resP = await instanciaPresencaNuvem.obterResumoPresenca(chrome);
+            sendResponse(resP);
+        })().catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'PRESENCA_NUVEM_DEFINIR_APELIDO') {
+        (async () => {
+            if (!instanciaPresencaNuvem) { sendResponse({ ok: false }); return; }
+            const resAp = await instanciaPresencaNuvem.definirApelidoLocal(msg.apelido || '', chrome);
+            sendResponse(resAp);
+        })().catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    /* AUD-04 / FEAT-170: Exclusao manual de navegador no controle passivo em nuvem */
+    /* CYC-02: Re-registra scripts imediatamente ao habilitar/desabilitar modulos no Gerenciador de Modulos */
+    if (msg.acao === 'modulosHabilitadosAtualizados') {
+        (async () => {
+            await sincronizarEstado();
+            sendResponse({ ok: true });
+        })().catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'PRESENCA_NUVEM_REMOVER_NAVEGADOR') {
+        (async () => {
+            if (!instanciaPresencaNuvem || typeof instanciaPresencaNuvem.removerNavegador !== 'function') { sendResponse({ ok: false }); return; }
+            const resRem = await instanciaPresencaNuvem.removerNavegador(msg.uid || '', chrome);
+            sendResponse(resRem);
+        })().catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'CONTAINERS_OBTER_STATUS_GLOBAL') {
+        if (!instanciaBrokerContainers || typeof instanciaBrokerContainers.obterResumoGlobal !== 'function') {
+            sendResponse({ ok: false, motivo: 'broker_indisponivel' });
+            return false;
+        }
+        if (typeof instanciaBrokerContainers.executarVarreduraSobrevida === 'function') {
+            instanciaBrokerContainers.executarVarreduraSobrevida(Date.now());
+        }
+        sendResponse(instanciaBrokerContainers.obterResumoGlobal());
+        return false;
+    }
+    if (msg.acao === 'NUCLEO_WORKER_OBTER_STATUS') {
+        (async () => {
+            if (!instanciaOffscreen || typeof instanciaOffscreen.enviarParaModulo !== 'function') {
+                sendResponse({ ok: false, motivo: 'offscreen_indisponivel' });
+                return;
+            }
+            const stW = await instanciaOffscreen.enviarParaModulo('nucleo_worker', 'OFFSCREEN_NUCLEO_WORKER_STATUS', { timeoutMs: 4000 }, chrome);
+            if (stW && stW.ok && typeof instanciaOffscreen.definirModoNucleoWorker === 'function') {
+                instanciaOffscreen.definirModoNucleoWorker(Boolean(stW.emThreadWorkerReal));
+            }
+            sendResponse(stW || { ok: false });
+        })().catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'NUCLEO_WORKER_ESCALAR_MODULO') {
+        (async () => {
+            if (!instanciaOffscreen || typeof instanciaOffscreen.enviarParaModulo !== 'function') {
+                sendResponse({ ok: false, motivo: 'offscreen_indisponivel' });
+                return;
+            }
+            const resEsc = await instanciaOffscreen.enviarParaModulo('nucleo_worker', 'OFFSCREEN_NUCLEO_WORKER_ESCALAR', {
+                dockerId: String(msg.dockerId || 'modulo'),
+                ehNucleo: Boolean(msg.ehNucleo),
+                ttlMs: Number(msg.ttlMs || 30000)
+            }, chrome);
+            sendResponse(resEsc || { ok: false });
+        })().catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'NUCLEO_WORKER_EXEC' || msg.acao === 'NUCLEO_KEEPALIVE_RENOVAR') {
+        (async () => {
+            if (!instanciaOffscreen || typeof instanciaOffscreen.enviarParaModulo !== 'function') {
+                sendResponse({ ok: false, motivo: 'offscreen_indisponivel' });
+                return;
+            }
+            const tipoCmd = msg.acao === 'NUCLEO_KEEPALIVE_RENOVAR' ? 'KEEPALIVE_RENOVAR' : String(msg.tipoComando || 'STATUS');
+            if (msg.acao === 'NUCLEO_KEEPALIVE_RENOVAR' && typeof instanciaOffscreen.renovarLeaseModulo === 'function') {
+                instanciaOffscreen.renovarLeaseModulo(msg.moduloId || (msg.payload && msg.payload.moduloId) || 'modulo', Number(msg.ttlMs || 30000));
+            }
+            const resW = await instanciaOffscreen.enviarParaModulo('nucleo_worker', 'OFFSCREEN_NUCLEO_WORKER_EXEC', {
+                tipoComando: tipoCmd,
+                payload: msg.payload || { moduloId: msg.moduloId || '' },
+                timeoutMs: Number(msg.timeoutMs || 5000)
+            }, chrome);
+            sendResponse(resW || { ok: false });
+        })().catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+
     if (msg.acao === 'AUTOMATE_SIDEPANEL_PUBLICAR_SNAPSHOT') {
         const tabIdPub = Number((sender && sender.tab && sender.tab.id) || msg.tabId || 0);
         if (tabIdPub > 0 && msg.snapshot) {
@@ -1334,6 +2154,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 chrome.sidePanel.setOptions({ tabId: tabIdPub, path: 'src/cfg/sidepanel.html', enabled: true }).catch(() => { });
             }
             broadcastParaSidePanels({ tipo: 'SNAPSHOT_MONITOR', tabId: tabIdPub, snapshot: msg.snapshot });
+            if (self.__JUSGOV_DESTAQUE_ESTADO__ && self.__JUSGOV_DESTAQUE_ESTADO__.aberto && chrome.tabs && typeof chrome.tabs.sendMessage === 'function') {
+                chrome.tabs.sendMessage(tabIdPub, { acao: 'MINISTATUS_ATUALIZAR_AUTOMATE', tabId: tabIdPub, snapshot: msg.snapshot }, () => { void chrome.runtime.lastError; });
+            }
+            if (Number(self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ || 0) > 0 && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                chrome.runtime.sendMessage({ acao: 'MINISTATUS_ATUALIZAR_AUTOMATE', tabId: tabIdPub, snapshot: msg.snapshot }, () => { void chrome.runtime.lastError; });
+            }
         }
         sendResponse({ ok: true, portas: self.jusgovSidePanelPortas || 0 });
         return false;
@@ -1356,6 +2182,36 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (regAnt.historico.length > 60) regAnt.historico.length = 60;
         if (tabIdDbg > 0) self.jusgovUltimoDebugEventoPorAba.set(tabIdDbg, regAnt);
         broadcastParaSidePanels({ tipo: 'DEBUG_EVENT', tabId: tabIdDbg, evento: msg });
+        /* Responde de forma síncrona para evitar erro "message port closed before a response was received" */
+        sendResponse({ ok: true });
+        return false;
+    }
+    if (msg.acao === 'MINISTATUS_DESCOLAR_JANELA') {
+        const urlMini = String(msg.url || chrome.runtime.getURL('src/cfg/ministatus.html'));
+        if (chrome.windows && typeof chrome.windows.create === 'function') {
+            chrome.windows.create({ url: urlMini, type: 'popup', width: Number(msg.largura) || 490, height: Number(msg.altura) || 590, focused: true })
+                .then(() => sendResponse({ ok: true }))
+                .catch(() => sendResponse({ ok: false }));
+            return true;
+        }
+        sendResponse({ ok: false });
+        return false;
+    }
+    if (msg.acao === 'MINISTATUS_RECOLAR_PAGINA') {
+        const est = (msg.estado && typeof msg.estado === 'object') ? msg.estado : { aberto: true, kernel: true, automate: false };
+        if (chrome.tabs && typeof chrome.tabs.query === 'function') {
+            chrome.tabs.query({ active: true, windowType: 'normal' }, (tabs) => {
+                const alvo = (tabs || []).find((t) => t && t.id && /^https?:\/\//i.test(String(t.url || '')));
+                if (alvo && alvo.id) {
+                    _comEnviarAbaBg(alvo.id, { acao: 'MINISTATUS_ABRIR', kernel: est.kernel !== false, automate: Boolean(est.automate), tabId: alvo.id }, () => {
+                        if (chrome.runtime) void chrome.runtime.lastError;
+                    });
+                }
+                sendResponse({ ok: true });
+            });
+            return true;
+        }
+        sendResponse({ ok: true });
         return false;
     }
     if (msg.acao === 'AUTOMATE_PUBLICAR_ESTADO_BOLINHA') {
@@ -1368,34 +2224,121 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     if (msg.acao === 'AUTOMATE_SOLICITAR_ESPELHO_PAI') {
         const tReq = Number((sender && sender.tab && sender.tab.id) || msg.tabId || 0);
-        resolverFamiliaContextoGuia(tReq, msg.contextoId || '', 0).then((fam) => {
-            const estP = (fam && fam.tabPaiId && self.jusgovBolinhaEstadoPorPai) ? (self.jusgovBolinhaEstadoPorPai.get(fam.tabPaiId) || null) : null;
-            const snP = (fam && fam.tabPaiId && self.jusgovMonitorSnapshotPorAba) ? (self.jusgovMonitorSnapshotPorAba.get(fam.tabPaiId) || null) : null;
-            const estadoPai = estP || (snP && snP.ok ? {
-                tabPaiId: fam.tabPaiId,
-                contextoId: snP.contextoId || fam.contextoId || '',
-                contextoNome: snP.contextoNome || fam.contextoId || '',
-                executando: Boolean(snP.executando),
-                pausado: Boolean(snP.pausado),
-                temErroParser: Array.isArray(snP.errosParser) && snP.errosParser.length > 0,
-                modo: snP.modo || 'Silente',
-                status: snP.status || 'Pronto',
-                substatus: snP.substatus || '',
-                tooltip: `${snP.status || 'Pronto'}${snP.substatus ? ' > ' + snP.substatus : ''}`
-            } : (fam && fam.ehFilha && fam.tabPaiId ? {
-                tabPaiId: fam.tabPaiId,
-                contextoId: fam.contextoId || '',
-                contextoNome: fam.contextoId || 'Automação',
-                executando: true,
-                pausado: false,
-                temErroParser: false,
-                modo: 'Silente',
-                status: 'Ativo',
-                substatus: 'Guia Filha vinculada ao Pai',
-                tooltip: `${fam.contextoId || 'Automação'} > Guia Filha`
-            } : null));
-            sendResponse({ ok: Boolean(estadoPai), ehFilha: Boolean(fam && fam.ehFilha), tabPaiId: (fam && fam.tabPaiId) || 0, contextoId: (fam && fam.contextoId) || '', estadoPai });
-        }).catch(() => sendResponse({ ok: false, ehFilha: false, tabPaiId: 0, estadoPai: null }));
+        resolverFamiliaContextoGuia(tReq, msg.contextoId || '', 0).then(async (fam) => {
+            const buscarSessaoPai = (tabIdBusca) => {
+                if (!sessoesAutomateAtivas) return null;
+                for (const s of sessoesAutomateAtivas.values()) {
+                    if (s && s.ativo !== false && (Number(s.tabOrigemId) === tabIdBusca || Number(s.tabMestreId) === tabIdBusca)) return s;
+                }
+                return null;
+            };
+            const tabPaiRef = (fam && fam.tabPaiId) ? Number(fam.tabPaiId) : tReq;
+            const sesPai = buscarSessaoPai(tabPaiRef);
+            const numeroMestre = Number((sesPai && sesPai.numeroInstancia) || 1);
+            if (!fam || !fam.ehFilha || !fam.tabPaiId || (!fam.execucaoAtiva && !sesPai)) {
+                                /* Fallback Dual-Plane: consulta sessoes ativas no Coordenador Offscreen via openerTabId */
+                try {
+                    const stOff = await encaminharAoCoordenadorAutomate('OFFSCREEN_AUTOMATE_STATUS_SESSOES', {}, null).catch(() => null);
+                    const sesOffLista = (stOff && Array.isArray(stOff.sessoes)) ? stOff.sessoes.filter((s) => s && !s.ehRotinaExterna) : [];
+                    if (sesOffLista.length > 0) {
+                        const tabReqInfo = (chrome.tabs && typeof chrome.tabs.get === 'function') ? await chrome.tabs.get(tReq).catch(() => null) : null;
+                        const openerId = Number((tabReqInfo && tabReqInfo.openerTabId) || (fam && fam.tabPaiId) || 0);
+                        let sOff = sesOffLista.find((s) => openerId > 0 && Number(s.tabAlvoId) === openerId)
+                            || sesOffLista.find((s) => fam && Number(fam.tabPaiId) > 0 && Number(s.tabAlvoId) === Number(fam.tabPaiId))
+                            || null;
+                        if (!sOff && tabReqInfo && tabReqInfo.url) {
+                            try {
+                                const hostReq = new URL(tabReqInfo.url).hostname;
+                                for (const sc of sesOffLista) {
+                                    if (!sc || Number(sc.tabAlvoId) === tReq) continue;
+                                    const tSc = (chrome.tabs && typeof chrome.tabs.get === 'function') ? await chrome.tabs.get(Number(sc.tabAlvoId)).catch(() => null) : null;
+                                    if (tSc && tSc.url) {
+                                        const hostSc = new URL(tSc.url).hostname;
+                                        if (hostSc && hostSc === hostReq) { sOff = sc; break; }
+                                    }
+                                }
+                            } catch (_) { }
+                        }
+                        if (sOff && Number(sOff.tabAlvoId) !== tReq) {
+                            const nM = 1, nF = 1;
+                            sendResponse({
+                                ok: true, ehFilha: true, tabPaiId: Number(sOff.tabAlvoId), numeroMestre: nM, numeroFilha: nF,
+                                contextoId: sOff.contextoId || '',
+                                estadoPai: {
+                                    tabPaiId: Number(sOff.tabAlvoId), numeroMestre: nM, numeroFilha: nF,
+                                    contextoId: sOff.contextoId || '', contextoNome: sOff.contextoNome || sOff.contextoId || '',
+                                    executando: !sOff.pausada, pausado: Boolean(sOff.pausada),
+                                    modo: sOff.modo || 'Silente', inicioTs: sOff.iniciadaEm || 0
+                                }
+                            });
+                            return;
+                        }
+                    }
+                } catch (_) { }
+                sendResponse({ ok: false, ehFilha: false, tabPaiId: tabPaiRef, numeroMestre, numeroFilha: 0, contextoId: (sesPai && sesPai.contextoId) || '', estadoPai: null });
+                return;
+            }
+            const filhasOrd = Array.isArray(fam.filhasIds) ? fam.filhasIds.map(Number).filter((x) => x > 0 && x !== fam.tabPaiId) : [];
+            const idxF = filhasOrd.indexOf(tReq);
+            const numeroFilha = idxF >= 0 ? (idxF + 1) : (filhasOrd.length + 1);
+            const estP = (self.jusgovBolinhaEstadoPorPai && self.jusgovBolinhaEstadoPorPai.get(fam.tabPaiId)) || null;
+            const snP = (self.jusgovMonitorSnapshotPorAba && self.jusgovMonitorSnapshotPorAba.get(fam.tabPaiId)) || null;
+            let estadoPai = null;
+            if (estP && (estP.executando === true || estP.pausado === true)) {
+                estadoPai = Object.assign({}, estP, { numeroMestre, numeroFilha });
+            } else if (snP && snP.ok && (snP.executando === true || snP.pausado === true)) {
+                estadoPai = {
+                    tabPaiId: fam.tabPaiId,
+                    numeroMestre,
+                    numeroFilha,
+                    contextoId: snP.contextoId || fam.contextoId || (sesPai && sesPai.contextoId) || '',
+                    contextoNome: snP.contextoNome || fam.contextoId || (sesPai && sesPai.contextoId) || '',
+                    executando: Boolean(snP.executando),
+                    pausado: Boolean(snP.pausado),
+                    temErroParser: Array.isArray(snP.errosParser) && snP.errosParser.length > 0,
+                    modo: snP.modo || (sesPai && sesPai.modo) || 'Silente',
+                    inicioTs: (sesPai && sesPai.inicioTs) || 0,
+                    status: snP.status || 'Em execução',
+                    substatus: snP.substatus || '',
+                    fluxo: snP.fluxoAtual || '',
+                    onde: snP.ondeFluxo || '',
+                    detalhe: snP.detalhe || ''
+                };
+            } else if (sesPai && sesPai.ativo !== false) {
+                estadoPai = {
+                    tabPaiId: fam.tabPaiId,
+                    numeroMestre,
+                    numeroFilha,
+                    contextoId: sesPai.contextoId || fam.contextoId || '',
+                    contextoNome: sesPai.contextoNome || sesPai.contextoId || fam.contextoId || '',
+                    executando: true,
+                    pausado: Boolean(sesPai.pausado),
+                    temErroParser: false,
+                    modo: sesPai.modo || 'Silente',
+                    inicioTs: sesPai.inicioTs || 0,
+                    status: sesPai.pausado ? 'Pausada' : 'Em execução',
+                    substatus: '',
+                    fluxo: '',
+                    onde: '',
+                    detalhe: ''
+                };
+            }
+            const valido = Boolean(estadoPai && (estadoPai.executando === true || estadoPai.pausado === true));
+            if (valido && self.jusgovFilhasNotificadasPorPai) {
+                const conj = self.jusgovFilhasNotificadasPorPai.get(fam.tabPaiId) || new Set();
+                conj.add(tReq);
+                self.jusgovFilhasNotificadasPorPai.set(fam.tabPaiId, conj);
+            }
+            sendResponse({
+                ok: valido,
+                ehFilha: valido,
+                tabPaiId: valido ? fam.tabPaiId : 0,
+                numeroMestre,
+                numeroFilha: valido ? numeroFilha : 0,
+                contextoId: valido ? (estadoPai.contextoId || fam.contextoId || '') : '',
+                estadoPai: valido ? estadoPai : null
+            });
+        }).catch(() => sendResponse({ ok: false, ehFilha: false, tabPaiId: 0, numeroMestre: 1, numeroFilha: 0, contextoId: '', estadoPai: null }));
         return true;
     }
     if (msg.acao === 'AUTOMATE_RESOLVER_GUIA_PAI') {
@@ -1459,59 +2402,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         return true;
     }
     if (typeof msg.acao !== 'string') return false;
-    const coletarSnapshotModulosSw = () => {
-        const mon = obterInstanciaMonitorAutomateGlobal();
-        const wdtPar = obterInstanciaWatchdogParalelo();
-        const offSt = (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.obterStatus === 'function')
-            ? instanciaOffscreen.obterStatus()
-            : { modulosAtivos: [], tarefasEmAndamento: 0 };
-        const obsStats = (mon && mon.observer && typeof mon.observer.obterEstatisticas === 'function') ? mon.observer.obterEstatisticas() : {};
-        const wpRes = (wdtPar && typeof wdtPar.obterResumo === 'function') ? wdtPar.obterResumo() : {};
-        const uiObs = wpRes.observadorInterface || {};
-        const abasUi = uiObs.abasObservadas ? Object.keys(uiObs.abasObservadas).length : 0;
-        const temSessao = (typeof sessoesAutomateAtivas !== 'undefined' && sessoesAutomateAtivas && sessoesAutomateAtivas.size > 0);
-        return {
-            monitor_global: { funcional: Boolean(mon), rodando: Boolean(mon) },
-            observer_barramento: { funcional: Boolean(mon && mon.observer), rodando: Boolean(mon && mon.observer && ((obsStats.totalPortas || 0) > 0 || true)) },
-            watchdog_primario: { funcional: Boolean(mon && mon.watchdog), rodando: Boolean(mon && mon.watchdog) },
-            watchdog_paralelo: { funcional: Boolean(wdtPar), rodando: Boolean(wdtPar) },
-            observador_interface: { funcional: true, rodando: abasUi > 0, ultimoHeartbeatTs: Number(uiObs.ultimoHeartbeatTs || 0) },
-            observabilidade_otel: { funcional: Boolean(mon && mon._otel), rodando: Boolean(mon && mon._otel) },
-            offscreen_host: { funcional: Boolean(typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen), rodando: Boolean((offSt.modulosAtivos || []).length > 0 || (offSt.tarefasEmAndamento || 0) > 0) },
-            pipe_engine: { funcional: typeof self.JusGovMarcaPipeEngine === 'function', rodando: typeof self.JusGovMarcaPipeEngine === 'function' },
-            pipe_mv3_bridge: { funcional: typeof self.JusGovMarcaPipeMv3Bridge === 'function', rodando: typeof self.JusGovMarcaPipeMv3Bridge === 'function' },
-            motor_fluxo: { funcional: true, rodando: temSessao },
-            lib_config: { funcional: Boolean(typeof instanciaConfig !== 'undefined' && instanciaConfig), rodando: Boolean(typeof instanciaConfig !== 'undefined' && instanciaConfig) },
-            mod_produt: { funcional: Boolean(typeof instanciaModuloProdutividade !== 'undefined' && instanciaModuloProdutividade), rodando: Boolean(typeof instanciaModuloProdutividade !== 'undefined' && instanciaModuloProdutividade) },
-            mod_navegador: { funcional: Boolean(typeof instanciaModuloNavegador !== 'undefined' && instanciaModuloNavegador), rodando: Boolean(typeof instanciaModuloNavegador !== 'undefined' && instanciaModuloNavegador) },
-            mod_manut: { funcional: Boolean(typeof instanciaModuloManutencao !== 'undefined' && instanciaModuloManutencao), rodando: Boolean(typeof instanciaModuloManutencao !== 'undefined' && instanciaModuloManutencao) }
-        };
-    };
-    const anexarOffscreenSaude = (saudeObj) => {
-        if (!saudeObj || typeof saudeObj !== 'object') return saudeObj;
-        try {
-            if (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.obterStatus === 'function') {
-                saudeObj.offscreen = instanciaOffscreen.obterStatus();
-            }
-            const wdtParS = obterInstanciaWatchdogParalelo();
-            if (wdtParS && typeof wdtParS.obterResumo === 'function') {
-                saudeObj.watchdogParalelo = wdtParS.obterResumo();
-            }
-            const hcInv = obterInstanciaHealthCentral();
-            const snapSw = coletarSnapshotModulosSw();
-            if (hcInv && typeof hcInv.obterInventarioModulos === 'function') {
-                Object.keys(snapSw).forEach((idS) => hcInv.receberRelatoPassivo(idS, Object.assign({ heartbeat: Boolean(snapSw[idS].rodando) }, snapSw[idS])));
-                saudeObj.healthCentral = hcInv.obterResumo();
-                saudeObj.modulosOnline = hcInv.obterInventarioModulos();
-            } else {
-                const monInv = obterInstanciaMonitorAutomateGlobal();
-                if (monInv && typeof monInv.obterInventarioModulosOnline === 'function') {
-                    saudeObj.modulosOnline = monInv.obterInventarioModulosOnline(snapSw);
-                }
-            }
-        } catch (_) { }
-        return saudeObj;
-    };
     if (msg.acao === 'AUTOMATE_MONITOR_OBTER_SAUDE') {
         const mon = obterInstanciaMonitorAutomateGlobal();
         garantirHidratacaoGenealogiaESessoes().then(async () => {
@@ -1527,7 +2417,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             const pDiag = Object.assign({ tabId: tabOrigDiag }, msg.diagnostico || msg);
             mon.registrarDiagnostico(pDiag);
             const hcD = obterInstanciaHealthCentral();
-            if (hcD && typeof hcD.receberRelatoPassivo === 'function') hcD.receberRelatoPassivo(pDiag.moduloId || pDiag.origem, pDiag);
+            /* A5: Evita gravacao duplicada quando MonitorGlobal e HealthCentral compartilham o mesmo AutomateSupervisor */
+            if (hcD && typeof hcD.receberRelatoPassivo === 'function' && !(mon._sup && hcD._sup && mon._sup === hcD._sup)) {
+                hcD.receberRelatoPassivo(pDiag.moduloId || pDiag.origem, pDiag);
+            }
         }
         sendResponse({ ok: true });
         return false;
@@ -1578,20 +2471,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: Boolean(okS), saude: mon ? anexarOffscreenSaude(mon.obterResumoSaude()) : null });
         return false;
     }
-    if (msg.acao === 'AUTOMATE_MONITOR_REPORTAR_BUG_MODULO') {
-        const mon = obterInstanciaMonitorAutomateGlobal();
-        const regM = mon && typeof mon.registrarEventoModulo === 'function'
-            ? mon.registrarEventoModulo(msg.moduloId || msg.origem || 'monitor_global', {
-                ehBugProprio: msg.ehBugProprio !== false,
-                ehErroFuncional: Boolean(msg.ehErroFuncional),
-                mensagem: String(msg.mensagem || 'Bug interno reportado'),
-                funcional: typeof msg.funcional === 'boolean' ? msg.funcional : undefined,
-                rodando: typeof msg.rodando === 'boolean' ? msg.rodando : undefined
-            })
-            : null;
-        sendResponse({ ok: Boolean(regM), modulo: regM });
-        return false;
-    }
     if (msg.acao === 'AUTOMATE_MONITOR_DESILENCIAR_TODOS') {
         const mon = obterInstanciaMonitorAutomateGlobal();
         const okD = mon && typeof mon.limparSilenciados === 'function' ? mon.limparSilenciados() : false;
@@ -1610,15 +2489,212 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         })().catch(() => sendResponse({ ok: false }));
         return true;
     }
-    /* Status publico datado+hora do Watchdog e do Health (ARQ-131) */
-    if (msg.acao === 'AUTOMATE_WATCHDOG_STATUS_PUBLICO') {
-        const wdtPub = typeof self.obterInstanciaWatchdogParaleloAutomate === 'function' ? self.obterInstanciaWatchdogParaleloAutomate() : self.JusGovInstanciaWatchdogParalelo;
-        sendResponse({ ok: true, statusPublico: (wdtPub && typeof wdtPub.obterStatusPublicoModulos === 'function') ? wdtPub.obterStatusPublicoModulos() : null });
+
+    if (msg.acao === 'AUTOMATE_COMUNICACAO_OBTER_TRAFEGO') {
+        const comSw = self.JusGovComunicador;
+        const filtroPainelSw = String(msg.filtroPainel || (msg.incluirMonitorInterno ? 'incluir' : 'ocultar')).toLowerCase();
+        const itensSw = (comSw && typeof comSw.obterTrafegoRecente === 'function')
+            ? comSw.obterTrafegoRecente({ origem: msg.origem || '', destino: msg.destino || '', prioridade: msg.prioridade || '', tipo: msg.tipo || '', filtroPainel: filtroPainelSw, limite: Number(msg.limite || 120) })
+            : [];
+        sendResponse({
+            ok: true,
+            itens: itensSw,
+            totalBuffer: (comSw && Array.isArray(comSw.ultimasMensagens)) ? comSw.ultimasMensagens.length : itensSw.length,
+            totalPainelBuffer: (comSw && Array.isArray(comSw.ultimasMonitorInterno)) ? comSw.ultimasMonitorInterno.length : 0,
+            metricas: (comSw && typeof comSw.obterMetricas === 'function') ? comSw.obterMetricas() : null,
+            triade: (comSw && typeof comSw.obterStatusTriade === 'function') ? comSw.obterStatusTriade() : null
+        });
+        return false;
+    }
+    if (msg.acao === 'AUTOMATE_COMUNICACAO_LIMPAR_DLQ') {
+        if (self.JusGovComunicador && typeof self.JusGovComunicador.limparDlq === 'function') self.JusGovComunicador.limparDlq();
+        if (self.JusGovInstanciaKernelUiBridgeHost && typeof self.JusGovInstanciaKernelUiBridgeHost.notificarEventoPassivo === 'function') self.JusGovInstanciaKernelUiBridgeHost.notificarEventoPassivo('trafego', { acao: 'dlq_limpa' });
+        sendResponse({ ok: true });
+        return false;
+    }
+    /* ADR-250: IPCs universais do módulo independente src/mod-kernel/ (Memória, Resumo Global e Ponte Cross-Contexto) */
+    /* ADR-252 / ADR-253: Coletor unificado reutilizado tanto pelo Pull Ativo quanto pelo Push Passivo da Ponte UI */
+    if (msg.acao === 'KERNEL_OBTER_TELEMETRIA_PAINEL') {
+        sendResponse(coletarTelemetriaPainelKernelSw(String(msg.filtroPainel || 'ocultar').toLowerCase(), Number(msg.limite || 120)));
+        return false;
+    }
+    if (msg.acao === 'KERNEL_EXPORTAR_DIAGNOSTICO') {
+        const kD = obterInstanciaKernel();
+        const diagInst = (kD && typeof kD.obterDiagnostico === 'function') ? kD.obterDiagnostico() : self.JusGovInstanciaKernelDiagnostico;
+        const pacote = (diagInst && typeof diagInst.gerarPacoteDiagnostico === 'function')
+            ? diagInst.gerarPacoteDiagnostico({ anonimizar: msg.anonimizar !== false })
+            : { ok: false, erro: 'diagnostico_indisponivel' };
+        sendResponse({ ok: Boolean(pacote && pacote.ok), pacote });
+        return false;
+    }
+    /* ADR-258 / ADR-259 / C3: Snapshot de monitoramento por aba com fallback Dual-Plane direto no Coordenador Offscreen */
+    if (msg.acao === 'AUTOMATE_MONITOR_OBTER_SNAPSHOT_ABA') {
+        (async () => {
+            let tabReq = Number(msg.tabId || (sender && sender.tab && sender.tab.id) || 0);
+            if (!tabReq && chrome.tabs && typeof chrome.tabs.query === 'function') {
+                const ativas = await chrome.tabs.query({ active: true, windowType: 'normal' }).catch(() => []);
+                if (Array.isArray(ativas) && ativas[0] && ativas[0].id) tabReq = Number(ativas[0].id);
+            }
+            let snap = (tabReq > 0 && self.jusgovMonitorSnapshotPorAba) ? (self.jusgovMonitorSnapshotPorAba.get(tabReq) || null) : null;
+            if (!snap && tabReq > 0 && typeof resolverFamiliaContextoGuia === 'function') {
+                const fam = await resolverFamiliaContextoGuia(tabReq, '', 0).catch(() => null);
+                if (fam && fam.tabPaiId && self.jusgovMonitorSnapshotPorAba) {
+                    snap = self.jusgovMonitorSnapshotPorAba.get(fam.tabPaiId) || null;
+                }
+            }
+            const precisaConsultar = Boolean(msg.forcarConsulta === true || !snap || !snap.camadas);
+            /* Consulta direta ao Coordenador Offscreen (evita TDZ de const declarada abaixo no listener onMessage) */
+            if (precisaConsultar && tabReq > 0 && typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.enviarParaModulo === 'function') {
+                const tabInfo = (chrome.tabs && typeof chrome.tabs.get === 'function') ? await chrome.tabs.get(tabReq).catch(() => null) : null;
+                const urlTab = String((tabInfo && (tabInfo.url || tabInfo.pendingUrl)) || msg.url || '').trim();
+                if (/^https?:\/\//i.test(urlTab)) {
+                    const paySn = { acao: 'OFFSCREEN_AUTOMATE_OBTER_ESTADO_PAINEL', destinoOffscreen: true, tabId: tabReq, tabAlvoId: tabReq, url: urlTab };
+                    const snOff = await instanciaOffscreen.enviarParaModulo('automate', 'OFFSCREEN_AUTOMATE_OBTER_ESTADO_PAINEL', paySn, chrome).catch(() => null);
+                    if (snOff && typeof snOff === 'object') {
+                        snap = snOff;
+                        if (self.jusgovMonitorSnapshotPorAba) self.jusgovMonitorSnapshotPorAba.set(tabReq, snOff);
+                    }
+                }
+            }
+            sendResponse({ ok: true, tabId: tabReq, snapshot: snap });
+        })().catch(() => sendResponse({ ok: false, snapshot: null }));
         return true;
     }
-    if (msg.acao === 'AUTOMATE_HEALTH_STATUS_PUBLICO') {
-        const hcPub = typeof self.obterInstanciaHealthCentralAutomate === 'function' ? self.obterInstanciaHealthCentralAutomate() : self.JusGovInstanciaHealthCentral;
-        sendResponse({ ok: true, statusPublico: (hcPub && typeof hcPub.obterStatusPublicoErros === 'function') ? hcPub.obterStatusPublicoErros() : null });
+    /* ADR-263: Destaque Sem Bordas In-Page (Shadow DOM Top-Layer) com fallback enxuto ministatus.html para chrome:// */
+    if (msg.acao === 'POPUP_FLUTUANTE_ABRIR_OU_FOCAR') {
+        _abrirDestaqueSemBordasSw(String(msg.painel || ''), Number(msg.tabId || 0))
+            .then((res) => sendResponse(res || { ok: false }))
+            .catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'MINISTATUS_DESTAQUE_OBTER_ESTADO') {
+        if (self.__JUSGOV_DESTAQUE_ESTADO__) {
+            sendResponse({ ok: true, estado: self.__JUSGOV_DESTAQUE_ESTADO__ });
+            return false;
+        }
+        if (chrome.storage && chrome.storage.session) {
+            chrome.storage.session.get('jusgovMinistatusDestaqueV1').then((d) => {
+                const st = (d && d.jusgovMinistatusDestaqueV1) || { aberto: false, kernel: true, automate: false };
+                self.__JUSGOV_DESTAQUE_ESTADO__ = st;
+                sendResponse({ ok: true, estado: st });
+            }).catch(() => sendResponse({ ok: true, estado: { aberto: false, kernel: true, automate: false } }));
+            return true;
+        }
+        sendResponse({ ok: true, estado: { aberto: false, kernel: true, automate: false } });
+        return false;
+    }
+    if (msg.acao === 'MINISTATUS_DESTAQUE_SALVAR_PAINEIS') {
+        const stAt = self.__JUSGOV_DESTAQUE_ESTADO__ || { aberto: true, kernel: true, automate: false };
+        stAt.kernel = typeof msg.kernel === 'boolean' ? msg.kernel : stAt.kernel;
+        stAt.automate = typeof msg.automate === 'boolean' ? msg.automate : stAt.automate;
+        self.__JUSGOV_DESTAQUE_ESTADO__ = stAt;
+        if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ jusgovMinistatusDestaqueV1: stAt }).catch(() => { });
+        sendResponse({ ok: true, estado: stAt });
+        return false;
+    }
+    if (msg.acao === 'MINISTATUS_DESTAQUE_FECHAR') {
+        _fecharDestaqueGlobalSw().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'MINISTATUS_ABRIR_OPCOES_KERNEL') {
+        const urlOptBase = chrome.runtime.getURL('src/cfg/options.html');
+        const urlOpt = urlOptBase + '#kernel';
+        if (chrome.tabs && typeof chrome.tabs.query === 'function') {
+            chrome.tabs.query({ url: urlOptBase + '*' }, (abasOpt) => {
+                void chrome.runtime.lastError;
+                const ab = Array.isArray(abasOpt) && abasOpt[0];
+                if (ab && ab.id) {
+                    chrome.tabs.update(ab.id, { active: true, url: urlOpt }).catch(() => { });
+                    if (ab.windowId && chrome.windows && typeof chrome.windows.update === 'function') chrome.windows.update(ab.windowId, { focused: true }).catch(() => { });
+                } else if (chrome.tabs.create) {
+                    chrome.tabs.create({ url: urlOpt });
+                }
+            });
+        }
+        sendResponse({ ok: true });
+        return false;
+    }
+
+    if (msg.acao === 'KERNEL_MEMORIA_OTIMIZAR') {
+        (async () => {
+            const memSw = obterInstanciaKernelMemoria();
+            const resM = (memSw && typeof memSw.otimizarMemoria === 'function')
+                ? await memSw.otimizarMemoria({ agressivo: Boolean(msg.agressivo) })
+                : { ok: false, itensRemovidos: 0 };
+            if (self.JusGovInstanciaKernelUiBridgeHost && typeof self.JusGovInstanciaKernelUiBridgeHost.notificarEventoPassivo === 'function') self.JusGovInstanciaKernelUiBridgeHost.notificarEventoPassivo('memoria', resM);
+            sendResponse(resM);
+        })().catch(() => sendResponse({ ok: false, itensRemovidos: 0 }));
+        return true;
+    }
+    if (msg.acao === 'KERNEL_OBTER_RESUMO_GLOBAL') {
+        (async () => {
+            obterInstanciaHealthCentral();
+            const kSw = obterInstanciaKernel();
+            const resBase = (kSw && typeof kSw.obterResumoConsolidado === 'function') ? kSw.obterResumoConsolidado() : { ok: false };
+            let pomRes = null;
+            try {
+                const pRes = _obterProdutSw();
+                if (pRes && typeof pRes.obterOuIniciarEstadoTrabalhoHoje === 'function') {
+                    const stP = await pRes.obterOuIniciarEstadoTrabalhoHoje();
+                    pomRes = { estado: (stP && stP.pomodoroEmDescanso) ? 'descanso' : ((stP && stP.pomodoroPausado) ? 'pausado' : 'foco'), ativo: Boolean(stP) };
+                }
+            } catch (_) { }
+            sendResponse(Object.assign({ ok: true }, resBase, { pomodoro: pomRes }));
+        })().catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'KERNEL_PONTE_ENCAMINHAR') {
+        (async () => {
+            const destinosP = Array.isArray(msg.destinos) && msg.destinos.length > 0
+                ? msg.destinos.map((d) => String(d || '').trim().toLowerCase()).filter(Boolean)
+                : [String(msg.destino || 'background').trim().toLowerCase()];
+            const origP = String(msg.origem || msg.owner || 'kernel').trim().toLowerCase();
+            const subAcao = String(msg.subacao || 'evento').trim();
+            const payloadP = (msg.payload && typeof msg.payload === 'object') ? msg.payload : {};
+            const entregas = [];
+            for (const dest of destinosP) {
+                if (dest === 'memoria') {
+                    const memSw = obterInstanciaKernelMemoria();
+                    const rM = memSw
+                        ? (subAcao === 'otimizar' && typeof memSw.otimizarMemoria === 'function' ? await memSw.otimizarMemoria(payloadP) : (typeof memSw.coletarDiagnostico === 'function' ? memSw.coletarDiagnostico() : null))
+                        : null;
+                    entregas.push({ destino: dest, ok: Boolean(memSw), dados: rM });
+                } else if (dest === 'produtividade' || dest === 'pomodoro') {
+                    const pPonte = _obterProdutSw();
+                    const okP = Boolean(pPonte);
+                    if (pPonte && subAcao === 'sincronizar_pomodoro' && typeof pPonte.sincronizarIndicadoresGlobaisPomodoro === 'function') {
+                        const cfgP = await obterConfiguracoesGerais();
+                        const pPonte2 = _obterProdutSw();
+                        if (pPonte2) await pPonte2.sincronizarIndicadoresGlobaisPomodoro(cfgP, null, 'todas');
+                    }
+                    entregas.push({ destino: dest, ok: okP });
+                } else if (dest === 'aba' && Number(msg.tabIdAlvo) > 0) {
+                    const rA = await new Promise((resA) => _comEnviarAbaBg(Number(msg.tabIdAlvo), Object.assign({ acao: subAcao, origem: origP }, payloadP), (respA) => resA(respA || { ok: false, erro: 'sem_resposta_aba' })));
+                    entregas.push({ destino: dest, ok: Boolean(rA && rA.ok !== false), dados: rA });
+                } else {
+                    const monP = obterInstanciaMonitorAutomateGlobal();
+                    let rPub = null;
+                    if (monP && monP.observer && typeof monP.observer.publicar === 'function') {
+                        rPub = monP.observer.publicar(dest === 'monitor' ? 'telemetria' : dest, Object.assign({ origem: origP, destino: dest, acao: subAcao }, payloadP));
+                    }
+                    const okPub = Boolean(dest === 'monitor' || (rPub && Number(rPub.entregues || 0) > 0));
+                    entregas.push({ destino: dest, ok: okPub });
+                }
+            }
+            if (self.JusGovComunicador && typeof self.JusGovComunicador.registrarTrafegoPonte === 'function') {
+                self.JusGovComunicador.registrarTrafegoPonte({ owner: origP, destinos: destinosP, canal: 'Comunicador · Ponte Kernel', acao: subAcao, prioridade: msg.prioridade || 'normal', tipo: msg.tipoTrafego || 'info' });
+            }
+            sendResponse({ ok: entregas.some((e) => e.ok), entregas, ts: Date.now() });
+        })().catch((eP) => sendResponse({ ok: false, erro: String((eP && eP.message) || eP) }));
+        return true;
+    }
+    if (msg.acao === 'AUTOMATE_TRIADE_VERIFICAR_REDUNDANCIA') {
+        (async () => {
+            obterInstanciaHealthCentral();
+            const coordVr = _obterTriadeCoordSw();
+            const verificacao = coordVr ? await coordVr.verificarDisponibilidadeRedundante() : { ok: false, totalVerificados: 0, resultados: {} };
+            sendResponse({ ok: Boolean(verificacao && verificacao.ok), verificacao, resiliencia: coordVr ? coordVr.obterResumoResiliencia() : null });
+        })().catch(() => sendResponse({ ok: false }));
         return true;
     }
     if (msg.acao === 'AUTOMATE_HEALTH_SONDAR_AGORA') {
@@ -1679,26 +2755,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             ackRecebimento: Boolean(ack && ack.ackRecebimento),
             deduplicado: Boolean(ack && ack.deduplicado),
             eventoUid: ack && ack.eventoUid,
-            eventHash: ack && ack.eventHash
+            eventHash: ack && ack.eventHash,
+            owner: (ack && ack.owner) || '',
+            dataMensagemIso: (ack && ack.dataMensagemIso) || new Date().toISOString()
         });
-        return false;
-    }
-    if (msg.acao === 'AUTOMATE_COMUNICACAO_CONSULTAR_ENTREGA') {
-        const mon = obterInstanciaMonitorAutomateGlobal();
-        const obs = mon && mon.observer;
-        const resQ = (obs && typeof obs.consultarAvisoEntrega === 'function')
-            ? obs.consultarAvisoEntrega(msg.eventoUid || msg.uid, Boolean(msg.consumir))
-            : { ok: false, encontrado: false, erro: 'comunicacao_indisponivel' };
-        sendResponse(resQ);
-        return false;
-    }
-    if (msg.acao === 'AUTOMATE_COMUNICACAO_NEGOCIAR_POLITICA') {
-        const mon = obterInstanciaMonitorAutomateGlobal();
-        const obs = mon && mon.observer;
-        const resN = (obs && typeof obs.negociarPoliticaComunicacao === 'function')
-            ? obs.negociarPoliticaComunicacao(msg.moduloId || msg.origem, msg.proposta || msg)
-            : { ok: false, erro: 'comunicacao_indisponivel' };
-        sendResponse(resN);
         return false;
     }
     if (msg.acao === 'AUTOMATE_HEALTH_ABORT_MODULO') {
@@ -1748,14 +2808,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             ? wdtPar.receberEventoObservadorInterface(msg.evento || msg, tabUi)
             : { ok: false };
         sendResponse(resUi);
-        return false;
-    }
-    if (msg.acao === 'AUTOMATE_WATCHDOG_PARALELO_REGISTRAR_CRITICO') {
-        const wdtPar = obterInstanciaWatchdogParalelo();
-        const regP = wdtPar && typeof wdtPar.registrarProcessoCritico === 'function'
-            ? wdtPar.registrarProcessoCritico(msg.id || msg.processoId, msg.opcoes || msg)
-            : null;
-        sendResponse({ ok: Boolean(regP), processoId: regP ? regP.id : null });
         return false;
     }
     if (msg.acao === 'AUTOMATE_MONITOR_OFFSCREEN_FECHAR') {
@@ -1893,10 +2945,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 });
             });
 
-            /* Automações 'dormindo': contextos habilitados prontos aguardando abertura de uma guia-mãe compatível */
+            /* MON-02: Automações em espera ('dormindo'): ignora contextos Base/somenteBase e inclui tambem contextos manuais prontos em guias abertas */
             const dormindo = [];
             catalogoBase.forEach((c) => {
-                if (!c || !c.id || c.habilitado === false) return;
+                if (!c || !c.id || c.habilitado === false || c.somenteBase === true) return;
                 if (contextosComSessaoAtiva.has(c.id)) return;
                 const urlsBase = Array.isArray(c.urlsBase) ? c.urlsBase : [];
                 const temGuiaCompativel = todasAbas.some((ab) => {
@@ -1904,27 +2956,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                     if (!u) return false;
                     return urlsBase.some((b) => {
                         const limpo = String(b || '').replace(/^https?:/i, '').replace(/\/+$/, '').toLowerCase();
+                        if (limpo.includes('*.')) { try { const hU = new URL(u).hostname.toLowerCase(); const suf = limpo.replace(/^\/\//, '').replace(/^\*\./, '').split('/')[0]; if (suf && (hU === suf || hU.endsWith('.' + suf))) return true; } catch (_) { } }
                         return limpo && u.replace(/^https?:/i, '').includes(limpo);
                     });
                 });
-                if (!temGuiaCompativel || c.modoPartida === 'auto_url') {
-                    dormindo.push({
-                        contextoId: c.id,
-                        nome: c.nome || c.id,
-                        escopoExecucao: c.escopoExecucao || 'global_browser',
-                        modoPartida: c.modoPartida || 'manual_guia',
-                        urlsBase,
-                        dataModificacao: String(c.dataModificacao || ''),
-                        motivo: temGuiaCompativel ? 'Pronta na guia aberta (aguardando acionamento)' : 'Dormindo (aguardando abertura da guia-mãe)'
-                    });
-                }
+                dormindo.push({
+                    contextoId: c.id,
+                    nome: c.nome || c.id,
+                    escopoExecucao: c.escopoExecucao || 'global_browser',
+                    modoPartida: c.modoPartida || 'manual_guia',
+                    urlsBase,
+                    dataModificacao: String(c.dataModificacao || ''),
+                    prontaNaGuia: Boolean(temGuiaCompativel),
+                    motivo: temGuiaCompativel ? 'Pronta na guia aberta (aguardando acionamento)' : 'Dormindo (aguardando abertura da guia-mãe)'
+                });
             });
 
             const monPub = obterInstanciaMonitorAutomateGlobal();
             const payloadEst = { ok: true, executando, dormindo, totalExecutando: executando.length, totalDormindo: dormindo.length };
             if (monPub) {
                 await monPub.inicializar();
-                monPub.publicarEstadoSessoes(payloadEst);
+                /* MON-01: Leitura passiva atualiza estado interno/watchdog sem rebroadcastar topico 'estado' (elimina loop infinito 60 FPS com Opcoes/Popup) */
+                monPub.publicarEstadoSessoes(payloadEst, { emitirObserver: false });
                 payloadEst.saude = monPub.obterResumoSaude();
             }
             sendResponse(payloadEst);
@@ -1963,7 +3016,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         garantirHidratacaoGenealogiaESessoes().then(async () => {
             const tId = Number(msg.tabId || (sender && sender.tab && sender.tab.id) || 0);
             const ctxId = String(msg.contextoId || 'padrao').trim();
-            const escopo = msg.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
+            const escopo = msg.escopoExecucao === 'global_browser' ? 'global_browser' : (msg.escopoExecucao === 'apenas_principal' ? 'apenas_principal' : 'guia_mestre');
             const chave = escopo === 'global_browser' ? ('global::' + ctxId) : ('guia::' + ctxId + '::' + tId);
 
             /* Bloqueia qualquer tentativa de guia filha criar ou sobrescrever sessao mae */
@@ -2019,6 +3072,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 ativo: true,
                 estado: 'executando',
                 modo: msg.modo || 'Silente',
+                framesPorSubtela: {},
                 inicioTs: Date.now()
             };
             sessoesAutomateAtivas.set(chave, ses);
@@ -2047,25 +3101,66 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.acao === 'JUSGOV_TROCAR_GUIA_SELETOR') {
         const tId = Number(msg.tabId || 0);
         const wId = Number(msg.windowId || 0);
-        if (wId && chrome.windows && chrome.windows.update) chrome.windows.update(wId, { focused: true }).catch(() => { });
-        if (tId && chrome.tabs && chrome.tabs.update) {
-            chrome.tabs.update(tId, { active: true }).then(() => {
-                if (msg.iniciarCapturaPayload) {
-                    setTimeout(() => {
-                        try { chrome.tabs.sendMessage(tId, msg.iniciarCapturaPayload, () => { if (chrome.runtime) void chrome.runtime.lastError; }); } catch (_) { }
-                    }, 180);
+        const payloadCap = (msg.iniciarCapturaPayload && typeof msg.iniciarCapturaPayload === 'object')
+            ? msg.iniciarCapturaPayload
+            : { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'mapeamento' };
+        (async () => {
+            try {
+                if (wId && chrome.windows && chrome.windows.update) {
+                    await chrome.windows.update(wId, { focused: true }).catch(() => { });
                 }
-                sendResponse({ ok: true });
-            }).catch(() => sendResponse({ ok: false }));
-            return true;
-        }
-        sendResponse({ ok: false });
-        return false;
+                if (!tId || !chrome.tabs || !chrome.tabs.update) return { ok: false };
+                await chrome.tabs.update(tId, { active: true });
+                await new Promise((r) => setTimeout(r, 140));
+                const enviarCapturaAba = () => new Promise((res) => {
+                    try {
+                        _comEnviarAbaBg(tId, payloadCap, (rA) => {
+                            const errL = chrome.runtime && chrome.runtime.lastError;
+                            res({ ok: Boolean(!errL && (!rA || rA.ok !== false)), err: errL ? errL.message : '' });
+                        });
+                    } catch (e) { res({ ok: false, err: String(e) }); }
+                });
+                /* Injeta pilha leve de captura/inspetor em todos os frames (incluindo iframes dinamicos) antes de ativar */
+                const arquivosCapturaXPath = [
+                    'src/lib/lib-base-modulo.js',
+                    'src/lib/lib-comunicador.js',
+                    'src/lib/lib-ui-tela.js',
+                    'src/lib/lib-ui-tema.js',
+                    'src/lib/lib-ui-componentes.js',
+                    'src/lib/lib-ui-ancorado.js',
+                    'src/lib-seletor/lib-seletor-extratores.js',
+                    'src/lib-seletor/lib-seletor-dialogo.js',
+                    'src/mod-XPath/xpath-inspetor-ui.js',
+                    'src/mod-XPath/xpath-regras-inspetor.js',
+                    'src/mod-XPath/mod-xpath.js'
+                ];
+                if (chrome.scripting && typeof chrome.scripting.executeScript === 'function') {
+                    await chrome.scripting.executeScript({
+                        target: { tabId: tId, allFrames: true },
+                        files: arquivosCapturaXPath
+                    }).catch(() => { });
+                    await new Promise((r) => setTimeout(r, 80));
+                }
+                let r1 = await enviarCapturaAba();
+                if (!r1.ok) {
+                    await new Promise((r) => setTimeout(r, 180));
+                    r1 = await enviarCapturaAba();
+                }
+                return { ok: true, capturaIniciada: Boolean(r1 && r1.ok) };
+            } catch (e) {
+                return { ok: false, erro: String((e && e.message) || e) };
+            }
+        })().then((r) => sendResponse(r));
+        return true;
     }
     if (msg.acao === 'AUTOMATE_ENCERRAR_SESSAO') {
+        const tEnc = Number(msg.tabId || (sender && sender.tab && sender.tab.id) || 0);
+        if (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.enviarParaModulo === 'function') {
+            instanciaOffscreen.enviarParaModulo('automate', 'OFFSCREEN_AUTOMATE_PARAR_SESSAO', { contextoId: msg.contextoId || '', tabId: tEnc, tabAlvoId: tEnc, motivo: 'encerrar_sessao' }, chrome).catch(() => { });
+        }
         encerrarSessoesAutomate({
             contextoId: msg.contextoId || '',
-            tabMestreId: msg.tabId || (sender && sender.tab && sender.tab.id) || 0,
+            tabMestreId: tEnc,
             escopo: msg.escopo || ''
         }).then((r) => sendResponse(r));
         return true;
@@ -2103,6 +3198,342 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             }
         })().then((r) => sendResponse(r)).catch((e) => sendResponse({ sucesso: false, erro: String(e) }));
         return true;
+    }
+    /* ARQ-140 / ADR-173 (Parte 2/3): Ponte SW da Camada BrowserHAL (Zoom, Reload e Retangulo Cross-Origin via webNavigation - zero novas permissoes) */
+    if (msg.acao === 'HAL_EXEC_FRAME' || msg.acao === 'HAL_DIALOG_EXEC' || msg.acao === 'HAL_TAB_GET_ZOOM' || msg.acao === 'HAL_TAB_SET_ZOOM' || msg.acao === 'HAL_TAB_RELOAD' || msg.acao === 'HAL_RECT_GLOBAL_CROSS_ORIGIN' || msg.acao === 'HAL_CSS_INSERT' || msg.acao === 'HAL_CSS_REMOVE' || msg.acao === 'AUTOMATE_INFRAME_CROSS_ORIGIN') {
+        const routerHal = obterInstanciaHalRouter();
+        if (!routerHal) { sendResponse({ ok: false, erro: 'hal_router_indisponivel' }); return false; }
+        routerHal.tratarMensagemHal(msg, sender).then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String((e && e.message) || e) }));
+        return true;
+    }
+    /* Parte 2.2 (ARQ-142 / ADR-187): Download seguro sob optional_permissions: ["downloads"] e menus dinâmicos */
+    if (msg.acao === 'HAL_FILE_DOWNLOAD') {
+        (async () => {
+            if (!chrome.downloads || typeof chrome.downloads.download !== 'function') return { ok: false, erro: 'permissao_downloads_nao_concedida' };
+            const kPrm = obterInstanciaKernel() && obterInstanciaKernel().obterPermissoes ? obterInstanciaKernel().obterPermissoes() : null;
+            const temPerm = kPrm && typeof kPrm.verificarPermissaoAsync === 'function'
+                ? await kPrm.verificarPermissaoAsync('downloads')
+                : (chrome.permissions && typeof chrome.permissions.contains === 'function' ? await chrome.permissions.contains({ permissions: ['downloads'] }).catch(() => false) : true);
+            if (!temPerm) return { ok: false, erro: 'permissao_downloads_nao_concedida' };
+            if (kPrm && typeof kPrm.verificarLimiteAcao === 'function') {
+                const limDl = kPrm.verificarLimiteAcao('hal', 'download', 15, 10000);
+                if (!limDl.permitido) return { ok: false, erro: 'rate_limit_download_excedido', tentarEmMs: limDl.tentarEmMs };
+            }
+            const nomeOuUrl = String(msg.nomeOuUrl || '').trim();
+            let urlDl = '';
+            const sanitizarNomeArq = (s) => String(s || '').replace(/\\/g, '/').replace(/\.\./g, '').replace(/^[A-Za-z]:/, '').replace(/^\/+/, '').replace(/[^A-Za-z0-9._/-]/g, '_').trim();
+            let filename = sanitizarNomeArq(msg.filename) || undefined;
+            if (/^https?:\/\//i.test(nomeOuUrl) && msg.conteudo === undefined) {
+                urlDl = nomeOuUrl;
+            } else {
+                const mimeBase = String(msg.mime || 'text/plain').trim();
+                const mimeHeader = /charset=/i.test(mimeBase) ? mimeBase : `${mimeBase};charset=utf-8`;
+                const txt = typeof msg.conteudo === 'string' ? msg.conteudo : JSON.stringify(msg.conteudo ?? '');
+                urlDl = `data:${mimeHeader},${encodeURIComponent(txt)}`;
+                if (!filename && nomeOuUrl) filename = sanitizarNomeArq(nomeOuUrl) || undefined;
+            }
+            if (!urlDl) return { ok: false, erro: 'download_sem_origem' };
+            const dlId = await chrome.downloads.download({ url: urlDl, filename, saveAs: Boolean(msg.saveAs) });
+            return { ok: Boolean(dlId), downloadId: dlId || 0 };
+        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String((e && e.message) || e) }));
+        return true;
+    }
+    if (msg.acao === 'HAL_MENU_REGISTER' || msg.acao === 'HAL_MENU_REMOVE') {
+        (async () => {
+            if (!chrome.contextMenus) return { ok: false, erro: 'contextMenus_indisponivel' };
+            if (!self.__JUSGOV_MENUS_DINAMICOS__) self.__JUSGOV_MENUS_DINAMICOS__ = new Map();
+            const idLimpo = 'automate-dyn-' + String(msg.id || 'item').replace(/[^A-Za-z0-9_-]/g, '_');
+            const persistirMenus = () => { if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ jusgovMenusDinamicosV1: Object.fromEntries(self.__JUSGOV_MENUS_DINAMICOS__) }).catch(() => { }); };
+            if (msg.acao === 'HAL_MENU_REMOVE') {
+                self.__JUSGOV_MENUS_DINAMICOS__.delete(idLimpo);
+                persistirMenus();
+                await new Promise((res) => chrome.contextMenus.remove(idLimpo, () => { if (chrome.runtime) void chrome.runtime.lastError; res(true); }));
+                return { ok: true, id: idLimpo };
+            }
+            await new Promise((res) => chrome.contextMenus.remove(idLimpo, () => { if (chrome.runtime) void chrome.runtime.lastError; res(true); }));
+            const ctxs = Array.isArray(msg.contexts) && msg.contexts.length > 0 ? msg.contexts : ['page', 'selection', 'link'];
+            self.__JUSGOV_MENUS_DINAMICOS__.set(idLimpo, { evento: String(msg.evento || idLimpo), contextoId: String(msg.contextoId || ''), sessaoId: String(msg.sessaoId || '') });
+            persistirMenus();
+            const okM = await new Promise((res) => chrome.contextMenus.create({ id: idLimpo, title: String(msg.titulo || msg.id || 'Ação Automação'), contexts: ctxs, documentUrlPatterns: Array.isArray(msg.documentUrlPatterns) ? msg.documentUrlPatterns : undefined }, () => res(!(chrome.runtime && chrome.runtime.lastError))));
+            return { ok: Boolean(okM), id: idLimpo };
+        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String((e && e.message) || e) }));
+        return true;
+    }
+    /* FEAT-168 / DEC-17: Busca estritamente como dados (.ics texto puro, https:// obrigatorio, opt-in) */
+    if (msg.acao === 'HAL_CALENDARIO_FETCH_ICS') {
+        (async () => {
+            if (msg.optInConfirmado !== true) return { ok: false, erro: 'opt_in_obrigatorio' };
+            const urlIcs = String(msg.url || '').trim();
+            let uObj = null;
+            try { uObj = new URL(urlIcs); } catch (_) { return { ok: false, erro: 'url_invalida' }; }
+            if (uObj.protocol !== 'https:' || uObj.username || uObj.password) return { ok: false, erro: 'somente_https_permitido' };
+            const r = await fetch(uObj.toString(), { method: 'GET', signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(12000) : undefined });
+            if (!r || !r.ok) return { ok: false, status: r ? r.status : 0, erro: 'falha_http_ics' };
+            const clHdr = Number(r.headers && typeof r.headers.get === 'function' ? r.headers.get('content-length') : 0);
+            if (clHdr > 2 * 1024 * 1024) return { ok: false, erro: 'ics_excede_limite_2mb' };
+            const texto = await r.text();
+            if (texto.length > 2 * 1024 * 1024) return { ok: false, erro: 'ics_excede_limite_2mb' };
+            return { ok: true, status: r.status, texto };
+        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String((e && e.message) || e) }));
+        return true;
+    }
+    if (msg.acao === 'HAL_HTTP_REQUEST') {
+        (async () => {
+            const urlH = String(msg.url || '').trim();
+            const opH = (msg.opcoes && typeof msg.opcoes === 'object') ? msg.opcoes : {};
+            if (!urlH || typeof fetch !== 'function') return { ok: false, status: 0, erro: 'url_ou_fetch_indisponivel' };
+            const r = await fetch(urlH, {
+                method: String(opH.method || 'GET'),
+                headers: opH.headers || undefined,
+                body: opH.body !== undefined ? (typeof opH.body === 'string' ? opH.body : JSON.stringify(opH.body)) : undefined,
+                signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(Math.min(30000, Number(opH.timeoutMs) || 12000)) : undefined
+            });
+            const ct = (r.headers && r.headers.get) ? String(r.headers.get('content-type') || '') : '';
+            const data = ct.includes('application/json') ? await r.json().catch(() => null) : await r.text().catch(() => '');
+            return { ok: r.ok, status: r.status, data };
+        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, status: 0, erro: String((e && e.message) || e) }));
+        return true;
+    }
+    if (msg.acao === 'HAL_TAB_EXEC') {
+        const routerTab = obterInstanciaHalTabRouter();
+        if (!routerTab) { sendResponse({ ok: false, erro: 'hal_tab_router_indisponivel' }); return false; }
+        routerTab.tratarMensagemTab(msg, sender).then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String((e && e.message) || e) }));
+        return true;
+    }
+    if (msg.acao === 'OFFSCREEN_AUTOMATE_LEASE_RENOVAR') {
+        if (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen) {
+            if (msg.liberar && typeof instanciaOffscreen.liberarLeaseModulo === 'function') instanciaOffscreen.liberarLeaseModulo(msg.moduloId || 'automate_sessoes');
+            else if (typeof instanciaOffscreen.renovarLeaseModulo === 'function') instanciaOffscreen.renovarLeaseModulo(msg.moduloId || 'automate_sessoes', Number(msg.ttlMs || 90000));
+        }
+        sendResponse({ ok: true });
+        return false;
+    }
+    if (msg.acao === 'OFFSCREEN_SW_STORAGE_BRIDGE') {
+        (async () => {
+            const area = msg.area === 'session' ? chrome.storage.session : chrome.storage.local;
+            if (!area) return { ok: false, erro: 'storage_indisponivel' };
+            if (msg.op === 'get') return { ok: true, dados: await area.get(msg.chaves ?? null) };
+            if (msg.op === 'set') { await area.set(msg.dados || {}); return { ok: true }; }
+            if (msg.op === 'remove') { await area.remove(msg.chaves || []); return { ok: true }; }
+            return { ok: false, erro: 'op_storage_desconhecida' };
+        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String((e && e.message) || e) }));
+        return true;
+    }
+    if (msg.acao === 'OFFSCREEN_SW_ALARME') {
+        (async () => {
+            const nomeAl = 'JUSGOV_SCHED_' + String(msg.nome || 'padrao').replace(/[^a-zA-Z0-9_-]/g, '_');
+            const meta = msg.meta || {};
+            if (JSON.stringify(meta).length > 1024) return { ok: false, erro: 'meta_excede_1024b' };
+            if (chrome.storage && chrome.storage.session) await chrome.storage.session.set({ ['alarme_' + nomeAl]: meta }).catch(() => { });
+            if (chrome.alarms && typeof chrome.alarms.create === 'function') {
+                chrome.alarms.create(nomeAl, { delayInMinutes: Number(msg.delayInMinutes || 1), periodInMinutes: msg.periodInMinutes ? Number(msg.periodInMinutes) : undefined });
+            }
+            return { ok: true, nome: nomeAl };
+        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String((e && e.message) || e) }));
+        return true;
+    }
+    const encaminharAoCoordenadorAutomate = async (acaoOffscreen, dados = {}, senderMsg = null) => {
+        let tabAlvoId = Number(dados.tabAlvoId || dados.tabId || (senderMsg && senderMsg.tab && senderMsg.tab.id) || 0);
+        let urlAlvo = String(dados.url || (senderMsg && senderMsg.tab && senderMsg.tab.url) || '');
+        if (!tabAlvoId && chrome.tabs && chrome.tabs.query) {
+            const abas = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
+            if (abas && abas[0]) { tabAlvoId = Number(abas[0].id || 0); if (!urlAlvo) urlAlvo = String(abas[0].url || ''); }
+        }
+        if (tabAlvoId > 0 && !urlAlvo && chrome.tabs && typeof chrome.tabs.get === 'function') {
+            const tInfo = await chrome.tabs.get(tabAlvoId).catch(() => null);
+            if (tInfo && (tInfo.url || tInfo.pendingUrl)) urlAlvo = String(tInfo.url || tInfo.pendingUrl || '');
+        }
+        const payloadOff = Object.assign({}, dados, { acao: acaoOffscreen, destinoOffscreen: true, tabId: tabAlvoId, tabAlvoId, url: urlAlvo });
+        if (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.enviarParaModulo === 'function') {
+            return await instanciaOffscreen.enviarParaModulo('automate', acaoOffscreen, payloadOff, chrome);
+        }
+        return await new Promise((res) => _comEnviarRuntimeBg(payloadOff, (r) => res(r || { ok: false })));
+    };
+    const MAPA_CMD_DEBUG_COORD = {
+        AUTOMATE_DEBUG_STEP_INTO: 'step_into', DEBUG_STEP_INTO: 'step_into', DEBUG_STEP_NEXT: 'step_into',
+        AUTOMATE_DEBUG_STEP_OVER: 'step_over', DEBUG_STEP_OVER: 'step_over',
+        AUTOMATE_DEBUG_STEP_OUT: 'step_out', DEBUG_STEP_OUT: 'step_out',
+        AUTOMATE_DEBUG_STEP_BACK: 'step_back', DEBUG_STEP_BACK: 'step_back',
+        AUTOMATE_DEBUG_REPEAT_STEP: 'repeat_step', DEBUG_REPEAT_STEP: 'repeat_step',
+        AUTOMATE_DEBUG_NEXT_CALL: 'next_call', DEBUG_NEXT_CALL: 'next_call',
+        AUTOMATE_DEBUG_PAUSE: 'pause', DEBUG_PAUSE: 'pause',
+        AUTOMATE_DEBUG_RESUME: 'resume', DEBUG_RESUME: 'resume',
+        AUTOMATE_DEBUG_STOP: 'stop', DEBUG_STOP: 'stop',
+        AUTOMATE_DEBUG_EVALUATE: 'evaluate', DEBUG_EVALUATE: 'evaluate',
+        AUTOMATE_DEBUG_SET_DELAY: 'set_delay', DEBUG_SET_DELAY: 'set_delay',
+        AUTOMATE_DEBUG_SET_VELOCIDADE_MODO: 'set_velocidade_modo', DEBUG_SET_VELOCIDADE_MODO: 'set_velocidade_modo',
+        AUTOMATE_DEBUG_SET_BREAKPOINTS: 'set_breakpoints', DEBUG_SET_BREAKPOINTS: 'set_breakpoints',
+        AUTOMATE_DEBUG_OBTER_CODIGO_ROTINA: 'obter_codigo_rotina',
+        AUTOMATE_DEBUG_HOT_SWAP: 'hot_swap', DEBUG_HOT_SWAP: 'hot_swap'
+    };
+    if (msg.acao === 'AUTOMATE_PLAY_CONTEXTO' || msg.acao === 'AUTOMATE_EXECUTAR_ROTINA_EXTERNA' || msg.acao === 'AUTOMATE_OBTER_ESTADO_PAINEL_LATERAL' || msg.acao === 'AUTOMATE_OBTER_PAINEL_PAGINA' || msg.acao === 'AUTOMATE_ABRIR_DIALOGO_CFG' || msg.acao === 'AUTOMATE_ABRIR_CFG' || msg.acao === 'AUTOMATE_LIMPAR_LOGS_MONITOR') {
+        const mapaCtrl = {
+            AUTOMATE_PLAY_CONTEXTO: 'OFFSCREEN_AUTOMATE_PLAY_CONTEXTO',
+            AUTOMATE_EXECUTAR_ROTINA_EXTERNA: 'OFFSCREEN_AUTOMATE_EXECUTAR_ROTINA_EXTERNA',
+            AUTOMATE_OBTER_ESTADO_PAINEL_LATERAL: 'OFFSCREEN_AUTOMATE_OBTER_ESTADO_PAINEL',
+            AUTOMATE_OBTER_PAINEL_PAGINA: 'OFFSCREEN_AUTOMATE_OBTER_PAINEL_PAGINA',
+            AUTOMATE_ABRIR_DIALOGO_CFG: 'OFFSCREEN_AUTOMATE_ABRIR_DIALOGO_CFG',
+            AUTOMATE_ABRIR_CFG: 'OFFSCREEN_AUTOMATE_ABRIR_DIALOGO_CFG',
+            AUTOMATE_LIMPAR_LOGS_MONITOR: 'OFFSCREEN_AUTOMATE_LIMPAR_LOGS'
+        };
+        const enviarCoord = async () => {
+            let msgEnv = msg;
+            const tidEnv = Number(msg.tabId || msg.tabAlvoId || (sender && sender.tab && sender.tab.id) || 0);
+            if (tidEnv > 0 && (msg.acao === 'AUTOMATE_PLAY_CONTEXTO' || msg.acao === 'AUTOMATE_EXECUTAR_ROTINA_EXTERNA' || msg.acao === 'AUTOMATE_ABRIR_DIALOGO_CFG' || msg.acao === 'AUTOMATE_ABRIR_CFG') && instanciaInjecao && typeof instanciaInjecao.garantirModuloAutomateNaAba === 'function') {
+                await instanciaInjecao.garantirModuloAutomateNaAba(tidEnv, chrome).catch(() => { });
+            }
+            if (!msg.url && tidEnv > 0 && chrome.tabs && typeof chrome.tabs.get === 'function') {
+                const tabInfo = await chrome.tabs.get(tidEnv).catch(() => null);
+                if (tabInfo && (tabInfo.url || tabInfo.pendingUrl)) msgEnv = Object.assign({}, msg, { url: tabInfo.url || tabInfo.pendingUrl });
+            }
+            return await encaminharAoCoordenadorAutomate(mapaCtrl[msg.acao], msgEnv, sender);
+        };
+        enviarCoord().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
+        return true;
+    }
+    if (msg.acao === 'AUTOMATE_PAUSAR_OU_RETOMAR_CONTEXTO' || msg.acao === 'AUTOMATE_PAUSAR_CONTEXTO') {
+        encaminharAoCoordenadorAutomate('OFFSCREEN_AUTOMATE_PAUSAR_OU_RETOMAR', msg, sender)
+            .then((r) => { pausarOuRetomarSessoesAutomate({ contextoId: msg.contextoId || '', tabMestreId: msg.tabId || 0 }).catch(() => { }); sendResponse(r); })
+            .catch((e) => sendResponse({ ok: false, erro: String(e) }));
+        return true;
+    }
+    if (msg.acao === 'AUTOMATE_PARAR_CONTEXTO') {
+        encaminharAoCoordenadorAutomate('OFFSCREEN_AUTOMATE_PARAR_SESSAO', msg, sender)
+            .then((r) => {
+                const tidParar = Number(msg.tabId || msg.tabAlvoId || (sender && sender.tab && sender.tab.id) || 0);
+                if (tidParar > 0 && self.jusgovBolinhaEstadoPorPai) self.jusgovBolinhaEstadoPorPai.delete(tidParar);
+                if (tidParar > 0) propagarEstadoBolinhaParaFilhas(tidParar, { executando: false, pausado: false }).catch(() => { });
+                encerrarSessoesAutomate({ contextoId: msg.contextoId || '', tabMestreId: tidParar }).catch(() => { });
+                sendResponse(r);
+            })
+            .catch((e) => sendResponse({ ok: false, erro: String(e) }));
+        return true;
+    }
+    if (msg.acao === 'AUTOMATE_DEBUG_RUN_AST') {
+        (async () => {
+            const tidDbg = Number(msg.tabId || msg.tabAlvoId || (sender && sender.tab && sender.tab.id) || 0);
+            if (tidDbg > 0 && instanciaInjecao && typeof instanciaInjecao.garantirModuloAutomateNaAba === 'function') {
+                await instanciaInjecao.garantirModuloAutomateNaAba(tidDbg, chrome).catch(() => { });
+            }
+            const resIniOff = await encaminharAoCoordenadorAutomate('OFFSCREEN_AUTOMATE_INICIAR_SESSAO', Object.assign({ debugMode: Boolean(msg.debugMode) }, msg), sender);
+            if (tidDbg > 0 && resIniOff && resIniOff.ok !== false) {
+                const estIni = { tabPaiId: tidDbg, contextoId: msg.contextoId || '', contextoNome: msg.contextoNome || msg.contextoId || '', executando: true, pausado: false, modo: msg.modo || 'Silente', inicioTs: Date.now() };
+                if (!self.jusgovBolinhaEstadoPorPai) self.jusgovBolinhaEstadoPorPai = new Map();
+                self.jusgovBolinhaEstadoPorPai.set(tidDbg, estIni);
+                _comEnviarAbaBg(tidDbg, { acao: 'AUTOMATE_ESPELHAR_BOLINHA_FILHA', estadoPai: estIni }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                propagarEstadoBolinhaParaFilhas(tidDbg, estIni).catch(() => { });
+            }
+            return resIniOff;
+        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
+        return true;
+    }
+    if (MAPA_CMD_DEBUG_COORD[msg.acao]) {
+        encaminharAoCoordenadorAutomate('OFFSCREEN_AUTOMATE_DEBUG_CMD', Object.assign({}, msg, { comando: MAPA_CMD_DEBUG_COORD[msg.acao] }), sender)
+            .then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
+        return true;
+    }
+    if (msg.acao === 'HAL_BINDINGS_UPDATE') {
+        encaminharAoCoordenadorAutomate('OFFSCREEN_AUTOMATE_EVENTO_BINDINGS', { payload: msg, tabId: sender && sender.tab && sender.tab.id, frameId: sender && sender.frameId, bindings: msg.variavel ? { [msg.variavel]: msg.valor } : {} }, sender)
+            .then((r) => sendResponse(r)).catch(() => sendResponse({ ok: false }));
+        return true;
+    }
+    if (msg.acao === 'HAL_OBSERVAR_VINCULOS') {
+        const tObs = Number(msg.tabAlvoId || msg.tabId || 0);
+        if (tObs > 0 && chrome.tabs && chrome.tabs.sendMessage) {
+            (async () => {
+                if (instanciaInjecao && typeof instanciaInjecao.garantirModuloAutomateNaAba === 'function') {
+                    await instanciaInjecao.garantirModuloAutomateNaAba(tObs, chrome).catch(() => { });
+                }
+                const frames = (chrome.webNavigation && typeof chrome.webNavigation.getAllFrames === 'function')
+                    ? await chrome.webNavigation.getAllFrames({ tabId: tObs }).catch(() => [{ frameId: 0 }])
+                    : [{ frameId: 0 }];
+                const listaFr = (Array.isArray(frames) && frames.length > 0) ? frames : [{ frameId: 0 }];
+                let totalReg = 0;
+                for (let i = 0; i < listaFr.length; i++) {
+                    const fid = Number(listaFr[i].frameId || 0);
+                    const rFr = await new Promise((resFr) => {
+                        try {
+                            chrome.tabs.sendMessage(tObs, msg, { frameId: fid }, (resp) => {
+                                if (chrome.runtime) void chrome.runtime.lastError;
+                                resFr(resp || null);
+                            });
+                        } catch (_) { resFr(null); }
+                    });
+                    if (rFr && Number(rFr.registrados) > 0) totalReg += Number(rFr.registrados);
+                }
+                return { ok: true, registrados: totalReg, framesConsultados: listaFr.length };
+            })().then((r) => sendResponse(r)).catch(() => sendResponse({ ok: false, erro: 'hal_obs_falha' }));
+            return true;
+        }
+        sendResponse({ ok: false, erro: 'tab_obs_indisponivel' });
+        return false;
+    }
+    /* Estabilizacao Base + Parte 1.5: Propaga estado para a aba e eventos debug para Side Panel (porta) e Studio (runtime) */
+    if (msg.acao === 'OFFSCREEN_AUTOMATE_EVENTO_SESSAO') {
+        const tabIdOffEv = Number(msg.tabId || 0);
+        const evMeta = (msg.evento && typeof msg.evento === 'object') ? msg.evento : {};
+        const ctxIdOff = String(msg.contextoId || evMeta.contextoId || '');
+        const ctxNomeOff = String(msg.contextoNome || evMeta.contextoNome || ctxIdOff);
+        const ehFimOff = msg.tipo === 'concluida' || msg.tipo === 'abortada' || msg.tipo === 'erro';
+        const escOff = evMeta.escopoExecucao === 'global_browser' ? 'global_browser' : 'guia_mestre';
+        const chaveOff = escOff === 'global_browser' ? ('global::' + ctxIdOff) : ('guia::' + ctxIdOff + '::' + tabIdOffEv);
+        if (ctxIdOff && msg.tipo !== 'debug_event') {
+            if (msg.tipo === 'iniciada') {
+                sessoesAutomateAtivas.set(chaveOff, { chave: chaveOff, contextoId: ctxIdOff, escopoExecucao: escOff, modoPartida: 'manual_guia', tabMestreId: escOff === 'global_browser' ? 0 : tabIdOffEv, tabOrigemId: tabIdOffEv, numeroInstancia: 1, ativo: true, pausado: false, estado: 'executando', modo: String(evMeta.modo || 'Silente'), debugMode: Boolean(evMeta.debugMode), inicioTs: Number(evMeta.iniciadaEm || Date.now()) });
+                persistirSessoesAutomate();
+            } else if (msg.tipo === 'pausada' || msg.tipo === 'retomada') {
+                const sAt = sessoesAutomateAtivas.get(chaveOff);
+                if (sAt) { sAt.pausado = msg.tipo === 'pausada'; sAt.estado = sAt.pausado ? 'pausada' : 'executando'; persistirSessoesAutomate(); }
+            } else if (ehFimOff) {
+                if (sessoesAutomateAtivas.delete(chaveOff)) persistirSessoesAutomate();
+            }
+        }
+        if (tabIdOffEv > 0 && chrome.tabs && chrome.tabs.sendMessage && msg.tipo !== 'debug_event') {
+            _comEnviarAbaBg(tabIdOffEv, { acao: 'AUTOMATE_SINCRONIZAR_ESTADO_OFFSCREEN', estado: { executando: !ehFimOff, pausado: msg.tipo === 'pausada', debugAtivo: Boolean(evMeta.debugMode), modo: String(evMeta.modo || 'Silente'), contextoAtivoId: ctxIdOff, contextoNome: ctxNomeOff } }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+        }
+        if (msg.tipo === 'debug_event' && msg.payload && typeof msg.payload === 'object') {
+            /* Marca broadcast opcional de telemetria como silencioso caso nenhuma página do Studio esteja aberta */
+            const evDbgOff = Object.assign({ acao: 'AUTOMATE_ENGINE_DEBUG_EVENT', type: 'ENGINE_DEBUG_EVENT', tabId: tabIdOffEv, contextoId: ctxIdOff, contextoNome: ctxNomeOff, _silenciarSemReceptor: true }, msg.payload);
+            const regOff = self.jusgovUltimoDebugEventoPorAba.get(tabIdOffEv) || { ultimoEvento: null, historico: [] };
+            regOff.ultimoEvento = evDbgOff;
+            regOff.ts = Date.now();
+            regOff.historico.unshift({ ts: evDbgOff.ts || Date.now(), event: evDbgOff.event || '', nodeId: evDbgOff.nodeId || '', nodeType: evDbgOff.nodeType || '', linha: evDbgOff.linha || 0, trecho: evDbgOff.trecho || '', erro: evDbgOff.erro || '', resultado: evDbgOff.resultado });
+            if (regOff.historico.length > 60) regOff.historico.length = 60;
+            if (tabIdOffEv > 0) self.jusgovUltimoDebugEventoPorAba.set(tabIdOffEv, regOff);
+            broadcastParaSidePanels({ tipo: 'DEBUG_EVENT', tabId: tabIdOffEv, evento: evDbgOff });
+            if (chrome.runtime && chrome.runtime.sendMessage) {
+                try { _comEnviarRuntimeBg(evDbgOff, () => { if (chrome.runtime) void chrome.runtime.lastError; }); } catch (_) { }
+            }
+        } else if (msg.tipo === 'erro') {
+            broadcastParaSidePanels({ tipo: 'DEBUG_EVENT', tabId: tabIdOffEv, evento: { event: 'ERROR', tabId: tabIdOffEv, contextoId: ctxIdOff, contextoNome: ctxNomeOff, erro: String(evMeta.erro || 'Erro na execução') } });
+        }
+        if (msg.tipo !== 'debug_event') {
+            const monEv = obterInstanciaMonitorAutomateGlobal();
+            if (monEv && typeof monEv.publicarEstadoSessoes === 'function') {
+                try { monEv.publicarEstadoSessoes({ executando: Array.from(sessoesAutomateAtivas.values()), dormindo: [], totalExecutando: sessoesAutomateAtivas.size, origem: 'offscreen_evento', tipo: msg.tipo, contextoId: ctxIdOff }, { emitirObserver: true }); } catch (_) { }
+            }
+            const temSidePanel = Boolean(self.jusgovSidePanelPortasSet && self.jusgovSidePanelPortasSet.size > 0);
+            const temMinistatus = Boolean((self.__JUSGOV_DESTAQUE_ESTADO__ && self.__JUSGOV_DESTAQUE_ESTADO__.aberto) || Number(self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ || 0) > 0);
+            if ((temSidePanel || temMinistatus) && tabIdOffEv > 0) {
+                (async () => {
+                    const tbEv = (chrome.tabs && typeof chrome.tabs.get === 'function') ? await chrome.tabs.get(tabIdOffEv).catch(() => null) : null;
+                    const urlEv = String((tbEv && (tbEv.url || tbEv.pendingUrl)) || '');
+                    const sn = await encaminharAoCoordenadorAutomate('OFFSCREEN_AUTOMATE_OBTER_ESTADO_PAINEL', { tabId: tabIdOffEv, tabAlvoId: tabIdOffEv, contextoId: ctxIdOff, url: urlEv }, null);
+                    if (sn && typeof sn === 'object') {
+                        self.jusgovMonitorSnapshotPorAba.set(tabIdOffEv, sn);
+                        if (temSidePanel) broadcastParaSidePanels({ tipo: 'SNAPSHOT_MONITOR', tabId: tabIdOffEv, snapshot: sn });
+                        if (self.__JUSGOV_DESTAQUE_ESTADO__ && self.__JUSGOV_DESTAQUE_ESTADO__.aberto && chrome.tabs && typeof chrome.tabs.sendMessage === 'function') {
+                            _comEnviarAbaBg(tabIdOffEv, { acao: 'MINISTATUS_ATUALIZAR_AUTOMATE', tabId: tabIdOffEv, snapshot: sn }, () => { void chrome.runtime.lastError; });
+                        }
+                        if (Number(self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ || 0) > 0 && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                            _comEnviarRuntimeBg({ acao: 'MINISTATUS_ATUALIZAR_AUTOMATE', tabId: tabIdOffEv, snapshot: sn }, () => { void chrome.runtime.lastError; });
+                        }
+                    }
+                })().catch(() => { });
+            }
+        }
+        sendResponse({ ok: true });
+        return false;
     }
     if (msg.acao.startsWith('FULLSCREEN_')) {
         (async () => {
@@ -2164,7 +3595,7 @@ if (chrome.windows && chrome.windows.onCreated) {
     chrome.windows.onCreated.addListener(async (janela) => {
         try {
             await garantirConfigModuloNavegador();
-            if (instanciaModuloNavegador) await instanciaModuloNavegador.tratarNovaJanela(janela, chrome);
+            const nJan = _obterNavSw(); if (nJan) await nJan.tratarNovaJanela(janela, chrome);
             if (janela && janela.id && chrome.storage && chrome.storage.local) {
                 const stFs = await chrome.storage.local.get(['fsIniciarTelaCheia']).catch(() => ({}));
                 if (stFs && stFs.fsIniciarTelaCheia === true && chrome.windows && chrome.windows.update) {
@@ -2182,8 +3613,9 @@ if (chrome.windows && chrome.windows.onRemoved) {
             const janelas = await chrome.windows.getAll({});
             if (Array.isArray(janelas) && janelas.length === 0) {
                 await sincronizarAoSairNavegador();
-                if (instanciaModuloManutencao) {
-                    await instanciaModuloManutencao.executarAutoLimpezaCacheECookies(false, false, obterConfiguracoesGerais);
+                const mWin = _obterManutSw();
+                if (mWin) {
+                    await mWin.executarAutoLimpezaCacheECookies(false, false, obterConfiguracoesGerais);
                 }
             }
         } catch (_) { }
@@ -2192,12 +3624,14 @@ if (chrome.windows && chrome.windows.onRemoved) {
 
 if (chrome.windows && chrome.windows.onFocusChanged) {
     chrome.windows.onFocusChanged.addListener((winId) => {
-        if (winId !== chrome.windows.WINDOW_ID_NONE && instanciaModuloProdutividade) {
+        const pFoc = winId !== chrome.windows.WINDOW_ID_NONE ? _obterProdutSw() : null;
+        if (pFoc) {
             Promise.all([
-                instanciaModuloProdutividade.registrarAtividadeTrabalho(Date.now(), 'movimento'),
+                pFoc.registrarAtividadeTrabalho(Date.now(), 'movimento'),
                 obterConfiguracoesGerais()
             ]).then(([, cfg]) => {
-                return instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfg);
+                const pFoc2 = _obterProdutSw();
+                return pFoc2 ? pFoc2.sincronizarIndicadoresGlobaisPomodoro(cfg) : null;
             }).catch(() => { });
         }
     });
@@ -2281,6 +3715,10 @@ function persistirSessoesAutomate() {
             jusgovMapaGenealogiaGuias: Array.from(mapaGenealogiaGuias.entries())
         }).catch(() => { });
     }
+    const eBusS = (typeof self !== 'undefined' && self.JusGovInstanciaKernelEventBus) || null;
+    if (eBusS && typeof eBusS.emitir === 'function' && eBusS.estaVivo()) {
+        eBusS.emitir('sessoes:alteradas', { total: sessoesAutomateAtivas.size }, { origem: 'background' });
+    }
 }
 
 function obterAncestralidadeGuia(tabId) {
@@ -2297,11 +3735,11 @@ function obterAncestralidadeGuia(tabId) {
     return ancestrais;
 }
 
-function resolverAutorizacaoSessaoGuia(tabId, contextoId, escopoCfg = 'global_browser', modoPartidaCfg = 'manual_guia', ehSubtelaFilhaPassiva = false) {
+function resolverAutorizacaoSessaoGuia(tabId, contextoId, escopoCfg = 'guia_mestre', modoPartidaCfg = 'auto_url', ehSubtelaFilhaPassiva = false) {
     const tId = Number(tabId);
     const ctxId = String(contextoId || '').trim();
-    const escopo = escopoCfg === 'guia_mestre' ? 'guia_mestre' : 'global_browser';
-    const partida = modoPartidaCfg === 'auto_url' ? 'auto_url' : 'manual_guia';
+    const escopo = escopoCfg === 'global_browser' ? 'global_browser' : (escopoCfg === 'apenas_principal' ? 'apenas_principal' : 'guia_mestre');
+    const partida = modoPartidaCfg === 'manual_guia' ? 'manual_guia' : 'auto_url';
     const ancestraisGlobal = obterAncestralidadeGuia(tId);
 
     const sesGlobal = sessoesAutomateAtivas.get('global::' + ctxId);
@@ -2353,7 +3791,16 @@ function resolverAutorizacaoSessaoGuia(tabId, contextoId, escopoCfg = 'global_br
         }
     }
 
-    if (escopo === 'guia_mestre' && partida === 'auto_url' && tId > 0) {
+    if (escopo === 'apenas_principal') {
+        if (partida === 'auto_url' && tId > 0 && !ehSubtelaFilhaPassiva) {
+            const novaSesP = { chave: 'guia::' + ctxId + '::' + tId, contextoId: ctxId, escopoExecucao: 'apenas_principal', modoPartida: 'auto_url', tabMestreId: tId, tabOrigemId: tId, ativo: true, estado: 'executando', inicioTs: Date.now() };
+            sessoesAutomateAtivas.set(novaSesP.chave, novaSesP);
+            persistirSessoesAutomate();
+            return { autorizada: true, papel: 'mestre', escopoEfetivo: 'apenas_principal', modoPartida: 'auto_url', tabMestreId: tId, profundidade: 0, sessao: novaSesP };
+        }
+        return { autorizada: false, papel: 'inativa_manual', escopoEfetivo: 'apenas_principal', modoPartida: partida, tabMestreId: 0, profundidade: 0, sessao: null };
+    }
+    if (escopo === 'guia_mestre' && partida === 'auto_url' && tId > 0 && !ehSubtelaFilhaPassiva) {
         const novaSes = { chave: 'guia::' + ctxId + '::' + tId, contextoId: ctxId, escopoExecucao: 'guia_mestre', modoPartida: 'auto_url', tabMestreId: tId, tabOrigemId: tId, ativo: true, estado: 'executando', inicioTs: Date.now() };
         sessoesAutomateAtivas.set(novaSes.chave, novaSes);
         persistirSessoesAutomate();
@@ -2391,7 +3838,7 @@ async function encerrarSessoesAutomate(filtro = {}) {
     if (abasNotificar.size === 0) notificarTodasAbas = true;
     persistirSessoesAutomate();
     try {
-        const instAutoSw = (typeof instanciaModuloAutomate !== 'undefined') ? instanciaModuloAutomate : null;
+        const instAutoSw = obterInstanciaHalRouter() || (_obterAutomateSw());
         if (instAutoSw && instAutoSw._tarefasGlobaisAtivas instanceof Map) {
             Array.from(instAutoSw._tarefasGlobaisAtivas.entries()).forEach(([k, t]) => {
                 if (!t) {
@@ -2413,10 +3860,17 @@ async function encerrarSessoesAutomate(filtro = {}) {
     } catch (_) { }
     if (notificarTodasAbas && chrome.tabs && chrome.tabs.query) {
         const todas = await chrome.tabs.query({}).catch(() => []);
-        todas.forEach((a) => { if (a && a.id) abasNotificar.add(a.id); });
+        todas.forEach((a) => { if (a && a.id && a.url && /^https?:\/\//i.test(a.url)) abasNotificar.add(a.id); });
     }
     abasNotificar.forEach((idAba) => {
-        chrome.tabs.sendMessage(idAba, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: filtro.contextoId || '', origemBackground: true }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+        if (self.jusgovBolinhaEstadoPorPai) self.jusgovBolinhaEstadoPorPai.delete(Number(idAba));
+        if (self.jusgovFilhasNotificadasPorPai && self.jusgovFilhasNotificadasPorPai.has(Number(idAba))) {
+            self.jusgovFilhasNotificadasPorPai.get(Number(idAba)).forEach((fId) => {
+                _comEnviarAbaBg(fId, { acao: 'AUTOMATE_ESPELHAR_BOLINHA_FILHA', limpar: true }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            });
+            self.jusgovFilhasNotificadasPorPai.delete(Number(idAba));
+        }
+        _comEnviarAbaBg(idAba, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: filtro.contextoId || '', origemBackground: true, _silenciarSemReceptor: true }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
     });
     return { ok: true, notificadas: abasNotificar.size };
 }
@@ -2459,7 +3913,7 @@ async function pausarOuRetomarSessoesAutomate(filtro = {}) {
     if (abasNotificar.size === 0) notificarTodasAbas = true;
     persistirSessoesAutomate();
     try {
-        const instAutoSw = (typeof instanciaModuloAutomate !== 'undefined') ? instanciaModuloAutomate : null;
+        const instAutoSw = obterInstanciaHalRouter() || (_obterAutomateSw());
         if (instAutoSw && instAutoSw._tarefasGlobaisAtivas instanceof Map) {
             instAutoSw._tarefasGlobaisAtivas.forEach((t) => {
                 if (!t) return;
@@ -2479,10 +3933,10 @@ async function pausarOuRetomarSessoesAutomate(filtro = {}) {
     } catch (_) { }
     if (notificarTodasAbas && chrome.tabs && chrome.tabs.query) {
         const todas = await chrome.tabs.query({}).catch(() => []);
-        todas.forEach((a) => { if (a && a.id) abasNotificar.add(a.id); });
+        todas.forEach((a) => { if (a && a.id && a.url && /^https?:\/\//i.test(a.url)) abasNotificar.add(a.id); });
     }
     abasNotificar.forEach((idAba) => {
-        chrome.tabs.sendMessage(idAba, {
+        _comEnviarAbaBg(idAba, {
             acao: 'AUTOMATE_PAUSAR_CONTEXTO',
             contextoId: filtro.contextoId || '',
             pausadoForcado: (typeof pausadoNovo === 'boolean') ? pausadoNovo : undefined,
@@ -2536,7 +3990,7 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
 
         for (const itemParar of abasPararLocal) {
             try {
-                chrome.tabs.sendMessage(itemParar.tabId, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: itemParar.contextoId || '', origemBackground: true }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                _comEnviarAbaBg(itemParar.tabId, { acao: 'AUTOMATE_PARAR_CONTEXTO', contextoId: itemParar.contextoId || '', origemBackground: true, _silenciarSemReceptor: true }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
             } catch (_) { }
         }
 
@@ -2550,7 +4004,7 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
                     sessoesAutomateAtivas.set(itemP.ch, itemP.ses);
                     alterouSessoes = true;
                     try {
-                        chrome.tabs.sendMessage(filhaAssumir.tabId, {
+                        _comEnviarAbaBg(filhaAssumir.tabId, {
                             acao: 'AUTOMATE_PROMOVER_TITULAR_GLOBAL',
                             contextoId: itemP.ses.contextoId,
                             modo: itemP.ses.modo || 'Silente'
@@ -2571,6 +4025,7 @@ if (chrome.tabs && chrome.tabs.onRemoved) {
                 if (meta && meta.paiId === tabId) meta.paiId = avoId;
             });
         }
+        try { const rH = obterInstanciaHalRouter(); if (rH) rH.podarAba(tabId); } catch (_) { }
         if (alterouSessoes) persistirSessoesAutomate();
     });
 }
@@ -2586,7 +4041,7 @@ if (chrome.tabs && chrome.tabs.onCreated) {
                 instanciaInjecao.agendarInjecaoSeguraNaAba(tab.id, null, chrome);
             }
             await garantirConfigModuloNavegador();
-            if (instanciaModuloNavegador) await instanciaModuloNavegador.tratarNovaAba(tab, chrome);
+            const nTabC = _obterNavSw(); if (nTabC) await nTabC.tratarNovaAba(tab, chrome);
         } catch (_) { }
     });
 }
@@ -2595,29 +4050,48 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
     chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
         try {
             await garantirConfigModuloNavegador();
-            if (instanciaModuloNavegador) await instanciaModuloNavegador.tratarAbaAtualizada(tabId, changeInfo, tab, chrome);
+            const nTabU = _obterNavSw(); if (nTabU) await nTabU.tratarAbaAtualizada(tabId, changeInfo, tab, chrome);
             const url = (tab && tab.url) || (changeInfo && changeInfo.url) || '';
             if (!url) return;
             if (changeInfo.url || changeInfo.status === 'complete') {
                 sincronizarVisibilidadeSidePanelAba(Object.assign({}, tab || {}, { id: tabId, url })).catch(() => { });
                 if (changeInfo.status === 'complete' && /^https?:\/\//i.test(url)) {
                     resolverFamiliaContextoGuia(tabId, '', 0).then((fam) => {
-                        if (fam && fam.ehFilha && fam.tabPaiId > 0) {
+                        if (fam && fam.ehFilha && fam.tabPaiId > 0 && fam.execucaoAtiva) {
                             if (chrome.sidePanel && typeof chrome.sidePanel.setOptions === 'function') {
                                 chrome.sidePanel.setOptions({ tabId, path: 'src/cfg/sidepanel.html', enabled: true }).catch(() => { });
                             }
-                            const estP = self.jusgovBolinhaEstadoPorPai && self.jusgovBolinhaEstadoPorPai.get(fam.tabPaiId);
-                            if (estP) {
-                                chrome.tabs.sendMessage(tabId, { acao: 'AUTOMATE_ESPELHAR_BOLINHA_FILHA', estadoPai: estP }, () => {
-                                    if (chrome.runtime) void chrome.runtime.lastError;
-                                });
+                            let estP = self.jusgovBolinhaEstadoPorPai && self.jusgovBolinhaEstadoPorPai.get(fam.tabPaiId);
+                            if (!estP && sessoesAutomateAtivas) {
+                                for (const s of sessoesAutomateAtivas.values()) {
+                                    if (s && s.ativo !== false && (Number(s.tabOrigemId) === fam.tabPaiId || Number(s.tabMestreId) === fam.tabPaiId)) {
+                                        estP = { tabPaiId: fam.tabPaiId, numeroMestre: Number(s.numeroInstancia || 1), contextoId: s.contextoId || fam.contextoId || '', contextoNome: s.contextoNome || s.contextoId || '', executando: true, pausado: Boolean(s.pausado), modo: s.modo || 'Silente', status: s.pausado ? 'Pausada' : 'Em execução' };
+                                        break;
+                                    }
+                                }
+                            }
+                            if (estP && (estP.executando === true || estP.pausado === true)) {
+                                if (self.jusgovFilhasNotificadasPorPai) {
+                                    const conj = self.jusgovFilhasNotificadasPorPai.get(fam.tabPaiId) || new Set();
+                                    conj.add(tabId);
+                                    self.jusgovFilhasNotificadasPorPai.set(fam.tabPaiId, conj);
+                                }
+                                const enviarEspelho = () => {
+                                    _comEnviarAbaBg(tabId, { acao: 'AUTOMATE_ESPELHAR_BOLINHA_FILHA', estadoPai: estP }, () => {
+                                        if (chrome.runtime) void chrome.runtime.lastError;
+                                    });
+                                };
+                                enviarEspelho();
+                                setTimeout(enviarEspelho, 750);
+                                setTimeout(enviarEspelho, 1800);
                             }
                         }
                     }).catch(() => { });
                 }
             }
-            if (instanciaModuloManutencao && (changeInfo.url || changeInfo.status === 'complete')) {
-                instanciaModuloManutencao.registrarAcessoUrl(url).catch(() => { });
+            const mTabU = (changeInfo.url || changeInfo.status === 'complete') ? _obterManutSw() : null;
+            if (mTabU) {
+                mTabU.registrarAcessoUrl(url).catch(() => { });
             }
             if (/^(?:chrome|edge|devtools|view-source|chrome-extension):/i.test(url) || (/^about:/i.test(url) && url !== 'about:blank')) return;
             const config = await obterConfiguracoesGerais();
@@ -2628,7 +4102,7 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
                      * sem jamais sequestrar guias manuais de contextos locais manuais (guia_mestre + manual_guia). */
                     if (config.automatePjeAtivo && changeInfo.status === 'complete') {
                         try {
-                            chrome.tabs.sendMessage(tabId, {
+                            _comEnviarAbaBg(tabId, {
                                 acao: 'AUTOMATE_NOTIFICAR_NAVEGACAO_CONTEXTO',
                                 url,
                                 tabId
@@ -2636,10 +4110,14 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
                         } catch (_) { }
                     }
                 }
+                if (tab && tab.id && self.JusGovComunicador && typeof self.JusGovComunicador.registrarMetaAba === 'function') {
+                    self.JusGovComunicador.registrarMetaAba(tab.id, { titulo: tab.title, url: tab.url });
+                }
                 if (changeInfo.status === 'complete') {
                     instanciaInjecao.injetarCssAmpuletasNaAba(tabId, url, config, chrome, instanciaUrls).catch(() => { });
-                    if (instanciaModuloProdutividade && tab.active) {
-                        instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(config, null, tabId).catch(() => { });
+                    const pTabU = tab.active ? _obterProdutSw() : null;
+                    if (pTabU) {
+                        pTabU.sincronizarIndicadoresGlobaisPomodoro(config, null, tabId).catch(() => { });
                     }
                 }
             }
@@ -2649,22 +4127,26 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
 
 if (chrome.tabs && chrome.tabs.onActivated) {
     chrome.tabs.onActivated.addListener((activeInfo) => {
-        if (instanciaModuloNavegador) {
-            instanciaModuloNavegador.registrarAbaAtivadaHistorico(activeInfo, chrome).catch(() => { });
+        const nAct = _obterNavSw();
+        if (nAct) {
+            nAct.registrarAbaAtivadaHistorico(activeInfo, chrome).catch(() => { });
             garantirConfigModuloNavegador().then(() => {
-                if (typeof instanciaModuloNavegador.tratarAbaAtivada === 'function') {
-                    return instanciaModuloNavegador.tratarAbaAtivada(activeInfo, chrome);
+                const nAct2 = _obterNavSw();
+                if (nAct2 && typeof nAct2.tratarAbaAtivada === 'function') {
+                    return nAct2.tratarAbaAtivada(activeInfo, chrome);
                 }
                 return null;
             }).catch(() => { });
         }
-        if (instanciaModuloProdutividade) {
+        const pAct = _obterProdutSw();
+        if (pAct) {
             Promise.all([
-                instanciaModuloProdutividade.registrarAtividadeTrabalho(Date.now(), 'movimento'),
+                pAct.registrarAtividadeTrabalho(Date.now(), 'movimento'),
                 obterConfiguracoesGerais()
             ]).then(([, cfg]) => {
-                if (activeInfo && activeInfo.tabId) {
-                    return instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfg, null, activeInfo.tabId);
+                const pAct2 = _obterProdutSw();
+                if (pAct2 && activeInfo && activeInfo.tabId) {
+                    return pAct2.sincronizarIndicadoresGlobaisPomodoro(cfg, null, activeInfo.tabId);
                 }
                 return null;
             }).catch(() => { });
@@ -2672,11 +4154,15 @@ if (chrome.tabs && chrome.tabs.onActivated) {
         if (activeInfo && activeInfo.tabId && chrome.tabs.get) {
             chrome.tabs.get(activeInfo.tabId, (tab) => {
                 if (chrome.runtime && chrome.runtime.lastError) return;
+                if (tab && tab.id && self.JusGovComunicador && typeof self.JusGovComunicador.registrarMetaAba === 'function') {
+                    self.JusGovComunicador.registrarMetaAba(tab.id, { titulo: tab.title, url: tab.url });
+                }
                 if (tab && (tab.url === 'about:blank' || !tab.url) && instanciaInjecao) {
                     instanciaInjecao.agendarInjecaoSeguraNaAba(activeInfo.tabId, null, chrome);
                 }
-                if (instanciaModuloManutencao && tab && tab.url) {
-                    instanciaModuloManutencao.registrarAcessoUrl(tab.url).catch(() => { });
+                const mAct = (tab && tab.url) ? _obterManutSw() : null;
+                if (mAct) {
+                    mAct.registrarAcessoUrl(tab.url).catch(() => { });
                 }
             });
         }
@@ -2687,8 +4173,9 @@ if (chrome.tabs && chrome.tabs.onMoved) {
     chrome.tabs.onMoved.addListener(async (tabId, moveInfo) => {
         try {
             await garantirConfigModuloNavegador();
-            if (instanciaModuloNavegador) {
-                await instanciaModuloNavegador.tratarAbaMovida(tabId, moveInfo, chrome);
+            const nMov = _obterNavSw();
+            if (nMov) {
+                await nMov.tratarAbaMovida(tabId, moveInfo, chrome);
             }
         } catch (_) { }
     });
@@ -2696,9 +4183,10 @@ if (chrome.tabs && chrome.tabs.onMoved) {
 
 if (chrome.tabs && chrome.tabs.onAttached) {
     chrome.tabs.onAttached.addListener((tabId) => {
-        if (instanciaModuloProdutividade && tabId) {
+        if (tabId && _obterProdutSw()) {
             obterConfiguracoesGerais().then((cfg) => {
-                return instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfg, null, tabId);
+                const pAtt = _obterProdutSw();
+                return pAtt ? pAtt.sincronizarIndicadoresGlobaisPomodoro(cfg, null, tabId) : null;
             }).catch(() => { });
         }
     });
@@ -2707,15 +4195,19 @@ if (chrome.tabs && chrome.tabs.onAttached) {
 if (chrome.tabs && chrome.tabs.onRemoved) {
     chrome.tabs.onRemoved.addListener(async (tabId, removeInfo) => {
         try {
+            if (tabId && self.JusGovComunicador && typeof self.JusGovComunicador.registrarMetaAba === 'function') {
+                self.JusGovComunicador.registrarMetaAba(tabId, { fechada: true });
+            }
             await garantirConfigModuloNavegador();
-            if (instanciaModuloNavegador) {
-                instanciaModuloNavegador.removerAbaHistorico(tabId, removeInfo, chrome).catch(() => { });
-                instanciaModuloNavegador.tratarAbaRemovida(tabId, chrome);
+            const nRem = _obterNavSw();
+            if (nRem) {
+                nRem.removerAbaHistorico(tabId, removeInfo, chrome).catch(() => { });
+                nRem.tratarAbaRemovida(tabId, chrome);
             }
             if (instanciaInjecao) instanciaInjecao.limparDebounceAba(tabId);
-            if (instanciaModuloAutomate && typeof instanciaModuloAutomate.liberarBloqueiosPorTabId === 'function') {
-                instanciaModuloAutomate.liberarBloqueiosPorTabId(tabId);
-            }
+            const halRmSw = obterInstanciaHalRouter();
+            if (halRmSw && typeof halRmSw.liberarBloqueiosPorTabId === 'function') halRmSw.liberarBloqueiosPorTabId(tabId);
+            else { const aRem = _obterAutomateSw(); if (aRem && typeof aRem.liberarBloqueiosPorTabId === 'function') aRem.liberarBloqueiosPorTabId(tabId); }
         } catch (_) { }
     });
 }
@@ -2730,7 +4222,7 @@ if (typeof chrome !== 'undefined' && chrome.webNavigation) {
                     if (!details || !details.url || !details.tabId || details.frameId !== 0) return;
                     if (self.JusGovBlockAddon && typeof self.JusGovBlockAddon.rotearUrlNavegacao === 'function') {
                         const destino = self.JusGovBlockAddon.rotearUrlNavegacao(details.url, prefixoExtensao);
-                        if (destino && destino !== details.url) chrome.tabs.update(details.tabId, { url: destino });
+                        if (destino && destino !== details.url) { const pNav = chrome.tabs.update(details.tabId, { url: destino }); if (pNav && typeof pNav.catch === 'function') pNav.catch(() => { }); }
                     }
                 } catch (_) { }
             }, { url: [{ urlPrefix: prefixoExtensao }] });
@@ -2739,7 +4231,9 @@ if (typeof chrome !== 'undefined' && chrome.webNavigation) {
 
     const garantirInjecaoEmFrameNavegado = (fase) => async (details) => {
         try {
-            if (!details || !details.tabId || !instanciaInjecao) return;
+            if (!details || !details.tabId) return;
+            if (fase === 'committed') { try { const rH = obterInstanciaHalRouter(); if (rH) rH.invalidarFrame(details.tabId, details.frameId); } catch (_) { } }
+            if (!instanciaInjecao) return;
             if (details.url && (/^(?:chrome|edge|devtools|view-source|chrome-extension):/i.test(details.url) || (/^about:/i.test(details.url) && details.url !== 'about:blank'))) return;
             const config = await obterConfiguracoesGerais();
             if (config.modoTurbo !== 'desligado') {
@@ -2757,48 +4251,105 @@ if (typeof chrome !== 'undefined' && chrome.webNavigation) {
 
 if (typeof chrome !== 'undefined' && chrome.cookies && chrome.cookies.onChanged) {
     chrome.cookies.onChanged.addListener((changeInfo) => {
-        if (instanciaModuloManutencao && typeof instanciaModuloManutencao.tratarCookieAlterado === 'function') {
-            instanciaModuloManutencao.tratarCookieAlterado(changeInfo).catch(() => { });
+        const mCk = _obterManutSw();
+        if (mCk && typeof mCk.tratarCookieAlterado === 'function') {
+            mCk.tratarCookieAlterado(changeInfo).catch(() => { });
         }
     });
 }
 
+function registrarTarefasKernelSchedulerSw(kParam = null) {
+    const kInst = kParam || obterInstanciaKernel();
+    const kSch = kInst && typeof kInst.obterScheduler === 'function' ? kInst.obterScheduler() : null;
+    if (!kSch || typeof kSch.registrarTarefa !== 'function') return false;
+    kSch.registrarTarefa(NOME_ALARME_DESCARTE_RAM, {
+        periodoMin: 5,
+        handler: async () => {
+            const navAl = _obterNavSw();
+            if (navAl) await navAl.tratarIntervaloDescarte(chrome);
+            const memAl = obterInstanciaKernelMemoria();
+            if (memAl && typeof memAl.verificarETratarAutomatico === 'function') await memAl.verificarETratarAutomatico().catch(() => { });
+        }
+    });
+    kSch.registrarTarefa(NOME_ALARME_TRABALHO_TICK, {
+        periodoMin: 1,
+        handler: async () => { const pAl = _obterProdutSw(); if (pAl) await pAl.processarTickTrabalho(obterConfiguracoesGerais); }
+    });
+    kSch.registrarTarefa(NOME_ALARME_SYNC_STATS_30M, {
+        periodoMin: 30,
+        handler: async () => {
+            const pSt = _obterProdutSw();
+            if (!pSt) return;
+            if (typeof pSt.sincronizarEstatisticasPeriodicoNuvem === 'function') await pSt.sincronizarEstatisticasPeriodicoNuvem(chrome);
+            if (instanciaPresencaNuvem && typeof instanciaPresencaNuvem.atualizarPresencaLocalPassiva === 'function') await instanciaPresencaNuvem.atualizarPresencaLocalPassiva(chrome).catch(() => { });
+            const cfgAtual = await obterConfiguracoesGerais();
+            const pSt2 = _obterProdutSw();
+            if (pSt2) await pSt2.sincronizarIndicadoresGlobaisPomodoro(cfgAtual);
+        }
+    });
+    kSch.registrarTarefa('JUSGOV_AUTOMATE_WATCHDOG_1M', { periodoMin: 1, handler: async () => executarTickWatchdogMonitorAutomate() });
+    kSch.registrarTarefa('JUSGOV_WATCHDOG_PARALELO_1M', {
+        periodoMin: 1,
+        handler: async () => {
+            const wpAl = obterInstanciaWatchdogParalelo();
+            if (wpAl && typeof wpAl.executarCicloParalelo === 'function') await wpAl.executarCicloParalelo();
+            if (self.JusGovComunicador && typeof self.JusGovComunicador.purgarErrosExpirados === 'function') self.JusGovComunicador.purgarErrosExpirados();
+            const kCur = obterInstanciaKernel();
+            const kRtW = kCur && typeof kCur.obterRuntimeManager === 'function' ? kCur.obterRuntimeManager() : null;
+            if (kRtW && typeof kRtW.verificarSaudeERecuperar === 'function') await kRtW.verificarSaudeERecuperar().catch(() => { });
+            const ubW = self.JusGovInstanciaKernelUiBridgeHost;
+            if (ubW && typeof ubW.sondarInterfacesAtivas === 'function') {
+                await ubW.sondarInterfacesAtivas().catch(() => { });
+                if (typeof ubW.notificarEventoPassivo === 'function') ubW.notificarEventoPassivo('saude', { origem: 'watchdog_1m' });
+            }
+        }
+    });
+    kSch.registrarTarefa('JUSGOV_HEALTH_CENTRAL_1M', {
+        periodoMin: 1,
+        handler: async () => {
+            const hcAl = obterInstanciaHealthCentral();
+            if (hcAl && typeof hcAl.executarSondagemParalela === 'function') await hcAl.executarSondagemParalela(coletarSnapshotModulosSw());
+            const ubH = self.JusGovInstanciaKernelUiBridgeHost;
+            if (ubH && typeof ubH.notificarEventoPassivo === 'function') ubH.notificarEventoPassivo('saude', { origem: 'health_1m' });
+        }
+    });
+    return true;
+}
+
 if (typeof chrome !== 'undefined' && chrome.alarms) {
     try {
-        garantirAlarmePeriodico(NOME_ALARME_DESCARTE_RAM, 5);
-        garantirAlarmePeriodico(NOME_ALARME_TRABALHO_TICK, 1);
-        garantirAlarmePeriodico(NOME_ALARME_SYNC_STATS_30M, 30);
-        garantirAlarmePeriodico('JUSGOV_AUTOMATE_WATCHDOG_1M', 1);
-        garantirAlarmePeriodico('JUSGOV_WATCHDOG_PARALELO_1M', 1);
-        garantirAlarmePeriodico('JUSGOV_HEALTH_CENTRAL_1M', 1);
+        /* ADR-264 / ADR-271: Delega os 6 alarmes periódicos do SW ao KernelScheduler (re-registrável após auto-recuperação) */
+        if (registrarTarefasKernelSchedulerSw()) {
+            /* 6 tarefas registradas no KernelScheduler */
+        } else {
+            garantirAlarmePeriodico(NOME_ALARME_DESCARTE_RAM, 5);
+            garantirAlarmePeriodico(NOME_ALARME_TRABALHO_TICK, 1);
+            garantirAlarmePeriodico(NOME_ALARME_SYNC_STATS_30M, 30);
+            garantirAlarmePeriodico('JUSGOV_AUTOMATE_WATCHDOG_1M', 1);
+            garantirAlarmePeriodico('JUSGOV_WATCHDOG_PARALELO_1M', 1);
+            garantirAlarmePeriodico('JUSGOV_HEALTH_CENTRAL_1M', 1);
+        }
         chrome.alarms.onAlarm.addListener(async (alarme) => {
             if (!alarme || !alarme.name) return;
             try {
-                if (alarme.name === NOME_ALARME_DESCARTE_RAM && instanciaModuloNavegador) {
-                    await instanciaModuloNavegador.tratarIntervaloDescarte(chrome);
-                } else if (alarme.name === NOME_ALARME_SYNC_NUVEM && instanciaConfig) {
+                if (alarme.name === NOME_ALARME_SYNC_NUVEM && instanciaConfig) {
                     await instanciaConfig.executarSincronizacaoNuvemCoalescida(chrome, {
-                        urls: instanciaUrls, injecao: instanciaInjecao, navegador: instanciaModuloNavegador
+                        urls: instanciaUrls, injecao: instanciaInjecao, navegador: _obterNavSw()
                     });
-                } else if (alarme.name === NOME_ALARME_SYNC_STATS_30M && instanciaModuloProdutividade) {
-                    if (typeof instanciaModuloProdutividade.sincronizarEstatisticasPeriodicoNuvem === 'function') {
-                        await instanciaModuloProdutividade.sincronizarEstatisticasPeriodicoNuvem(chrome);
+                } else if (alarme.name === NOME_ALARME_AUTO_LIMPEZA_5M) {
+                    const mLim = _obterManutSw();
+                    if (mLim) await mLim.executarAutoLimpezaCacheECookies(false, false, obterConfiguracoesGerais);
+                } else if (alarme.name.startsWith('JUSGOV_SCHED_')) {
+                    const chAl = 'alarme_' + alarme.name;
+                    const stAl = (chrome.storage && chrome.storage.session) ? await chrome.storage.session.get(chAl).catch(() => ({})) : {};
+                    const metaAl = (stAl && stAl[chAl]) || {};
+                    if (typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.enviarParaModulo === 'function') {
+                        await instanciaOffscreen.enviarParaModulo('automate', 'OFFSCREEN_AUTOMATE_ALARME_DISPARADO', { nome: alarme.name.replace(/^JUSGOV_SCHED_/, ''), meta: metaAl }, chrome).catch(() => { });
                     }
-                    const cfgAtual = await obterConfiguracoesGerais();
-                    await instanciaModuloProdutividade.sincronizarIndicadoresGlobaisPomodoro(cfgAtual);
-                } else if (alarme.name === NOME_ALARME_AUTO_LIMPEZA_5M && instanciaModuloManutencao) {
-                    await instanciaModuloManutencao.executarAutoLimpezaCacheECookies(false, false, obterConfiguracoesGerais);
-                } else if (alarme.name === NOME_ALARME_TRABALHO_TICK && instanciaModuloProdutividade) {
-                    await instanciaModuloProdutividade.processarTickTrabalho(obterConfiguracoesGerais);
-                } else if (alarme.name === 'JUSGOV_AUTOMATE_WATCHDOG_1M') {
-                    await executarTickWatchdogMonitorAutomate();
-                } else if (alarme.name === 'JUSGOV_WATCHDOG_PARALELO_1M') {
-                    const wpAl = obterInstanciaWatchdogParalelo();
-                    if (wpAl && typeof wpAl.executarCicloParalelo === 'function') await wpAl.executarCicloParalelo();
-                } else if (alarme.name === 'JUSGOV_HEALTH_CENTRAL_1M') {
-                    const hcAl = obterInstanciaHealthCentral();
-                    if (hcAl && typeof hcAl.executarSondagemParalela === 'function') await hcAl.executarSondagemParalela();
                 } else if (alarme.name === 'JUSGOV_OFFSCREEN_IDLE_1M' && typeof instanciaOffscreen !== 'undefined' && instanciaOffscreen && typeof instanciaOffscreen.fecharSeOcioso === 'function') {
+                    if (instanciaBrokerContainers && typeof instanciaBrokerContainers.executarVarreduraSobrevida === 'function') {
+                        instanciaBrokerContainers.executarVarreduraSobrevida(Date.now());
+                    }
                     await instanciaOffscreen.fecharSeOcioso(chrome, false);
                 }
             } catch (err) {
@@ -2810,15 +4361,220 @@ if (typeof chrome !== 'undefined' && chrome.alarms) {
     }
 }
 
+/* ADR-249: Hidrata metadados amigáveis (título + domínio) das abas já abertas no boot do SW */
+if (typeof chrome !== 'undefined' && chrome.tabs && typeof chrome.tabs.query === 'function' && self.JusGovComunicador && typeof self.JusGovComunicador.registrarMetaAba === 'function') {
+    try {
+        chrome.tabs.query({}, (abasInit) => {
+            if (chrome.runtime) void chrome.runtime.lastError;
+            (Array.isArray(abasInit) ? abasInit : []).forEach((a) => {
+                if (a && a.id) self.JusGovComunicador.registrarMetaAba(a.id, { titulo: a.title, url: a.url });
+            });
+        });
+    } catch (_) { }
+}
+/* ADR-263: Destaque Sem Bordas In-Page (Shadow DOM Top-Layer) + Fallback Enxuto Singleton para Abas Restritas (chrome://) */
+let _promAbrindoFlutuanteSw = null;
+const _urlInjetavelDestaqueSw = (u) => {
+    const s = String(u || '').toLowerCase();
+    return Boolean(s && (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('file://')));
+};
+const _listarJanelasFallbackSw = async () => {
+    if (typeof chrome === 'undefined' || !chrome.windows || typeof chrome.windows.getAll !== 'function') return [];
+    const todas = await new Promise((r) => chrome.windows.getAll({ populate: true, windowTypes: ['popup'] }, (ws) => { void chrome.runtime.lastError; r(Array.isArray(ws) ? ws : []); }));
+    return todas.filter((w) => w && w.id && Array.isArray(w.tabs) && w.tabs.some((t) => String((t && (t.url || t.pendingUrl)) || '').toLowerCase().includes('src/cfg/ministatus.html')));
+};
+const _injetarDestaqueNaAbaSw = async (tabId, estado) => {
+    if (!tabId || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') return false;
+    try {
+        await chrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['src/cfg/ministatus-flutuante.js'] });
+        if (chrome.tabs && typeof chrome.tabs.sendMessage === 'function') {
+            chrome.tabs.sendMessage(tabId, { acao: 'MINISTATUS_DESTAQUE_APLICAR', aberto: true, kernel: estado.kernel, automate: estado.automate, tabId }, () => { void chrome.runtime.lastError; });
+        }
+        return true;
+    } catch (_) { return false; }
+};
+const _fecharDestaqueGlobalSw = async () => {
+    self.__JUSGOV_DESTAQUE_ESTADO__ = { aberto: false, kernel: true, automate: false };
+    self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ = 0;
+    if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ jusgovMinistatusDestaqueV1: self.__JUSGOV_DESTAQUE_ESTADO__ }).catch(() => { });
+    if (chrome.tabs && typeof chrome.tabs.query === 'function') {
+        const abas = await new Promise((r) => chrome.tabs.query({}, (ts) => { void chrome.runtime.lastError; r(Array.isArray(ts) ? ts : []); }));
+        abas.forEach((a) => {
+            if (a && a.id && _urlInjetavelDestaqueSw(a.url)) {
+                chrome.tabs.sendMessage(a.id, { acao: 'MINISTATUS_DESTAQUE_APLICAR', aberto: false }, () => { void chrome.runtime.lastError; });
+            }
+        });
+    }
+    if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') chrome.runtime.sendMessage({ acao: 'MINISTATUS_DESTAQUE_APLICAR', aberto: false }, () => { void chrome.runtime.lastError; });
+    const fbs = await _listarJanelasFallbackSw();
+    fbs.forEach((w) => { if (w && w.id && chrome.windows && chrome.windows.remove) chrome.windows.remove(w.id).catch(() => { }); });
+};
+const _abrirDestaqueSemBordasSw = async (painelRaw = '', tabIdRaw = 0) => {
+    if (_promAbrindoFlutuanteSw) { await _promAbrindoFlutuanteSw.catch(() => null); }
+    const executar = async () => {
+        const ant = self.__JUSGOV_DESTAQUE_ESTADO__ || { aberto: false, kernel: true, automate: false };
+        const pNorm = String(painelRaw || '').toLowerCase();
+        const estado = {
+            aberto: true,
+            kernel: pNorm === 'automate' ? (ant.aberto ? ant.kernel : false) : true,
+            automate: pNorm === 'automate' ? true : (ant.aberto ? ant.automate : false)
+        };
+        if (!estado.kernel && !estado.automate) estado.kernel = true;
+        self.__JUSGOV_DESTAQUE_ESTADO__ = estado;
+        if (chrome.storage && chrome.storage.session) chrome.storage.session.set({ jusgovMinistatusDestaqueV1: estado }).catch(() => { });
+
+        let abaAlvo = null;
+        if (tabIdRaw > 0 && chrome.tabs && typeof chrome.tabs.get === 'function') {
+            abaAlvo = await new Promise((r) => chrome.tabs.get(tabIdRaw, (t) => { void chrome.runtime.lastError; r(t || null); }));
+        }
+        if (!abaAlvo && chrome.tabs && typeof chrome.tabs.query === 'function') {
+            const abas = await new Promise((r) => chrome.tabs.query({ active: true, windowType: 'normal' }, (ts) => { void chrome.runtime.lastError; r(ts || []); }));
+            abaAlvo = (abas && abas[0]) || null;
+        }
+        if (abaAlvo && abaAlvo.id && _urlInjetavelDestaqueSw(abaAlvo.url || abaAlvo.pendingUrl)) {
+            const okInj = await _injetarDestaqueNaAbaSw(abaAlvo.id, estado);
+            if (okInj) {
+                const fbs = await _listarJanelasFallbackSw();
+                fbs.forEach((w) => { if (w && w.id && chrome.windows && chrome.windows.remove) chrome.windows.remove(w.id).catch(() => { }); });
+                return { ok: true, modo: 'inpage_sem_bordas', tabId: abaAlvo.id };
+            }
+        }
+        const fbs = await _listarJanelasFallbackSw();
+        if (fbs.length > 0) {
+            const prin = fbs[0];
+            for (let i = 1; i < fbs.length; i++) if (fbs[i] && fbs[i].id) chrome.windows.remove(fbs[i].id).catch(() => { });
+            self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ = prin.id;
+            chrome.windows.update(prin.id, prin.state === 'minimized' ? { state: 'normal', focused: true } : { focused: true }).catch(() => { });
+            chrome.runtime.sendMessage({ acao: 'MINISTATUS_DESTAQUE_APLICAR', aberto: true, kernel: estado.kernel, automate: estado.automate, tabId: Number((abaAlvo && abaAlvo.id) || 0) }, () => { void chrome.runtime.lastError; });
+            return { ok: true, modo: 'fallback_enxuto', windowId: prin.id, reutilizada: true };
+        }
+        const urlFb = chrome.runtime.getURL(`src/cfg/ministatus.html?painel=${encodeURIComponent(pNorm || 'kernel')}${abaAlvo && abaAlvo.id ? '&tabId=' + abaAlvo.id : ''}`);
+        const novaWin = await new Promise((r) => chrome.windows.create({ url: urlFb, type: 'popup', width: 452, height: 420, focused: true }, (w) => { void chrome.runtime.lastError; r(w || null); }));
+        if (novaWin && novaWin.id) {
+            self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ = novaWin.id;
+            return { ok: true, modo: 'fallback_enxuto', windowId: novaWin.id };
+        }
+        return { ok: false };
+    };
+    _promAbrindoFlutuanteSw = executar();
+    try { return await _promAbrindoFlutuanteSw; }
+    finally { _promAbrindoFlutuanteSw = null; }
+};
+if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.session) {
+    chrome.storage.session.get('jusgovMinistatusDestaqueV1').then((d) => {
+        if (d && d.jusgovMinistatusDestaqueV1 && d.jusgovMinistatusDestaqueV1.aberto) self.__JUSGOV_DESTAQUE_ESTADO__ = d.jusgovMinistatusDestaqueV1;
+    }).catch(() => { });
+}
+if (typeof chrome !== 'undefined' && chrome.tabs && chrome.tabs.onActivated) {
+    chrome.tabs.onActivated.addListener(async (info) => {
+        if (!info || !info.tabId) return;
+        let st = self.__JUSGOV_DESTAQUE_ESTADO__;
+        if (!st && chrome.storage && chrome.storage.session) {
+            const d = await chrome.storage.session.get('jusgovMinistatusDestaqueV1').catch(() => ({}));
+            st = d && d.jusgovMinistatusDestaqueV1;
+            if (st) self.__JUSGOV_DESTAQUE_ESTADO__ = st;
+        }
+        if (!st || !st.aberto) return;
+        const tb = await new Promise((r) => chrome.tabs.get(info.tabId, (t) => { void chrome.runtime.lastError; r(t || null); }));
+        if (tb && tb.id && _urlInjetavelDestaqueSw(tb.url)) {
+            const okIn = await _injetarDestaqueNaAbaSw(tb.id, st).catch(() => false);
+            if (okIn) {
+                const fbsAt = await _listarJanelasFallbackSw().catch(() => []);
+                fbsAt.forEach((w) => { if (w && w.id && chrome.windows && chrome.windows.remove) chrome.windows.remove(w.id).catch(() => { }); });
+                if (fbsAt.length > 0) self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ = 0;
+            }
+        }
+    });
+}
+if (typeof chrome !== 'undefined' && chrome.webNavigation && chrome.webNavigation.onCompleted) {
+    chrome.webNavigation.onCompleted.addListener((det) => {
+        if (!det || det.frameId !== 0 || !det.tabId || !_urlInjetavelDestaqueSw(det.url)) return;
+        const st = self.__JUSGOV_DESTAQUE_ESTADO__;
+        if (st && st.aberto) _injetarDestaqueNaAbaSw(det.tabId, st).catch(() => { });
+    });
+}
+if (typeof chrome !== 'undefined' && chrome.windows && chrome.windows.onRemoved) {
+    chrome.windows.onRemoved.addListener((winId) => {
+        if (winId && Number(self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ || 0) === Number(winId)) self.__JUSGOV_POPUP_FLUTUANTE_WIN_ID__ = 0;
+    });
+}
+/* ADR-265: Registro declarativo dos módulos do addon (singletons anti-duplicação + runtimes paralelos) no KernelRuntimeManager */
+let _busRuntimesVinculadoSw = null;
+function registrarModulosHospedeiroNoKernelRuntime(kParam = null) {
+    const kMain = kParam || obterInstanciaKernel();
+    const rtm = kMain && typeof kMain.obterRuntimeManager === 'function' ? kMain.obterRuntimeManager() : null;
+    if (!rtm || typeof rtm.registrarModulo !== 'function') return;
+    rtm.registrarModulo('lib_offscreen', { nome: 'Host Offscreen', modo: 'singleton', escopo: 'background', prioridade: 1, instanciaExistente: instanciaOffscreen, nomeGlobal: 'JusGovInstanciaOffscreen', fabrica: () => instanciaOffscreen });
+    rtm.registrarModulo('lib_injecao', { nome: 'Injeção de Scripts', modo: 'singleton', escopo: 'hibrido', prioridade: 1, instanciaExistente: instanciaInjecao, nomeGlobal: 'JusGovInstanciaInjecao', fabrica: () => instanciaInjecao });
+    rtm.registrarModulo('lib_config', { nome: 'Configurações & Perfis', modo: 'singleton', escopo: 'background', prioridade: 1, instanciaExistente: instanciaConfig, nomeGlobal: 'JusGovInstanciaConfig', fabrica: () => instanciaConfig });
+    rtm.registrarModulo('mod_navegador', { nome: 'Gestão de Abas/Navegador', modo: 'singleton', escopo: 'background', prioridade: 2, dependencias: ['lib_config'], recuperavel: true, instanciaExistente: instanciaModuloNavegador, nomeGlobal: 'JusGovInstanciaNavegador', fabrica: () => { const nNovo = instanciarModulo('JusGovModuloNavegador', undefined, 'JusGovInstanciaNavegador'); if (nNovo && typeof instanciaProdutIpc !== 'undefined' && instanciaProdutIpc && typeof instanciaProdutIpc.definirNavegador === 'function') instanciaProdutIpc.definirNavegador(nNovo); if (nNovo && typeof instanciaLibBackground !== 'undefined' && instanciaLibBackground && typeof instanciaLibBackground.atualizarDependencias === 'function') instanciaLibBackground.atualizarDependencias({ navegador: nNovo }); return nNovo; } });
+    rtm.registrarModulo('mod_manut', { nome: 'Manutenção & Cookies', modo: 'singleton', escopo: 'background', prioridade: 2, dependencias: ['lib_config'], recuperavel: true, instanciaExistente: instanciaModuloManutencao, nomeGlobal: 'JusGovInstanciaManutencao', fabrica: () => { const mNovo = instanciarModulo('JusGovModuloManutencao', { obterConfiguracoes: () => obterConfiguracoesGerais() }, 'JusGovInstanciaManutencao'); if (mNovo && typeof instanciaLibBackground !== 'undefined' && instanciaLibBackground && typeof instanciaLibBackground.atualizarDependencias === 'function') instanciaLibBackground.atualizarDependencias({ manutencao: mNovo }); return mNovo; } });
+    rtm.registrarModulo('mod_produt', {
+        nome: 'Produtividade & Pomodoro', modo: 'singleton', escopo: 'hibrido', prioridade: 2, dependencias: ['lib_config'], recuperavel: true,
+        instanciaExistente: instanciaModuloProdutividade, nomeGlobal: 'JusGovInstanciaProdutividade',
+        fabrica: () => {
+            const pNovo = instanciarModulo('JusGovModuloProdutividade', { obterConfiguracoes: () => obterConfiguracoesGerais() }, 'JusGovInstanciaProdutividade');
+            if (pNovo && typeof instanciaProdutIpc !== 'undefined' && instanciaProdutIpc && typeof instanciaProdutIpc.definirProdutividade === 'function') instanciaProdutIpc.definirProdutividade(pNovo);
+            if (pNovo && typeof instanciaLibBackground !== 'undefined' && instanciaLibBackground && typeof instanciaLibBackground.atualizarDependencias === 'function') instanciaLibBackground.atualizarDependencias({ produtividade: pNovo });
+            return pNovo;
+        },
+        sonda: (inst) => Boolean(inst && (typeof inst.estaVivo !== 'function' || inst.estaVivo()))
+    });
+    rtm.registrarModulo('mod_automate_host', { nome: 'Host Automação', modo: 'singleton', escopo: 'hibrido', prioridade: 2, dependencias: ['lib_injecao'], recuperavel: true, instanciaExistente: instanciaModuloAutomate, nomeGlobal: 'JusGovInstanciaAutomate', fabrica: () => { const aNovo = instanciarModulo('JusGovModuloAutomate', { ativo: false }, 'JusGovInstanciaAutomate'); if (aNovo && typeof instanciaLibBackground !== 'undefined' && instanciaLibBackground && typeof instanciaLibBackground.atualizarDependencias === 'function') instanciaLibBackground.atualizarDependencias({ automate: aNovo }); return aNovo; } });
+    rtm.registrarModulo('mod_automate_runtime', { nome: 'Runtimes Paralelos Automação', modo: 'paralelo', escopo: 'hibrido', prioridade: 3, maxInstancias: 16, autoIniciar: false, dependencias: ['mod_automate_host'] });
+    const _syncRuntimesAutomateNoKernel = () => {
+        if (typeof sessoesAutomateAtivas === 'undefined' || !sessoesAutomateAtivas) return;
+        const ativos = new Set();
+        sessoesAutomateAtivas.forEach((ses, ch) => {
+            if (!ses || !ch) return;
+            ativos.add(String(ch));
+            if (!rtm.obterInstancia('mod_automate_runtime', String(ch))) {
+                rtm.iniciarInstanciaParalela('mod_automate_runtime', String(ch), { meta: { contextoId: ses.contextoId || '', tabId: Number(ses.tabOrigemId || 0), nome: ses.nome || ch } }).catch(() => { });
+            }
+        });
+        const listaAt = rtm.obterInstancia('mod_automate_runtime') || [];
+        listaAt.forEach((it) => { if (it && !ativos.has(it.instanciaId)) rtm.encerrarInstancia('mod_automate_runtime', it.instanciaId, 'sessao_encerrada').catch(() => { }); });
+    };
+    const eBus = kMain && typeof kMain.obterEventBus === 'function' ? kMain.obterEventBus() : null;
+    if (eBus && eBus !== _busRuntimesVinculadoSw && typeof eBus.assinar === 'function') {
+        _busRuntimesVinculadoSw = eBus;
+        eBus.assinar('aba:alterada', () => _syncRuntimesAutomateNoKernel());
+        eBus.assinar('sessoes:alteradas', () => _syncRuntimesAutomateNoKernel());
+    }
+    _syncRuntimesAutomateNoKernel();
+}
+registrarModulosHospedeiroNoKernelRuntime();
 verificarBootFrioOuMudancaVersaoSw().catch(() => { });
+if (instanciaPresencaNuvem && typeof instanciaPresencaNuvem.atualizarPresencaLocalPassiva === 'function') {
+    instanciaPresencaNuvem.atualizarPresencaLocalPassiva(chrome).catch(() => { });
+}
+/* ADR-136 / ARQ-134: Listener nativo Zero-CPU `chrome.idle.onStateChanged` (permissao `idle` ja existente) */
+if (typeof chrome !== 'undefined' && chrome.idle && chrome.idle.onStateChanged && typeof chrome.idle.onStateChanged.addListener === 'function') {
+    try {
+        chrome.idle.onStateChanged.addListener((novoEstadoIdle) => {
+            const ativoAgora = (novoEstadoIdle === 'active');
+            try {
+                if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.registrarTrabalhoModulo === 'function' && ativoAgora) {
+                    JusGovBaseModulo.registrarTrabalhoModulo('mod_produt', 'idle_retorno_ativo');
+                }
+            } catch (_) { }
+            if (instanciaBrokerContainers && typeof instanciaBrokerContainers.publicar === 'function') {
+                instanciaBrokerContainers.publicar('evento_idle_mudou', { estado: novoEstadoIdle, ts: Date.now() }, { origem: 'chrome_idle' }).catch(() => { });
+            } else if (ativoAgora && instanciaPresencaNuvem && typeof instanciaPresencaNuvem.atualizarPresencaLocalPassiva === 'function') {
+                instanciaPresencaNuvem.atualizarPresencaLocalPassiva(chrome).catch(() => { });
+            }
+        });
+    } catch (_) { }
+}
 
 let _cacheUrlsBaseAutomateSw = null;
 async function obterUrlsBaseAutomateAtivasSw(forcar = false) {
     if (!forcar && Array.isArray(_cacheUrlsBaseAutomateSw)) return _cacheUrlsBaseAutomateSw;
     const urls = [];
     try {
-        const loc = await chrome.storage.local.get(['automateContextosUsuario', 'automatePacoteDados']);
+        const loc = await chrome.storage.local.get(['jusgovAutomateContextosUsuario', 'automateContextosUsuario', 'automatePacoteDados']);
         const ctxs = [];
+        if (loc && Array.isArray(loc.jusgovAutomateContextosUsuario)) ctxs.push(...loc.jusgovAutomateContextosUsuario);
         if (loc && Array.isArray(loc.automateContextosUsuario)) ctxs.push(...loc.automateContextosUsuario);
         if (loc && loc.automatePacoteDados && Array.isArray(loc.automatePacoteDados.contextos)) ctxs.push(...loc.automatePacoteDados.contextos);
         ctxs.forEach((c) => {
@@ -2843,7 +4599,7 @@ function urlTemContextoAutomateSw(urlStr, urlsBase) {
         if (b === '*' || b === '<all_urls>') return true;
         const limpo = b.replace(/^\*:\/\//, '').replace(/^https?:\/\//, '').replace(/^\/\//, '').replace(/\*+$/g, '');
         if (!limpo) continue;
-        const hostBase = limpo.split('/')[0];
+        const hostBase = limpo.split('/')[0].replace(/^\*\./, '');
         if (hostBase && (hostUrl === hostBase || hostUrl.endsWith('.' + hostBase))) return true;
         if (urlLow.includes(limpo)) return true;
     }
@@ -2898,7 +4654,7 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
 }
 if (chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener((changes, area) => {
-        if (area === 'local' && changes && (changes.automateContextosUsuario || changes.automatePacoteDados)) {
+        if (area === 'local' && changes && (changes.jusgovAutomateContextosUsuario || changes.automateContextosUsuario || changes.automatePacoteDados)) {
             _cacheUrlsBaseAutomateSw = null;
             atualizarMenuContextoAbaAtiva(true).catch(() => { });
         }
@@ -2916,6 +4672,16 @@ try {
         if (self.jusgovUltimoDebugEventoPorAba) self.jusgovUltimoDebugEventoPorAba.delete(tabId);
         if (self.jusgovSidePanelAbasForcadas) self.jusgovSidePanelAbasForcadas.delete(tabId);
         if (self.jusgovBolinhaEstadoPorPai) self.jusgovBolinhaEstadoPorPai.delete(tabId);
+        if (self.jusgovFilhasNotificadasPorPai) {
+            const filhasAnt = self.jusgovFilhasNotificadasPorPai.get(tabId);
+            if (filhasAnt) {
+                filhasAnt.forEach((fId) => {
+                    _comEnviarAbaBg(fId, { acao: 'AUTOMATE_ESPELHAR_BOLINHA_FILHA', limpar: true }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                });
+                self.jusgovFilhasNotificadasPorPai.delete(tabId);
+            }
+            self.jusgovFilhasNotificadasPorPai.forEach((conj) => conj.delete(tabId));
+        }
         if (self.jusgovStudioPorts) self.jusgovStudioPorts.delete(tabId);
         broadcastParaSidePanels({ tipo: 'ABA_REMOVIDA', tabId });
     });
@@ -2954,7 +4720,7 @@ if (typeof chrome !== 'undefined' && chrome.omnibox && chrome.omnibox.onInputEnt
     });
 }
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

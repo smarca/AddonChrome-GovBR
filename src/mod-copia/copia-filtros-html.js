@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-filtros-html.js
-- Hash: 14dcb34e47f086b590fc3915b69b0a3c
-- Sign: a41cc200882ec24d2cec1038713c0de0d0ade8dc6919db8f9ecc560f6b1eeb4c
+- Hash: 9fb7db7fea46dd7ca66c1e29b25ac82a
+- Sign: f3a3464ed912b7b440d8a2b18ea17bc2ac414f1893bb752e773cca72a7069d23
 - ============================================================================ */
 
 /*
@@ -71,8 +71,9 @@
         }
 
         /* Método: definir Separador Tabela */
+        /* SC-03: Aceita tambem Tab ('\t') como separador valido de colunas de tabela */
         definirSeparadorTabela(sep) {
-            if (typeof sep === 'string' && sep.trim().length > 0) {
+            if (typeof sep === 'string' && (sep === '\t' || sep.trim().length > 0)) {
                 this.separadorTabela = sep;
             }
         }
@@ -151,7 +152,7 @@
 
         /* Método: obter Separador Tabela */
         obterSeparadorTabela() {
-            if (typeof this.separadorTabela === 'string' && this.separadorTabela.trim().length > 0) {
+            if (typeof this.separadorTabela === 'string' && (this.separadorTabela === '\t' || this.separadorTabela.trim().length > 0)) {
                 return this.separadorTabela;
             }
             if (typeof window !== 'undefined' && typeof window.__JUSGOV_SEPARADOR_ACUMULADOR__ === 'string' && window.__JUSGOV_SEPARADOR_ACUMULADOR__.trim().length > 0) {
@@ -175,8 +176,10 @@
             if (!el || el.nodeType !== Node.ELEMENT_NODE) return false;
             try {
                 if (el.closest && el.closest('pre, textarea')) return true;
-                const ws = (typeof window !== 'undefined' && window.getComputedStyle)
-                    ? window.getComputedStyle(el).whiteSpace
+                /* SC-05: Usa defaultView do ownerDocument para iframes same-origin */
+                const winEl = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                const ws = (winEl && typeof winEl.getComputedStyle === 'function')
+                    ? winEl.getComputedStyle(el).whiteSpace
                     : (el.style ? el.style.whiteSpace : '');
                 return ws === 'pre' || ws === 'pre-wrap' || ws === 'pre-line' || ws === 'break-spaces';
             } catch (_) {
@@ -264,7 +267,8 @@
                 const linhasTr = Array.from(container.querySelectorAll('tr'));
                 for (let r = 0; r < linhasTr.length; r++) {
                     const tr = linhasTr[r];
-                    const celulasTr = Array.from(tr.querySelectorAll('th, td'));
+                    /* SC-03: Isola apenas celulas diretas de <tr> para nao duplicar separadores em sub-tabelas aninhadas */
+                    const celulasTr = Array.from(tr.querySelectorAll('th, td')).filter((cel) => !cel.closest || cel.closest('tr') === tr);
                     for (let c = 0; c < celulasTr.length; c++) {
                         const cel = celulasTr[c];
                         const textoNodes = Array.from(cel.childNodes).filter(n => n.nodeType === Node.TEXT_NODE);
@@ -626,7 +630,7 @@
     window.JusGovFiltrosHtmlProgressivos = Object.freeze(FiltrosHtmlProgressivos);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

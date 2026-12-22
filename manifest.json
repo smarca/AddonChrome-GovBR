@@ -2,11 +2,11 @@
   "manifest_version": 3,
   "name": "JusGovBR",
   "short_name": "JusGovBR",
-  "version": "26.1214.35",
-  "version_name": "2026.12.14.030426-v35",
+  "version": "26.1222.122",
+  "version_name": "2026.12.22.194554-v122-beta",
   "description": "JusGovBR - Seleção/Cópia Inteligente",
   "author": "smarca@gmail.com",
-  "minimum_chrome_version": "116",
+  "minimum_chrome_version": "159",
   "permissions": [
     "clipboardWrite",
     "scripting",
@@ -23,7 +23,8 @@
     "sidePanel"
   ],
   "optional_permissions": [
-    "webRequest"
+    "webRequest",
+    "downloads"
   ],
   "host_permissions": [
     "<all_urls>"
@@ -43,5 +44,6 @@
   "web_accessible_resources": [],
   "side_panel": {
     "default_path": "src/cfg/sidepanel.html"
-  }
+  },
+  "message_serialization": "structured_clone"
 }

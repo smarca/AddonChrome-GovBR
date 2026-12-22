@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/options.html
-- Hash: 92f1548fbab00d4bbd9a18b9cdfe2e7d
-- Sign: c8fb5ff0d8e0246ccf118cea7e0e6a00ba91789cb3e68b337cef2fcd9e688eb4
+- Hash: 7c55f824dbff7b255716c4cd3b52ffa5
+- Sign: 994ad1c57c2d16cfa324806b2c9c554298c2e7c7f5f01a7244da2c588af96e36
 - ============================================================================ -->
 
 <!DOCTYPE html>
@@ -13,17 +13,17 @@
 <head>
     <meta charset="UTF-8">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
-<!-- ==========================================================================
- * ARQUIVO: src/cfg/options.html
- * PROJETO: JusGovBR - Seleção/Cópia Inteligente
- * AUTOR/CONTATO: smarca@gmail.com
- *
- * @MAPA-IA:
- * - Arquivo: src/cfg/options.html
- * - Finalidade: Página de Opções, Configurações Globais, Sandbox Interativo, Central de Ajuda e Wiki Forense
- * - Seções UI: Painel Lateral de Navegação (#sidebar), Conteúdo Central (#content), Grupos de Configurações (#grupo-copia, #grupo-anti-ampulheta, #grupo-input, #grupo-navegador), Sandbox de Testes Forenses (#sandbox-container), Central de Ajuda (#central-ajuda)
- * - Scripts Carregados: src/cfg/exemplos.js, src/cfg/options.js, src/cfg/mod-debug/mod-debug.js (+ debug-*.js)
- * ========================================================================== -->
+    <!-- ==========================================================================
+     * ARQUIVO: src/cfg/options.html
+     * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+     * AUTOR/CONTATO: smarca@gmail.com
+     *
+     * @MAPA-IA:
+     * - Arquivo: src/cfg/options.html
+     * - Finalidade: Página de Opções, Configurações Globais, Sandbox Interativo, Central de Ajuda e Wiki Forense
+     * - Seções UI: Painel Lateral de Navegação (#sidebar), Conteúdo Central (#content), Grupos de Configurações (#grupo-copia, #grupo-anti-ampulheta, #grupo-input, #grupo-navegador), Sandbox de Testes Forenses (#sandbox-container), Central de Ajuda (#central-ajuda)
+     * - Scripts Carregados: src/cfg/exemplos.js, src/cfg/options.js, src/lib/lib-calendario-feriados.js, src/lib/lib-valor-extenso.js, src/mod-automate/runtime/{ui-injector,storage-db-bridge}.js, src/mod-automate/compiler/gerador-spec-ia.js, src/cfg/mod-debug/mod-debug.js (+ debug-*.js)
+     * ========================================================================== -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Opções, Central de Ajuda e Testes | JusGovBR</title>
     <link rel="icon" type="image/png" href="../ico/icon128.png">
@@ -56,7 +56,7 @@
         </div>
     </header>
 
-    <!-- Passo 1.2: Barra de Navegacao das 3 Abas Principais -->
+    <!-- Passo 1.2: Barra de Navegacao das 4 Abas Principais -->
     <nav class="barra-abas">
         <div class="abas-interno">
             <div class="abas-botoes-grupo">
@@ -64,52 +64,53 @@
                 <button type="button" class="btn-aba" data-aba="abaAjuda">2. Ajuda</button>
                 <button type="button" class="btn-aba" data-aba="abaLaboratorio">3. Testes</button>
                 <button type="button" class="btn-aba" data-aba="abaBeta">4. Beta</button>
+                <button type="button" class="btn-aba" data-aba="abaKernel">5. Núcleo</button>
             </div>
             <!-- ARQ-37 / ADR-017: Switches cíclicos compactos + Soberania de Autoaprendizado UI -->
             <div id="barraControlesCompactosOpcoes" class="opcoes-switches-barra">
                 <button type="button" id="btnCiclarNivelOpcoes" class="jg-opcoes-switch-btn" title="Alternar nível de detalhe: Detalhado → Síntese → Analítico (padrão expandido)">🔬 Detalhe</button>
                 <button type="button" id="btnAlternarExpandirCartoesOpcoes" class="jg-opcoes-switch-btn" title="Expandir ou colapsar todos os blocos desta aba em 1 clique (padrão expandido)">⊟ Colapsar</button>
-                <button type="button" id="btnAutoAprendizadoOpcoes" class="jg-opcoes-switch-btn" title="Autoaprendizado UI — Clique: Auto/Fixo | Botão Direito: Limpar todo o aprendizado e restaurar visualização padrão">🧠 Auto</button>
+                <button type="button" id="btnAutoAprendizadoOpcoes" class="jg-opcoes-switch-btn" title="Autoaprendizado UI - Clique: Auto/Fixo | Botão Direito: Limpar todo o aprendizado e restaurar visualização padrão">🧠 Auto</button>
             </div>
         </div>
     </nav>
 
     <div class="container">
         <!-- ==================================================================
-             ABA 1: CONFIGURACOES OPERACIONAIS, LISTA DE SITES E AVANCADO
-             ================================================================== -->
+        ABA 1: CONFIGURACOES OPERACIONAIS, LISTA DE SITES E AVANCADO
+        ================================================================== -->
         <div id="abaConfiguracoes" class="painel-aba ativa">
             <!-- Seletor de Perfis de Uso -->
             <section id="barraPerfisConfiguracoes" class="barra-perfis-box" aria-label="Perfis de Uso">
-                    <div class="barra-perfis-controles">
-                        <label for="selectPerfilAtivo" style="font-weight: 700; font-size: 13.5px; color: var(--texto-principal);">Perfil Ativo:</label>
-                        <select id="selectPerfilAtivo" class="seletor-estilizado" style="min-width: 180px;">
-                            <option value="padrao">Padrão</option>
-                            <option value="trabalho">Trabalho</option>
-                            <option value="casa">Casa</option>
-                            <option value="estudo">Estudo</option>
-                            <option value="leitura">Leitura / Pesquisa</option>
-                            <option value="reuniao">Apresentação / Reunião</option>
-                        </select>
-                        <button type="button" class="btn btn-primario" id="btnNovoPerfil">+ Novo Perfil</button>
-                        <button type="button" class="btn btn-secundario" id="btnRenomearPerfil" style="display: none;" disabled>Renomear</button>
-                        <button type="button" class="btn btn-secundario" id="btnExcluirPerfil" style="display: none;" disabled>Excluir</button>
-                    </div>
-                </section>
+                <div class="barra-perfis-controles">
+                    <label for="selectPerfilAtivo" style="font-weight: 700; font-size: 13.5px; color: var(--texto-principal);">Perfil Ativo:</label>
+                    <select id="selectPerfilAtivo" class="seletor-estilizado" style="min-width: 180px;">
+                        <option value="padrao">Padrão</option>
+                        <option value="trabalho">Trabalho</option>
+                        <option value="casa">Casa</option>
+                        <option value="estudo">Estudo</option>
+                        <option value="leitura">Leitura / Pesquisa</option>
+                        <option value="reuniao">Apresentação / Reunião</option>
+                    </select>
+                    <button type="button" class="btn btn-primario" id="btnNovoPerfil">+ Novo Perfil</button>
+                    <button type="button" class="btn btn-secundario" id="btnRenomearPerfil" style="display: none;" disabled>Renomear</button>
+                    <button type="button" class="btn btn-secundario" id="btnExcluirPerfil" style="display: none;" disabled>Excluir</button>
+                </div>
+            </section>
 
-                        <div data-slot-modulo="mod-copia" data-slot-tipo="opcoes"></div>
+            <div data-slot-modulo="mod-copia" data-slot-tipo="opcoes"></div>
 
-                        <div data-slot-modulo="mod-colar" data-slot-tipo="opcoes"></div>
+            <div data-slot-modulo="mod-colar" data-slot-tipo="opcoes"></div>
 
-                        <div data-slot-modulo="mod-input" data-slot-tipo="opcoes"></div>
+            <div data-slot-modulo="mod-input" data-slot-tipo="opcoes"></div>
 
-                        <div data-slot-modulo="mod-navegador" data-slot-tipo="opcoes"></div>
+            <div data-slot-modulo="mod-navegador" data-slot-tipo="opcoes"></div>
 
-                        <div data-slot-modulo="mod-produt" data-slot-tipo="opcoes"></div>
+            <div data-slot-modulo="mod-produt" data-slot-tipo="opcoes"></div>
 
-                        <div data-slot-modulo="mod-fullscreen" data-slot-tipo="opcoes"></div>
+            <div data-slot-modulo="mod-fullscreen" data-slot-tipo="opcoes"></div>
 
-                        <div data-slot-modulo="mod-manut" data-slot-tipo="opcoes"></div>
+            <div data-slot-modulo="mod-manut" data-slot-tipo="opcoes"></div>
 
             <!-- Passo 2.4: Barra Global de Sincronizacao na Nuvem, Restauracao de Fabrica e Backup Geral -->
             <section class="cartao" style="margin-top: 18px;">
@@ -122,36 +123,93 @@
                     <button type="button" class="btn btn-secundario" id="btnExportarJson" title="Exportar Configurações (.json)">⬇</button>
                     <button type="button" class="btn btn-secundario" id="btnImportarJson" title="Importar Configurações (.json ou .md)">⬆</button>
                     <input type="file" id="inputImportarArquivo" accept=".json,.md,application/json,text/markdown" style="display:none;">
-                    <button type="button" class="btn btn-secundario" id="btnRestaurarPadroes">Restaurar Padrões
-                        de Fábrica</button>
+                    <button type="button" class="btn btn-secundario" id="btnRestaurarPadroes">Restaurar Padrões de Fábrica</button>
                     <button type="button" class="btn btn-primario" id="btnSalvarConfiguracoes">Salvar</button>
                 </div>
+                <details id="detPresencaNavegadoresNuvem" style="margin-top: 12px; border: 1px solid var(--borda-padrao, rgba(148,163,184,0.28)); border-radius: 8px; padding: 8px 10px;">
+                    <summary style="cursor: pointer; font-weight: 600; font-size: 12.5px;">🌐 Controle de Navegadores Sincronizados na Nuvem (Fora dos Perfis)</summary>
+                    <p class="subtitulo" style="margin: 6px 0 8px; font-size: 11.5px;">
+                        Registro passivo independente dos perfis (apagável apenas pelo ícone da lixeira 🗑️). Atualiza periodicamente sem forçar sincronização e remove outros navegadores inativos há mais de 1 ano.
+                    </p>
+                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+                        <input type="text" id="inputApelidoNavegadorNuvem" placeholder="Apelido opcional deste navegador (ex.: Trabalho, Notebook)" maxlength="48" style="flex: 1; min-width: 190px; padding: 4px 8px; font-size: 12px;">
+                        <button type="button" class="btn btn-secundario" id="btnSalvarApelidoNavegadorNuvem" style="padding: 4px 10px; font-size: 12px;">Salvar Apelido</button>
+                        <button type="button" class="btn btn-secundario" id="btnAtualizarPresencaNuvem" style="padding: 4px 10px; font-size: 12px;" title="Ler estado local e nuvem atual">↻</button>
+                    </div>
+                    <div id="listaPresencaNavegadoresNuvem" style="font-size: 11.5px; display: flex; flex-direction: column; gap: 5px;">
+                        Carregando registro de navegadores...
+                    </div>
+                </details>
+                <!-- FEAT-168: Interface de Calendario & Feriados (Categorias, Feriados Pessoais, Import/Export JSON/.ics e Teste Rapido) -->
+                <details id="detCalendarioFeriados" style="margin-top: 10px; border: 1px solid var(--borda-padrao, rgba(168,85,247,0.38)); border-radius: 8px; padding: 8px 10px;">
+                    <summary style="cursor: pointer; font-weight: 600; font-size: 12.5px;">📅 Calendário &amp; Feriados (Dias Úteis e Recesso Forense)</summary>
+                    <p class="subtitulo" style="margin: 6px 0 8px; font-size: 11.5px;">
+                        Gerencie as categorias de feriados usadas no cálculo de dias úteis, cadastre feriados locais/pessoais e importe ou exporte em JSON / <code>.ics</code>.
+                    </p>
+                    <div id="calCategoriasWrap" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;"></div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; padding: 6px 8px; border: 1px solid rgba(148,163,184,0.22); border-radius: 6px;">
+                        <input type="text" id="calInputData" placeholder="MM-DD ou AAAA-MM-DD" style="width: 145px; padding: 4px 7px; font-size: 11.5px;">
+                        <input type="text" id="calInputDesc" placeholder="Descrição do feriado pessoal/local" style="flex: 1; min-width: 170px; padding: 4px 7px; font-size: 11.5px;">
+                        <button type="button" class="btn btn-primario" id="calBtnAdicionar" style="padding: 4px 10px; font-size: 11.5px;">+ Adicionar</button>
+                    </div>
+                    <div id="calListaPessoais" style="display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 11.5px;"></div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; border-top: 1px dashed rgba(148,163,184,0.25); padding-top: 8px;">
+                        <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                            <input type="date" id="calInputTesteData" style="padding: 3px 6px; font-size: 11.5px;">
+                            <span id="calResultadoTeste" style="font-size: 11.5px; font-weight: 600;"></span>
+                        </div>
+                        <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-secundario" id="calBtnExportarJson" style="padding: 4px 8px; font-size: 11px;">⬇ Exportar JSON</button>
+                            <button type="button" class="btn btn-secundario" id="calBtnImportarJson" style="padding: 4px 8px; font-size: 11px;">⬆ Importar JSON</button>
+                            <button type="button" class="btn btn-secundario" id="calBtnImportarIcs" style="padding: 4px 8px; font-size: 11px;">📅 Importar .ics</button>
+                            <input type="file" id="calFileInput" accept=".json,.ics,application/json,text/calendar" style="display:none;">
+                        </div>
+                    </div>
+                </details>
             </section>
         </div>
 
         <!-- ==================================================================
-             ABA 2: CENTRAL DE AJUDA COMPLETA (HELP BLUEPRINT PERPETUO)
-             ================================================================== -->
+        ABA 2: CENTRAL DE AJUDA COMPLETA (HELP BLUEPRINT PERPETUO)
+        ================================================================== -->
         <div id="abaAjuda" class="painel-aba">
-                        <div data-slot-modulo="mod-copia" data-slot-tipo="ajuda"></div>
+            <div data-slot-modulo="mod-copia" data-slot-tipo="ajuda"></div>
 
-                        <div data-slot-modulo="mod-XPath" data-slot-tipo="ajuda"></div>
+            <div data-slot-modulo="mod-XPath" data-slot-tipo="ajuda"></div>
 
-                        <div data-slot-modulo="mod-automate" data-slot-tipo="ajuda"></div>
+            <div data-slot-modulo="mod-automate" data-slot-tipo="ajuda"></div>
+
+            <!-- FEAT-169 / ADR-204: Aviso de responsabilidade e possível imprecisão de calendários -->
+            <section id="avisoLegalCalendariosERisco" class="cartao" style="margin-top: 14px; border-left: 4px solid #a855f7;">
+                <h2>⚠️ Aviso de Responsabilidade e Precisão de Calendários</h2>
+                <p class="subtitulo" style="margin-top: 6px;">
+                    Os calendários de feriados nacionais, estaduais, municipais, forenses, recessos e cálculos de dias úteis
+                    podem conter imprecisões, alterações por decretos locais, pontos facultativos ou suspensões extraordinárias de expediente.
+                    Confira sempre a fonte oficial do órgão ou tribunal para prazos legais e atos processuais.
+                    Todas as funcionalidades desta extensão são fornecidas como auxílio operacional e utilizadas por conta e risco do usuário.
+                </p>
+            </section>
         </div>
 
         <!-- ==================================================================
-             ABA 3: LABORATORIO DE TESTES E TABELAS (SANDBOX UNIFICADO)
-             ================================================================== -->
+        ABA 3: LABORATORIO DE TESTES E TABELAS (SANDBOX UNIFICADO)
+        ================================================================== -->
         <div id="abaLaboratorio" class="painel-aba">
             <div data-slot-modulo="mod-copia" data-slot-tipo="debug"></div>
         </div>
-    
+
         <!-- ==================================================================
-             ABA 4: CANAL BETA (MODULOS EXPERIMENTAIS ISOLADOS - FORA DO DEBUG)
-             ================================================================== -->
-                <div id="abaBeta" class="painel-aba">
+        ABA 4: CANAL BETA (MODULOS EXPERIMENTAIS ISOLADOS - FORA DO DEBUG)
+        ================================================================== -->
+        <div id="abaBeta" class="painel-aba">
             <div data-slot-modulo="mod-automate" data-slot-tipo="opcoes"></div>
+        </div>
+
+        <!-- ==================================================================
+        ULTIMA ABA (FIXA - ADR-253): NUCLEO DO SISTEMA (MOD-KERNEL)
+        ================================================================== -->
+        <div id="abaKernel" class="painel-aba">
+            <div data-slot-modulo="mod-kernel" data-slot-tipo="opcoes"></div>
         </div>
     </div>
 
@@ -159,7 +217,10 @@
         <div class="modal-perfis-caixa">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px;">
                 <h3 id="tituloModalResetPerfis" style="margin: 0;">Restaurar Configurações Iniciais</h3>
-                <button type="button" id="btnResetFabricaTotal" class="btn btn-secundario" title="Limpar todas as configurações do addon (fábrica total, incluindo avançadas)" aria-label="Limpar todas as configurações do addon" style="padding: 4px 7px; font-size: 13px; line-height: 1; min-width: auto; border-color: rgba(239, 68, 68, 0.45); color: #ef4444;">🗑️</button>
+                <div style="display: inline-flex; align-items: center; gap: 4px;">
+                    <button type="button" id="btnResetFabricaTotal" class="btn btn-secundario" title="Limpar todas as configurações do addon (fábrica total, incluindo avançadas)" aria-label="Limpar todas as configurações do addon" style="padding: 4px 7px; font-size: 13px; line-height: 1; min-width: auto; border-color: rgba(239, 68, 68, 0.45); color: #ef4444;">🗑️</button>
+                    <button type="button" id="btnFecharXModalResetPerfis" title="Fechar (Esc)" aria-label="Fechar" style="width: 22px; height: 22px; min-width: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: none; border-radius: 4px; color: var(--texto-secundario, #64748b); font-size: 14px; line-height: 1; cursor: pointer;">×</button>
+                </div>
             </div>
             <p id="descModalResetPerfis">
                 Escolha se deseja restaurar apenas o perfil ativo ou todos os perfis (configurações avançadas e estatísticas são preservadas).
@@ -174,7 +235,10 @@
 
     <div id="modalGerenciarPerfil" class="modal-perfis-overlay" role="dialog" aria-modal="true" aria-labelledby="tituloModalGerenciarPerfil">
         <div class="modal-perfis-caixa">
-            <h3 id="tituloModalGerenciarPerfil">Novo Perfil de Uso</h3>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px;">
+                <h3 id="tituloModalGerenciarPerfil" style="margin: 0;">Novo Perfil de Uso</h3>
+                <button type="button" id="btnFecharXModalGerenciarPerfil" title="Fechar (Esc)" aria-label="Fechar" style="width: 22px; height: 22px; min-width: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: none; border-radius: 4px; color: var(--texto-secundario, #64748b); font-size: 14px; line-height: 1; cursor: pointer;">×</button>
+            </div>
             <div class="modal-perfis-campo">
                 <label for="inputNomePerfilModal">Nome do Perfil</label>
                 <input type="text" id="inputNomePerfilModal" maxlength="40" placeholder="Ex.: Revisão, Plantão, Férias">
@@ -197,7 +261,11 @@
 
     <!-- Passo 4.1: Scripts do motor carregados na ordem deterministica exata para habilitar o Sandbox e a Auditoria -->
     <script src="cfg-defaults.js"></script>
+    <script src="../lib/lib-concorrencia-assincrona.js"></script>
     <script src="../lib/lib-base-modulo.js"></script>
+    <script src="../lib/lib-comunicador.js"></script>
+    <script src="../lib/lib-infra-nativa.js"></script>
+    <script src="../lib/lib-interface-usuario.js"></script>
     <script data-modulo-id="cfg" data-modulo-src="../lib/lib-registro-modulos.js"></script>
     <script src="../lib/lib-montador-ui.js"></script>
     <script src="../lib-constantes/lib-constantes-catalogo.js"></script>
@@ -208,11 +276,14 @@
     <script src="../lib-verificadores/lib-verificadores-docs.js"></script>
     <script src="../lib-verificadores/lib-verificadores-boletos.js"></script>
     <script src="../lib-verificadores/lib-verificadores.js"></script>
+    <script src="../lib/lib-calendario-feriados.js"></script>
+    <script src="../lib/lib-valor-extenso.js"></script>
     <script src="../lib/lib-geradores.js"></script>
     <script src="../lib/lib-urls.js"></script>
     <script src="../lib/lib-escopo-url.js"></script>
     <script src="../lib/lib-injecao.js"></script>
     <script src="../lib/lib-ui-tela.js"></script>
+    <script src="../lib/lib-ui-componentes.js"></script>
     <script src="../lib/lib-ui-autoaprendizado.js"></script>
     <script src="../lib/lib-ui-ancorado.js"></script>
     <script src="../lib/lib-sessao-temp.js"></script>
@@ -220,6 +291,7 @@
     <script src="../lib-config/lib-config-perfis.js"></script>
     <script src="../lib-config/lib-config-exportacao.js"></script>
     <script src="../lib-config/lib-config-icone.js"></script>
+    <script src="../lib-config/lib-config-presenca.js"></script>
     <script src="../lib-config/lib-config.js"></script>
     <script src="../lib-seletor/lib-seletor-extratores.js"></script>
     <script src="../lib-seletor/lib-seletor-dialogo.js"></script>
@@ -272,58 +344,82 @@
     <script data-modulo-id="mod-input" data-modulo-src="../mod-input/mod-input.js"></script>
     <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-janela-unica.js"></script>
     <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-anti-duplicacao.js"></script>
+    <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-ordenacao-dominios.js"></script>
     <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-ordenacao.js"></script>
     <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/navegador-descarte.js"></script>
     <script data-modulo-id="mod-navegador" data-modulo-src="../mod-navegador/mod-navegador.js"></script>
-    <script src="../lib-seletor/lib-seletor-pad.js"></script>
+    <script src="../lib-seletor/lib-seletor-composto.js"></script>
     <script src="../lib-seletor/lib-seletor.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-espera.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-dialogos.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/nucleo-failback-ci.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/avaliador-jsts.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/diff-patcher.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/normalizador-sintaxe.js"></script>
+    <script src="../mod-automate/compiler/tradutor-importacao.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/web-dom-moderno.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/browser-hal-driver.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/browser-hal-acoes.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/ui-injector.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/storage-db-bridge.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/observador-objetos-reativo.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/automatos-statechart.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/signals-reativos.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/paradigmas-reativo-funcional.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/lexer.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/ast.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/ast-visual-adapter.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/parser.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/semantico.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/tipos.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/ffi-bindings.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/linker-loader.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/frontend-powerfx.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/otimizador.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/parser-js-estree.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/parser-pascal-canonico.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/adaptador-estree.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/ir-ast-normalizada.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/transpilador-ast-js.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/observabilidade-otel.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/replay-debugger.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/self-healing-locators.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/stdlib-crypto-nativo.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/stdlib-matriz-engine.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/stdlib-ajuda-introspeccao.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/stdlib-crypto-ambiente.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/web-resilient-engine.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/barramento-protocolo.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/interpretador-ast.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/ponte-wit-contexto.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/ponte-wit-webidl.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/coordenador-paralelo-mestre-escravo.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/sincronizacao-web.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/auditor-parser-profundo.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/analisador-cfg-ssa.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/orquestrador-isolates.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/intermediador-linguagem.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/gerador-spec-ia.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/pipe-engine.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/runtime/pipe-engine-async.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-supervisor.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-supervisor-fachadas.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-memoria.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-storage-sync.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-contexto-abas.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-scheduler.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-permissoes.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-diagnostico.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-ui-bridge.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-resiliencia-clone.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-event-bus.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-runtime-manager.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/mod-kernel.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-painel-trafego-ui.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-painel-triade-ui.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-automatos.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-autotestes-lote1.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-autotestes-lote2.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-autotestes-lote3.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-autotestes-lote4.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-autotestes-lote5.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-autotestes-lote6.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/compiler/pipeline-linguagem.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-parser-md.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-fluxo-tarefas.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-fluxo-movimentos.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-motor-fluxo.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-contextos.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-monitor-painel-ui.js"></script>
-    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-barra-pje.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-inspetor-vars-ui.js"></script>
+    <script data-modulo-id="mod-kernel" data-modulo-src="../mod-kernel/kernel-monitor-painel-ui.js"></script>
+    <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/automate-barra-status.js"></script>
     <script data-modulo-id="mod-automate" data-modulo-src="../mod-automate/mod-automate.js"></script>
     <script data-modulo-id="mod-copia" data-modulo-src="../mod-copia/copia-selecionar.js"></script>
     <script src="exemplos.js"></script>
@@ -333,6 +429,7 @@
     <script src="mod-debug/debug-selecao.js"></script>
     <script src="mod-debug/debug-fuzzing.js"></script>
     <script src="mod-debug/debug-integridade.js"></script>
+    <script src="mod-debug/debug-algoritmos.js"></script>
     <script src="mod-debug/mod-debug.js"></script>
     <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/options-estilos-temas.js"></script>
     <script data-modulo-id="mod-XPath" data-modulo-src="../mod-XPath/options-mapeamento.js"></script>
@@ -351,6 +448,8 @@
     <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-motor-ciclos.js"></script>
     <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-barra-geometria.js"></script>
     <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/mod-produt.js"></script>
+    <script src="../lib/lib-ui-sync-cliente.js"></script>
+    <script src="ministatus-flutuante.js"></script>
     <script src="options.js"></script>
     <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/options-pomodoro-inteligente.js"></script>
     <script data-modulo-id="mod-fullscreen" data-modulo-src="../mod-fullscreen/options-fullscreen.js"></script>

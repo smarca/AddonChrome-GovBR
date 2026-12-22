@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-sync-nuvem.js
-- Hash: e6695dfa2585fcb0d1865b92c7bec047
-- Sign: 69db94a851e8e627e69b82c2c3b5f980de141d7d9134440d689a0565ab42c73b
+- Hash: 9857e8db5f8712a4858602c131097615
+- Sign: d4fbc79c49d585674a1550ec6895a0010db2b8c498c01ad4f6939c02fb6533b7
 - ============================================================================ */
 
 /*
@@ -76,14 +76,14 @@
         /* Método: obter Ou Gerar Dispositivo Id */
         async obterOuGerarDispositivoId(chromeApi = null) {
             const apiChrome = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
-            const fallback = `pc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+            const fallback = `pc_${Date.now().toString(36)}_${((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)))}`;
             if (!apiChrome || !apiChrome.storage || !apiChrome.storage.local) return fallback;
             try {
                 const res = await apiChrome.storage.local.get(['jusgovDispositivoId']);
                 if (res && typeof res.jusgovDispositivoId === 'string' && res.jusgovDispositivoId.trim()) {
                     return res.jusgovDispositivoId.trim();
                 }
-                const novoId = `pc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+                const novoId = `pc_${Date.now().toString(36)}_${((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)))}`;
                 await apiChrome.storage.local.set({ jusgovDispositivoId: novoId });
                 return novoId;
             } catch (_) {
@@ -324,6 +324,15 @@
                         { encerradoLimpo: Boolean(opcoes && opcoes.encerradoLimpo) }
                     );
                     if (novoSnap) {
+                        /* PROD-07 / RN-03: Garante cota <= 7600 bytes por item no chrome.storage.sync podando dispositivos externos mais antigos */
+                        try {
+                            while (novoSnap.dispositivos && JSON.stringify(novoSnap).length > 7600) {
+                                const outrosIds = Object.keys(novoSnap.dispositivos).filter((k) => k !== devId);
+                                if (outrosIds.length === 0) break;
+                                outrosIds.sort((a, b) => Number((novoSnap.dispositivos[a] && novoSnap.dispositivos[a].atualizadoEm) || 0) - Number((novoSnap.dispositivos[b] && novoSnap.dispositivos[b].atualizadoEm) || 0));
+                                delete novoSnap.dispositivos[outrosIds[0]];
+                            }
+                        } catch (_) { }
                         await apiChrome.storage.sync.set({ jusgovProdResumoSync: novoSnap });
                     }
                 }
@@ -362,7 +371,7 @@
     return Object.freeze(ProdutSyncNuvem);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,38 +3,44 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/signals-reativos.js
-- Hash: 50482a1de266dc94bbc87609efe0d472
-- Sign: b0233b6b00888c5dbe53a7215791b08a278e9fc82dc952a5ccd3f69c2334e225
+- Hash: 93a8a05f027f09d9159f0e5685ce3781
+- Sign: edce7541c97356189b40f9b41c03cb96b3fc63c57aa0f211578b63078113cd3b
 - ============================================================================ */
 
 /*
  * @MAPA-IA:
  * - Arquivo: src/mod-automate/runtime/signals-reativos.js
  * - Classe Exportada: GerenciadorSignalsReativos (self.JusGovMarcaSignalsReativos)
- * - Responsabilidade: Pilar 4 Obrigatório (ROOT-23) — Motor de Reatividade e Eventos Unificados:
- *   Event Loop interno (microtasks) acoplado a Signals push-pull glitch-free, batch(),
- *   Computed Signals para fórmulas Power Fx, Effects e Event Sourcing para Time-Travel.
- * - Referências: ADR-015, ADR-028, ADR-052, ADR-053, ROOT-22, ROOT-23, TB-20.
+ * - Responsabilidade: Motor de Reatividade push-pull glitch-free (ordenação topológica real pós-ordem,
+ *   pruning automático de dependências obsoletas, batch(), efeito() com coalescing de microtasks,
+ *   Computed Signals, Event Sourcing e destruir() ROOT-38).
+ * - Referências: ADR-015, ADR-028, ADR-052, ADR-053, ADR-207, ROOT-22, ROOT-23, ROOT-38, TB-20.
  */
 
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
-    } else {
-        root.JusGovMarcaSignalsReativos = factory();
-    }
+    if (typeof module === 'object' && module.exports) { module.exports = factory(); }
+    else { root.JusGovMarcaSignalsReativos = factory(); }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
+    const NULL_SIGNALS = Object.freeze({
+        agendarMicrotask: () => { },
+        criar: () => null,
+        obter: (_, p) => p,
+        definir: (_, v) => v,
+        computado: () => null,
+        efeito: () => (() => { }),
+        batch: (fn) => (typeof fn === 'function' ? fn() : undefined),
+        observar: () => (() => { }),
+        exportarGrafoDependencias: () => ({ nos: [], arestas: [], versaoGlobal: 0 }),
+        exportarSnapshot: () => ({}),
+        restaurarSnapshot: () => false,
+        exportarEventLog: () => [],
+        destruir: () => true
+    });
+
     class GerenciadorSignalsReativos {
-        static get NULL_OBJECT() {
-            return Object.freeze({
-                criar: () => null, obter: (_, p) => p, definir: (_, v) => v,
-                computado: () => null, efeito: () => (() => { }),
-                batch: (fn) => (typeof fn === 'function' ? fn() : undefined),
-                observar: () => (() => { }), exportarSnapshot: () => ({}), exportarEventLog: () => []
-            });
-        }
+        static get NULL_OBJECT() { return NULL_SIGNALS; }
 
         constructor(opcoes = {}) {
             this._sinais = new Map();
@@ -47,6 +53,7 @@
             this._versaoGlobal = 0;
             this._filaMicrotasks = [];
             this._drenandoMicro = false;
+            this._destruido = false;
         }
 
         _registrarEvento(tipo, nome, anterior, atual, origem = 'imperativo') {
@@ -58,13 +65,13 @@
         }
 
         agendarMicrotask(fn) {
-            if (typeof fn !== 'function') return;
+            if (this._destruido || typeof fn !== 'function') return;
             this._filaMicrotasks.push(fn);
             if (this._drenandoMicro) return;
             this._drenandoMicro = true;
             const drenar = () => {
                 try {
-                    while (this._filaMicrotasks.length > 0) {
+                    while (!this._destruido && this._filaMicrotasks.length > 0) {
                         const job = this._filaMicrotasks.shift();
                         try { job(); } catch (_) { }
                     }
@@ -79,9 +86,8 @@
         batch(fn) {
             if (typeof fn !== 'function') return undefined;
             this._profundidadeBatch++;
-            try {
-                return fn();
-            } finally {
+            try { return fn(); }
+            finally {
                 this._profundidadeBatch--;
                 if (this._profundidadeBatch === 0 && this._sujosPendentes.size > 0) {
                     const pendentes = Array.from(this._sujosPendentes);
@@ -92,8 +98,7 @@
         }
 
         criar(nome, valorInicial = null) {
-            const idOrig = String(nome || '').trim().replace(/^\$/, '');
-            const id = idOrig.toLowerCase();
+            const idOrig = String(nome || '').trim().replace(/^\$/, ''), id = idOrig.toLowerCase();
             if (!id) return null;
             if (!this._sinais.has(id)) {
                 this._sinais.set(id, {
@@ -116,8 +121,7 @@
         }
 
         definir(nome, novoValor, origem = 'imperativo') {
-            const idOrig = String(nome || '').trim().replace(/^\$/, '');
-            const id = idOrig.toLowerCase();
+            const idOrig = String(nome || '').trim().replace(/^\$/, ''), id = idOrig.toLowerCase();
             if (!id) return undefined;
             if (!this._sinais.has(id)) this.criar(idOrig, novoValor);
             const sig = this._sinais.get(id);
@@ -134,13 +138,23 @@
             return sig.valor;
         }
 
+        /* ADR-207: Recalcula computed e poda dependências obsoletas (pruning anti-leak) */
         _recalcularComputado(sig) {
-            if (!sig || !sig.ehComputado || typeof sig.fnComputada !== 'function') return false;
+            if (!sig || !sig.ehComputado || typeof sig.fnComputada !== 'function' || sig._calculando) return false;
+            sig._calculando = true;
             const depsColetadas = new Set();
             const prevRast = this._rastreioDepsAtual;
             this._rastreioDepsAtual = depsColetadas;
             let novoVal;
-            try { novoVal = sig.fnComputada(); } finally { this._rastreioDepsAtual = prevRast; }
+            try { novoVal = sig.fnComputada(); } finally { this._rastreioDepsAtual = prevRast; sig._calculando = false; }
+
+            sig.dependencias.forEach((antDepId) => {
+                if (!depsColetadas.has(antDepId)) {
+                    const depNo = this._sinais.get(antDepId);
+                    if (depNo) depNo.dependentes.delete(sig.id);
+                    sig.dependencias.delete(antDepId);
+                }
+            });
             depsColetadas.forEach((dId) => {
                 if (dId === sig.id) return;
                 if (!this._sinais.has(dId)) this.criar(dId, undefined);
@@ -159,26 +173,27 @@
             return false;
         }
 
+        /* ADR-207: Ordenação topológica pós-ordem invertida (glitch-free em grafos diamante A->B,C->D) */
         _propagarTopologico(idsIniciais) {
-            const ordem = [], visit = new Set();
-            const marcar = (idAtual) => {
+            const posOrdem = [], visit = new Set();
+            const visitar = (idAtual) => {
                 if (visit.has(idAtual)) return;
                 visit.add(idAtual);
                 const no = this._sinais.get(idAtual);
                 if (!no) return;
                 if (no.ehComputado) no.sujo = true;
-                ordem.push(no);
-                no.dependentes.forEach((subId) => marcar(subId));
+                no.dependentes.forEach((subId) => visitar(subId));
+                posOrdem.push(no);
             };
-            (idsIniciais || []).forEach((id0) => marcar(id0));
-            for (let i = 0; i < ordem.length; i++) {
-                if (ordem[i] && ordem[i].ehComputado && ordem[i].sujo) this._recalcularComputado(ordem[i]);
+            (idsIniciais || []).forEach((id0) => visitar(id0));
+            for (let i = posOrdem.length - 1; i >= 0; i--) {
+                const no = posOrdem[i];
+                if (no && no.ehComputado && no.sujo) this._recalcularComputado(no);
             }
         }
 
         computado(nome, dependencias = [], fnCalculo) {
-            const idOrig = String(nome || '').trim().replace(/^\$/, '');
-            const id = idOrig.toLowerCase();
+            const idOrig = String(nome || '').trim().replace(/^\$/, ''), id = idOrig.toLowerCase();
             if (!id || typeof fnCalculo !== 'function') return null;
             const deps = Array.isArray(dependencias) ? dependencias.map((d) => String(d).trim().replace(/^\$/, '').toLowerCase()).filter(Boolean) : [];
             const calcular = () => {
@@ -186,8 +201,7 @@
                 deps.forEach((d) => { vals[d] = this.obter(d); });
                 return fnCalculo(vals, this);
             };
-            const existente = this._sinais.get(id);
-            const sig = existente || {
+            const sig = this._sinais.get(id) || {
                 id, nome: idOrig, valor: undefined, versao: 0, atualizadoEm: Date.now(),
                 assinantes: new Set(), dependentes: new Set(), dependencias: new Set(),
                 ehComputado: true, sujo: true, fnComputada: calcular
@@ -204,17 +218,25 @@
             return sig.valor;
         }
 
+        /* ADR-207: Efeito com coalescing por microtask (dispara 1x mesmo quando N deps mudam no mesmo batch) */
         efeito(dependencias = [], fnEfeito) {
             if (typeof fnEfeito !== 'function') return () => { };
-            const unsubs = (Array.isArray(dependencias) ? dependencias : []).map((d) => this.observar(d, () => {
-                this.agendarMicrotask(() => { try { fnEfeito(this); } catch (_) { } });
-            }));
-            return () => { unsubs.forEach((u) => { try { u(); } catch (_) { } }); };
+            let agendado = false, ativo = true;
+            const dispararCoalescido = () => {
+                if (!ativo || agendado) return;
+                agendado = true;
+                this.agendarMicrotask(() => {
+                    agendado = false;
+                    if (!ativo || this._destruido) return;
+                    try { fnEfeito(this); } catch (_) { }
+                });
+            };
+            const unsubs = (Array.isArray(dependencias) ? dependencias : []).map((d) => this.observar(d, dispararCoalescido));
+            return () => { ativo = false; unsubs.forEach((u) => { try { u(); } catch (_) { } }); };
         }
 
         observar(nome, callback) {
-            const idOrig = String(nome || '').trim().replace(/^\$/, '');
-            const id = idOrig.toLowerCase();
+            const idOrig = String(nome || '').trim().replace(/^\$/, ''), id = idOrig.toLowerCase();
             if (!id || typeof callback !== 'function') return () => { };
             if (!this._sinais.has(id)) this.criar(idOrig, undefined);
             const sig = this._sinais.get(id);
@@ -246,50 +268,30 @@
             });
             return true;
         }
+
+        destruir() {
+            this._destruido = true;
+            this._sinais.forEach((s) => { s.assinantes.clear(); s.dependentes.clear(); s.dependencias.clear(); });
+            this._sinais.clear();
+            this._sujosPendentes.clear();
+            this._filaMicrotasks.length = 0;
+            this._eventLog.length = 0;
+            this._onMudancaGlobal = null;
+            return true;
+        }
     }
 
     return GerenciadorSignalsReativos;
 }));
-
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
         if (!rootRes || typeof rootRes !== 'object') return;
-        const MOD_ID = "signals_reativos";
+        const MOD_ID = 'signals_reativos';
         const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
-        let _profSinal = 0;
-        let _seqSinal = 0;
-        const _hashEvento = (txt) => {
-            let h = 0x811c9dc5;
-            const s = String(txt || '').slice(0, 240);
-            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
-            return h.toString(16).padStart(8, '0');
-        };
-        const _despacharViaLocal = (ehAbort, msg, payload) => {
-            try {
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComunicacao === 'function') {
-                    const ackL = monObs.enviarComunicacao({
-                        origem: MOD_ID,
-                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
-                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
-                        payload,
-                        eventoUid: payload.eventoUid,
-                        eventHash: payload.eventHash
-                    });
-                    if (ackL && ackL.ok) return true;
-                }
-                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
-                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
-                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
-                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
-                    }
-                    return true;
-                }
-                return false;
-            } catch (_) { return false; }
-        };
+        let _profSinal = 0, _seqSinal = 0;
+        const _hashEvento = (txt) => { let h = 0x811c9dc5; const s = String(txt || '').slice(0, 240); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
         const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
             if (_profSinal >= 2) return null;
             _profSinal++;
@@ -297,74 +299,11 @@
                 const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
                 const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
                 const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
-                const payload = Object.assign({
-                    moduloId: MOD_ID,
-                    origem: MOD_ID,
-                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
-                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
-                    mensagem: msg,
-                    motivo: msg,
-                    eventHash,
-                    eventoUid
-                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
-                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
-                if (_despacharViaLocal(ehAbort, msg, payload)) {
-                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
-                }
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    try {
-                        chrome.runtime.sendMessage(Object.assign({
-                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
-                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
-                    } catch (_) { }
-                }
-                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
-            } catch (_) {
-                return null;
-            } finally {
-                _profSinal = Math.max(0, _profSinal - 1);
-            }
+                const payload = Object.assign({ moduloId: MOD_ID, origem: MOD_ID, codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')), mensagem: msg, ehAbort: Boolean(ehAbort), eventoUid, eventHash, ts: Date.now() }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') { rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload); return { ok: true, eventoUid, eventHash, transporte: 'direto_memoria' }; }
+                return { ok: true, eventoUid, eventHash, transporte: 'local_sem_health' };
+            } catch (_) { return null; } finally { _profSinal = Math.max(0, _profSinal - 1); }
         };
-        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
-            try {
-                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
-                const destNorm = String(destino || '*').trim().toLowerCase();
-                const acaoNorm = String(acao || 'evento').trim();
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
-                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
-                }
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    return new Promise((resolve) => {
-                        try {
-                            chrome.runtime.sendMessage({
-                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
-                                origem: MOD_ID,
-                                destino: destNorm,
-                                subacao: acaoNorm,
-                                payload: dados || {},
-                                modoAvisoEntrega: opts.modoAvisoEntrega,
-                                ttlAvisoMs: opts.ttlAvisoMs,
-                                timeoutRepasseMs: opts.timeoutRepasseMs,
-                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
-                            }, (resp) => {
-                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
-                                resolve(resp || { ok: false });
-                            });
-                        } catch (_) { resolve({ ok: false }); }
-                    });
-                }
-                return Promise.resolve({ ok: false });
-            } catch (_) {
-                return Promise.resolve({ ok: false });
-            }
-        };
-        reg[MOD_ID] = Object.freeze({
-            moduloId: MOD_ID,
-            origem: "src/mod-automate/runtime/signals-reativos.js",
-            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
-            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
-            enviarComunicacao: _enviarComunicacaoModulo
-        });
+        reg[MOD_ID] = Object.freeze({ moduloId: MOD_ID, origem: 'src/mod-automate/runtime/signals-reativos.js', reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx), reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx) });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));

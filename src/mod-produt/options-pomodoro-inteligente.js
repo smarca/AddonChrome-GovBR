@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/options-pomodoro-inteligente.js
-- Hash: 750c46203a036602c452e15896e56794
-- Sign: bc3e5f41810025d9d24b5bf35a12acc6624574e87c3ecdb614994f6888a9de9f
+- Hash: ecc3f836d8c9f9f0ba467cecb49adc94
+- Sign: bbaad06b8e07aa29ed784c825141a1f5dbe69d36d69402b01e5cfe66e3ea6a3a
 - ============================================================================ */
 
 /*
@@ -57,11 +57,15 @@
             selPlano.value = planoSalvo;
             this._atualizarVisaoPlano(planoSalvo);
 
-            selPlano.addEventListener('change', async () => {
-                const novo = selPlano.value || 'comum';
-                await this._salvarPlano(novo);
-                this._atualizarVisaoPlano(novo);
-            });
+            /* PROD-09: Guarda idempotente impede duplicacao de listener change */
+            if (!selPlano.dataset.pintSelectLigado) {
+                selPlano.dataset.pintSelectLigado = '1';
+                selPlano.addEventListener('change', async () => {
+                    const novo = selPlano.value || 'comum';
+                    await this._salvarPlano(novo);
+                    this._atualizarVisaoPlano(novo);
+                });
+            }
 
             const btnReset = document.getElementById('btnResetarContadoresTrabalho');
             if (btnReset && !btnReset.dataset.pintHookAtivo) {
@@ -111,7 +115,10 @@
         /* Método: ler Plano Salvo */
         async _lerPlanoSalvo() {
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                const st = await new Promise((res) => chrome.storage.local.get(['pomodoroPlanoInteligente'], (r) => res(r || {})));
+                const st = await new Promise((res) => chrome.storage.local.get(['pomodoroPlanoInteligente'], (r) => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
+                    res(r || {});
+                }));
                 if (st && st.pomodoroPlanoInteligente) return String(st.pomodoroPlanoInteligente);
             }
             return 'comum';
@@ -120,7 +127,10 @@
         /* Método: salvar Plano */
         async _salvarPlano(planoId) {
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                await new Promise((res) => chrome.storage.local.set({ pomodoroPlanoInteligente: planoId }, res));
+                await new Promise((res) => chrome.storage.local.set({ pomodoroPlanoInteligente: planoId }, () => {
+                    if (chrome.runtime) void chrome.runtime.lastError;
+                    res();
+                }));
             }
         }
 
@@ -178,7 +188,7 @@
     return JusGovOptionsPomodoroInteligente;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

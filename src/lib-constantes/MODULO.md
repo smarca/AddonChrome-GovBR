@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca de Constantes Forenses
 - Origem: src/lib-constantes/MODULO.md
-- Hash: 4501dcc8fb6401a7329234e91566db4c
-- Sign: 2cc337b747308e685947f0e6eea3dc03fde02f1eeb8aadd7be6e788542327ca3
+- Hash: f7e4850b20aae5547b4aba201ccf832e
+- Sign: 1fae9eda650a14c21d465f44b1d54b418c0a4e9e4bb889b6314c38d2791fd780
 - ============================================================================ -->
 
 # MODULO / BIBLIOTECA: src/lib-constantes
@@ -17,5 +17,5 @@ Catalogo imutavel de constantes, expressoes regulares e padroes estruturados.
 ## Inventario Real de Arquivos (2)
 | Arquivo | Linhas | Exportacao / Papel |
 | :--- | ---: | :--- |
-| `lib-constantes.js` | 592 | - |
-| `lib-constantes-catalogo.js` | 270 | - |
+| `lib-constantes.js` | 713 | - |
+| `lib-constantes-catalogo.js` | 393 | - |

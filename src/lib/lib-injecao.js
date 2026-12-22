@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-injecao.js
-- Hash: b4fa043169a4a36c94294bf46f6357dc
-- Sign: dd40f493d6753d45db0ac27a65003bfd7e40ae08b9448424e050cd4f8b1f75fb
+- Hash: dbb8112f32bc159eec8dfc3f0cb4f659
+- Sign: b1bf8074fa22f4e8823cf7409ee5dcede0f29ef50cc1f1479fd20c6e6de90483
 - ============================================================================ */
 
 /*
@@ -44,13 +44,19 @@
     /* Grupo 2: CÓPIA INTELIGENTE + Bibliotecas UI (Tela/Ancorado) + Módulos Globais (mod-XPath e mod-colar) */
     const ARQUIVOS_NUCLEO_MODULO_COPIA = Object.freeze([
         'src/cfg/cfg-defaults.js',
+        'src/lib/lib-concorrencia-assincrona.js',
         'src/lib/lib-base-modulo.js',
+        'src/lib/lib-comunicador.js',
+        'src/lib/lib-infra-nativa.js',
+        'src/lib/lib-interface-usuario.js',
         'src/lib/lib-registro-modulos.js',
         'src/lib-constantes/lib-constantes-catalogo.js',
         'src/lib-constantes/lib-constantes.js',
         'src/lib-verificadores/lib-verificadores-docs.js',
         'src/lib-verificadores/lib-verificadores-boletos.js',
         'src/lib-verificadores/lib-verificadores.js',
+        'src/lib/lib-calendario-feriados.js',
+        'src/lib/lib-valor-extenso.js',
         'src/lib/lib-escopo-url.js',
         'src/lib/lib-ui-tela.js',
         'src/lib/lib-ui-tema.js',
@@ -111,83 +117,53 @@
         'src/mod-input/mod-input.js'
     ]);
 
-    /* Grupo Automação PJe (Isolado e Opcional) - Submódulos POO declarativos XPath/CSS/PAD-Custom, Espera, Diálogos e Motor de Fluxo */
-    const ARQUIVOS_MODULO_AUTOMATE = Object.freeze([
-        'src/mod-automate/runtime/nucleo-failback-ci.js',
-        'src/mod-automate/runtime/web-dom-moderno.js',
-        'src/mod-automate/runtime/observador-objetos-reativo.js',
-        'src/mod-automate/runtime/self-healing-locators.js',
-        'src/lib-seletor/lib-seletor-pad.js',
+    /* Grupo Automação (ARQ-142 / Parte 2.1 - Agente 7 scripts allFrames: true + lib-ui-componentes no standalone + UI exclusiva do frame topo) */
+    const ARQUIVOS_CORE_AUTOMATE_BASE = Object.freeze([
+        'src/lib/lib-base-modulo.js',
+        'src/lib/lib-comunicador.js',
+        'src/lib/lib-infra-nativa.js',
+        'src/lib/lib-ui-componentes.js',
+        'src/lib/lib-calendario-feriados.js',
+        'src/lib/lib-valor-extenso.js'
+    ]);
+
+    const ARQUIVOS_AUTOMATE_AGENTE_FRAME = Object.freeze([
+        'src/lib-seletor/lib-seletor-composto.js',
         'src/lib-seletor/lib-seletor.js',
-        'src/mod-automate/compiler/avaliador-jsts.js',
-        'src/mod-automate/compiler/diff-patcher.js',
-        'src/mod-automate/compiler/normalizador-sintaxe.js',
-        'src/mod-automate/runtime/automatos-statechart.js',
-        'src/mod-automate/runtime/signals-reativos.js',
-                'src/mod-automate/runtime/paradigmas-reativo-funcional.js',
-        'src/mod-automate/compiler/lexer.js',
-        'src/mod-automate/compiler/ast.js',
-        'src/mod-automate/compiler/parser.js',
-        'src/mod-automate/compiler/semantico.js',
-        'src/mod-automate/compiler/tipos.js',
-        'src/mod-automate/compiler/ffi-bindings.js',
-        'src/mod-automate/compiler/linker-loader.js',
-        'src/mod-automate/compiler/frontend-powerfx.js',
-        'src/mod-automate/compiler/otimizador.js',
-        'src/mod-automate/compiler/parser-js-estree.js',
-                'src/mod-automate/compiler/parser-pascal-canonico.js',
-                'src/mod-automate/compiler/adaptador-estree.js',
-                'src/mod-automate/compiler/ir-ast-normalizada.js',
-        'src/mod-automate/compiler/transpilador-ast-js.js',
-        'src/mod-automate/runtime/observabilidade-otel.js',
-        'src/mod-automate/runtime/replay-debugger.js',
-        'src/mod-automate/runtime/stdlib-crypto-ambiente.js',
-                'src/mod-automate/runtime/pipe-engine.js',
-                'src/mod-automate/runtime/pipe-engine-async.js',
-                'src/mod-automate/runtime/web-resilient-engine.js',
-                'src/mod-automate/runtime/barramento-protocolo.js',
-                'src/mod-automate/runtime/interpretador-ast.js',
-        'src/mod-automate/runtime/ponte-wit-webidl.js',
-        'src/mod-automate/automate-espera.js',
-        'src/mod-automate/automate-dialogos.js',
-        'src/mod-automate/runtime/coordenador-paralelo-mestre-escravo.js',
-            'src/mod-automate/runtime/sincronizacao-web.js',
-        'src/mod-automate/compiler/auditor-parser-profundo.js',
-        'src/mod-automate/compiler/analisador-cfg-ssa.js',
-        'src/mod-automate/runtime/orquestrador-isolates.js',
-        'src/mod-automate/compiler/intermediador-linguagem.js',
-            'src/mod-automate/compiler/pipeline-linguagem.js',
-        'src/mod-automate/automate-parser-md.js',
-        'src/mod-automate/automate-fluxo-tarefas.js',
-        'src/mod-automate/automate-fluxo-movimentos.js',
-        'src/mod-automate/automate-motor-fluxo.js',
-        'src/mod-automate/automate-contextos.js',
-        'src/mod-automate/automate-monitor-painel-ui.js',
-        'src/mod-automate/automate-barra-pje.js',
+        'src/mod-automate/runtime/browser-hal-driver.js',
+        'src/mod-automate/runtime/browser-hal-acoes.js',
+        'src/mod-automate/runtime/ui-injector.js',
+        'src/mod-automate/runtime/observador-objetos-reativo.js',
         'src/mod-automate/mod-automate.js'
     ]);
 
-    /* Cadeia determinística unificada do Content Script (espelhando 1:1 a ordem de options.html e executar_testes.html):
-     * 1º Núcleo Grupo 1 (Anti-Ampulheta POO) -> 2º Núcleo Grupo 2 (Cópia POO) -> 3º Núcleo Grupo 3 (Input POO) -> 4º Módulo Automate Opcional -> 5º Orquestrador DOM copia-selecionar.js */
+    const ARQUIVOS_AUTOMATE_TOPO = Object.freeze([
+        'src/mod-automate/automate-dialogos.js',
+        'src/mod-automate/automate-barra-status.js'
+    ]);
+
+    const ARQUIVOS_MODULO_AUTOMATE = ARQUIVOS_AUTOMATE_AGENTE_FRAME;
+
     const ARQUIVOS_CONTEUDO_INTEGRADO = Object.freeze([
+        'src/lib/lib-base-modulo.js',
+        'src/lib/lib-comunicador.js',
+        'src/lib/lib-infra-nativa.js',
         'src/mod/mod-estilos-temas.js',
         'src/mod-anti-ampulheta/mod-anti-ampulheta.js',
-        ...ARQUIVOS_NUCLEO_MODULO_COPIA,
+        ...ARQUIVOS_NUCLEO_MODULO_COPIA.filter((arq) => arq !== 'src/lib/lib-base-modulo.js' && arq !== 'src/lib/lib-comunicador.js' && arq !== 'src/lib/lib-infra-nativa.js'),
         ...ARQUIVOS_MODULO_INPUT,
-        ...ARQUIVOS_MODULO_AUTOMATE,
+        ...ARQUIVOS_AUTOMATE_AGENTE_FRAME,
         'src/mod-fullscreen/mod-fullscreen.js',
         'src/mod-copia/copia-selecionar.js'
     ]);
 
     const ARQUIVOS_PROTECAO_MAIN = Object.freeze([
-        'src/mod-copia/copia-protecao-main.js',
-        'src/mod-automate/runtime/observador-rede-rota-main.js'
+        'src/mod-copia/copia-protecao-main.js'
     ]);
 
     const ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN = Object.freeze([
         'src/mod-automate/runtime/observador-rede-rota-main.js'
     ]);
-
     const ARQUIVOS_MODULO_CSS_PJE = Object.freeze([
         'src/mod-anti-ampulheta/pje-anti-ampulheta.css',
         'src/mod-anti-ampulheta/eproc-anti-ampulheta.css',
@@ -199,6 +175,10 @@
     ]);
 
     class JusGovInjecaoScripts {
+        static obterArquivosAutomateAgenteFrame() { return ARQUIVOS_AUTOMATE_AGENTE_FRAME; }
+        static obterArquivosAutomateTopo() { return ARQUIVOS_AUTOMATE_TOPO; }
+        static obterArquivosProtecaoMain() { return ARQUIVOS_PROTECAO_MAIN; }
+        static obterArquivosObservadorAutomateMain() { return ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN; }
         constructor(dependencias = {}) {
             this.urls = dependencias.urls || null;
             this.promiseFila = Promise.resolve();
@@ -276,25 +256,63 @@
             return ARQUIVOS_PROTECAO_MAIN;
         }
 
+        /* ENG-00.1 / ROOT-34: Injecao e remocao nativa de CSS de usuario via chrome.scripting (origin: 'USER') */
+        async injetarCssUsuarioNativo(tabId, cssTextoOuArquivos, opcoes = {}, chromeApi = null) {
+            const apiChrome = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
+            if (!apiChrome || !apiChrome.scripting || typeof apiChrome.scripting.insertCSS !== 'function') return false;
+            const idNum = Number(tabId || 0);
+            if (!Number.isFinite(idNum) || idNum <= 0) return false;
+            const fIds = Array.isArray(opcoes.frameIds) && opcoes.frameIds.length > 0 ? opcoes.frameIds : null;
+            const alvo = fIds ? { tabId: idNum, frameIds: fIds } : { tabId: idNum, allFrames: opcoes.allFrames !== false };
+            const spec = { target: alvo, origin: 'USER' };
+            if (Array.isArray(cssTextoOuArquivos)) spec.files = cssTextoOuArquivos;
+            else if (typeof cssTextoOuArquivos === 'string' && cssTextoOuArquivos.trim()) spec.css = cssTextoOuArquivos;
+            else return false;
+            try {
+                await apiChrome.scripting.insertCSS(spec);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        async removerCssUsuarioNativo(tabId, cssTextoOuArquivos, opcoes = {}, chromeApi = null) {
+            const apiChrome = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
+            if (!apiChrome || !apiChrome.scripting || typeof apiChrome.scripting.removeCSS !== 'function') return false;
+            const idNum = Number(tabId || 0);
+            if (!Number.isFinite(idNum) || idNum <= 0) return false;
+            const fIds = Array.isArray(opcoes.frameIds) && opcoes.frameIds.length > 0 ? opcoes.frameIds : null;
+            const alvo = fIds ? { tabId: idNum, frameIds: fIds } : { tabId: idNum, allFrames: opcoes.allFrames !== false };
+            const spec = { target: alvo, origin: 'USER' };
+            if (Array.isArray(cssTextoOuArquivos)) spec.files = cssTextoOuArquivos;
+            else if (typeof cssTextoOuArquivos === 'string' && cssTextoOuArquivos.trim()) spec.css = cssTextoOuArquivos;
+            else return false;
+            try {
+                await apiChrome.scripting.removeCSS(spec);
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
         /*
          * FUNCAO / MÉTODO: enfileirarRegistro
          * OBJETIVO DE RECONSTRUCAO: Desregistrar scripts antigos e registrar o conjunto
          * atualizado de Content Scripts na fila sequencial promiseFila, evitando Race
          * Conditions na API chrome.scripting.
          */
-        enfileirarRegistro(urlsTurbo, urlsAmpuletas, modoTurbo, estadoAmpuletas, chromeApi = null, utilUrlsOpcional = null) {
+        enfileirarRegistro(urlsTurbo, urlsAmpuletas, modoTurbo, estadoAmpuletas, chromeApi = null, utilUrlsOpcional = null, opcoesAutomate = null) {
             const apiChrome = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
             if (!apiChrome || !apiChrome.scripting) return Promise.resolve();
 
             const urlsUtil = utilUrlsOpcional || this.urls || (typeof self !== 'undefined' && self.JusGovUrls ? new self.JusGovUrls() : null);
 
-            /* Passo 3.1: Encadear operacao na fila sequencial de promessas */
+            /* Passo 3.1 / CYC-01: Reconciliacao diferencial atomica via updateContentScripts (sem janela vazia de unregister global) */
             this.promiseFila = this.promiseFila.then(async () => {
                 try {
-                    /* Passo 3.2: Limpar todos os registros dinamicos anteriores */
-                    await apiChrome.scripting.unregisterContentScripts();
+                    const scriptsDesejados = [];
 
-                    /* Passo 3.3: Configurar registro do Modulo Anti-Ampulhetas (CSS em document_start) */
+                    /* Passo 3.2: Montar definicao do Modulo Anti-Ampulhetas (CSS em document_start) */
                     if (estadoAmpuletas !== false && Array.isArray(urlsAmpuletas) && urlsAmpuletas.length > 0) {
                         const matchesPje = urlsUtil && typeof urlsUtil.sanitizarParaMatches === 'function'
                             ? urlsUtil.sanitizarParaMatches(urlsAmpuletas)
@@ -302,63 +320,98 @@
                         if (matchesPje.length > 0) {
                             const cssExistentes = await this.filtrarArquivosExistentes(ARQUIVOS_MODULO_CSS_PJE, apiChrome);
                             if (cssExistentes.length > 0) {
-                                try {
-                                    await apiChrome.scripting.registerContentScripts([{
-                                        id: 'modulo-anti-ampulheta',
-                                        matches: matchesPje,
-                                        css: cssExistentes,
-                                        runAt: 'document_start',
-                                        allFrames: true
-                                    }]);
-                                } catch (errCss) {
-                                    console.warn('[JusGovBR] Aviso ao registrar CSS Anti-Ampulhetas:', errCss);
-                                }
+                                scriptsDesejados.push({
+                                    id: 'modulo-anti-ampulheta',
+                                    matches: matchesPje,
+                                    css: cssExistentes,
+                                    runAt: 'document_start',
+                                    allFrames: true
+                                });
                             }
                         }
                     }
 
-                    /* Passo 3.4: Registro dinâmico dos Content Scripts JS no motor nativo do Chrome
-                     * Configurado com runAt: 'document_start' e '<all_urls>' + matchAboutBlank: true para vincular
-                     * periféricos globais (botões 4/5, botão do meio em iframes CKEditor about:blank e guias vazias)
-                     * instantaneamente no primeiro ciclo do navegador; o filtro de domínios da seleção/cópia é
-                     * aplicado em tempo real por verificarUrlPermitida() dentro de copia-selecionar.js. */
+                    /* Passo 3.3: Montar definicoes dos Content Scripts JS (ISOLATED + MAIN + Topo + Agente) */
+                    const automateAtivo = Boolean(opcoesAutomate && opcoesAutomate.automatePjeAtivo);
+                    const matchesAutomate = (opcoesAutomate && Array.isArray(opcoesAutomate.urlsAutomate) && opcoesAutomate.urlsAutomate.length > 0 && urlsUtil && typeof urlsUtil.sanitizarParaMatches === 'function')
+                        ? (urlsUtil.sanitizarParaMatches(opcoesAutomate.urlsAutomate).length > 0 ? urlsUtil.sanitizarParaMatches(opcoesAutomate.urlsAutomate) : ['<all_urls>'])
+                        : ['<all_urls>'];
                     if (modoTurbo !== 'desligado') {
                         const matchesTurbo = ['<all_urls>'];
                         const listaJsConteudo = (estadoAmpuletas === false)
                             ? ARQUIVOS_CONTEUDO_INTEGRADO.filter((arq) => arq !== 'src/mod-anti-ampulheta/mod-anti-ampulheta.js')
                             : ARQUIVOS_CONTEUDO_INTEGRADO;
-                        const [jsExistentes, mainExistentes] = await Promise.all([
+                        const [topoExistentes, jsExistentes, mainExistentes, obsMainExistentes] = await Promise.all([
+                            this.filtrarArquivosExistentes(ARQUIVOS_AUTOMATE_TOPO, apiChrome),
                             this.filtrarArquivosExistentes(listaJsConteudo, apiChrome),
-                            this.filtrarArquivosExistentes(ARQUIVOS_PROTECAO_MAIN, apiChrome)
+                            this.filtrarArquivosExistentes(ARQUIVOS_PROTECAO_MAIN, apiChrome),
+                            automateAtivo ? this.filtrarArquivosExistentes(ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN, apiChrome) : Promise.resolve([])
                         ]);
-                        const scriptsParaRegistrar = [];
+                        /* Estabilizacao Base (Onda 1): conteudo-integrado (BaseModulo/Comunicador/mod-automate) precede automate-topo (late-binding seguro) */
                         if (jsExistentes.length > 0) {
-                            scriptsParaRegistrar.push({
-                                id: 'jusgovbr-conteudo-integrado',
-                                matches: matchesTurbo,
-                                js: jsExistentes,
-                                runAt: 'document_start',
-                                allFrames: true,
-                                matchAboutBlank: true
-                            });
+                            scriptsDesejados.push({ id: 'jusgovbr-conteudo-integrado', matches: matchesTurbo, js: jsExistentes, runAt: 'document_start', allFrames: true, matchAboutBlank: true });
+                        }
+                        if (topoExistentes.length > 0) {
+                            scriptsDesejados.push({ id: 'jusgovbr-automate-topo', matches: matchesTurbo, js: topoExistentes, runAt: 'document_start', allFrames: false, matchAboutBlank: true });
                         }
                         if (mainExistentes.length > 0) {
-                            scriptsParaRegistrar.push({
-                                id: 'jusgovbr-protecao-copia-main',
-                                matches: matchesTurbo,
-                                js: mainExistentes,
-                                runAt: 'document_start',
-                                allFrames: true,
-                                matchAboutBlank: true,
-                                world: 'MAIN'
-                            });
+                            scriptsDesejados.push({ id: 'jusgovbr-protecao-copia-main', matches: matchesTurbo, js: mainExistentes, runAt: 'document_start', allFrames: true, matchAboutBlank: true, world: 'MAIN' });
                         }
-                        if (scriptsParaRegistrar.length > 0) {
+                        if (obsMainExistentes.length > 0) {
+                            scriptsDesejados.push({ id: 'jusgovbr-automate-obs-main', matches: matchesAutomate, js: obsMainExistentes, runAt: 'document_start', allFrames: true, matchAboutBlank: true, world: 'MAIN' });
+                        }
+                    } else if (automateAtivo) {
+                        const [topoSt, agenteSt, obsMainSt] = await Promise.all([
+                            this.filtrarArquivosExistentes([...ARQUIVOS_CORE_AUTOMATE_BASE, ...ARQUIVOS_AUTOMATE_TOPO], apiChrome),
+                            this.filtrarArquivosExistentes([...ARQUIVOS_CORE_AUTOMATE_BASE, ...ARQUIVOS_AUTOMATE_AGENTE_FRAME], apiChrome),
+                            this.filtrarArquivosExistentes(ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN, apiChrome)
+                        ]);
+                        if (agenteSt.length > 0) scriptsDesejados.push({ id: 'jusgovbr-automate-agente', matches: matchesAutomate, js: agenteSt, runAt: 'document_start', allFrames: true, matchAboutBlank: true });
+                        if (topoSt.length > 0) scriptsDesejados.push({ id: 'jusgovbr-automate-topo', matches: matchesAutomate, js: topoSt, runAt: 'document_start', allFrames: false, matchAboutBlank: true });
+                        if (obsMainSt.length > 0) scriptsDesejados.push({ id: 'jusgovbr-automate-obs-main', matches: matchesAutomate, js: obsMainSt, runAt: 'document_start', allFrames: true, matchAboutBlank: true, world: 'MAIN' });
+                    }
+
+                    /* Passo 3.4 / CYC-01: Aplica diff minimo (updateContentScripts nos existentes, register nos novos, unregister apenas nos obsoletos) */
+                    const temApiDiff = typeof apiChrome.scripting.getRegisteredContentScripts === 'function'
+                        && typeof apiChrome.scripting.updateContentScripts === 'function';
+                    if (temApiDiff) {
+                        const existentes = await apiChrome.scripting.getRegisteredContentScripts().catch(() => []);
+                        const idsExistentes = new Set((existentes || []).map((s) => s && s.id).filter(Boolean));
+                        const idsDesejados = new Set(scriptsDesejados.map((s) => s.id));
+                        const idsParaRemover = Array.from(idsExistentes).filter((id) => !idsDesejados.has(id));
+                        const paraAtualizar = scriptsDesejados.filter((s) => idsExistentes.has(s.id));
+                        const paraCriar = scriptsDesejados.filter((s) => !idsExistentes.has(s.id));
+
+                        if (idsParaRemover.length > 0 && typeof apiChrome.scripting.unregisterContentScripts === 'function') {
+                            try { await apiChrome.scripting.unregisterContentScripts({ ids: idsParaRemover }); } catch (_) { }
+                        }
+                        if (paraAtualizar.length > 0) {
                             try {
-                                await apiChrome.scripting.registerContentScripts(scriptsParaRegistrar);
-                            } catch (errJs) {
-                                console.warn('[JusGovBR] Aviso ao registrar scripts nativos de conteúdo:', errJs);
+                                await apiChrome.scripting.updateContentScripts(paraAtualizar);
+                            } catch (errUpd) {
+                                /* Fallback cirurgico apenas para os IDs que falharam no update */
+                                try {
+                                    await apiChrome.scripting.unregisterContentScripts({ ids: paraAtualizar.map((s) => s.id) });
+                                    await apiChrome.scripting.registerContentScripts(paraAtualizar);
+                                } catch (_) {
+                                    console.warn('[JusGovBR] Aviso ao atualizar scripts nativos:', errUpd);
+                                }
                             }
+                        }
+                        if (paraCriar.length > 0) {
+                            try {
+                                await apiChrome.scripting.registerContentScripts(paraCriar);
+                            } catch (errReg) {
+                                console.warn('[JusGovBR] Aviso ao registrar novos scripts nativos:', errReg);
+                            }
+                        }
+                    } else {
+                        /* Fallback para ambientes sem getRegisteredContentScripts/updateContentScripts */
+                        if (typeof apiChrome.scripting.unregisterContentScripts === 'function') {
+                            await apiChrome.scripting.unregisterContentScripts();
+                        }
+                        if (scriptsDesejados.length > 0) {
+                            await apiChrome.scripting.registerContentScripts(scriptsDesejados);
                         }
                     }
                 } catch (err) {
@@ -433,41 +486,37 @@
                         const listaJsAba = (config.ativoAmpuletas === false)
                             ? ARQUIVOS_CONTEUDO_INTEGRADO.filter((arq) => arq !== 'src/mod-anti-ampulheta/mod-anti-ampulheta.js')
                             : ARQUIVOS_CONTEUDO_INTEGRADO;
-                        const [jsExistentes, mainExistentes] = await Promise.all([
+                        /* Estabilizacao Base (Onda 1): injecao retroativa tambem garante automate-topo (dialogos/barra no frame 0) e observador MAIN */
+                        const [jsExistentes, topoExistentes, mainExistentes, obsMainExistentes] = await Promise.all([
                             this.filtrarArquivosExistentes(listaJsAba, apiChrome),
-                            this.filtrarArquivosExistentes(ARQUIVOS_PROTECAO_MAIN, apiChrome)
+                            this.filtrarArquivosExistentes(ARQUIVOS_AUTOMATE_TOPO, apiChrome),
+                            this.filtrarArquivosExistentes(ARQUIVOS_PROTECAO_MAIN, apiChrome),
+                            config.automatePjeAtivo ? this.filtrarArquivosExistentes(ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN, apiChrome) : Promise.resolve([])
                         ]);
                         if (mainExistentes.length > 0) {
-                            apiChrome.scripting.executeScript({
-                                target: { tabId: tab.id, allFrames: true },
-                                files: mainExistentes,
-                                world: 'MAIN'
-                            }).catch(() => { });
+                            apiChrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: mainExistentes, world: 'MAIN' }).catch(() => { });
+                        }
+                        if (obsMainExistentes.length > 0) {
+                            apiChrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: obsMainExistentes, world: 'MAIN' }).catch(() => { });
                         }
                         if (jsExistentes.length > 0) {
-                            apiChrome.scripting.executeScript({
-                                target: { tabId: tab.id, allFrames: true },
-                                files: jsExistentes
+                            apiChrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: jsExistentes }).then(() => {
+                                if (topoExistentes.length > 0) {
+                                    apiChrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, files: topoExistentes }).catch(() => { });
+                                }
                             }).catch(() => { });
+                        } else if (topoExistentes.length > 0) {
+                            apiChrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, files: topoExistentes }).catch(() => { });
                         }
                     } else if (config.automatePjeAtivo) {
-                        const [autoExistentes, obsMainExistentes] = await Promise.all([
-                            this.filtrarArquivosExistentes(ARQUIVOS_MODULO_AUTOMATE, apiChrome),
+                        const [topoExistentes, autoExistentes, obsMainExistentes] = await Promise.all([
+                            this.filtrarArquivosExistentes([...ARQUIVOS_CORE_AUTOMATE_BASE, ...ARQUIVOS_AUTOMATE_TOPO], apiChrome),
+                            this.filtrarArquivosExistentes([...ARQUIVOS_CORE_AUTOMATE_BASE, ...ARQUIVOS_AUTOMATE_AGENTE_FRAME], apiChrome),
                             this.filtrarArquivosExistentes(ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN, apiChrome)
                         ]);
-                        if (obsMainExistentes.length > 0) {
-                            apiChrome.scripting.executeScript({
-                                target: { tabId: tab.id, allFrames: true },
-                                files: obsMainExistentes,
-                                world: 'MAIN'
-                            }).catch(() => { });
-                        }
-                        if (autoExistentes.length > 0) {
-                            apiChrome.scripting.executeScript({
-                                target: { tabId: tab.id, allFrames: true },
-                                files: autoExistentes
-                            }).catch(() => { });
-                        }
+                        if (obsMainExistentes.length > 0) apiChrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: obsMainExistentes, world: 'MAIN' }).catch(() => { });
+                        if (autoExistentes.length > 0) apiChrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, files: autoExistentes }).then(() => { if (topoExistentes.length > 0) apiChrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, files: topoExistentes }).catch(() => { }); }).catch(() => { });
+                        else if (topoExistentes.length > 0) apiChrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, files: topoExistentes }).catch(() => { });
                     }
 
                     /* Passo 3.9: Se o PJe Anti-Ampulhetas estiver ativo para esta URL, garantir que o CSS esteja injetado; caso desativado, remover dinamicamente sem reload */
@@ -522,24 +571,25 @@
                 : { tabId, allFrames: true };
 
             (async () => {
-                const [jsExistentes, mainExistentes] = await Promise.all([
+                /* Estabilizacao Base (Onda 1): injeta jsExistentes ANTES de topoExistentes e inclui observador MAIN */
+                const [topoExistentes, jsExistentes, mainExistentes, obsMainExistentes] = await Promise.all([
+                    (!frameIdsOpcional || frameIdsOpcional.includes(0)) ? this.filtrarArquivosExistentes(ARQUIVOS_AUTOMATE_TOPO, apiChrome) : Promise.resolve([]),
                     this.filtrarArquivosExistentes(ARQUIVOS_CONTEUDO_INTEGRADO, apiChrome),
-                    this.filtrarArquivosExistentes(ARQUIVOS_PROTECAO_MAIN, apiChrome)
+                    this.filtrarArquivosExistentes(ARQUIVOS_PROTECAO_MAIN, apiChrome),
+                    this.filtrarArquivosExistentes(ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN, apiChrome)
                 ]);
                 if (mainExistentes.length > 0) {
-                    await apiChrome.scripting.executeScript({
-                        target,
-                        files: mainExistentes,
-                        injectImmediately: true,
-                        world: 'MAIN'
-                    });
+                    await apiChrome.scripting.executeScript({ target, files: mainExistentes, injectImmediately: true, world: 'MAIN' }).catch(() => { });
                 }
-                if (jsExistentes.length === 0) return;
-                await apiChrome.scripting.executeScript({
-                    target,
-                    files: jsExistentes,
-                    injectImmediately: true
-                });
+                if (obsMainExistentes.length > 0) {
+                    await apiChrome.scripting.executeScript({ target, files: obsMainExistentes, injectImmediately: true, world: 'MAIN' }).catch(() => { });
+                }
+                if (jsExistentes.length > 0) {
+                    await apiChrome.scripting.executeScript({ target, files: jsExistentes, injectImmediately: true });
+                }
+                if (topoExistentes.length > 0) {
+                    await apiChrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: topoExistentes, injectImmediately: true }).catch(() => { });
+                }
             })().catch(() => { });
         }
 
@@ -561,23 +611,22 @@
          * @param {Object} [chromeApi]
          * @returns {Promise<boolean>}
          */
-        async garantirModuloAutomateNaAba(tabId, chromeApi = null) {
+        async garantirModuloAutomateNaAba(tabId, chromeApi = null, frameIds = null) {
             const apiChrome = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
-            if (!tabId || !apiChrome || !apiChrome.scripting || typeof apiChrome.scripting.executeScript !== 'function') {
-                return false;
-            }
+            if (!tabId || !apiChrome || !apiChrome.scripting || typeof apiChrome.scripting.executeScript !== 'function') return false;
             try {
-                const autoExistentes = await this.filtrarArquivosExistentes(ARQUIVOS_MODULO_AUTOMATE, apiChrome);
+                const fIds = Array.isArray(frameIds) && frameIds.length > 0 ? frameIds : null;
+                const [topoExistentes, autoExistentes, obsMainExistentes] = await Promise.all([
+                    (!fIds || fIds.includes(0)) ? this.filtrarArquivosExistentes([...ARQUIVOS_CORE_AUTOMATE_BASE, ...ARQUIVOS_AUTOMATE_TOPO], apiChrome) : Promise.resolve([]),
+                    this.filtrarArquivosExistentes([...ARQUIVOS_CORE_AUTOMATE_BASE, ...ARQUIVOS_AUTOMATE_AGENTE_FRAME], apiChrome),
+                    this.filtrarArquivosExistentes(ARQUIVOS_OBSERVADOR_AUTOMATE_MAIN, apiChrome)
+                ]);
                 if (autoExistentes.length === 0) return false;
-                await apiChrome.scripting.executeScript({
-                    target: { tabId, allFrames: true },
-                    files: autoExistentes,
-                    injectImmediately: true
-                });
+                await apiChrome.scripting.executeScript({ target: fIds ? { tabId, frameIds: fIds } : { tabId, allFrames: true }, files: autoExistentes, injectImmediately: true });
+                if (topoExistentes.length > 0) await apiChrome.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: topoExistentes, injectImmediately: true }).catch(() => { });
+                if (obsMainExistentes.length > 0) await apiChrome.scripting.executeScript({ target: fIds ? { tabId, frameIds: fIds } : { tabId, allFrames: true }, files: obsMainExistentes, injectImmediately: true, world: 'MAIN' }).catch(() => { });
                 return true;
-            } catch (_) {
-                return false;
-            }
+            } catch (_) { return false; }
         }
 
         /**
@@ -674,7 +723,7 @@
     return Object.freeze(JusGovInjecaoScripts);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

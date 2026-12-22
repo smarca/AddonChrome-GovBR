@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Anti-Ampulheta
 - Origem: src/mod-anti-ampulheta/mod-anti-ampulheta.js
-- Hash: e0dadfa6aea6762452cb0bca7a148d11
-- Sign: abd43c245c342cb88f6111a62de302ce0ba11cad8a487835afcefc36b4193f12
+- Hash: 73085df882fdc45c5cb00067f0c4de7c
+- Sign: 4d19628409b0688cdfe501b82aaadca51f45f35f2874568dfbc6dd7f3e252fa2
 - ============================================================================ */
 
 /*
@@ -62,9 +62,13 @@
      * impedindo TypeError ao atribuir propriedades quando um submódulo estiver ausente.
      * ===================================================================== */
     const NULL_ANTI_AMPULHETA = Object.freeze({
+        /* Getter ativo: retorna o valor atual de ativo */
         get ativo() { return false; },
+        /* Setter ativo: atualiza o estado de ativo */
         set ativo(_) { },
+        /* Getter urls: retorna o valor atual de urls */
         get urls() { return Object.freeze([]); },
+        /* Setter urls: atualiza o estado de urls */
         set urls(_) { },
         inicializar: () => false,
         destruir: () => false,
@@ -89,6 +93,7 @@
     let _cacheSistemasJsonRef = null;
     let _cacheSistemasCompilados = null;
 
+    /* Obter Matriz Sistemas Judiciais no escopo do modulo */
     function obterMatrizSistemasJudiciais() {
         const rs = (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.obterRegrasSistema === 'function')
             ? JusGovCfgDefaults.obterRegrasSistema()
@@ -115,6 +120,7 @@
     const cacheCssPorArquivo = new Map();
     const promessasCssPorArquivo = new Map();
 
+    /* Obter Css Em Cache Sincrono no escopo do modulo */
     function obterCssEmCacheSincrono(nomeArquivo) {
         if (!nomeArquivo) return '';
         if (cacheCssPorArquivo.has(nomeArquivo)) {
@@ -131,6 +137,7 @@
         return '';
     }
 
+    /* Rotina auxiliar: carregar css de arquivo */
     async function carregarCssDeArquivo(nomeArquivo) {
         const emCache = obterCssEmCacheSincrono(nomeArquivo);
         if (emCache) return emCache;
@@ -143,7 +150,7 @@
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 try {
                     const resp = await new Promise((resolve) => {
-                        chrome.runtime.sendMessage({ acao: 'OBTER_CSS_ANTI_AMPULHETA', arquivo: nomeArquivo }, (r) => {
+                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('estilos', { acao: 'OBTER_CSS_ANTI_AMPULHETA', arquivo: nomeArquivo }, (r) => {
                             if (chrome.runtime && chrome.runtime.lastError) {
                                 resolve(null);
                                 return;
@@ -191,6 +198,7 @@
             aplicarConfig() { return true; }
         };
 
+    /* Classe ModuloAntiAmpulheta: encapsula a logica e o estado de modulo anti ampulheta */
     class ModuloAntiAmpulheta extends BaseModuloRef {
         #ativo = true;
         #urls = [];
@@ -204,6 +212,8 @@
         #catalogoBloqueios = null;
         #regrasUsuarioBloqueio = [];
         #estadosBloqueioCatalogo = {};
+        /* AUD-20: Mapa fraco de CSSStyleSheet por Document (evita NotAllowedError em subdocumentos/iframes) */
+        #folhasBloqueiosPorDoc = new WeakMap();
         #listenersBloqueioRegistrados = false;
 
         /**
@@ -221,15 +231,18 @@
             }
         }
 
+        /* Aplicar Config mantendo consistencia do estado */
         aplicarConfig(cfg = {}) {
             this.atualizarConfiguracoes(cfg);
             return true;
         }
 
+        /* Getter ativo: retorna o valor atual de ativo */
         get ativo() {
             return this.#ativo;
         }
 
+        /* Setter ativo: atualiza o estado de ativo */
         set ativo(valor) {
             this.#ativo = Boolean(valor);
             if (!this.#ativo) {
@@ -237,28 +250,34 @@
             }
         }
 
+        /* Getter urls: retorna o valor atual de urls */
         get urls() {
             return Object.freeze([...this.#urls]);
         }
 
+        /* Setter urls: atualiza o estado de urls */
         set urls(lista) {
             this.#urls = Array.isArray(lista) ? [...lista] : [];
         }
 
+        /* Getter inicializado: retorna o valor atual de inicializado */
         get inicializado() {
             return this.#inicializado;
         }
 
+        /* Getter NULL_OBJECTS: retorna o valor atual de null objects */
         static get NULL_OBJECTS() {
             return Object.freeze({
                 NULL_ANTI_AMPULHETA
             });
         }
 
+        /* Getter ARQUIVOS_CSS: retorna o valor atual de arquivos css */
         static get ARQUIVOS_CSS() {
             return ARQUIVOS_CSS_ESPECIALIZADOS;
         }
 
+        /* Verifica condicao ou integridade: eh documento editor rico isolado */
         #ehDocumentoEditorRicoIsolado(documento) {
             try {
                 if (!documento) return false;
@@ -407,10 +426,12 @@
             }
         }
 
+        /* Getter TURBO_CSS: retorna o valor atual de turbo css */
         static get TURBO_CSS() {
             return obterCssEmCacheSincrono('pje-anti-ampulheta.css') || obterCssEmCacheSincrono('generico-anti-ampulheta.css');
         }
 
+        /* Obter Turbo CSS no escopo do modulo */
         obterTurboCSS(nomeArquivo = 'pje-anti-ampulheta.css') {
             return obterCssEmCacheSincrono(nomeArquivo);
         }
@@ -538,6 +559,7 @@
 
             const style = tagExistente || documento.createElement('style');
             style.id = 'pje-turbo-lock';
+            style.setAttribute('data-jusgov-ignore', 'true');
             style.setAttribute('data-sistema-judicial', sistemaIdentificado ? sistemaIdentificado.nome : 'Judicial');
             style.setAttribute('data-css-alvo', arquivoCssAlvo);
             style.textContent = conteudoCss;
@@ -563,6 +585,8 @@
                 const padrao = String(listaPadroes[i] || '').trim().toLowerCase();
                 if (!padrao || padrao === '*' || padrao === '*://*/*') return true;
                 try {
+                    /* NAV-09: Prioriza URLPattern nativo via BaseModulo.testarUrlNativo antes do fallback RegExp */
+                    if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.testarUrlNativo === 'function' && JusGovBaseModulo.testarUrlNativo(url, padrao)) return true;
                     const rxStr = '^' + padrao.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$';
                     if (new RegExp(rxStr, 'i').test(url)) return true;
                     if (!padrao.includes('://') && url.includes(padrao.replace(/\*/g, ''))) return true;
@@ -573,6 +597,7 @@
             return false;
         }
 
+        /* Rotina auxiliar: recarregar regras bloqueio */
         async recarregarRegrasBloqueio(doc) {
             const documento = doc || this.#documentoAssociado || (typeof document !== 'undefined' ? document : null);
             try {
@@ -580,7 +605,7 @@
                     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                         const resp = await new Promise((resolve) => {
                             try {
-                                chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'catalogo-elementos-sistemas.json' }, (r) => {
+                                ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('estilos', { acao: 'OBTER_JSON_ESTATICO', arquivo: 'catalogo-elementos-sistemas.json' }, (r) => {
                                     if (chrome.runtime && chrome.runtime.lastError) { resolve(null); return; }
                                     resolve(r && r.ok ? r.dados : null);
                                 });
@@ -611,7 +636,11 @@
             return true;
         }
 
+        /* Aplicar Regras Bloqueio Dinamicas mantendo consistencia do estado */
         aplicarRegrasBloqueioDinamicas(doc) {
+            /* AUD-25: Registra atividade real no catalogo global BaseModulo (indicador nao-idle) */
+            if (typeof this.registrarTrabalho === 'function') this.registrarTrabalho('bloquear_ampulhetas');
+            else if (typeof self !== 'undefined' && self.JusGovBaseModulo && typeof self.JusGovBaseModulo.registrarTrabalhoModulo === 'function') self.JusGovBaseModulo.registrarTrabalhoModulo('mod_anti_ampulheta', 'bloquear_ampulhetas');
             const documento = doc || this.#documentoAssociado || (typeof document !== 'undefined' ? document : null);
             if (!documento || this.#ehDocumentoEditorRicoIsolado(documento)) return false;
             if (!this.#listenersBloqueioRegistrados && typeof chrome !== 'undefined') {
@@ -673,14 +702,41 @@
             const alvoHead = documento.head || documento.documentElement;
             let stJson = documento.getElementById('jusgov-bloqueios-json');
             if (seletoresCss.length > 0 && alvoHead) {
-                if (!stJson) {
-                    stJson = documento.createElement('style');
-                    stJson.id = 'jusgov-bloqueios-json';
-                    alvoHead.appendChild(stJson);
+                const cssBloqJson = seletoresCss.map((sel) => `${sel} { pointer-events: none !important; cursor: auto !important; opacity: 0.01 !important; z-index: -99999 !important; }`).join('\n');
+                let aplicouSheetBloq = false;
+                try {
+                    const CtorSheet = (documento.defaultView && documento.defaultView.CSSStyleSheet) || (typeof CSSStyleSheet === 'function' ? CSSStyleSheet : null);
+                    if (typeof CtorSheet === 'function' && Array.isArray(documento.adoptedStyleSheets)) {
+                        let folhaDoc = this.#folhasBloqueiosPorDoc.get(documento);
+                        if (!folhaDoc) {
+                            folhaDoc = new CtorSheet();
+                            this.#folhasBloqueiosPorDoc.set(documento, folhaDoc);
+                        }
+                        folhaDoc.replaceSync(cssBloqJson);
+                        if (!documento.adoptedStyleSheets.includes(folhaDoc)) {
+                            documento.adoptedStyleSheets = [...documento.adoptedStyleSheets, folhaDoc];
+                        }
+                        if (stJson) stJson.remove();
+                        aplicouSheetBloq = true;
+                    }
+                } catch (_) { aplicouSheetBloq = false; }
+                if (!aplicouSheetBloq) {
+                    if (!stJson) {
+                        stJson = documento.createElement('style');
+                        stJson.id = 'jusgov-bloqueios-json';
+                        stJson.setAttribute('data-jusgov-ignore', 'true');
+                        alvoHead.appendChild(stJson);
+                    }
+                    stJson.textContent = cssBloqJson;
                 }
-                stJson.textContent = seletoresCss.map((sel) => `${sel} { pointer-events: none !important; cursor: auto !important; opacity: 0.01 !important; z-index: -99999 !important; }`).join('\n');
-            } else if (stJson) {
-                stJson.remove();
+            } else {
+                try {
+                    const folhaRem = this.#folhasBloqueiosPorDoc.get(documento);
+                    if (folhaRem && Array.isArray(documento.adoptedStyleSheets)) {
+                        documento.adoptedStyleSheets = documento.adoptedStyleSheets.filter((s) => s !== folhaRem);
+                    }
+                } catch (_) { }
+                if (stJson) stJson.remove();
             }
 
             if (expressoesXpath.length > 0 && typeof documento.evaluate === 'function' && !this.possuiOperacaoLoteEmAndamento(documento)) {
@@ -803,7 +859,7 @@
     return Object.freeze(ModuloAntiAmpulheta);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

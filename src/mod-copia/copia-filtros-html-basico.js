@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-filtros-html-basico.js
-- Hash: dc6a6b1d492f5d2d561f9234ab23d245
-- Sign: f7155386f5e46bf1e1f330f046d50f07979343f5ee390d85709a40357679cb7d
+- Hash: 5f8483b44a051459a92f5d7cd81c82fb
+- Sign: 8879d86073e6b8c483646c95db1baf498e4b21e16d10bb502060d5a328e061c4
 - ============================================================================ */
 
 /*
@@ -77,9 +77,10 @@
                     ) {
                         return atual;
                     }
-                    if (atual.isConnected && typeof window.getComputedStyle === 'function') {
+                    const winDoc = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
+                    if (atual.isConnected && winDoc && typeof winDoc.getComputedStyle === 'function') {
                         try {
-                            const disp = window.getComputedStyle(atual).display;
+                            const disp = winDoc.getComputedStyle(atual).display;
                             if (disp === 'block' || disp === 'flex' || disp === 'grid' || disp === 'list-item' || disp === 'table-row') {
                                 return atual;
                             }
@@ -131,9 +132,10 @@
                         sub = true;
                     }
 
-                    if (atual.isConnected && typeof window.getComputedStyle === 'function') {
+                    const winDoc = (doc && doc.defaultView) || (typeof window !== 'undefined' ? window : null);
+                    if (atual.isConnected && winDoc && typeof winDoc.getComputedStyle === 'function') {
                         try {
-                            const comp = window.getComputedStyle(atual);
+                            const comp = winDoc.getComputedStyle(atual);
                             if (comp) {
                                 const peso = parseInt(comp.fontWeight, 10) ||
                                     (comp.fontWeight === 'bold' || comp.fontWeight === 'bolder' ? 700 : 400);
@@ -182,6 +184,13 @@
                     if (elPai) {
                         const tagPai = elPai.tagName ? elPai.tagName.toUpperCase() : '';
                         if (tagPai === 'SCRIPT' || tagPai === 'STYLE' || tagPai === 'NOSCRIPT' || tagPai === 'TEMPLATE') {
+                            return;
+                        }
+                        /* SC-05: Nao vaza textos de elementos ocultos ou botoes auxiliares de copia no HTML formatado */
+                        if (typeof elPai.closest === 'function' && elPai.closest('[data-jusgov-ignore], [hidden], [aria-hidden="true"], .sr-only, .visually-hidden, .d-none, .icone-copy, .label-copy')) {
+                            return;
+                        }
+                        if (elPai.style && (elPai.style.display === 'none' || elPai.style.visibility === 'hidden')) {
                             return;
                         }
                     }
@@ -240,7 +249,8 @@
                     const val = (raiz.nodeValue || '').substring(ini, fim);
                     adicionarTrechoTexto(raiz, val);
                 } else {
-                    const walker = document.createTreeWalker(
+                    const docRaiz = (raiz && raiz.ownerDocument) || document;
+                    const walker = docRaiz.createTreeWalker(
                         raiz,
                         NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
                         null
@@ -310,7 +320,7 @@
     return Object.freeze(CopiaFiltrosHtmlBasico);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

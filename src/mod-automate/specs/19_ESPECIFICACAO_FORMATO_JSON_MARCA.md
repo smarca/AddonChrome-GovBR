@@ -1,3 +1,12 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Automação de Tarefas (Beta)
+- Origem: src/mod-automate/specs/19_ESPECIFICACAO_FORMATO_JSON_MARCA.md
+- Hash: 21354fe27045831edf95914ba7225017
+- Sign: e7344bc233852309a0447e1939887f8f36300c244da4f4cccf7cb36b1574ce70
+- ============================================================================ -->
+
 # ESPECIFICACAO EXAUSTIVA DO FORMATO JSON (`.json`) - LINGUAGEM MARCA
 
 > **FICHA DE TABELA DOCUMENTAL (`TB-19`)**
@@ -565,7 +574,7 @@ Qualquer objeto em `passos[]` aceita estes metadados opcionais universais:
 
 ---
 
-## Adendo de Schema JSON & Novas Ações Declarativas (`v26.1212.79-beta` — `ADR-042` a `ADR-046`)
+## Adendo de Schema JSON & Novas Ações Declarativas (`v26.1212.79-beta` - `ADR-042` a `ADR-046`)
 - **Novas Ações Oficiais em `passos[]` (`ACOES_MOTOR_CONHECIDAS`):**
   * `TAB_READ_ALL`: `{ acao: "TAB_READ_ALL", padraoUrl, objetoVerificar, regexExtrair, aguardarCargaMs, variavelDestino }`
   * `TAB_OPEN`: `{ acao: "TAB_OPEN", url, ativa, aguardarCargaMs, variavelDestino }`
@@ -581,7 +590,7 @@ Qualquer objeto em `passos[]` aceita estes metadados opcionais universais:
 
 ---
 
-## Adendo de Schema JSON Completo (`v26.1212.131-beta` — `ADR-086` a `ADR-094` — 162 Ações Sincronizadas)
+## Adendo de Schema JSON Completo (`v26.1212.131-beta` - `ADR-086` a `ADR-094` - 162 Ações Sincronizadas)
 
 ### 1. Novo Bloco no Objeto `contextos[]`: `constantesContexto` (`ADR-088` / `ADR-090`)
 Armazena as constantes imutáveis declaradas na seção `## Constantes Imutaveis` ou na sub-aba `💎 Constantes` do Studio:
@@ -618,7 +627,7 @@ Armazena as constantes imutáveis declaradas na seção `## Constantes Imutaveis
 }
 ```
 
-### 3. Schemas JSON das Novas Ações Declarativas (`passos[]` — Paridade 162/162 com Motor, Auditor e Studio)
+### 3. Schemas JSON das Novas Ações Declarativas (`passos[]` - Paridade 162/162 com Motor, Auditor e Studio)
 - **Estados de Guia/Janela (`#Win`) e Subframes (`ADR-088` / `ADR-089` / `ADR-094`):**
   * `TAB_STATE`: `{ "acao": "TAB_STATE", "padraoUrl": "#Win_Consulta-Processo", "objetoVerificar": "Obj_Autos", "regexExtrair": "", "frameSeletor": "iframe#frame-tarefa", "apenasFilhas": true, "variavelDestino": "_Est" }`
   * `TAB_WAIT_LOADED`: `{ "acao": "TAB_WAIT_LOADED", "padraoUrl": "#Win_Consulta-Processo", "timeoutMs": 12000 | "$C_TIMEOUT_AUTOS_MS", "exigirNaoBranco": true, "frameSeletor": "", "apenasFilhas": true, "variavelDestino": "_Carregou" }`
@@ -652,7 +661,7 @@ Armazena as constantes imutáveis declaradas na seção `## Constantes Imutaveis
 
 ---
 
-## Adendo de Sigilos Canônicos `<símbolo>_<UID>` (`ROOT-29`) e UID-First (`ROOT-30`) no Schema JSON — `v26.1212.139-beta` (`ADR-102` / `ADR-103`)
+## Adendo de Sigilos Canônicos `<símbolo>_<UID>` (`ROOT-29`) e UID-First (`ROOT-30`) no Schema JSON - `v26.1212.139-beta` (`ADR-102` / `ADR-103`)
 - **Identificadores puros (UIDs) nas chaves JSON:** `constantesContexto`, `repositorioObjetos`, `subtelas[].id`, `eventos[].id`, `comandosInternos[].id` e `telasDialogo` armazenam UIDs limpos sem prefixos textuais redundantes (`Obj_`, `Win_`, `Var_`, `Evt_`, `C_`, `v_`, `g_`).
 - **Referências de sigilo nos campos de passos (`passos[]`):**
   * Variável de contexto / vínculo DOM: `"$_Selecionado-Processo"`
@@ -667,7 +676,7 @@ Armazena as constantes imutáveis declaradas na seção `## Constantes Imutaveis
 - **Comentário como facilitador (`ROOT-30`):** Propriedades `descricao` e `nome` servem como descrição amigável em tooltips na UI do Studio, enquanto `id` (UID) é usado em todas as invocações (`CALL_SUBFLOW`, `CALL_EVENT`, `TAB_VERIFY`, etc.).
 ---
 
-## Adendo de Cláusulas de Contrato Universal de Parâmetros no Schema JSON — `v26.1212.149-beta` (`ADR-115` / `UX-101`)
+## Adendo de Cláusulas de Contrato Universal de Parâmetros no Schema JSON - `v26.1212.149-beta` (`ADR-115` / `UX-101`)
 - **Nível de Contexto (`ctx.contratosParametros[]`):** Array opcional de cláusulas persistidas com paridade 1:1 em relação à tabela `## Contratos de Parametros` do formato `.md`:
 ```json
 "contratosParametros": [
@@ -688,3 +697,58 @@ Armazena as constantes imutáveis declaradas na seção `## Constantes Imutaveis
 ## Adendo Schema `.json` (v26.1214.12)
 - Variaveis e parametros de entrada aceitam `"tipo": "objeto"` (ou `"object"`).
 - O catalogo `catalogo-funcoes-pipe.json` expoe `contratoTipo`, `pertenceLinguagemBase` e `disponivelNoStudio` por categoria e por funcao para filtragem automatica no Studio e validacao de permissoes no `manifest.json`.
+---
+
+## Serialização JSON de Matrizes Multidimensionais e Mistas (`FEAT-163` - `v26.1214.52`)
+- Matrizes multidimensionais e objetos mistos serializam de forma canônica em JSON via `matrix.toJson()` / `matrix.fromJson()` e round-trip CSV (`matrix.toCsv()` / `matrix.fromCsv()`).
+
+---
+
+## Adendo Schema JSON v2.5: Sub-Automações (Layers), Rotinas Externas, Eventos, Tabela de Controle e Operadores Estendidos
+
+### 1. Extensão `contextos[].subAutomacoes[]`
+```json
+{
+  "id": "layer_principal",
+  "nome": "Fluxo Principal",
+  "descricao": "Execução padrão do contexto",
+  "ativo": true,
+  "autoIniciar": false,
+  "permitirConcorrencia": false,
+  "modoPartida": "manual_guia",
+  "escopoExecucao": "guia_mestre",
+  "cicloMs": 0,
+  "janelas": ["tela_principal"],
+  "comandos": ["main", "atualizarPainel"],
+  "eventos": ["ev_painel_criado"],
+  "variaveis": ["Etapa"]
+}
+```
+
+### 2. Extensão `contextos[].comandosInternos[]`
+- `externa`: `boolean` - quando `true`, exibe a rotina no minipopup para execução paralela em janelas compatíveis.
+- `parametrosEntrada`: `string[]` - nomes dos parâmetros formais ligados pelo interpretador AST na chamada.
+- `variaveisLocais`: `string[]` - variáveis locais associadas à rotina.
+- `contrato`: `string` - cláusulas contratuais validadas nos 4 portões.
+- `codigoFonteMarca`: `string` - fonte canônico em Marca v2.5 (100% inglês).
+- `unidadeIrAst`: `object | null` - representação normalizada AST/IR.
+
+### 3. Extensão `contextos[].eventos[]`
+```json
+{
+  "id": "ev_painel_criado",
+  "nome": "Ao exibir painel",
+  "alvoTipo": "objeto",
+  "objetoId": "Painel",
+  "subtelaId": "tela_principal",
+  "evento": "criacao",
+  "comandos": ["atualizarPainel"],
+  "executarUmaVezPor": "",
+  "ativo": true
+}
+```
+
+### 4. `tabelaControle` e `operadoresCatalogo`
+- `tabelaControle`: snapshot unificado de símbolos (`variaveis`, `constantes`, `objetos`, `janelas`, `tabelas`, `rotinas`) com escopo (`LOCAL`, `GLOBAL`, `SHARED`), estado e origem.
+- `linguagem.operadoresCatalogo`: catálogo SSOT estruturado expondo `comparacaoIgualdade`, `padraoTextoPositivos`, `padraoTextoNegados`, `logicosEConjunto`, `seletoresCompostos`, `consultaTabela` e `metodosValorDiretos`.
+- `studio.operadores`: inclui `naoContem`, `iniciaCom`, `naoIniciaCom`, `terminaCom`, `naoTerminaCom`, `regex` e `naoRegex`.

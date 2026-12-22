@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-progressao.js
-- Hash: 185c04869e5cf4ee8b2e31906f73ee4b
-- Sign: 3d17bdf2ac622d3947ae7ae9578c985436f6f9486e9bdd614a740334e4bcaccf
+- Hash: f9cbad7efbe1bb28375135dcfc14e5b3
+- Sign: 3556b2b774acc3ca395b6a821dc336f8d09ba2dc9db7c8276b84dc040dde3d1a
 - ============================================================================ */
 
 /*
@@ -291,6 +291,25 @@
             return false;
         }
 
+        /* SEL-05: Coleta apenas celulas diretas e visiveis de <tr> (ignora colunas ocultas e sub-tabelas aninhadas) */
+        #coletarCelulasVisiveisDiretasDaLinha(linhaTr, rx) {
+            if (!linhaTr || typeof linhaTr.querySelectorAll !== 'function') return [];
+            const rxEsp = (rx && rx.ESPACOS_MULTIPLOS) || /[ ]{2,}/g;
+            return Array.from(linhaTr.querySelectorAll('th, td'))
+                .filter((td) => {
+                    if (!td || (typeof td.closest === 'function' && td.closest('tr') !== linhaTr)) return false;
+                    if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.elementoVisivelNativo === 'function') {
+                        return JusGovBaseModulo.elementoVisivelNativo(td);
+                    }
+                    if (typeof td.checkVisibility === 'function') {
+                        try { if (!td.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (_) { }
+                    }
+                    return true;
+                })
+                .map((td) => (td.innerText || td.textContent || '').replace(rxEsp, ' ').trim())
+                .filter(Boolean);
+        }
+
         async executarMotorElastico(e) {
             const ehModoElastico = Boolean(e && e.ctrlKey && !e.altKey && !e.shiftKey);
             if (!e || e.button !== 0 || !ehModoElastico) return false;
@@ -307,15 +326,15 @@
                 if (linhaTr) {
                     e.preventDefault();
                     e.stopPropagation();
-                    const celulasVisiveis = Array.from(linhaTr.querySelectorAll('th, td'))
-                        .map(td => (td.innerText || td.textContent || '').replace(rx.ESPACOS_MULTIPLOS || /[ ]{2,}/g, ' ').trim())
-                        .filter(Boolean);
+                    const celulasVisiveis = this.#coletarCelulasVisiveisDiretasDaLinha(linhaTr, rx);
                     if (celulasVisiveis.length > 0) {
-                        const textoLinha = celulasVisiveis.join(' | ');
+                        const separadorTabelas = (typeof this.#deps.obterSeparadorTabelas === 'function') ? this.#deps.obterSeparadorTabelas() : ';';
+                        const sepLinha = separadorTabelas === '\t' ? '\t' : (separadorTabelas === ';' ? '; ' : ' | ');
+                        const textoLinha = celulasVisiveis.join(sepLinha);
                         const rangeLinha = document.createRange();
                         rangeLinha.selectNodeContents(linhaTr);
                         this.#rangeAncoraArrastoElastico = rangeLinha.cloneRange();
-                        await aplicarSelecaoECopiar(rangeLinha, false, textoLinha);
+                        await aplicarSelecaoECopiar(rangeLinha, false, textoLinha, { temModificador: true });
                         return true;
                     }
                 }
@@ -384,8 +403,9 @@
                             newRange.setStart(ptIni.no, ptIni.offset);
                             newRange.setEnd(currentRange.endContainer, currentRange.endOffset);
                         } else {
+                            /* COP-06: Preserva o final original (currentRange.end) ao encolher pela esquerda sem colapsar o Range */
                             newRange.setStart(clickedRange.endContainer, clickedRange.endOffset);
-                            newRange.setEnd(clickedRange.endContainer, clickedRange.endOffset);
+                            newRange.setEnd(currentRange.endContainer, currentRange.endOffset);
                         }
                         const ancoraFim = document.createRange();
                         ancoraFim.setStart(currentRange.endContainer, currentRange.endOffset);
@@ -423,7 +443,7 @@
                     }
                 }
 
-                await aplicarSelecaoECopiar(newRange, false, null, { preservarHistorico: true });
+                await aplicarSelecaoECopiar(newRange, false, null, { preservarHistorico: true, temModificador: true, minimoCaracteres: 1 });
                 return true;
             } catch (_) {
                 return false;
@@ -507,9 +527,7 @@
             }
 
             if (!modoAcumulador && clicouNaBordaEsquerdaDaLinha && linhaTr) {
-                const celulasVisiveis = Array.from(linhaTr.querySelectorAll('th, td'))
-                    .map(td => (td.innerText || td.textContent || '').replace(rx.ESPACOS_MULTIPLOS || /[ ]{2,}/g, ' ').trim())
-                    .filter(Boolean);
+                const celulasVisiveis = this.#coletarCelulasVisiveisDiretasDaLinha(linhaTr, rx);
                 if (celulasVisiveis.length > 0) {
                     const separadorTabelas = (typeof this.#deps.obterSeparadorTabelas === 'function') ? this.#deps.obterSeparadorTabelas() : ';';
                     const sepLinha = separadorTabelas === '\t' ? '\t' : (separadorTabelas === ';' ? '; ' : ' | ');
@@ -529,7 +547,7 @@
     window.JusGovProgressaoAtalhosSelecao = Object.freeze(ProgressaoAtalhosSelecao);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

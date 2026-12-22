@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/mod-copia.js
-- Hash: 27ca0a9f64bc879c90044bdd2115944a
-- Sign: 10b10b7527800452947a49f978c6a1fb9bd52afe9979e1f89b3716ba638e59fe
+- Hash: 0513c978c17c96b5e01be274f82f284a
+- Sign: 6c7da703fe9653edeee6f31c842e08f9c59744552b1be3086b1e68737cc88c20
 - ============================================================================ */
 
 /*
@@ -277,6 +277,15 @@
         get copiar() { return this.#copiar; }
         get monitorDom() { return this.#monitorDom; }
 
+        /* ADR-134 / BUG-208.2: Sinaliza trabalho efetivo (nao-idle) da fachada mod-copia */
+        registrarTrabalhoCopia(acao = 'copia_operacao', detalhe = '') {
+            try {
+                if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.registrarTrabalhoModulo === 'function') {
+                    JusGovBaseModulo.registrarTrabalhoModulo('mod_copia', acao, detalhe);
+                }
+            } catch (_) { }
+        }
+
         registrarSubmodulosRuntime(mapa = {}) {
             if (!mapa || typeof mapa !== 'object') return;
             if (mapa.comportamentoDom) this.#comportamentoDom = mapa.comportamentoDom;
@@ -321,7 +330,7 @@
     window.JusGovModuloCopia = Object.freeze(ModuloCopia);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

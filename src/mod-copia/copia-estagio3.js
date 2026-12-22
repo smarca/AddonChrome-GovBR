@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-estagio3.js
-- Hash: 1d163ab5b80431ebfae410f9ebea8866
-- Sign: 01dc92995dc6612c9b08240e1bba62199a72a079214c0a3c3e4eddd1fa840929
+- Hash: bd11c400e2f6b7ff6221c2bda201db6a
+- Sign: 62b97a400792d85b4940d7e5968389c1393a30d54873198fa77b0966edff7611
 - ============================================================================ */
 
 /*
@@ -84,6 +84,24 @@
             return Boolean(ch) && /[\p{L}\p{N}]/u.test(ch);
         }
 
+        /* EST-02: Detector unificado de terminador forte (ignora decimais e abreviacoes juridicas art./fls./Dr./pág./id.) */
+        _ehTerminadorForteSentenca(texto, pos) {
+            const c = texto[pos];
+            if (c !== '.' && c !== '!' && c !== '?') return false;
+            if (c === '.' && pos > 0 && /\d/.test(texto[pos - 1]) && (pos + 1 < texto.length) && /\d/.test(texto[pos + 1])) {
+                return false;
+            }
+            if (c === '.' && pos > 0) {
+                const trechoAnt = texto.slice(Math.max(0, pos - 12), pos);
+                if (/(?:^|[^\p{L}\p{N}])(?:arts?|fls?|pags?|págs?|pg|pp|p|inc|al|par|n|no|nº|num|núm|drs?|dras?|srs?|sras?|exmos?|exmas?|proc|obs|etc|ref|cit|cap|vol|ed|tel|cel|av|prof|ltda|cfr?|ex|v\.g|id)$/iu.test(trechoAnt)) {
+                    return false;
+                }
+            }
+            if (pos + 1 >= texto.length) return true;
+            const prox = texto[pos + 1];
+            return this.eEspacoBranco(prox) || this.eQuebraDeLinha(prox) || /[\s)\]"'\u201D\u2019]/.test(prox);
+        }
+
         tentarExpandirSentencaPorDoisPontos(texto, idx) {
             if (!texto || typeof idx !== 'number' || idx < 0 || idx > texto.length) return null;
             const ehEspacoSimples = (c) => Boolean(c) && this.eEspacoBranco(c) && !this.eQuebraDeLinha(c);
@@ -110,10 +128,8 @@
 
             if (!ehDoisPontos && !ehDelimitadorAbertura) return null;
 
-            const ehFimDeSentenca = (p) => {
-                const c = texto[p];
-                return (c === '.' || c === '!' || c === '?') && (p + 1 >= texto.length || this.eEspacoBranco(texto[p + 1]));
-            };
+            /* EST-02: Reutiliza _ehTerminadorForteSentenca para nao truncar em abreviacoes (art., fls., Dr.) nem decimais (12.016) */
+            const ehFimDeSentenca = (p) => this._ehTerminadorForteSentenca(texto, p);
 
             let ini = i;
             while (ini > 0 && !this.eQuebraDeLinha(texto[ini - 1]) && !ehFimDeSentenca(ini - 1)) ini--;
@@ -184,18 +200,7 @@
         expandirSentencaCompletaAtePonto(texto, idx) {
             if (!texto || typeof idx !== 'number' || idx < 0 || idx > texto.length) return null;
 
-            const ehTerminadorForte = (pos) => {
-                const c = texto[pos];
-                if (c !== '.' && c !== '!' && c !== '?') return false;
-                // Ignorar ponto decimal em números (ex: 12.016 ou 1.000)
-                if (c === '.' && pos > 0 && /\d/.test(texto[pos - 1]) && (pos + 1 < texto.length) && /\d/.test(texto[pos + 1])) {
-                    return false;
-                }
-                // Ponto terminativo deve estar no fim do texto ou seguido por espaço, quebra ou fechamento de aspas/parênteses
-                if (pos + 1 >= texto.length) return true;
-                const prox = texto[pos + 1];
-                return this.eEspacoBranco(prox) || this.eQuebraDeLinha(prox) || /[\s)\]"'\u201D\u2019]/.test(prox);
-            };
+            const ehTerminadorForte = (pos) => this._ehTerminadorForteSentenca(texto, pos);
 
             let ini = idx;
             while (ini > 0) {
@@ -230,7 +235,7 @@
     window.JusGovEstagioSentencas = Object.freeze(EstagioSentencas);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

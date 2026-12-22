@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Gerenciador de Guias e Navegador
 - Origem: src/mod-navegador/mod-navegador.js
-- Hash: 04272f2cf81228304ed6c38629acf989
-- Sign: 60efa4587567a6ca612129129d36f398327119cd72cf5a30b26ac999ab83461b
+- Hash: 842767f760d66c3bd896b6efc5cbddca
+- Sign: 671d787b865d41a150df17025fa57d66b6b84685e7943d02b597e51badc7e865
 - ============================================================================ */
 
 /*
@@ -326,6 +326,7 @@
          * @param {Object} [chromeApi]
          */
         async tratarNovaAba(tab, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_navegador', 'tratarNovaAba'); } catch (_) { }
             let res = { duplicada: false };
             if (this._p_antiDuplicacao && typeof this._p_antiDuplicacao.processarNovaAba === 'function') {
                 res = await this._p_antiDuplicacao.processarNovaAba(tab, chromeApi, this._p_configuracoes);
@@ -390,6 +391,7 @@
          * @param {Object} [chromeApi]
          */
         async tratarAbaAtualizada(tabId, changeInfo, tab, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_navegador', 'tratarAbaAtualizada'); } catch (_) { }
             if (this._p_antiDuplicacao && typeof this._p_antiDuplicacao.processarAbaAtualizada === 'function') {
                 const res = await this._p_antiDuplicacao.processarAbaAtualizada(tabId, changeInfo, tab, chromeApi, this._p_configuracoes);
                 if (res && res.duplicada) return;
@@ -448,6 +450,7 @@
          * @param {Object} [chromeApi]
          */
         async tratarAbaAtivada(activeInfo, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_navegador', 'tratarAbaAtivada'); } catch (_) { }
             if (!activeInfo || !activeInfo.tabId) return;
             if (!chromeApi || !chromeApi.tabs || typeof chromeApi.tabs.get !== 'function') return;
             try {
@@ -476,6 +479,7 @@
          * @param {Object} [chromeApi]
          */
         async tratarAbaMovida(tabId, moveInfo = {}, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_navegador', 'tratarAbaMovida'); } catch (_) { }
             /* 1º: Sempre verificar anti-duplicação online ANTES de qualquer ordenação/reorganização */
             if (tabId && chromeApi && chromeApi.tabs && typeof chromeApi.tabs.get === 'function' && this._p_antiDuplicacao && typeof this._p_antiDuplicacao.verificarDuplicacaoOnline === 'function') {
                 try {
@@ -539,6 +543,7 @@
          * @param {Object} [chromeApi]
          */
         async fecharGuiasDuplicadas(windowId = null, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_navegador', 'fecharGuiasDuplicadas'); } catch (_) { }
             if (this._p_antiDuplicacao && typeof this._p_antiDuplicacao.fecharGuiasDuplicadas === 'function') {
                 return await this._p_antiDuplicacao.fecharGuiasDuplicadas(windowId, chromeApi, this._p_configuracoes);
             }
@@ -551,6 +556,7 @@
          * @param {Object} [chromeApi]
          */
         async agruparGuiasPorDominio(windowId = null, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_navegador', 'agruparGuiasPorDominio'); } catch (_) { }
             if (this._p_ordenacao && typeof this._p_ordenacao.agruparPorDominio === 'function') {
                 return await this._p_ordenacao.agruparPorDominio(windowId, chromeApi);
             }
@@ -575,6 +581,7 @@
          * @param {Object} [chromeApi]
          */
         async descartarGuiasEmSegundoPlano(windowId = null, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_navegador', 'descartarGuiasEmSegundoPlano'); } catch (_) { }
             if (this._p_descarte && typeof this._p_descarte.descartarInativasAgora === 'function') {
                 return await this._p_descarte.descartarInativasAgora(windowId, chromeApi);
             }
@@ -611,7 +618,7 @@
     return Object.freeze(ModuloNavegador);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

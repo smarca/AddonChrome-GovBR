@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca de Seletores DOM/XPath
 - Origem: src/lib-seletor/lib-seletor-extratores.js
-- Hash: 4453ec2872b593283bd2e9b1faa0dcde
-- Sign: 25801ecaf96e32c68789e97afe367062ab7fcdf5a39cad924a415cb840b5390f
+- Hash: 5585f947693b7cc4d5208ddc751c6002
+- Sign: 52217d047b9daeed7e7ab9abd43862c02e41a6f8e3fc0d3169c4d70e12990547
 - ============================================================================ */
 
 /*
@@ -994,7 +994,20 @@
                 return idx;
             };
 
-            const attrsRelevantes = ['title', 'aria-label', 'aria-description', 'placeholder', 'value', 'alt', 'data-original-title', 'data-bs-original-title', 'data-tooltip', 'data-tip', 'data-title', 'data-label', 'name', 'type', 'role', 'data-testid'];
+            const attrsRelevantes = ['title', 'aria-label', 'aria-description', 'placeholder', 'value', 'alt', 'data-original-title', 'data-bs-original-title', 'data-tooltip', 'data-tip', 'data-title', 'data-label', 'tooltip', 'name', 'type', 'role', 'data-testid'];
+            /* FEAT-158: Detecta atributos personalizados (data123-..., tooltip-..., data-*) presentes no elemento alvo */
+            if (baseEl && baseEl.attributes) {
+                for (let ai = 0; ai < baseEl.attributes.length; ai++) {
+                    const atObj = baseEl.attributes[ai];
+                    if (!atObj || !atObj.name) continue;
+                    const nmAt = String(atObj.name).toLowerCase();
+                    if (attrsRelevantes.includes(nmAt)) continue;
+                    if (/^(?:data[a-z0-9]*-|tooltip[a-z0-9_-]*|aria-)/i.test(nmAt) && !/^data-(?:jusgov|v-|reactid|ng-)/i.test(nmAt)) {
+                        const vlAt = String(atObj.value || '').trim();
+                        if (vlAt && vlAt.length <= 60) attrsRelevantes.push(atObj.name);
+                    }
+                }
+            }
 
             if (tipoSeletor === 'CSS (Simples)') {
                 if (idCss) {
@@ -1233,7 +1246,7 @@
     return Object.freeze(XPathExtratores);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

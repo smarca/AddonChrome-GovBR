@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Inspetor XPath e Estilos
 - Origem: src/mod-XPath/xpath-inspetor-ui.js
-- Hash: 5444c8aa250da6ff5343ebc6036ff612
-- Sign: ed4f52b7b56cf1657b5dd31445a6d5cb691e826b22374cc7c5f4af82ba44fd21
+- Hash: e737a07ebf3201698a207c15a0191c9c
+- Sign: 9bc375a8c507161605773e1cf7a1e6ad95c2b3d1b2f33a244adb8741bc4d251b
 - ============================================================================ */
 
 /*
@@ -27,20 +27,7 @@
     }
 }(typeof self !== 'undefined' ? self : this, function (raiz) {
     'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_xpath_inspetor', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_xpath_inspetor', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_xpath_inspetor', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_xpath_inspetor', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
+const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('xpath');
 
     const Base = (raiz && typeof raiz.JusGovBaseModulo === 'function')
         ? raiz.JusGovBaseModulo
@@ -139,9 +126,11 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
 
         notificarOutrosFramesOcultarInspetor(origemOverride = null) {
             try {
+                const tokXpUi = (typeof window !== 'undefined' && window.JusGovComunicador && typeof window.JusGovComunicador.derivarSubchaveModulo === 'function') ? window.JusGovComunicador.derivarSubchaveModulo('xpath') : '';
                 const payload = {
                     __jusgovAcao: 'OCULTAR_INSPETOR_TEMPO_REAL',
-                    origemId: origemOverride || this._p_idFrameInspetor
+                    origemId: origemOverride || this._p_idFrameInspetor,
+                    secToken: tokXpUi
                 };
                 if (typeof window === 'undefined') return;
                 if (window.top && window.top !== window) {
@@ -186,7 +175,8 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         }
 
         atualizarInspetorTempoReal(x, y, alvo, ehCampoEditavelOverride = null) {
-            if (typeof document === 'undefined' || !document.body) return;
+            /* UI-22: Permite operar assim que documentElement existir */
+            if (typeof document === 'undefined' || !(document.documentElement || document.body)) return;
             const base = (alvo && alvo.nodeType === Node.TEXT_NODE) ? alvo.parentElement : alvo;
             if (!base) {
                 this.ocultarInspetorTempoReal();
@@ -282,7 +272,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             if (ehSubframeCrossOrigin) {
                 try {
                     this.ocultarInspetorTempoReal();
-                    ctxUi.winUi.parent.postMessage({ __jusgovAcao: 'PROJETAR_INSPETOR_NO_TOP', origemId: this._p_idFrameInspetor, x: xLocalRaiz, y: yLocalRaiz, dadosCartao }, '*');
+                    const tokXpProj = (typeof window !== 'undefined' && window.JusGovComunicador && typeof window.JusGovComunicador.derivarSubchaveModulo === 'function') ? window.JusGovComunicador.derivarSubchaveModulo('xpath') : ''; ctxUi.winUi.parent.postMessage({ __jusgovAcao: 'PROJETAR_INSPETOR_NO_TOP', origemId: this._p_idFrameInspetor, x: xLocalRaiz, y: yLocalRaiz, dadosCartao, secToken: tokXpProj }, '*');
                     return;
                 } catch (_) { }
             }
@@ -290,7 +280,8 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         }
 
         renderizarDadosInspetorNoTop(xTela, yTela, dadosCartao) {
-            if (!dadosCartao || typeof document === 'undefined' || !document.body) return;
+            /* UI-22: Permite renderizar no topo assim que documentElement existir */
+            if (!dadosCartao || typeof document === 'undefined' || !(document.documentElement || document.body)) return;
             const ctxUi = this._p_obterContextoRaizUi();
             const docUi = ctxUi.docUi || document;
             const winUi = ctxUi.winUi || window;
@@ -540,8 +531,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                         registrarEtapa('2. Detecção automática', `controle <${tagB.toLowerCase()}>`, diag.tipo, false);
                         classificado = true;
                     } else {
-                        const stExtra = (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function')
-                            ? window.getComputedStyle(base) : null;
+                        /* NAV-08: Usa defaultView do ownerDocument para inspecao precisa dentro de iframes same-origin */
+                        const winBaseXp = (base && base.ownerDocument && base.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                        const stExtra = (winBaseXp && typeof winBaseXp.getComputedStyle === 'function')
+                            ? winBaseXp.getComputedStyle(base) : null;
                         const us = stExtra ? (stExtra.userSelect || stExtra.webkitUserSelect) : '';
                         const tabIdx = base.getAttribute ? base.getAttribute('tabindex') : null;
                         if (us === 'none') {
@@ -585,9 +578,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             }
 
             /* === PENULTIMO NIVEL: Cursor do Mouse Inteligente === */
-            if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+            const winCurXp = (base && base.ownerDocument && base.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+            if (winCurXp && typeof winCurXp.getComputedStyle === 'function') {
                 try {
-                    const cur = window.getComputedStyle(base).cursor;
+                    const cur = winCurXp.getComputedStyle(base).cursor;
                     if (cur === 'text' || cur === 'vertical-text' || cur === 'cell') {
                         const tagCur = (base.tagName || '').toUpperCase();
                         const ehEditavelCursor = Boolean(
@@ -650,7 +644,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     return Object.freeze(XPathInspetorUi);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

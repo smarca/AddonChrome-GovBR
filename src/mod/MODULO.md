@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Estilos e Temas
 - Origem: src/mod/MODULO.md
-- Hash: 17bb63a188fe5c961769a4e9790d32fa
-- Sign: d20ccfc4efc9e01a7029b835bd43b2ecc8ef7de54148494cb0bc3a8319c85534
+- Hash: 84c4cfd897d266645bdd3f08758e6b64
+- Sign: 36e3ee15a81d66bf425fe03028f03eafed9138297bd03721f8cb7bf64b217657
 - ============================================================================ -->
 
 # MODULO / BIBLIOTECA: src/mod
@@ -17,4 +17,4 @@ Motor de estilos e temas personalizados aplicados dinamicamente por dominio.
 ## Inventario Real de Arquivos (1)
 | Arquivo | Linhas | Exportacao / Papel |
 | :--- | ---: | :--- |
-| `mod-estilos-temas.js` | 612 | ModEstilosTemas (self.JusGovModEstilosTemas) extends BaseModulo |
+| `mod-estilos-temas.js` | 957 | ModEstilosTemas (self.JusGovModEstilosTemas) extends BaseModulo |

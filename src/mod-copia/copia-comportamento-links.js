@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-comportamento-links.js
-- Hash: 3dadde7755c2b232d176721d5f7d9c41
-- Sign: ac14d58eee7d6b148837beea5e8fe01ae9d93a94fc458c163b646102d4e766e4
+- Hash: 4a1319d2fd75a05b9001bd9bee999512
+- Sign: f9552db977fa243611dc9cc9739ba0b82800f1595c8a13d818090cac5107cbf0
 - ============================================================================ */
 
 /*
@@ -87,9 +87,15 @@
                 return true;
             }
 
-            if (el.isConnected && typeof window.getComputedStyle === 'function') {
+            /* ENG-00.1 / NAT-06: Fast-path C++ checkVisibility antes de forcar getComputedStyle */
+            if (el.isConnected && typeof el.checkVisibility === 'function') {
+                try { if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return true; } catch (_) { }
+            }
+            /* SC-07: Usa defaultView do ownerDocument para iframes same-origin */
+            const winElVis = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+            if (el.isConnected && winElVis && typeof winElVis.getComputedStyle === 'function') {
                 try {
-                    const comp = window.getComputedStyle(el);
+                    const comp = winElVis.getComputedStyle(el);
                     if (comp) {
                         if (comp.display === 'none' || comp.visibility === 'hidden' || comp.visibility === 'collapse') return true;
                         if (comp.opacity === '0' || comp.fontSize === '0px') return true;
@@ -444,7 +450,7 @@
     return Object.freeze(CopiaComportamentoLinks);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

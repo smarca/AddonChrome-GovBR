@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-ipc.js
-- Hash: 1687a26060ee82433c29dac094b4882d
-- Sign: 2e2f5170a6d7e203777bd6f908da8aad29877772695675ddac215ed864fa194d
+- Hash: 19114280340f7a5224220a4d9c54a0ee
+- Sign: 849492b14a784c7f65d663aa2c450bcef9531809f1b62993f759bee8cb2aca73
 - ============================================================================ */
 
 /*
@@ -85,6 +85,9 @@
             this.#configMgr = deps.configMgr || null;
             this.#navegador = deps.navegador || null;
         }
+
+        definirProdutividade(inst) { if (inst) this.#produt = inst; return Boolean(this.#produt); }
+        definirNavegador(inst) { if (inst) this.#navegador = inst; return Boolean(this.#navegador); }
 
         /**
          * Reproduz beep estilo PC Speaker via Offscreen Document (AUDIO_PLAYBACK), imune a Autoplay.
@@ -167,6 +170,15 @@
          * @param {Object} [chromeApi]
          * @returns {boolean}
          */
+        /* PROD-09: Persistencia defensiva em storage.local no roteador IPC */
+        async #salvarEstadoLocalSeguro(chromeApi, st) {
+            try {
+                if (chromeApi && chromeApi.storage && chromeApi.storage.local && typeof chromeApi.storage.local.set === 'function') {
+                    await this.#salvarEstadoLocalSeguro(chromeApi, st);
+                }
+            } catch (_) { }
+        }
+
         tratarMensagem(msg, sender, sendResponse, chromeApi = (typeof chrome !== 'undefined' ? chrome : null)) {
             if (!msg || typeof msg.acao !== 'string') return false;
             const acao = msg.acao;
@@ -207,7 +219,7 @@
                     st.pomodoroModalExibidoChave = chaveFase;
                     st.pomodoroModalDescansoChave = '';
                     st.pomodoroModalFechadoNestaPausa = true;
-                    await chromeApi.storage.local.set({ jusgovTrabalhoEstado: st });
+                    await this.#salvarEstadoLocalSeguro(chromeApi, st);
                     await prod.fecharModalProdutividadeEmTodasJanelas();
                     await prod.sincronizarIndicadoresGlobaisPomodoro(cfg, st);
                     return { ok: true };
@@ -238,7 +250,7 @@
                         st.pomodoroModalExibidoChave = String((msg && msg.faseChave) || st.pomodoroModalExibidoChave || '');
                         st.pomodoroModalDescansoChave = '';
                         st.pomodoroModalFechadoNestaPausa = true;
-                        await chromeApi.storage.local.set({ jusgovTrabalhoEstado: st });
+                        await this.#salvarEstadoLocalSeguro(chromeApi, st);
                     }
                     await prod.fecharModalProdutividadeEmTodasJanelas();
                     await prod.sincronizarIndicadoresGlobaisPomodoro(cfg, st);
@@ -280,7 +292,7 @@
                 op = (async () => {
                     const st = await prod.obterOuIniciarEstadoTrabalhoHoje();
                     st.pomodoroBarraOcultadaChave = '';
-                    await chromeApi.storage.local.set({ jusgovTrabalhoEstado: st });
+                    await this.#salvarEstadoLocalSeguro(chromeApi, st);
                     await prod.atualizarEstadoGlobalBarraPomodoro({ minimizadoMicro: true });
                     const cfg = await this.#obterConfig();
                     await prod.sincronizarIndicadoresGlobaisPomodoro(cfg, st, 'todas');
@@ -290,7 +302,7 @@
                 op = (async () => {
                     const st = await prod.obterOuIniciarEstadoTrabalhoHoje();
                     st.pomodoroPularProximoPopupFoco = true;
-                    await chromeApi.storage.local.set({ jusgovTrabalhoEstado: st });
+                    await this.#salvarEstadoLocalSeguro(chromeApi, st);
                     return { ok: true };
                 })();
             } else if (acao === 'PULAR_DESCANSO_INICIAR_FOCO_POMODORO') {
@@ -298,7 +310,7 @@
                     const [st, cfg] = await Promise.all([prod.obterOuIniciarEstadoTrabalhoHoje(), this.#obterConfig()]);
                     const agoraPular = Date.now();
                     prod.pularDescansoEIniciarFoco(st, agoraPular, cfg);
-                    await chromeApi.storage.local.set({ jusgovTrabalhoEstado: st });
+                    await this.#salvarEstadoLocalSeguro(chromeApi, st);
                     if (msg && msg.minimizarMicro) {
                         await prod.atualizarEstadoGlobalBarraPomodoro({
                             minimizadoMicro: true,
@@ -316,7 +328,7 @@
                     if (!resFlex || !resFlex.ok) {
                         return { ok: false, motivo: (resFlex && resFlex.motivo) || 'Não foi possível retomar o descanso agora.', governanca: resFlex && resFlex.governanca };
                     }
-                    await chromeApi.storage.local.set({ jusgovTrabalhoEstado: st });
+                    await this.#salvarEstadoLocalSeguro(chromeApi, st);
                     await prod.atualizarEstadoGlobalBarraPomodoro({ minimizadoMicro: false, minimizadoDescansoAdiadoTs: 0 });
                     await prod.fecharModalProdutividadeEmTodasJanelas();
                     await prod.sincronizarIndicadoresGlobaisPomodoro(cfg, st, 'todas');
@@ -329,7 +341,7 @@
                     if (!resFlex || !resFlex.ok) {
                         return { ok: false, motivo: (resFlex && resFlex.motivo) || 'Limite diário de pausas atingido.', governanca: resFlex && resFlex.governanca };
                     }
-                    await chromeApi.storage.local.set({ jusgovTrabalhoEstado: st });
+                    await this.#salvarEstadoLocalSeguro(chromeApi, st);
                     await prod.fecharModalProdutividadeEmTodasJanelas();
                     await prod.sincronizarIndicadoresGlobaisPomodoro(cfg, st, 'todas');
                     return await this.montarPayloadStatusTrabalho(sender, false, chromeApi);
@@ -377,6 +389,17 @@
                 })();
             }
 
+            /* ADR-250: Publica eventos relevantes de Pomodoro na ponte do mod-kernel (para visibilidade no monitor e comunicação com minipopup/abas) */
+            if (acao !== 'PING_ATIVIDADE_TRABALHO' && acao !== 'OBTER_STATUS_TRABALHO' && raiz && raiz.JusGovComunicador && typeof raiz.JusGovComunicador.registrarTrafegoPonte === 'function') {
+                raiz.JusGovComunicador.registrarTrafegoPonte({
+                    owner: 'produtividade',
+                    destinos: ['popup', 'monitor'],
+                    canal: 'Comunicador · Ponte Kernel',
+                    acao: `POMODORO:${acao}`,
+                    prioridade: acao === 'TOCAR_BEEP_POMODORO' ? 'alta' : 'normal',
+                    tipo: 'info'
+                });
+            }
             op.then((r) => sendResponse(r)).catch(() => sendResponse({ ok: false }));
             return true;
         }
@@ -386,7 +409,7 @@
     return Object.freeze(ProdutIpcRouter);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

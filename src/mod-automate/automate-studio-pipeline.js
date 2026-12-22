@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio-pipeline.js
-- Hash: 4e91dde32c8d9559c7b0e8ff51f1ba1e
-- Sign: 9938b989346e2b271f3e52cd8ab336eba5f5248f64666bf1f3d70d9ffef6ddd3
+- Hash: 7e1915cb295ea8d8a43fab0c59f2975a
+- Sign: 85380dd48b3b51bb08d092793a27fb9574f26898430078b9bd15487e7bf527fc
 - ============================================================================ */
 
 /*
@@ -15,7 +15,7 @@
  * - Responsabilidade: Interface visual completa da IDE para todas as etapas de TB-20:
  *   (1) Pipeline de 7 Etapas, Verificador Estático AST, Contratos WIT e Auto-Teste (96 cenários);
  *   (2) Autômatos (FSM), CFG (Blocos Básicos), SSA/DFG, Call Graph e AST Explorer Interativo;
- *   (3) IR Tipada / AST Normalizada, Especialização Truffle, Modo 1 AST / Modo 2 V8, Contratos WIT, Depurador Passo a Passo e REPL;
+ *   (3) IR Tipada / AST Normalizada, Motor Único AST (IR/WIT), Contratos WIT, Depurador Passo a Passo e REPL;
  *   (4) Profiler (Hot Spots), Inline Cache (Mono/Poli/Mega), Mestre-Escravo e Capacidades Chrome/Firefox;
  *   (5) Isolates/Hypervisor (Spawn/Pause/Resume/Snapshot/Capabilities) e Inspector JSON-RPC.
  * - Regras / Seções: ADR-035, ADR-036, ADR-040, ARQ-60, TB-20 (1 classe por arquivo, zero innerHTML)
@@ -31,21 +31,9 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_studio_pipeline', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio_pipeline', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_studio_pipeline', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_studio_pipeline', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
+const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('studio');
 
+    /* Rotina auxiliar: dom */
     function dom(tag, estilos, texto) {
         const e = document.createElement(tag);
         if (estilos) {
@@ -58,16 +46,23 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
         return e;
     }
 
-    /* Painel Unificado de Compilador, CFG/SSA/DFG, Autômatos, IR/AST Normalizada, Modo 1 AST / Modo 2 V8, WIT, Reatividade & Isolates (TB-20) */
+    const NULL_STUDIO_PIPELINE = Object.freeze({
+        renderizarPainelPipeline: () => null,
+        pararMonitorTempoReal: () => undefined,
+        destruir: () => true
+    });
+
+    /* Painel Unificado de Compilador, CFG/SSA/DFG, Autômatos, IR/AST Normalizada, Motor Único AST (IR/WIT), Reatividade & Isolates (TB-20) */
     class JusGovStudioPipeline {
+        static get NULL_OBJECT() { return NULL_STUDIO_PIPELINE; }
+
         constructor(hostIde) {
             this.ide = hostIde;
             this._pipeline = (typeof window !== 'undefined' && window.JusGovAutomatePipelineApi)
                 ? window.JusGovAutomatePipelineApi
                 : ((typeof window !== 'undefined' && typeof window.JusGovMarcaPipeline === 'function') ? new window.JusGovMarcaPipeline() : null);
-            this._hypervisor = (typeof window !== 'undefined' && window.JusGovAutomateHypervisor)
-                ? window.JusGovAutomateHypervisor
-                : ((typeof window !== 'undefined' && typeof window.JusGovMarcaOrquestradorIsolates === 'function') ? new window.JusGovMarcaOrquestradorIsolates() : null);
+            /* ADR-235: Removido _hypervisor legado inexistente (aba isolates_inspector aposentada; capabilities nativas Chromium 159+ na aba profiler_paralelo) */
+            this._hypervisor = null;
             this._coordDemo = (typeof window !== 'undefined' && typeof window.JusGovCoordenadorMestreEscravo === 'function')
                 ? new window.JusGovCoordenadorMestreEscravo({ contextoId: 'studio_local' })
                 : null;
@@ -93,10 +88,11 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             this._registrarOuvinteDebugRemoto();
         }
 
+        /* Registrar Ouvinte Debug Remoto mantendo consistencia do estado */
         _registrarOuvinteDebugRemoto() {
             if (this._ouvinteDebugReg || typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.onMessage) return;
             this._ouvinteDebugReg = true;
-            chrome.runtime.onMessage.addListener((msg) => {
+            chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                 if (!msg || (msg.acao !== 'AUTOMATE_ENGINE_DEBUG_EVENT' && msg.type !== 'ENGINE_DEBUG_EVENT')) return;
                 const st = this._debugRemoto;
                 if (msg.state && typeof msg.state === 'object') st.variaveis = msg.state;
@@ -110,6 +106,9 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     st.nodeId = msg.nodeId || ''; st.nodeType = msg.nodeType || ''; st.linha = msg.linha || 0;
                     st.status = `▶ Executando [${st.nodeId}] (${st.nodeType}) L${st.linha}`;
                     st.log.unshift(st.status);
+                } else if (msg.event === 'HOT_SWAP_APPLIED') {
+                    st.status = `♻ Hot-Swap AST v${Number(msg.versao || 1)} aplicado ao vivo (${Number(msg.totalInstrucoes || 0)} instruções)`;
+                    st.log.unshift(st.status);
                 } else if (msg.event === 'FINISHED') {
                     st.ativo = false; st.pausado = false;
                     st.status = `✓ Concluído na aba ativa (${msg.passosExecutados || 0} passos · Retorno: ${JSON.stringify(msg.resultado)})`;
@@ -119,6 +118,8 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     st.status = `⛔ Erro na aba ativa: ${msg.erro || 'desconhecido'}`;
                     st.log.unshift(st.status);
                 }
+                /* Confirma recebimento de forma síncrona para fechar a porta IPC sem erro no remetente */
+                try { if (typeof sendResponse === 'function') sendResponse({ ok: true }); } catch (_) { }
                 if (st.log.length > 25) st.log.length = 25;
                 if (this.ide && this.ide.visaoAtual && this.ide.visaoAtual.tipo === 'pipeline_compilador') {
                     this.ide.renderizar();
@@ -126,6 +127,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             });
         }
 
+        /* Executa rotina operacional: enviar comando debug aba ativa */
         async _enviarComandoDebugAbaAtiva(payload) {
             if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.query !== 'function') {
                 this._debugRemoto.status = '⛔ API chrome.tabs indisponível neste contexto.';
@@ -145,9 +147,9 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             }
             return new Promise((resolve) => {
                 try {
-                    _comEnviarAba(tabAlvoId, payload, (r) => {
+                    _comEnviarRuntime(Object.assign({ tabId: tabAlvoId, tabAlvoId }, payload), (r) => {
                         if (chrome.runtime && chrome.runtime.lastError) {
-                            this._debugRemoto.status = '⛔ Content Script não respondeu na aba ativa (recarregue a página).';
+                            this._debugRemoto.status = '⛔ Coordenador Offscreen não respondeu.';
                             resolve({ ok: false });
                             return;
                         }
@@ -157,6 +159,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             });
         }
 
+        /* Executa rotina operacional: parar monitor tempo real */
         pararMonitorTempoReal() {
             if (this._timerTempoReal) {
                 clearInterval(this._timerTempoReal);
@@ -165,6 +168,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             this._monitorTempoRealAtivo = false;
         }
 
+        /* Atualizar Telemetria Remota mantendo consistencia do estado */
         async _atualizarTelemetriaRemota(ctxId) {
             if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
             const resp = await new Promise((resolve) => {
@@ -185,6 +189,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             }
         }
 
+        /* Executa rotina operacional: executar analise pipeline */
         _executarAnalisePipeline(ctx) {
             if (!this._pipeline || !ctx) return null;
             const ide = this.ide;
@@ -206,6 +211,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             return rel;
         }
 
+        /* Renderizar Painel Pipeline na interface do usuario */
         renderizarPainelPipeline(ctx) {
             const ide = this.ide;
             if (!this._ultimoRelatorio || this._ultimoRelatorio.contextoId !== ctx.id) {
@@ -223,11 +229,15 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap',
                 padding: '6px 9px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '7px'
             });
+            const IntAudTopo = (typeof window !== 'undefined' && window.JusGovAutomateStudioIntellisense) || null;
+            const audCTopo = (IntAudTopo && typeof IntAudTopo.auditarContratoContexto === 'function' && ctx) ? IntAudTopo.auditarContratoContexto(ctx) : { ok: true, erros: [], avisos: [] };
+            const relIntegroReal = Boolean(rel && rel.ok && audCTopo.ok);
             const esqT = dom('div', { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
-            esqT.appendChild(dom('strong', { color: '#f8fafc', fontSize: '12.5px' }, '🧬 IR Tipada Nível 2 / AST Normalizada, Modo Híbrido, WIT & Isolates'));
+            esqT.appendChild(dom('strong', { color: '#f8fafc', fontSize: '12.5px' }, '🧬 IR Tipada Nível 2 / AST Normalizada, Motor Único AST (IR/WIT) & Isolates'));
             if (rel) {
-                esqT.appendChild(dom('span', { fontSize: '10.5px', color: rel.ok ? '#34d399' : '#fca5a5', fontFamily: 'Consolas, monospace' },
-                    `${rel.ok ? '✓ Íntegro' : '⛔ Pendências'} · ${rel.duracaoTotalMs}ms · ${rel.totalContratosWit || 0} WIT · ${rel.totalFormulasReativas || 0} Fx`));
+                const totErrTopo = (rel.errosParserExec ? rel.errosParserExec.length : 0) + (rel.errosCamada1 ? rel.errosCamada1.length : 0) + (audCTopo.erros ? audCTopo.erros.length : 0);
+                esqT.appendChild(dom('span', { fontSize: '10.5px', color: relIntegroReal ? '#34d399' : '#fca5a5', fontFamily: 'Consolas, monospace' },
+                    `${relIntegroReal ? '✓ Íntegro' : ('⛔ ' + Math.max(1, totErrTopo) + ' Pendência(s)')} · ${rel.duracaoTotalMs}ms · ${rel.totalContratosWit || 0} WIT · ${rel.totalFormulasReativas || 0} Reat.`));
             }
 
             const dirT = dom('div', { display: 'flex', gap: '5px', flexWrap: 'wrap', alignItems: 'center' });
@@ -257,6 +267,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                                 this.pararMonitorTempoReal();
                                 return;
                             }
+                            if (typeof document !== 'undefined' && document.hidden) return;
                             await this._atualizarTelemetriaRemota(this._contextoMonitoradoId);
                             ide.renderizar();
                         }, 1200);
@@ -276,19 +287,29 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const faixa7 = dom('div', { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '5px' });
             const mapaAbaPorEtapa = {
                 codificacao: 'pipeline', parser_unico: 'pipeline', semantico: 'pipeline',
-                automatos: 'automatos', ir_otim: 'ir_ast', wit_verif: 'ir_ast', host_wasm: 'isolates_inspector', ir_ast: 'ir_ast', discrepancias: 'isolates_inspector'
+                automatos: 'automatos', ir_otim: 'ir_ast', wit_verif: 'ir_ast', host_wasm: 'profiler_paralelo', ir_ast: 'ir_ast', discrepancias: 'pipeline'
             };
+            /* ADR-245: Semântica estrita de cores - Vermelho=Erro, Amarelo=Aviso, Cinza escuro=Desativado/Inativo, Verde=Ativo/OK */
             (rel.resumoEtapas || []).forEach((et) => {
+                const stEt = et.status || (et.ok ? 'ok' : 'erro');
+                const palEt = stEt === 'erro'
+                    ? { bd: '#dc2626', top: '#ef4444', tit: '#fca5a5', met: '#f87171', ico: '⛔' }
+                    : (stEt === 'aviso'
+                        ? { bd: '#d97706', top: '#f59e0b', tit: '#fde68a', met: '#fbbf24', ico: '⚠' }
+                        : (stEt === 'inativo' || stEt === 'desativado'
+                            ? { bd: '#334155', top: '#475569', tit: '#94a3b8', met: '#64748b', ico: '○' }
+                            : { bd: '#1e293b', top: '#10b981', tit: '#e2e8f0', met: '#38bdf8', ico: '✓' }));
                 const cardE = dom('div', {
                     padding: '5px 7px', borderRadius: '6px', cursor: 'pointer',
                     background: '#0b1120',
-                    border: '1px solid ' + (et.ok ? '#1e293b' : '#dc2626'),
-                    borderTop: '3px solid ' + (et.ok ? '#10b981' : '#ef4444'),
+                    border: '1px solid ' + palEt.bd,
+                    borderTop: '3px solid ' + palEt.top,
                     display: 'flex', flexDirection: 'column', gap: '2px'
                 });
+                cardE.title = stEt === 'inativo' ? 'Desativado / sem itens neste contexto (não é erro)' : (stEt === 'erro' ? 'Erro detectado nesta etapa' : (stEt === 'aviso' ? 'Aviso nesta etapa' : 'Etapa aprovada'));
                 cardE.addEventListener('click', () => { this._abaAtiva = mapaAbaPorEtapa[et.id] || 'pipeline'; ide.renderizar(); });
-                cardE.appendChild(dom('div', { fontSize: '10px', fontWeight: '700', color: et.ok ? '#e2e8f0' : '#fca5a5' }, `${et.num}. ${et.nome}`));
-                cardE.appendChild(dom('div', { fontSize: '9.5px', fontFamily: 'Consolas, monospace', color: et.ok ? '#38bdf8' : '#f87171' }, `${et.ok ? '✓' : '⛔'} ${et.metrica}`));
+                cardE.appendChild(dom('div', { fontSize: '10px', fontWeight: '700', color: palEt.tit }, `${et.num}. ${et.nome}`));
+                cardE.appendChild(dom('div', { fontSize: '9.5px', fontFamily: 'Consolas, monospace', color: palEt.met }, `${palEt.ico} ${et.metrica}`));
                 faixa7.appendChild(cardE);
             });
             wrap.appendChild(faixa7);
@@ -300,7 +321,6 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 ['automatos', `🤖 Autômatos, CFG, SSA & AST (${(rel.automatos || []).length})`],
                 ['ir_ast', `🧬 IR/AST, WIT & Runtime + REPL (${rel.totalOpcodes || 0} nós)`],
                 ['profiler_paralelo', '📈 Profiler, Inline Cache & Paralelismo'],
-                ['isolates_inspector', '🛡️ Isolates, Hypervisor & JSON-RPC'],
                 ['central_observer', '📡 Central, Observer & Watchdog']
             ].forEach(([idA, rotA]) => {
                 abasBar.appendChild(ide._btnIde(rotA, this._abaAtiva === idA ? '#2563eb' : '#1e293b', '#ffffff', () => {
@@ -316,7 +336,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             else if (this._abaAtiva === 'ir_ast') wrap.appendChild(this._renderizarAbaIrAstMotorRepl(ctx, rel));
             else if (this._abaAtiva === 'profiler_paralelo') wrap.appendChild(this._renderizarAbaProfilerParalelo(ctx, rel));
             else if (this._abaAtiva === 'central_observer') wrap.appendChild(this._renderizarAbaCentralObserverWatchdog(ctx));
-            else wrap.appendChild(this._renderizarAbaIsolatesInspector(ctx, rel));
+            else wrap.appendChild(this._renderizarAbaPipeline(ctx, rel));
 
             return wrap;
         }
@@ -375,7 +395,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const boxObs = dom('div', { padding: '8px 10px', background: '#0b1120', border: '1px solid #1e293b', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
             const statsObs = (saude && saude.observer) || {};
             boxObs.appendChild(dom('div', { fontSize: '11px', color: '#93c5fd', fontWeight: '700' },
-                `🔌 Barramento Observer (JUSGOV_OBSERVER::studio) · Portas: ${statsObs.totalPortas || 0} · Erros na fila: ${statsObs.tamanhoFilaErros || 0} · Telemetria: ${statsObs.tamanhoFilaTelemetria || 0}`));
+                `🔌 Barramento Observador (Micro-Lotes P0/P1/P2) · Conexões: ${statsObs.totalPortas || 0} · Lotes: ${(statsObs.comunicacao && statsObs.comunicacao.microBatch && statsObs.comunicacao.microBatch.lotesEnviados) || 0} · Coalescidos: ${(statsObs.comunicacao && statsObs.comunicacao.microBatch && statsObs.comunicacao.microBatch.itensCoalescidos) || 0} · Dedup: ${(statsObs.comunicacao && statsObs.comunicacao.deduplicadasUid) || 0} · Avisos Fila: ${(statsObs.comunicacao && statsObs.comunicacao.avisosEmFila) || 0}`));
             const linTops = dom('div', { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' });
             ['estado', 'telemetria', 'erros', 'debug', 'ast', 'watchdog'].forEach((tp) => {
                 const lbl = dom('label', { display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '10.5px', fontFamily: 'Consolas, monospace', color: '#e2e8f0', cursor: 'pointer' });
@@ -536,7 +556,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 boxWp.appendChild(dom('div', { color: '#fca5a5', fontWeight: '700' }, `⚠ Fechamentos Indevidos Registrados (${wp.totalFechamentosIndevidos || fechList.length}):`));
                 fechList.forEach((fI) => {
                     boxWp.appendChild(dom('div', { padding: '3px 6px', borderRadius: '4px', background: '#450a0a', color: '#fecaca', fontSize: '10px' },
-                        `[${new Date(fI.ts || Date.now()).toLocaleTimeString('pt-BR')}] ${fI.processoId} — ${fI.motivo}${fI.recuperado ? ' (recuperado)' : ''}`));
+                        `[${new Date(fI.ts || Date.now()).toLocaleTimeString('pt-BR')}] ${fI.processoId} - ${fI.motivo}${fI.recuperado ? ' (recuperado)' : ''}`));
                 });
             }
             box.appendChild(boxWp);
@@ -554,10 +574,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 pipe_engine: typeof window.JusGovMarcaPipeEngine === 'function',
                 lib_ui_tela: typeof window.JusGovLibUiTela === 'function',
                 signals_reativos: typeof window.JusGovMarcaSignalsReativos === 'function',
-                automatos_statechart: typeof window.JusGovMarcaAutomatosStatechart === 'function',
-                replay_debugger: typeof window.JusGovMarcaReplayDebugger === 'function',
+                automatos_statechart: typeof window.JusGovMarcaStatechart === 'function',
+                replay_debugger: typeof window.JusGovAutomateReplayDebugger === 'function',
                 barramento_protocolo: typeof window.JusGovMarcaBarramentoProtocolo === 'function',
-                ponte_wit_webidl: typeof window.JusGovMarcaPonteWitWebidl === 'function',
+                ponte_wit_webidl: typeof window.JusGovMarcaPonteWitWebIdl === 'function',
                 observador_interface: typeof window.JusGovObservadorObjetosReativo === 'function'
             };
             const modsOnline = modsRaw.map((m) => {
@@ -570,12 +590,14 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
 
             const totalFunc = modsOnline.filter((m) => m.funcional).length;
             const totalRod = modsOnline.filter((m) => m.rodando).length;
+            const totalTrab = modsOnline.filter((m) => m.trabalhandoAtivo).length;
+            const totalIdle = modsOnline.filter((m) => m.rodando && m.emIdle !== false).length;
             const totalComBug = modsOnline.filter((m) => (m.totalBugsProprios || 0) > 0).length;
 
             const boxMods = dom('div', { padding: '8px 10px', background: '#0b1120', border: '1px solid #334155', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
             const hdrMods = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' });
             hdrMods.appendChild(dom('strong', { fontSize: '11px', color: '#38bdf8' },
-                `🧩 Inventário Online de Módulos (${modsOnline.length}) · ✅ Funcionais: ${totalFunc} · 🟢 Rodando: ${totalRod} · 🐞 Com Bug Próprio: ${totalComBug}`));
+                `🧩 Inventário de Módulos (${modsOnline.length}) · ✅ Funcionais: ${totalFunc} · ● Trabalhando: ${totalTrab} · ○ Idle: ${totalIdle} · 🐞 Bugs: ${totalComBug}`));
 
             const hcRes = (saude && saude.healthCentral) || {};
             boxMods.appendChild(dom('div', { fontSize: '10px', fontFamily: 'Consolas, monospace', color: '#a7f3d0', background: '#022c22', padding: '4px 7px', borderRadius: '4px', border: '1px solid #065f46' },
@@ -602,7 +624,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const tab = dom('table', { width: '100%', borderCollapse: 'collapse', fontSize: '10px', fontFamily: 'Consolas, monospace', color: '#e2e8f0' });
             const thead = document.createElement('thead');
             const trH = dom('tr', { background: '#0f172a', color: '#94a3b8', textAlign: 'left', position: 'sticky', top: '0' });
-            ['Módulo', 'Grupo', 'Funcional', 'Rodando', 'Bugs Próprios (Último)', 'Erros Funcionais'].forEach((colT) => {
+            ['Módulo', 'Grupo', 'Funcional', 'Online / Atividade (Não-Idle)', 'Bugs Próprios (Último)', 'Erros Funcionais'].forEach((colT) => {
                 trH.appendChild(dom('th', { padding: '4px 6px', borderBottom: '1px solid #334155' }, colT));
             });
             thead.appendChild(trH);
@@ -624,11 +646,24 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 listaFiltM.forEach((m) => {
                     const tr = dom('tr', { borderBottom: '1px solid #1e293b', background: m.totalBugsProprios > 0 ? 'rgba(127,29,29,0.22)' : 'transparent' });
                     const tdNm = dom('td', { padding: '3px 6px', fontWeight: '600', color: '#f8fafc' }, m.nome);
-                    tdNm.title = `${m.id} (${m.arquivo || ''})`;
+                    /* ROOT-33: Tooltip amigável sem expor caminhos internos (.js) */
+                    tdNm.title = `${m.nome} · Grupo: ${m.grupo || 'Sistema'}`;
                     const tdGr = dom('td', { padding: '3px 6px', color: '#94a3b8' }, m.grupo);
                     const tdFn = dom('td', { padding: '3px 6px', color: m.funcional ? '#34d399' : '#f87171' }, m.funcional ? '✅ Sim' : '❌ Não');
-                    const tdRd = dom('td', { padding: '3px 6px', color: m.rodando ? '#38bdf8' : '#64748b' }, m.rodando ? '🟢 Online' : '⚪ Ocioso');
-                    const bugTsTxt = m.ultimoBugProprioTs ? new Date(m.ultimoBugProprioTs).toLocaleTimeString('pt-BR') : '—';
+                    const tdRd = dom('td', { padding: '3px 6px', color: m.trabalhandoAtivo ? '#34d399' : (m.rodando ? '#38bdf8' : '#64748b') });
+                    const uiCtlPl = (typeof window !== 'undefined' && window.JusGovInterfaceUsuario) ? window.JusGovInterfaceUsuario : null;
+                    const emIdleMod = !m.trabalhandoAtivo;
+                    const stModPl = (m.totalBugsProprios > 0 || !m.funcional) ? 'erro' : (m.trabalhandoAtivo ? 'executando' : (m.rodando ? 'conectado' : 'inativo'));
+                    if (uiCtlPl && typeof uiCtlPl.criarIndicadorStatus === 'function') {
+                        const dtM = uiCtlPl.criarIndicadorStatus({ id: `pl_mod_${m.id}`, status: stModPl, emIdle: emIdleMod, tamanhoPx: 8, clicavel: false, origem: 'studio' });
+                        dtM.style.marginRight = '5px';
+                        tdRd.appendChild(dtM);
+                    }
+                    const lblAtv = m.trabalhandoAtivo
+                        ? `Ativo${m.ultimoTrabalhoFmt ? ' · ' + m.ultimoTrabalhoFmt.split(' ')[1] : ''} (${m.totalTrabalhos || 1}x)`
+                        : (m.rodando ? `Idle${m.ultimoTrabalhoFmt ? ' · ult ' + m.ultimoTrabalhoFmt.split(' ')[1] : ' (sem trabalho)'}` : 'Inativo');
+                    tdRd.appendChild(document.createTextNode(lblAtv));
+                    const bugTsTxt = m.ultimoBugProprioTs ? new Date(m.ultimoBugProprioTs).toLocaleTimeString('pt-BR') : '-';
                     const tdBug = dom('td', { padding: '3px 6px', color: m.totalBugsProprios > 0 ? '#fca5a5' : '#64748b', fontWeight: m.totalBugsProprios > 0 ? '700' : '400' },
                         m.totalBugsProprios > 0 ? `🐞 ${m.totalBugsProprios} (${bugTsTxt})` : '0 (sem bugs)');
                     if (m.ultimoBugProprioMsg) tdBug.title = 'Último bug próprio: ' + m.ultimoBugProprioMsg;
@@ -661,10 +696,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     color: at.ok ? '#a7f3d0' : '#fecaca',
                     display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '11px', fontFamily: 'Consolas, monospace'
                 });
-                bxAt.appendChild(dom('strong', null, `🧪 Auto-Teste Real (IR/AST + Power Fx Reativo + Modo 1 AST / Modo 2 V8/Truffle + WIT + Isolates): ${at.aprovados}/${at.total} aprovados`));
+                bxAt.appendChild(dom('strong', null, `🧪 Auto-Teste Real (Motor Único AST + IR + Reativo + WIT + Isolates): ${at.aprovados}/${at.total} aprovados`));
                 (at.resultados || []).forEach((r) => {
                     bxAt.appendChild(dom('div', { fontSize: '10px', color: r.ok ? '#86efac' : '#fca5a5' },
-                        `${r.ok ? '✓' : '⛔'} ${r.nome} · esperado=${JSON.stringify(r.esperado)} obtido=${JSON.stringify(r.obtido)} (${r.opcodes || 0} nós IR, ${r.passosVm || 0} passos)${r.erro ? ' — ' + r.erro : ''}`));
+                        `${r.ok ? '✓' : '⛔'} ${r.nome} · esperado=${JSON.stringify(r.esperado)} obtido=${JSON.stringify(r.obtido)} (${r.opcodes || 0} nós IR, ${r.passosVm || 0} passos)${r.erro ? ' - ' + r.erro : ''}`));
                 });
                 box.appendChild(bxAt);
             }
@@ -694,17 +729,27 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 box.appendChild(bxCtr);
             }
 
-            if (rel.discrepancias.length === 0 && rel.errosParserExec.length === 0 && rel.errosCamada1.length === 0 && !rel.errosVerificadorCtx) {
+            const qtdErrosContratoPipe = (IntAudPipe && typeof IntAudPipe.auditarContratoContexto === 'function' && ctx) ? (IntAudPipe.auditarContratoContexto(ctx).erros || []).length : 0;
+            if (rel.discrepancias.length === 0 && rel.errosParserExec.length === 0 && rel.errosCamada1.length === 0 && !rel.errosVerificadorCtx && qtdErrosContratoPipe === 0) {
                 box.appendChild(dom('div', {
                     padding: '8px 10px', borderRadius: '6px', background: '#052e16', border: '1px solid #10b981',
                     color: '#86efac', fontSize: '11.5px', fontWeight: '600'
-                }, `✓ Zero quebras de parser, zero discrepâncias e 100% aprovado pelo Verificador Estático Nível 2 em todas as ${rel.totalRotinas} rotinas (${rel.totalSlotsLocais || 0} slots O(1) · ${rel.totalContratosWit || 0} contratos WIT · ${rel.totalFormulasReativas || 0} fórmulas Fx).`));
+                }, `✓ Zero quebras de parser, zero discrepâncias e 100% aprovado pelo Verificador Estático Nível 2 em todas as ${rel.totalRotinas} rotinas (${rel.totalSlotsLocais || 0} slots O(1) · ${rel.totalContratosWit || 0} contratos WIT · ${rel.totalFormulasReativas || 0} fórmulas reativas).`));
             } else {
                 const bxAlert = dom('div', {
                     padding: '8px 10px', borderRadius: '6px', background: '#450a0a', border: '1px solid #ef4444',
                     color: '#fecaca', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px'
                 });
-                bxAlert.appendChild(dom('strong', null, `⛔ Alertas (Parser Único: ${rel.errosParserExec.length} · Camada 1: ${rel.errosCamada1.length} · Verifier: ${rel.errosVerificadorCtx || 0} · Discrepâncias: ${rel.discrepancias.length})`));
+                const topoAlert = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' });
+                topoAlert.appendChild(dom('strong', null, `⛔ Alertas (Parser Único: ${rel.errosParserExec.length} · Camada 1: ${rel.errosCamada1.length} · Verifier: ${rel.errosVerificadorCtx || 0} · Discrepâncias: ${rel.discrepancias.length})`));
+                const todosAlertas = [...(rel.errosParserExec || []), ...(rel.errosCamada1 || []), ...(rel.discrepancias || [])];
+                topoAlert.appendChild(ide._btnIde('📋 Copiar', '#991b1b', '#ffffff', async () => {
+                    const txtA = typeof ide._formatarRelatorioErrosDetalhado === 'function'
+                        ? ide._formatarRelatorioErrosDetalhado(ctx, todosAlertas, rel)
+                        : todosAlertas.map((x, idx) => `${idx + 1}. [${x.codigo || x.tipo || 'DIAG'}] L${x.linha || 1}: ${x.mensagem || ''}`).join('\n');
+                    if (typeof ide._copiarTextoSeguro === 'function') await ide._copiarTextoSeguro(txtA, `Copiado (${todosAlertas.length} alerta(s))!`);
+                }));
+                bxAlert.appendChild(topoAlert);
                 [...(rel.errosParserExec || []), ...(rel.errosCamada1 || []), ...(rel.discrepancias || [])].slice(0, 12).forEach((it) => {
                     const rowA = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', fontFamily: 'Consolas, monospace', fontSize: '10.5px' });
                     const idCmdIr = it.rotinaId || it.alvoId;
@@ -721,7 +766,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 box.appendChild(bxAlert);
             }
 
-            /* ADR-112 / UX-95: Grade padronizada em IR/AST, WIT & Runtime — 1ª coluna UID (), 2ª Descrição (baixa prioridade), demais colunas automáticas */
+            /* ADR-112 / UX-95: Grade padronizada em IR/AST, WIT & Runtime - 1ª coluna UID (), 2ª Descrição (baixa prioridade), demais colunas automáticas */
             const linhasPipe = Object.keys(rel.porRotina || {}).map((idR) => {
                 const r = rel.porRotina[idR] || {};
                 const uidR = String(idR || r.rotinaId || r.rotinaNome || 'rotina').replace(/\(\)\s*$/, '');
@@ -768,7 +813,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                         tokAst: dom('span', { color: '#94a3b8', fontFamily: 'Consolas, monospace', fontSize: '10.5px' }, `${r.tokensTotal || 0}/${(r.resumoAst && r.resumoAst.totalNos) || 0}`),
                         cfg: dom('span', { color: '#5eead4', fontFamily: 'Consolas, monospace', fontSize: '10.5px' }, cfgInfo),
                         ir: dom('span', { color: '#c4b5fd', fontFamily: 'Consolas, monospace', fontSize: '10.5px' }, `${qtdOpsR} nós${qtdSupR > 0 ? ` · ${qtdSupR}sl` : ''}`),
-                        wit: dom('span', { color: '#7dd3fc', fontFamily: 'Consolas, monospace', fontSize: '10.5px' }, `${(r.verificacaoIr && r.verificacaoIr.totalContratosWit) || 0} WIT · ${(r.verificacaoIr && r.verificacaoIr.totalFormulasReativas) || 0} Fx`),
+                        wit: dom('span', { color: '#7dd3fc', fontFamily: 'Consolas, monospace', fontSize: '10.5px' }, `${(r.verificacaoIr && r.verificacaoIr.totalContratosWit) || 0} WIT · ${(r.verificacaoIr && r.verificacaoIr.totalFormulasReativas) || 0} Reat.`),
                         verif: dom('span', { color: verOk && errsRot.length === 0 ? '#34d399' : '#f87171', fontFamily: 'Consolas, monospace', fontSize: '10.5px', fontWeight: '700' }, verOk && errsRot.length === 0 ? '✓ Seguro' : `⛔ ${diagR.qtdErros}`),
                         acoes: tdAc
                     }
@@ -785,9 +830,9 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     { id: 'tokAst', titulo: 'Tokens/AST', minCh: 9, maxCh: 14, obrigatoria: true },
                     { id: 'cfg', titulo: 'CFG/SSA', minCh: 9, maxCh: 14, obrigatoria: true },
                     { id: 'ir', titulo: 'IR/AST + Slots', minCh: 10, maxCh: 18, obrigatoria: true },
-                    { id: 'wit', titulo: 'WIT/Fx', minCh: 10, maxCh: 16, obrigatoria: true },
-                    { id: 'verif', titulo: 'Verificador', minCh: 9, maxCh: 12, obrigatoria: true },
-                    { id: 'acoes', titulo: 'Ações', largura: 'auto', obrigatoria: true }
+                    { id: 'wit', titulo: 'WIT/Reat.', minCh: 10, maxCh: 16, obrigatoria: true },
+                    { id: 'verif', titulo: 'Verificador', minCh: 12, maxCh: 16, obrigatoria: true },
+                    { id: 'acoes', titulo: 'Ações', largura: '92px', obrigatoria: true }
                 ]
             }));
             return box;
@@ -920,7 +965,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 if (!anCfg) { box.appendChild(dom('div', { padding: '10px', color: '#94a3b8' }, 'Sem análise SSA/DFG disponível.')); return box; }
                 const split = dom('div', { display: 'grid', gridTemplateColumns: 'minmax(260px, 1.2fr) minmax(260px, 1fr)', gap: '8px' });
                 const bxDfg = dom('div', { padding: '8px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '360px', overflowY: 'auto' });
-                bxDfg.appendChild(dom('strong', { color: '#5eead4', fontSize: '11px' }, `🧬 DFG — Fluxo & Mutação de Variáveis (${anCfg.totalVariaveis} vars · ${anCfg.totalPhis} nós φ)`));
+                bxDfg.appendChild(dom('strong', { color: '#5eead4', fontSize: '11px' }, `🧬 DFG - Fluxo & Mutação de Variáveis (${anCfg.totalVariaveis} vars · ${anCfg.totalPhis} nós φ)`));
                 (anCfg.dfg || []).forEach((v) => {
                     const rowV = dom('div', { padding: '4px 6px', background: '#020617', borderRadius: '4px', borderLeft: '2px solid #38bdf8', fontFamily: 'Consolas, monospace', fontSize: '10px' });
                     rowV.appendChild(dom('div', { color: '#f8fafc', fontWeight: '700' }, `$${v.variavel} : ${v.tipoInferido}  (v0..v${v.versoes})`));
@@ -1010,35 +1055,21 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     background: verOk ? '#064e3b' : '#7f1d1d', color: verOk ? '#a7f3d0' : '#fecaca'
                 }, verOk ? `✓ Verifier OK · prof≤${(rcAt.verificacaoIr && rcAt.verificacaoIr.profundidadeMaxima) || 0} · ${(rcAt.verificacaoIr && rcAt.verificacaoIr.totalSlotsLocais) || 0} slots · ${(rcAt.verificacaoIr && rcAt.verificacaoIr.totalContratosWit) || 0} WIT` : `⛔ Verifier (${rcAt.verificacaoIr.erros.length})`));
 
-                bar.appendChild(ide._btnIde('▶ Modo 1: Totalmente Interpretado', '#059669', '#ffffff', async () => {
+                bar.appendChild(ide._btnIde('▶ Executar no Motor Único AST (Chromium 159+)', '#059669', '#ffffff', async () => {
                     const pacV = ide._obterPacoteVariaveisContexto(ctx);
                     this._resultadoSandboxVm = await this._pipeline.executarIrAstEmSandbox(rcAt.unidadeIrAst, (pacV && pacV.escalares) || {}, { contextoId: ctx.id, modoExecucao: 'modo1_interpretado', capturarTrilha: true });
                     this._indicePassoVm = 0;
                     ide.renderizar();
                 }));
-                bar.appendChild(ide._btnIde('⚡ Modo 2: Híbrido (Tiered V8 CWS-Safe)', '#7c3aed', '#ffffff', async () => {
-                    const pacV = ide._obterPacoteVariaveisContexto(ctx);
-                    this._resultadoSandboxVm = await this._pipeline.executarIrAstEmSandbox(rcAt.unidadeIrAst, (pacV && pacV.escalares) || {}, { contextoId: ctx.id, modoExecucao: 'modo2_hibrido' });
-                    this._indicePassoVm = 0;
-                    ide.renderizar();
-                }));
 
                 if (rcAt.unidadeIrAst) {
-                    if (rcAt.unidadeIrAst && rcAt.unidadeIrAst.codigoJsTranspilado) {
-                    bar.appendChild(ide._btnIde('⬇ .mjs (JS V8)', '#4c1d95', '#e9d5ff', () => {
-                        const blobJs = new Blob([rcAt.unidadeIrAst.codigoJsTranspilado], { type: 'text/javascript;charset=utf-8' });
-                        const uJs = URL.createObjectURL(blobJs);
-                        const aJs = document.createElement('a'); aJs.href = uJs; aJs.download = `${rcAt.rotinaId}.mjs`;
-                        document.body.appendChild(aJs); aJs.click(); document.body.removeChild(aJs); URL.revokeObjectURL(uJs);
-                    }));
-                }
-                bar.appendChild(ide._btnIde('⬇ .ir.json (AST)', '#1e3a8a', '#bfdbfe', () => {
+                    bar.appendChild(ide._btnIde('⬇ .ir.json (AST)', '#1e3a8a', '#bfdbfe', () => {
                         const blob = new Blob([JSON.stringify(rcAt.unidadeIrAst, null, 2)], { type: 'application/json' });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url; a.download = `${rcAt.rotinaId}.ir.json`;
-                        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                        URL.revokeObjectURL(url);
+                        (document.documentElement || document.body).appendChild(a); a.click(); a.remove();
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
                     }));
                 }
             }
@@ -1073,7 +1104,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     }
                     stDbg.log = []; stDbg.status = '▶ Enviando para aba ativa...';
                     const pacV = ide._obterPacoteVariaveisContexto(ctx);
-                    await this._enviarComandoDebugAbaAtiva({ acao: 'AUTOMATE_DEBUG_RUN_AST', contextoId: ctx.id, unidadeIrAst: rcAt.unidadeIrAst, debugMode: false, modoExecucao: 'modo2_hibrido', variaveisIniciais: (pacV && pacV.escalares) || {} });
+                    await this._enviarComandoDebugAbaAtiva({ acao: 'AUTOMATE_DEBUG_RUN_AST', contextoId: ctx.id, unidadeIrAst: rcAt.unidadeIrAst, debugMode: false, modoExecucao: 'modo1_interpretado', variaveisIniciais: (pacV && pacV.escalares) || {} });
                     ide.renderizar();
                 }));
                 linLive.appendChild(ide._btnIde('🐞 Depurar Passo a Passo', '#895503', '#ffffff', async () => {
@@ -1103,6 +1134,9 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 linLive.appendChild(ide._btnIde('▶ Continuar', '#047857', '#ffffff', async () => {
                     await this._enviarComandoDebugAbaAtiva({ acao: 'AUTOMATE_DEBUG_RESUME' });
                 }, !stDbg.pausado));
+                linLive.appendChild(ide._btnIde('♻ Atualizar Ao Vivo', '#0f766e', '#ffffff', async () => {
+                    await this._enviarComandoDebugAbaAtiva({ acao: 'AUTOMATE_DEBUG_HOT_SWAP', contextoId: ctx.id, unidadeIrAst: rcAt.unidadeIrAst });
+                }, !stDbg.ativo));
                 linLive.appendChild(ide._btnIde('⏹ Parar', '#991b1b', '#ffffff', async () => {
                     await this._enviarComandoDebugAbaAtiva({ acao: 'AUTOMATE_DEBUG_STOP' });
                     stDbg.ativo = false; stDbg.pausado = false; stDbg.status = '⏹ Execução interrompida.'; ide.renderizar();
@@ -1136,7 +1170,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 });
                 const linTopVm = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
                 linTopVm.appendChild(dom('strong', null, rv.ok
-                    ? `✓ ${rv.modo === 'modo2_hibrido' ? `Modo 2 Híbrido (promo V8: ${(rv.tiered && rv.tiered.promocoesHibridas) || 0})` : 'Modo 1 Totalmente Interpretado'} executou ${rv.passosExecutados} passo(s) em ${rv.duracaoMs}ms · Retorno: ${JSON.stringify(rv.resultado)}`
+                    ? `✓ Motor Único AST executou ${rv.passosExecutados} passo(s) em ${rv.duracaoMs}ms · Retorno: ${JSON.stringify(rv.resultado)}`
                     : `⛔ VM interrompeu (${rv.passosExecutados} ops): ${rv.erro}`));
                 if (trilha.length > 0) {
                     const navVm = dom('div', { display: 'inline-flex', gap: '3px', alignItems: 'center' });
@@ -1172,7 +1206,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             inpRepl.value = this._replExpressao;
             inpRepl.dataset.ideFocusId = 'repl-vm-input';
             inpRepl.addEventListener('input', () => { this._replExpressao = inpRepl.value; });
-            const replHelpBar = dom('div', { fontSize: '10px', fontFamily: 'Consolas, monospace', color: '#94a3b8', minHeight: '16px' }, '💡 REPL aceita expressões Marca e pipelines Pipe (`|`, `|>`, `-> $Var`, `??`) — Ctrl+Espaço abre 592 funções.');
+            const replHelpBar = dom('div', { fontSize: '10px', fontFamily: 'Consolas, monospace', color: '#94a3b8', minHeight: '16px' }, '💡 REPL aceita expressões Marca e pipelines Pipe (`|`, `|>`, `-> $Var`, `??`) - Ctrl+Espaço abre 592 funções.');
             const IntRepl = (typeof window !== 'undefined' && window.JusGovAutomateStudioIntellisense) || null;
             const ctrlReplInt = (IntRepl && typeof IntRepl.anexar === 'function')
                 ? IntRepl.anexar(inpRepl, {
@@ -1180,7 +1214,8 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                     helpBar: replHelpBar,
                     validarTempoReal: false,
                     obterIdioma: () => ide.idiomaCodigoAutomate || 'pt_BR',
-                    obterVariaveis: () => Object.keys(varsParaRepl || {}).map((k) => '$' + k),
+                    obterContexto: () => ctx,
+                    obterVariaveis: () => Object.keys(varsParaRepl || {}).map((k) => '$_' + String(k).replace(/^\$_?/, '')),
                     aoAlterar: (nv) => { this._replExpressao = nv; }
                 })
                 : null;
@@ -1197,7 +1232,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                         saida = `${JSON.stringify(rP)} (${typeof rP})`;
                     } else {
                         if (!Av) throw new Error('Avaliador AST seguro indisponível.');
-                        const r = Av.avaliarExpressao(expr, { locais: varsParaRepl, contextoThis: varsParaRepl, resolverVar: (n) => varsParaRepl[String(n || '').replace(/^\$/, '')] });
+                        const r = Av.avaliarExpressao(expr, { locais: varsParaRepl, contextoThis: varsParaRepl, resolverVar: (n) => { const kR = String(n || '').replace(/^(?:\$\$_?|\$__?|&_)/, ''); return Object.prototype.hasOwnProperty.call(varsParaRepl, kR) ? varsParaRepl[kR] : varsParaRepl[String(n || '')]; } });
                         saida = `${JSON.stringify(r)} (${typeof r})`;
                     }
                 } catch (eR) {
@@ -1238,12 +1273,6 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
                 });
                 colDir.appendChild(boxConst);
 
-                if (rcAt.unidadeIrAst && rcAt.unidadeIrAst.codigoJsTranspilado) {
-                    const boxJs = dom('div', { padding: '7px', background: '#020617', border: '1px solid #1e293b', borderRadius: '6px' });
-                    boxJs.appendChild(dom('strong', { color: '#c4b5fd', fontSize: '10.5px', display: 'block', marginBottom: '4px' }, `⚡ Preview JS ES2022 Transpilado (Modo 2 Híbrido V8 · ${rcAt.unidadeIrAst.nosPurosCandidatos || 0} subárvore(s) pura(s))`));
-                    boxJs.appendChild(dom('pre', { margin: '0', color: '#a7f3d0', fontFamily: 'Consolas, monospace', fontSize: '9px', maxHeight: '160px', overflow: 'auto', whiteSpace: 'pre' }, rcAt.unidadeIrAst.codigoJsTranspilado));
-                    colDir.appendChild(boxJs);
-                }
                 gradeBc.append(preAsm, colDir);
                 box.appendChild(gradeBc);
             }
@@ -1260,11 +1289,10 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const bxProf = dom('div', { padding: '8px 10px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '5px' });
             bxProf.appendChild(dom('strong', { color: '#fbbf24', fontSize: '11.5px' }, '📈 Profiler em Tempo Real (Hot Spots) & Inline Caching'));
             if (!prof) {
-                bxProf.appendChild(dom('div', { color: '#94a3b8', fontSize: '11px' }, 'Clique em "▶ Executar no Modo 1 AST / Modo 2 V8/AST" na aba IR/AST & Modo 1 AST / Modo 2 V8 (ou rode um Isolate) para coletar Hot Spots e taxa de acerto do Inline Cache.'));
+                bxProf.appendChild(dom('div', { color: '#94a3b8', fontSize: '11px' }, 'Clique em "▶ Executar no Motor Único AST (Chromium 159+)" na aba IR/AST (ou rode um Isolate) para coletar Hot Spots e taxa de acerto do Inline Cache.'));
             } else {
                 const ic = prof.especializacaoTruffle || prof.inlineCache || { sites: 0, monomorficos: 0, polimorficos: 0, megamorficos: 0, hits: 0, misses: 0, hitRatePct: 100 };
-                const trd = this._resultadoSandboxVm && this._resultadoSandboxVm.tiered;
-                if (trd) bxProf.appendChild(dom('div', { fontFamily: 'Consolas, monospace', fontSize: '10.5px', color: '#a7f3d0' }, `Modo Híbrido (Tiered V8 CWS-Safe): promoções=${trd.promocoesHibridas || 0} · execuções V8=${trd.execucoesV8Diretas || 0} · bailouts=${trd.bailoutsParaCamada1 || 0}`));
+                bxProf.appendChild(dom('div', { fontFamily: 'Consolas, monospace', fontSize: '10.5px', color: '#a7f3d0' }, 'Motor Único AST (Chromium 159+ · CWS-Safe sem eval)'));
                 bxProf.appendChild(dom('div', { fontFamily: 'Consolas, monospace', fontSize: '10.5px', color: '#7dd3fc' },
                     `Inline Cache: ${ic.sites} site(s) · Mono=${ic.monomorficos} · Poli=${ic.polimorficos} · Mega=${ic.megamorficos} · Hit-Rate=${ic.hitRatePct}% (${ic.hits} hits / ${ic.misses} misses)`));
                 const maxExec = Math.max(1, ...((prof.hotSpots || []).map((h) => h.execucoes)));
@@ -1317,150 +1345,57 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             }
             box.appendChild(bxME);
 
-            /* 3) Matriz de Portabilidade & Primitivas Web (Chrome MV3 / Firefox WebExtensions) */
-            if (this._hypervisor) {
-                const env = this._hypervisor.obterAdaptadorNavegador();
-                const bxEnv = dom('div', { padding: '8px 10px', background: '#0b1120', border: '1px solid #1e293b', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '4px' });
-                bxEnv.appendChild(dom('strong', { color: '#34d399', fontSize: '11px' }, `🌐 Ambiente WebExtension Detectado: ${env.navegador} (${env.apiNamespace})`));
-                const chipsEnv = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap' });
-                Object.keys(env.suporte || {}).forEach((k) => {
-                    const okK = Boolean(env.suporte[k]);
-                    chipsEnv.appendChild(dom('span', {
-                        padding: '2px 6px', borderRadius: '4px', fontFamily: 'Consolas, monospace', fontSize: '9.5px',
-                        background: okK ? '#064e3b' : '#1e293b', color: okK ? '#a7f3d0' : '#94a3b8'
-                    }, `${okK ? '✓' : '○'} ${k}`));
-                });
-                bxEnv.appendChild(chipsEnv);
-                box.appendChild(bxEnv);
-            }
-            void rel;
+            /* 3) Matriz Nativa Chromium 159+ & Exportação de Auditoria JSON (ADR-235, zero dependência de _hypervisor legado) */
+            const caps159 = {
+                structuredClone: typeof structuredClone === 'function',
+                URLPattern: typeof URLPattern === 'function',
+                AbortSignalTimeout: typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function',
+                NavigatorLocks: typeof navigator !== 'undefined' && Boolean(navigator.locks),
+                PopoverAPI: typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype,
+                AdoptedStyleSheets: typeof Document !== 'undefined' && 'adoptedStyleSheets' in Document.prototype,
+                DisposableStack: typeof DisposableStack === 'function',
+                SidePanelAPI: typeof chrome !== 'undefined' && Boolean(chrome.sidePanel)
+            };
+            const bxEnv = dom('div', { padding: '8px 10px', background: '#0b1120', border: '1px solid #1e293b', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
+            const hdrEnv = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
+            hdrEnv.appendChild(dom('strong', { color: '#34d399', fontSize: '11px' }, '🌐 Primitivas Nativas Chromium 159+ (MV3 Zero-Overhead)'));
+            hdrEnv.appendChild(ide._btnIde('⬇ Exportar Auditoria JSON', '#0284c7', '#ffffff', () => {
+                const snapExt = { contextoId: ctx.id, ok: rel.ok, etapas: rel.resumoEtapas, callGraph: rel.callGraph, capabilities: caps159, geradoEm: new Date().toISOString() };
+                const blob = new Blob([JSON.stringify(snapExt, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = `pipeline-auditoria-${ctx.id}.json`;
+                (document.documentElement || document.body).appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }));
+            bxEnv.appendChild(hdrEnv);
+            const chipsEnv = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap' });
+            Object.keys(caps159).forEach((k) => {
+                const okK = Boolean(caps159[k]);
+                chipsEnv.appendChild(dom('span', {
+                    padding: '2px 6px', borderRadius: '4px', fontFamily: 'Consolas, monospace', fontSize: '9.5px',
+                    background: okK ? '#064e3b' : '#1e293b', color: okK ? '#a7f3d0' : '#94a3b8'
+                }, `${okK ? '✓' : '○'} ${k}`));
+            });
+            bxEnv.appendChild(chipsEnv);
+            box.appendChild(bxEnv);
             return box;
         }
 
-        /* Sub-aba 5: Isolates, Hypervisor (Capabilities / Snapshots) e Console Inspector Protocol (JSON-RPC) */
-        _renderizarAbaIsolatesInspector(ctx, rel) {
-            const ide = this.ide;
-            const box = dom('div', { display: 'flex', flexDirection: 'column', gap: '8px' });
-            const hyp = this._hypervisor;
-            const rcAt = rel.porRotina[this._rotinaSelecionadaId];
-
-            if (hyp) {
-                const bxIso = dom('div', { padding: '8px 10px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '6px' });
-                const barI = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
-                barI.appendChild(dom('strong', { color: '#7dd3fc', fontSize: '11.5px' }, `🛡️ Hypervisor de Isolates / Realms (${hyp.listarIsolates().length} instâncias · ${hyp.listarSnapshots().length} snapshots)`));
-                barI.appendChild(ide._btnIde('+ Spawn Isolate', '#059669', '#ffffff', () => {
-                    const pacV = ide._obterPacoteVariaveisContexto(ctx);
-                    hyp.spawnIsolate({ nome: `${ctx.id}_iso`, contextoId: ctx.id, variaveisIniciais: (pacV && pacV.escalares) || {} });
-                    ide.renderizar();
-                }));
-                bxIso.appendChild(barI);
-
-                const isos = hyp.listarIsolates();
-                if (isos.length === 0) {
-                    bxIso.appendChild(dom('div', { color: '#94a3b8', fontSize: '11px' }, 'Clique em "+ Spawn Isolate" para criar uma instância autônoma com heap isolado, cotas Watchdog e Capability-Based Security.'));
-                } else {
-                    isos.forEach((iso) => {
-                        const rowI = dom('div', { padding: '6px 8px', background: '#0b1120', border: '1px solid #1e293b', borderRadius: '5px', display: 'flex', flexDirection: 'column', gap: '4px', fontFamily: 'Consolas, monospace', fontSize: '10px' });
-                        const topI = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
-                        topI.appendChild(dom('strong', { color: '#f8fafc' }, `📦 ${iso.id} [${iso.estado}] · ${iso.variaveisCount} vars · ${iso.memoriaEstimadaKb}KB · ${iso.execucoes} exec.`));
-                        const btsI = dom('div', { display: 'flex', gap: '3px', flexWrap: 'wrap' });
-                        if (rcAt && rcAt.unidadeIrAst && iso.estado === 'PRONTO') {
-                            btsI.appendChild(ide._btnIde(`▶ Rodar ${rcAt.rotinaNome}()`, '#0284c7', '#ffffff', async () => {
-                                this._resultadoSandboxVm = await hyp.executarUnidadeNoIsolate(iso.id, rcAt.unidadeIrAst);
-                                ide.renderizar();
-                            }));
-                        }
-                        btsI.appendChild(ide._btnIde('📸 Snapshot', '#334155', '#e2e8f0', () => { hyp.criarSnapshotEstado(iso.id); ide.renderizar(); }));
-                        if (iso.estado === 'PAUSADO') btsI.appendChild(ide._btnIde('▶ Retomar', '#065f46', '#ffffff', () => { hyp.resumeIsolate(iso.id); ide.renderizar(); }));
-                        else if (iso.estado !== 'ENCERRADO') btsI.appendChild(ide._btnIde('⏸ Pausar', '#78350f', '#fde68a', () => { hyp.pauseIsolate(iso.id); ide.renderizar(); }));
-                        if (iso.estado !== 'ENCERRADO') btsI.appendChild(ide._btnIde('✕ Encerrar', '#7f1d1d', '#fecaca', () => { hyp.terminateIsolate(iso.id); ide.renderizar(); }));
-                        topI.appendChild(btsI);
-                        rowI.appendChild(topI);
-
-                        /* Toggles interativos de Capability-Based Security */
-                        const capRow = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' });
-                        capRow.appendChild(dom('span', { color: '#94a3b8' }, 'Capabilities:'));
-                        Object.keys(iso.capabilities || {}).forEach((capK) => {
-                            const atv = Boolean(iso.capabilities[capK]);
-                            capRow.appendChild(ide._btnIde(`${atv ? '✓' : '🚫'} ${capK}`, atv ? '#064e3b' : '#450a0a', atv ? '#a7f3d0' : '#fca5a5', () => {
-                                hyp.atualizarCapabilities(iso.id, { [capK]: !atv });
-                                ide.renderizar();
-                            }));
-                        });
-                        rowI.appendChild(capRow);
-                        if (iso.ultimoErro) rowI.appendChild(dom('div', { color: '#fca5a5' }, 'Último erro: ' + iso.ultimoErro));
-                        bxIso.appendChild(rowI);
-                    });
-                }
-
-                const snaps = hyp.listarSnapshots();
-                if (snaps.length > 0) {
-                    const barSn = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap', alignItems: 'center' });
-                    barSn.appendChild(dom('span', { fontSize: '10px', color: '#fbbf24', fontWeight: '700' }, 'Snapshots AOT:'));
-                    snaps.slice(0, 6).forEach((sn) => {
-                        barSn.appendChild(ide._btnIde(`↺ Restaurar ${sn.snapId} (${sn.variaveis}v)`, '#1e293b', '#fde68a', () => {
-                            hyp.restaurarSnapshotEstado(sn.snapId);
-                            ide.renderizar();
-                        }));
-                    });
-                    bxIso.appendChild(barSn);
-                }
-                box.appendChild(bxIso);
-
-                /* Console Inspector Protocol JSON-RPC */
-                const bxRpc = dom('div', { padding: '8px 10px', background: '#0f172a', border: '1px solid #1e293b', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '5px' });
-                const barRpc = dom('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' });
-                barRpc.appendChild(dom('strong', { color: '#c4b5fd', fontSize: '11.5px' }, '🔌 Inspector Protocol (JSON-RPC 2.0) & Exportação'));
-                const presetsRpc = dom('div', { display: 'flex', gap: '4px', flexWrap: 'wrap' });
-                [
-                    ['Isolates', '{"method":"Runtime.listIsolates","params":{}}'],
-                    ['Browser Caps', '{"method":"Environment.capabilities","params":{}}'],
-                    ['Eval Seguro', '{"method":"Runtime.evaluate","params":{"expression":"10 * 4 + 2"}}']
-                ].forEach(([rotP, jsonP]) => {
-                    presetsRpc.appendChild(ide._btnIde(rotP, '#1e293b', '#cbd5e1', () => {
-                        this._rpcComandoTexto = jsonP;
-                        this._rpcResposta = hyp.processarComandoInspector(JSON.parse(jsonP));
-                        ide.renderizar();
-                    }));
-                });
-                presetsRpc.appendChild(ide._btnIde('⬇ Exportar Auditoria JSON', '#0284c7', '#ffffff', () => {
-                    const snapExt = { contextoId: ctx.id, ok: rel.ok, etapas: rel.resumoEtapas, callGraph: rel.callGraph, isolates: hyp.listarIsolates(), ambiente: hyp.obterAdaptadorNavegador() };
-                    const blob = new Blob([JSON.stringify(snapExt, null, 2)], { type: 'application/json' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url; a.download = `pipeline-auditoria-${ctx.id}.json`;
-                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
-                }));
-                barRpc.appendChild(presetsRpc);
-                bxRpc.appendChild(barRpc);
-
-                const linRpc = dom('div', { display: 'flex', gap: '5px' });
-                const inpRpc = dom('input', { flex: '1', padding: '4px 7px', borderRadius: '4px', border: '1px solid #334155', background: '#020617', color: '#f8fafc', fontFamily: 'Consolas, monospace', fontSize: '10.5px' });
-                inpRpc.value = this._rpcComandoTexto;
-                inpRpc.dataset.ideFocusId = 'rpc-inspector-input';
-                inpRpc.addEventListener('input', () => { this._rpcComandoTexto = inpRpc.value; });
-                linRpc.append(inpRpc, ide._btnIde('▶ Enviar RPC', '#7c3aed', '#ffffff', () => {
-                    try { this._rpcResposta = hyp.processarComandoInspector(JSON.parse(this._rpcComandoTexto)); }
-                    catch (eJ) { this._rpcResposta = { error: String((eJ && eJ.message) || eJ) }; }
-                    ide.renderizar();
-                }));
-                bxRpc.appendChild(linRpc);
-
-                if (this._rpcResposta) {
-                    bxRpc.appendChild(dom('pre', { margin: '0', padding: '7px', background: '#020617', border: '1px solid #1e293b', borderRadius: '5px', color: '#cbd5e1', fontFamily: 'Consolas, monospace', fontSize: '10px', maxHeight: '220px', overflow: 'auto', whiteSpace: 'pre-wrap' },
-                        JSON.stringify(this._rpcResposta, null, 2)));
-                }
-                box.appendChild(bxRpc);
-            }
-            return box;
+        destruir() {
+            this.pararMonitorTempoReal();
+            this._ultimoRelatorio = null;
+            this._resultadoSandboxVm = null;
+            this._resultadoAutoteste = null;
+            this.ide = null;
+            return true;
         }
     }
 
     return JusGovStudioPipeline;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-protecao-main.js
-- Hash: 0025f724e9584ca0b2ca6a18bbd5c05d
-- Sign: b85f7eebb979019749fcf8fcc92b8ff1721c413d17978ac56905d09604a36e17
+- Hash: b4cc8b27198e20cacf2c54a88dce2464
+- Sign: 084542c4f906c05a24a304c7fe465e28c8908b0788e494311aaac3085240fefe
 - ============================================================================ */
 
 /*
@@ -130,10 +130,25 @@
             writeInst: (instClipboard && Object.prototype.hasOwnProperty.call(instClipboard, 'write')) ? instClipboard.write : null
         };
 
+        const obterDocVivo = () => (win && win.document) ? win.document : doc;
+
+        /* COP-12: Le flags cross-world via atributos DOM em documentElement (ISOLATED <-> MAIN) com fallback win.* para headless */
+        const ehCopiaProgramaticaAtiva = (dRef) => {
+            if (win.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__) return true;
+            const dAlvo = dRef || obterDocVivo();
+            return Boolean(dAlvo && dAlvo.documentElement && dAlvo.documentElement.hasAttribute('data-jusgov-copia-programatica'));
+        };
+        const ehColagemInternaAtiva = (dRef) => {
+            if (win.__JUSGOV_COLAGEM_INTERNA_ATIVA__) return true;
+            const dAlvo = dRef || obterDocVivo();
+            return Boolean(dAlvo && dAlvo.documentElement && dAlvo.documentElement.hasAttribute('data-jusgov-colagem-interna'));
+        };
+
         const notificarCopiaNativaPagina = (texto, html = '', origem = 'pagina') => {
             try {
-                if (!estaAtivaNaPagina(doc)) return;
-                if (win.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__) return;
+                const dVivo = obterDocVivo();
+                if (!estaAtivaNaPagina(dVivo)) return;
+                if (ehCopiaProgramaticaAtiva(dVivo)) return;
                 const txt = String(texto || '').trim();
                 const htm = String(html || '').trim();
                 if (!txt && !htm) return;
@@ -145,11 +160,9 @@
             } catch (_) { }
         };
 
-        const obterDocVivo = () => (win && win.document) ? win.document : doc;
-
         const bloquearSeLeitura = function (selObj) {
             const dVivo = obterDocVivo();
-            if (win.__JUSGOV_COLAGEM_INTERNA_ATIVA__) return false;
+            if (ehColagemInternaAtiva(dVivo)) return false;
             return !ehAppWebConfiavel(dVivo) && estaAtivaNaPagina(dVivo) && temSelecaoLeituraAtiva(dVivo, selObj);
         };
 
@@ -205,7 +218,7 @@
                     }
                 } catch (_) { }
                 let textoCapturadoAntes = '';
-                if (cmd === 'copy' && estaAtivaNaPagina(this) && !win.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__) {
+                if (cmd === 'copy' && estaAtivaNaPagina(this) && !ehCopiaProgramaticaAtiva(this)) {
                     try {
                         const elAtv = this.activeElement;
                         if (elAtv && (elAtv.tagName === 'INPUT' || elAtv.tagName === 'TEXTAREA') && typeof elAtv.value === 'string') {
@@ -231,7 +244,8 @@
                 } else {
                     resCmd = originais.execCommand.apply(this, arguments);
                 }
-                if (cmd === 'copy' && textoCapturadoAntes && String(textoCapturadoAntes).trim()) {
+                /* COP-12: So notifica copia nativa quando execCommand('copy') teve sucesso real */
+                if (cmd === 'copy' && resCmd && !ehCopiaProgramaticaAtiva(this) && textoCapturadoAntes && String(textoCapturadoAntes).trim()) {
                     notificarCopiaNativaPagina(textoCapturadoAntes, '', 'execCommand');
                 }
                 return resCmd;
@@ -239,14 +253,16 @@
         }
 
         const empacotarWriteText = (fnOriginal) => function (texto) {
-            if (estaAtivaNaPagina(doc) && !win.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__) {
+            const dVivo = obterDocVivo();
+            if (estaAtivaNaPagina(dVivo) && !ehCopiaProgramaticaAtiva(dVivo)) {
                 notificarCopiaNativaPagina(texto, '', 'writeText');
             }
             return fnOriginal.apply(this, arguments);
         };
 
         const empacotarWrite = (fnOriginal) => function (itens) {
-            if (estaAtivaNaPagina(doc) && !win.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ && Array.isArray(itens)) {
+            const dVivo = obterDocVivo();
+            if (estaAtivaNaPagina(dVivo) && !ehCopiaProgramaticaAtiva(dVivo) && Array.isArray(itens)) {
                 (async () => {
                     try {
                         for (let i = 0; i < itens.length; i++) {
@@ -296,7 +312,7 @@
             try {
                 const dVivo = obterDocVivo();
                 if (!estaAtivaNaPagina(dVivo)) return;
-                if (win.__JUSGOV_COLAGEM_INTERNA_ATIVA__ || win.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ || win.__JUSGOV_EXEC_COPY_APP_ATIVO__ || ehAppWebConfiavel(dVivo)) return;
+                if (ehColagemInternaAtiva(dVivo) || ehCopiaProgramaticaAtiva(dVivo) || win.__JUSGOV_EXEC_COPY_APP_ATIVO__ || ehAppWebConfiavel(dVivo)) return;
                 const alvo = ev && ev.target;
                 if (alvo && typeof alvo.closest === 'function' && alvo.closest('[data-jusgov-ignore="true"]')) return;
                 if (ehContextoEditavelOuExtensao(dVivo, null) || noEstaEmContextoEditavelOuExtensao(alvo, dVivo)) return;
@@ -375,7 +391,7 @@
     });
 }(typeof window !== 'undefined' ? window : self));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

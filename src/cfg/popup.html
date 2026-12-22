@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/popup.html
-- Hash: 931c1cc6cc14ae14fffa70aca98aab5f
-- Sign: a4ac55c972a505401a1d95360fe5410d946ffd12087f80fe7338053a4e78c9c5
+- Hash: dd82e836319a3a7fa70f40a5fec2632c
+- Sign: f8b520b56da292d6b66ac3fef91de3a0309681bc1687ad9c37ba7333763d2962
 - ============================================================================ -->
 
 <!DOCTYPE html>
@@ -45,7 +45,12 @@
                 <p>Seleção, Validação e Cópia de Textos Aprimorada.</p>
             </div>
         </div>
-        <span id="badgeStatusGeral" class="badge-status">Ativo<br>(Global)</span>
+        <div style="display:flex;align-items:center;gap:4px;">
+            <button type="button" id="btnMinistatusKernelPopup" class="btn-icone-header-popup" title="Abrir Monitor Destacado sem bordas na página (Módulos do Kernel + Automação sob demanda)" aria-label="Monitor do Núcleo">
+                <span>🏗️</span><span id="dotStatusKernelBtnPopup" class="dot-status-header-popup"></span>
+            </button>
+            <span id="badgeStatusGeral" class="badge-status">Ativo<br>(Global)</span>
+        </div>
     </header>
 
     <main>
@@ -77,6 +82,8 @@
                     <div data-slot-modulo="mod-anti-ampulheta" data-slot-tipo="popup"></div>
 
                     <div data-slot-modulo="mod-automate" data-slot-tipo="popup"></div>
+
+                    <div data-slot-modulo="mod-kernel" data-slot-tipo="popup"></div>
     </main>
 
     <footer>
@@ -98,7 +105,10 @@
     </footer>
 
     <script src="cfg-defaults.js"></script>
+    <script src="../lib/lib-concorrencia-assincrona.js"></script>
     <script src="../lib/lib-base-modulo.js"></script>
+    <script src="../lib/lib-comunicador.js"></script>
+    <script src="../lib/lib-interface-usuario.js"></script>
     <script src="../lib/lib-sessao-temp.js"></script>
     <script src="../lib/lib-montador-ui.js"></script>
     <script src="../mod/mod-estilos-temas.js"></script>
@@ -114,6 +124,11 @@
     <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/produt-barra-geometria.js"></script>
     <script data-modulo-id="mod-produt" data-modulo-src="../mod-produt/mod-produt.js"></script>
     <script src="popup-ui-helpers.js"></script>
+    <script src="../lib/lib-ui-sync-cliente.js"></script>
+    <script src="../mod-kernel/kernel-memoria.js"></script>
+    <script src="../mod-kernel/kernel-ui-bridge.js"></script>
+    <script src="../mod-kernel/mod-kernel.js"></script>
+    <script src="popup-ministatus.js"></script>
     <script src="popup.js"></script>
 </body>
 </html>

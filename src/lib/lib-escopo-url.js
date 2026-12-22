@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-escopo-url.js
-- Hash: e7d51d549b6a8b34a726763835875d91
-- Sign: cc7e80c266e06bcc2bff32cefb42f546694d4b45e8425e9a43da18a70fb68d47
+- Hash: 4dc38e5aba1e13303890cd419a424e3a
+- Sign: f1d5482c41a74e1bad3a502e568b7eba8682f403af0b16ef64f6ae3cde0ccf5a
 - ============================================================================ */
 
 /*
@@ -119,12 +119,20 @@
         /* Método: corresponde Lista Padroes */
         _correspondeListaPadroes(urlAtual, lista) {
             if (!Array.isArray(lista) || lista.length === 0) return false;
+            const BaseRef = (typeof globalThis !== 'undefined' && globalThis.JusGovBaseModulo) || null;
             for (let i = 0; i < lista.length; i++) {
                 const padrao = lista[i];
                 if (!padrao || padrao === '' || padrao === '<all_urls>') continue;
                 if (padrao === '*://*/*') return true;
+                const patTrim = String(padrao).trim();
+                /* ENG-00.1 / ROOT-34: Fast-path nativo via URLPattern (C++ Blink) com fallback RegExp */
+                if (typeof URLPattern === 'function' && BaseRef && typeof BaseRef.testarUrlNativo === 'function') {
+                    try {
+                        if (BaseRef.testarUrlNativo(urlAtual, patTrim)) return true;
+                    } catch (_) { }
+                }
                 try {
-                    const regexStr = '^' + padrao.trim()
+                    const regexStr = '^' + patTrim
                         .replace(RX_ESCAPE_META, '\\$&')
                         .replace(RX_CURINGA, '.*') + '$';
                     if (new RegExp(regexStr, 'i').test(urlAtual)) return true;
@@ -245,7 +253,7 @@
     return Object.freeze(GerenciadorEscopoUrl);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

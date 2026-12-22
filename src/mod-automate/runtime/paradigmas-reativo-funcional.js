@@ -3,33 +3,26 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/paradigmas-reativo-funcional.js
-- Hash: 918b79b041aa665fa57336ce6c713afb
-- Sign: 6728c50a6243767e11c4230965b2529b9ea29af40b1303661c7627f697e48f55
+- Hash: 95c6e55164bbfbdaa34673dd1e54a8ea
+- Sign: 223c88437f3ac62b9ee54f5059e9a23ca38f42d9889fff93caf4cd0c5c5ed899
 - ============================================================================ */
 
 /*
  * @MAPA-IA:
  * - Arquivo: src/mod-automate/runtime/paradigmas-reativo-funcional.js
  * - Classe Exportada: JusGovMarcaParadigmas (UMD/IIFE)
- * - Responsabilidade: Suporte nativo de primeira classe aos paradigmas
- *   Funcional (PF: funções puras, imutabilidade, map/filter/reduce/pipe/compose)
- *   e Reativo (FRP: Signals, Computed Streams e propagação automática zero-polling)
- *   em todos os níveis do módulo de automação (VM, Motor Declarativo e Studio).
- * - Referências: ADR-015, TB-17.
+ * - Responsabilidade: Fachada unificada de paradigmas Funcional (PF pura, imutável, groupBy seguro
+ *   contra prototype pollution) e Reativo (FRP via GerenciadorSignalsReativos), com NULL_OBJECT 1:1
+ *   e destruir() ROOT-38.
+ * - Referências: ADR-015, ADR-028, ADR-208, ROOT-22, ROOT-38, TB-17.
  */
 
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
-    } else {
-        root.JusGovMarcaParadigmas = factory();
-    }
+    if (typeof module === 'object' && module.exports) { module.exports = factory(); }
+    else { root.JusGovMarcaParadigmas = factory(); }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    /**
-     * Congela recursivamente objetos/arrays para garantir imutabilidade funcional estrita.
-     */
     function congelarProfundo(valor, vistos = new WeakSet()) {
         if (!valor || typeof valor !== 'object' || vistos.has(valor)) return valor;
         vistos.add(valor);
@@ -37,13 +30,8 @@
         return Object.freeze(valor);
     }
 
-    /**
-     * Biblioteca Funcional Pura (sem efeitos colaterais, sempre retornando novas coleções).
-     */
     const FuncionalPura = Object.freeze({
-        freeze(valor) {
-            return congelarProfundo(valor);
-        },
+        freeze(valor) { return congelarProfundo(valor); },
         map(lista, fnOuProp) {
             const arr = Array.isArray(lista) ? lista : [];
             if (typeof fnOuProp === 'function') return arr.map((it, idx) => fnOuProp(it, idx, arr));
@@ -69,36 +57,25 @@
             if (modo === 'join') return arr.join(String(inicial || ', '));
             return inicial;
         },
-        pipe(valorInicial, ...funcoes) {
-            return funcoes.reduce((acc, fn) => (typeof fn === 'function' ? fn(acc) : acc), valorInicial);
-        },
-        compose(...funcoes) {
-            return (valorInicial) => funcoes.reduceRight((acc, fn) => (typeof fn === 'function' ? fn(acc) : acc), valorInicial);
-        },
+        pipe(valorInicial, ...funcoes) { return funcoes.reduce((acc, fn) => (typeof fn === 'function' ? fn(acc) : acc), valorInicial); },
+        compose(...funcoes) { return (valorInicial) => funcoes.reduceRight((acc, fn) => (typeof fn === 'function' ? fn(acc) : acc), valorInicial); },
         unique(lista, chaveProp = '') {
-            const arr = Array.isArray(lista) ? lista : [];
-            const vistos = new Set();
-            return arr.filter((it) => {
-                const k = (chaveProp && it && typeof it === 'object') ? it[chaveProp] : it;
-                if (vistos.has(k)) return false;
-                vistos.add(k);
-                return true;
-            });
+            const arr = Array.isArray(lista) ? lista : [], vistos = new Set();
+            return arr.filter((it) => { const k = (chaveProp && it && typeof it === 'object') ? it[chaveProp] : it; if (vistos.has(k)) return false; vistos.add(k); return true; });
         },
+        /* ADR-208: Object.create(null) previne colisão com Object.prototype ('toString', 'constructor') */
         groupBy(lista, chaveProp) {
-            const arr = Array.isArray(lista) ? lista : [];
-            return arr.reduce((acc, it) => {
-                const k = typeof chaveProp === 'function'
-                    ? String(chaveProp(it))
-                    : String((it && typeof it === 'object' ? it[chaveProp] : it) ?? '');
+            const arr = Array.isArray(lista) ? lista : [], acc = Object.create(null);
+            for (let i = 0; i < arr.length; i++) {
+                const it = arr[i];
+                const k = typeof chaveProp === 'function' ? String(chaveProp(it)) : String((it && typeof it === 'object' ? it[chaveProp] : it) ?? '');
                 if (!acc[k]) acc[k] = [];
                 acc[k].push(it);
-                return acc;
-            }, {});
+            }
+            return acc;
         },
         sortBy(lista, chaveProp = '', decrescente = false) {
-            const arr = Array.isArray(lista) ? lista.slice() : [];
-            const mult = decrescente ? -1 : 1;
+            const arr = Array.isArray(lista) ? lista.slice() : [], mult = decrescente ? -1 : 1;
             return arr.sort((a, b) => {
                 const va = chaveProp && a && typeof a === 'object' ? a[chaveProp] : a;
                 const vb = chaveProp && b && typeof b === 'object' ? b[chaveProp] : b;
@@ -109,9 +86,7 @@
         pick(obj, chaves = []) {
             const out = {};
             if (!obj || typeof obj !== 'object') return out;
-            (Array.isArray(chaves) ? chaves : []).forEach((k) => {
-                if (Object.prototype.hasOwnProperty.call(obj, k)) out[k] = obj[k];
-            });
+            (Array.isArray(chaves) ? chaves : []).forEach((k) => { if (Object.prototype.hasOwnProperty.call(obj, k)) out[k] = obj[k]; });
             return out;
         },
         omit(obj, chaves = []) {
@@ -123,20 +98,30 @@
         }
     });
 
-    /* Classe GerenciadorSignalsReativos separada em runtime/signals-reativos.js (ADR-028 / ARQ-49) */
+    const FALLBACK_SIGNALS = Object.freeze({
+        criar: () => null, obter: (_, p) => p, definir: (_, v) => v,
+        computado: () => null, efeito: () => (() => { }),
+        batch: (fn) => (typeof fn === 'function' ? fn() : undefined),
+        observar: () => (() => { }), exportarSnapshot: () => ({}),
+        restaurarSnapshot: () => false, exportarEventLog: () => [], destruir: () => true
+    });
+
     const ResolverSignals = () => (typeof self !== 'undefined' && typeof self.JusGovMarcaSignalsReativos === 'function')
         ? self.JusGovMarcaSignalsReativos
         : ((typeof require === 'function') ? (() => { try { return require('./signals-reativos.js'); } catch (_) { return null; } })() : null);
 
-    /**
-     * Fachada unificada de paradigmas multi-estilo (Funcional + Reativo/Signals).
-     */
     class JusGovMarcaParadigmas {
-        static get NULL_OBJECT() { return Object.freeze({ transformar: (e) => e, validarSchema: () => ({ valido: true, erros: [] }) }); }
+        static get NULL_OBJECT() { return Object.freeze({ fn: FuncionalPura, signals: FALLBACK_SIGNALS, destruir: () => true }); }
+
         constructor(opcoes = {}) {
             this.fn = FuncionalPura;
             const ClsSig = ResolverSignals();
-            this.signals = ClsSig ? new ClsSig(opcoes) : { criar: () => null, obter: () => undefined, definir: () => undefined, computado: () => null, observar: () => (() => { }), exportarSnapshot: () => ({}) };
+            this.signals = ClsSig ? new ClsSig(opcoes) : FALLBACK_SIGNALS;
+        }
+
+        destruir() {
+            if (this.signals && typeof this.signals.destruir === 'function') { try { this.signals.destruir(); } catch (_) { } }
+            return true;
         }
     }
 
@@ -144,46 +129,15 @@
     Object.defineProperty(JusGovMarcaParadigmas, 'GerenciadorSignals', { get: () => ResolverSignals() });
     return JusGovMarcaParadigmas;
 }));
-
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
         if (!rootRes || typeof rootRes !== 'object') return;
-        const MOD_ID = "paradigmas_reativo_funcional";
+        const MOD_ID = 'paradigmas_reativo_funcional';
         const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
-        let _profSinal = 0;
-        let _seqSinal = 0;
-        const _hashEvento = (txt) => {
-            let h = 0x811c9dc5;
-            const s = String(txt || '').slice(0, 240);
-            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
-            return h.toString(16).padStart(8, '0');
-        };
-        const _despacharViaLocal = (ehAbort, msg, payload) => {
-            try {
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComunicacao === 'function') {
-                    const ackL = monObs.enviarComunicacao({
-                        origem: MOD_ID,
-                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
-                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
-                        payload,
-                        eventoUid: payload.eventoUid,
-                        eventHash: payload.eventHash
-                    });
-                    if (ackL && ackL.ok) return true;
-                }
-                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
-                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
-                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
-                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
-                    }
-                    return true;
-                }
-                return false;
-            } catch (_) { return false; }
-        };
+        let _profSinal = 0, _seqSinal = 0;
+        const _hashEvento = (txt) => { let h = 0x811c9dc5; const s = String(txt || '').slice(0, 240); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
         const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
             if (_profSinal >= 2) return null;
             _profSinal++;
@@ -191,74 +145,11 @@
                 const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
                 const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
                 const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
-                const payload = Object.assign({
-                    moduloId: MOD_ID,
-                    origem: MOD_ID,
-                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
-                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
-                    mensagem: msg,
-                    motivo: msg,
-                    eventHash,
-                    eventoUid
-                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
-                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
-                if (_despacharViaLocal(ehAbort, msg, payload)) {
-                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
-                }
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    try {
-                        chrome.runtime.sendMessage(Object.assign({
-                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
-                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
-                    } catch (_) { }
-                }
-                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
-            } catch (_) {
-                return null;
-            } finally {
-                _profSinal = Math.max(0, _profSinal - 1);
-            }
+                const payload = Object.assign({ moduloId: MOD_ID, origem: MOD_ID, codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')), mensagem: msg, ehAbort: Boolean(ehAbort), eventoUid, eventHash, ts: Date.now() }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') { rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload); return { ok: true, eventoUid, eventHash, transporte: 'direto_memoria' }; }
+                return { ok: true, eventoUid, eventHash, transporte: 'local_sem_health' };
+            } catch (_) { return null; } finally { _profSinal = Math.max(0, _profSinal - 1); }
         };
-        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
-            try {
-                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
-                const destNorm = String(destino || '*').trim().toLowerCase();
-                const acaoNorm = String(acao || 'evento').trim();
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
-                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
-                }
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    return new Promise((resolve) => {
-                        try {
-                            chrome.runtime.sendMessage({
-                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
-                                origem: MOD_ID,
-                                destino: destNorm,
-                                subacao: acaoNorm,
-                                payload: dados || {},
-                                modoAvisoEntrega: opts.modoAvisoEntrega,
-                                ttlAvisoMs: opts.ttlAvisoMs,
-                                timeoutRepasseMs: opts.timeoutRepasseMs,
-                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
-                            }, (resp) => {
-                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
-                                resolve(resp || { ok: false });
-                            });
-                        } catch (_) { resolve({ ok: false }); }
-                    });
-                }
-                return Promise.resolve({ ok: false });
-            } catch (_) {
-                return Promise.resolve({ ok: false });
-            }
-        };
-        reg[MOD_ID] = Object.freeze({
-            moduloId: MOD_ID,
-            origem: "src/mod-automate/runtime/paradigmas-reativo-funcional.js",
-            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
-            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
-            enviarComunicacao: _enviarComunicacaoModulo
-        });
+        reg[MOD_ID] = Object.freeze({ moduloId: MOD_ID, origem: 'src/mod-automate/runtime/paradigmas-reativo-funcional.js', reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx), reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx) });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));

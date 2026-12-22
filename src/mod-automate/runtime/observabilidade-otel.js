@@ -3,27 +3,23 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/runtime/observabilidade-otel.js
-- Hash: 6e32268435382338fdb437d42f6c6d26
-- Sign: f4bed43eb11a6a75519e1d25b79b4b0733ee1098f1f7324f895dc4b430049136
+- Hash: 56384655346c9975f85ca3e729602993
+- Sign: a7635b088c2841d76fa37513c3f15471ac48d33e9e5b6cf7bcb7d6acc679e4a7
 - ============================================================================ */
 
 /*
  * @MAPA-IA:
  * - Arquivo: src/mod-automate/runtime/observabilidade-otel.js
  * - Classe Exportada: JusGovAutomateObservabilidade (UMD/IIFE)
- * - Responsabilidade: Camada 4 — Observabilidade Estruturada e Monitoramento de
- *   Resultados estilo OpenTelemetry (Traces, Spans, Métricas P50/P95, Taxa de Sucesso),
- *   Circuit Breaker anti-loop de falhas em portais instáveis, persistência histórica
- *   assíncrona em IndexedDB (sem sobrecarregar chrome.storage) e exportação JSON/CSV.
- * - Referências: ADR-012, ADR-013, ADR-014, ARQ-27.
+ * - Responsabilidade: Observabilidade estruturada estilo OpenTelemetry (Traces, Spans com finalizar/end,
+ *   P50/P95, Circuit Breaker, IndexedDB com reconexão em falha e fechamento limpo destruir(),
+ *   e exportação CSV blindada contra Formula Injection).
+ * - Referências: ADR-012, ADR-013, ADR-014, ADR-208, ARQ-27, ROOT-22, ROOT-38.
  */
 
 (function (root, factory) {
-    if (typeof module === 'object' && module.exports) {
-        module.exports = factory();
-    } else {
-        root.JusGovAutomateObservabilidade = factory();
-    }
+    if (typeof module === 'object' && module.exports) { module.exports = factory(); }
+    else { root.JusGovAutomateObservabilidade = factory(); }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
@@ -31,11 +27,23 @@
     const DB_VERSAO = 1;
     const STORE_RESULTADOS = 'resultados_execucao';
 
-    /**
-     * Motor de observabilidade estruturada, SLA/percentis e Circuit Breaker do módulo de automação.
-     */
+    const NULL_SPAN = Object.freeze({ traceId: '', spanId: '', nome: '', finalizar: () => null, end: () => null });
+    const NULL_OBS_OTEL = Object.freeze({
+        gerarTraceId: () => '',
+        iniciarSpan: () => NULL_SPAN,
+        registrarMetricaSpan: () => null,
+        registrarResultadoExecucao: () => null,
+        registrarAlertaAutoCura: () => null,
+        podeExecutarNoContexto: () => ({ permitido: true, estado: 'FECHADO' }),
+        resetarCircuitBreaker: () => true,
+        obterResumoMetricas: () => ({ totalExecucoes: 0, sucessos: 0, falhas: 0, taxaSucessoPct: 100, latenciaMediaMs: 0, latenciaP50Ms: 0, latenciaP95Ms: 0, totalSpans: 0, circuitosAbertos: [], totalAlertasAutoCura: 0, alertasAutoCuraRecentes: [], resultadosRecentes: [] }),
+        exportarResultadosCsv: () => '',
+        destruir: () => true
+    });
+
     class JusGovAutomateObservabilidade {
-        static get NULL_OBJECT() { return Object.freeze({ iniciarSpan: () => ({ end: () => {} }), registrarResultadoExecucao: () => null, registrarAlertaAutoCura: () => null, obterResumoMetricas: () => ({}), exportarResultadosCsv: () => '' }); }
+        static get NULL_OBJECT() { return NULL_OBS_OTEL; }
+
         constructor(opcoes = {}) {
             this._limiteResultados = Number(opcoes.limiteResultados || 250);
             this._limiteSpans = Number(opcoes.limiteSpans || 400);
@@ -47,212 +55,113 @@
             this._alertasAutoCura = [];
             this._seqTrace = 0;
             this._dbPromise = null;
+            this._dbInst = null;
+            this._destruido = false;
         }
 
-        /**
-         * Gera identificador determinístico de trace para correlacionar múltiplos spans e guias.
-         */
         gerarTraceId(prefixo = 'tr') {
             return `${prefixo}_${Date.now().toString(36)}_${(++this._seqTrace).toString(36)}`;
         }
 
-        /**
-         * Inicia um span cronometrado com alta precisão (performance.now).
-         */
         iniciarSpan(nome, atributos = {}, traceId = '') {
             const tId = traceId || this.gerarTraceId('sp');
             const inicioPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            let encerradoSpan = false, ultimoReg = null;
+            const finalizarFn = (ok = true, extras = {}) => {
+                if (encerradoSpan) return ultimoReg;
+                encerradoSpan = true;
+                const fimPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+                const duracaoMs = Math.max(0, Math.round((fimPerf - inicioPerf) * 100) / 100);
+                ultimoReg = this.registrarMetricaSpan(nome, duracaoMs, ok, Object.assign({ traceId: tId }, atributos, extras));
+                return ultimoReg;
+            };
             return {
-                traceId: tId,
-                spanId: this.gerarTraceId('id'),
-                nome: String(nome || 'operacao'),
-                atributos: Object.assign({}, atributos || {}),
-                inicioTs: Date.now(),
-                _inicioPerf: inicioPerf,
-                finalizar: (ok = true, extras = {}) => {
-                    const fimPerf = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-                    const duracaoMs = Math.max(0, Math.round((fimPerf - inicioPerf) * 100) / 100);
-                    return this.registrarMetricaSpan(nome, duracaoMs, ok, Object.assign({ traceId: tId }, atributos, extras));
-                }
+                traceId: tId, spanId: this.gerarTraceId('id'), nome: String(nome || 'operacao'),
+                atributos: Object.assign({}, atributos || {}), inicioTs: Date.now(), _inicioPerf: inicioPerf,
+                finalizar: finalizarFn, end: finalizarFn
             };
         }
 
-        /**
-         * Registra um span finalizado no ring buffer de telemetria.
-         */
         registrarMetricaSpan(nome, duracaoMs, ok = true, meta = {}) {
-            const item = {
-                ts: Date.now(),
-                nome: String(nome || 'span'),
-                duracaoMs: Math.max(0, Number(duracaoMs) || 0),
-                ok: Boolean(ok),
-                meta: Object.assign({}, meta || {})
-            };
+            const item = { ts: Date.now(), nome: String(nome || 'span'), duracaoMs: Math.max(0, Number(duracaoMs) || 0), ok: Boolean(ok), meta: Object.assign({}, meta || {}) };
             this._spans.push(item);
-            if (this._spans.length > this._limiteSpans) {
-                this._spans.splice(0, this._spans.length - this._limiteSpans);
-            }
+            if (this._spans.length > this._limiteSpans) this._spans.splice(0, this._spans.length - this._limiteSpans);
             return item;
         }
 
-        /**
-         * Registra resultado consolidado de um ciclo/execução de automação, atualizando o Circuit Breaker
-         * e persistindo de forma assíncrona no IndexedDB sem bloquear o runtime.
-         */
         registrarResultadoExecucao(res = {}) {
-            const ctxId = String(res.contextoId || 'padrao');
-            const sucesso = res.sucesso !== false;
+            const ctxId = String(res.contextoId || 'padrao'), sucesso = res.sucesso !== false;
             const registro = {
-                id: this.gerarTraceId('res'),
-                ts: Date.now(),
-                traceId: String(res.traceId || this.gerarTraceId('tr')),
-                contextoId: ctxId,
-                rotina: String(res.rotina || 'principal'),
-                alvo: String(res.alvo || ''),
-                sucesso,
-                duracaoMs: Math.max(0, Number(res.duracaoMs) || 0),
+                id: this.gerarTraceId('res'), ts: Date.now(), traceId: String(res.traceId || this.gerarTraceId('tr')),
+                contextoId: ctxId, rotina: String(res.rotina || 'principal'), alvo: String(res.alvo || ''),
+                sucesso, duracaoMs: Math.max(0, Number(res.duracaoMs) || 0),
                 codigoErro: sucesso ? '' : String(res.codigoErro || 'ERR_EXEC'),
-                mensagem: String(res.mensagem || ''),
-                tabId: Number(res.tabId || 0),
-                autoCuraUsada: Boolean(res.autoCuraUsada)
+                mensagem: String(res.mensagem || ''), tabId: Number(res.tabId || 0), autoCuraUsada: Boolean(res.autoCuraUsada)
             };
-
             this._resultados.push(registro);
-            if (this._resultados.length > this._limiteResultados) {
-                this._resultados.splice(0, this._resultados.length - this._limiteResultados);
-            }
-
+            if (this._resultados.length > this._limiteResultados) this._resultados.splice(0, this._resultados.length - this._limiteResultados);
             this._atualizarCircuitBreaker(ctxId, sucesso);
             this._persistirResultadoIndexedDb(registro);
             return registro;
         }
 
-        /**
-         * Registra alerta de seletor degradado recuperado via Auto-Cura (Self-Healing) para exibição no Studio/Opções.
-         */
         registrarAlertaAutoCura(alerta = {}) {
-            const reg = {
-                ts: Date.now(),
-                contextoId: String(alerta.contextoId || ''),
-                objetoId: String(alerta.objetoId || ''),
-                seletorOriginal: String(alerta.seletorOriginal || ''),
-                seletorSugerido: String(alerta.seletorSugerido || ''),
-                pontuacao: Number(alerta.pontuacao || 0),
-                estrategia: String(alerta.estrategia || 'semantica')
-            };
+            const reg = { ts: Date.now(), contextoId: String(alerta.contextoId || ''), objetoId: String(alerta.objetoId || ''), seletorOriginal: String(alerta.seletorOriginal || ''), seletorSugerido: String(alerta.seletorSugerido || ''), pontuacao: Number(alerta.pontuacao || 0), estrategia: String(alerta.estrategia || 'semantica') };
             this._alertasAutoCura.push(reg);
             if (this._alertasAutoCura.length > 60) this._alertasAutoCura.shift();
             return reg;
         }
 
-        /**
-         * Circuit Breaker por contexto: abre temporariamente após N falhas consecutivas para evitar
-         * rajadas improdutivas contra portais fora do ar ou com layout quebrado.
-         */
         _atualizarCircuitBreaker(contextoId, sucesso) {
-            const atual = this._circuitos.get(contextoId) || {
-                estado: 'FECHADO',
-                falhasConsecutivas: 0,
-                abertoAteTs: 0,
-                ultimaMudancaTs: Date.now()
-            };
-            if (sucesso) {
-                atual.estado = 'FECHADO';
-                atual.falhasConsecutivas = 0;
-                atual.abertoAteTs = 0;
-                atual.ultimaMudancaTs = Date.now();
-            } else {
+            if (!this._circuitos.has(contextoId) && this._circuitos.size >= 200) {
+                const k0 = this._circuitos.keys().next().value;
+                if (k0 !== undefined) this._circuitos.delete(k0);
+            }
+            const atual = this._circuitos.get(contextoId) || { estado: 'FECHADO', falhasConsecutivas: 0, abertoAteTs: 0, ultimaMudancaTs: Date.now() };
+            if (sucesso) { atual.estado = 'FECHADO'; atual.falhasConsecutivas = 0; atual.abertoAteTs = 0; atual.ultimaMudancaTs = Date.now(); }
+            else {
                 atual.falhasConsecutivas++;
-                if (atual.falhasConsecutivas >= this._limiarFalhasCircuito) {
-                    atual.estado = 'ABERTO';
-                    atual.abertoAteTs = Date.now() + this._cooldownCircuitoMs;
-                    atual.ultimaMudancaTs = Date.now();
-                }
+                if (atual.falhasConsecutivas >= this._limiarFalhasCircuito) { atual.estado = 'ABERTO'; atual.abertoAteTs = Date.now() + this._cooldownCircuitoMs; atual.ultimaMudancaTs = Date.now(); }
             }
             this._circuitos.set(contextoId, atual);
             return atual;
         }
 
-        /**
-         * Consulta se o Circuit Breaker permite nova execução imediata no contexto informado.
-         */
         podeExecutarNoContexto(contextoId) {
             const c = this._circuitos.get(String(contextoId || 'padrao'));
             if (!c || c.estado === 'FECHADO') return { permitido: true, estado: 'FECHADO' };
-            if (Date.now() >= c.abertoAteTs) {
-                c.estado = 'MEIO_ABERTO';
-                return { permitido: true, estado: 'MEIO_ABERTO' };
-            }
-            return {
-                permitido: false,
-                estado: 'ABERTO',
-                restanteMs: Math.max(0, c.abertoAteTs - Date.now()),
-                falhasConsecutivas: c.falhasConsecutivas
-            };
+            if (Date.now() >= c.abertoAteTs) { c.estado = 'MEIO_ABERTO'; return { permitido: true, estado: 'MEIO_ABERTO' }; }
+            return { permitido: false, estado: 'ABERTO', restanteMs: Math.max(0, c.abertoAteTs - Date.now()), falhasConsecutivas: c.falhasConsecutivas };
         }
 
-        /**
-         * Calcula percentis P50 e P95 e taxa de sucesso (SLA) sobre o histórico em memória.
-         */
         resetarCircuitBreaker(contextoId = '') {
-            if (!contextoId || contextoId === '*') {
-                this._circuitos.clear();
-                return true;
-            }
-            const k = String(contextoId);
-            this._circuitos.set(k, { estado: 'FECHADO', falhasConsecutivas: 0, abertoAteTs: 0, ultimaMudancaTs: Date.now() });
+            if (!contextoId || contextoId === '*') { this._circuitos.clear(); return true; }
+            this._circuitos.set(String(contextoId), { estado: 'FECHADO', falhasConsecutivas: 0, abertoAteTs: 0, ultimaMudancaTs: Date.now() });
             return true;
         }
 
         obterResumoMetricas() {
-            const total = this._resultados.length;
-            let sucessos = 0;
-            const duracoes = [];
-            for (let i = 0; i < total; i++) {
-                if (this._resultados[i].sucesso) sucessos++;
-                duracoes.push(this._resultados[i].duracaoMs);
-            }
+            const total = this._resultados.length, duracoes = []; let sucessos = 0;
+            for (let i = 0; i < total; i++) { if (this._resultados[i].sucesso) sucessos++; duracoes.push(this._resultados[i].duracaoMs); }
             duracoes.sort((a, b) => a - b);
-            const percentil = (p) => {
-                if (duracoes.length === 0) return 0;
-                const idx = Math.min(duracoes.length - 1, Math.floor((p / 100) * duracoes.length));
-                return Math.round(duracoes[idx]);
-            };
+            const percentil = (p) => (duracoes.length === 0 ? 0 : Math.round(duracoes[Math.min(duracoes.length - 1, Math.floor((p / 100) * duracoes.length))]));
             const media = duracoes.length > 0 ? Math.round(duracoes.reduce((a, b) => a + b, 0) / duracoes.length) : 0;
-
             const circuitosAbertos = [];
-            this._circuitos.forEach((v, k) => {
-                if (v && v.estado !== 'FECHADO') circuitosAbertos.push({ contextoId: k, estado: v.estado, falhas: v.falhasConsecutivas });
-            });
-
-            return {
-                totalExecucoes: total,
-                sucessos,
-                falhas: total - sucessos,
-                taxaSucessoPct: total > 0 ? Math.round((sucessos / total) * 1000) / 10 : 100,
-                latenciaMediaMs: media,
-                latenciaP50Ms: percentil(50),
-                latenciaP95Ms: percentil(95),
-                totalSpans: this._spans.length,
-                circuitosAbertos,
-                totalAlertasAutoCura: this._alertasAutoCura.length,
-                alertasAutoCuraRecentes: this._alertasAutoCura.slice(-10),
-                resultadosRecentes: this._resultados.slice(-25)
-            };
+            this._circuitos.forEach((v, k) => { if (v && v.estado !== 'FECHADO') circuitosAbertos.push({ contextoId: k, estado: v.estado, falhas: v.falhasConsecutivas }); });
+            return { totalExecucoes: total, sucessos, falhas: total - sucessos, taxaSucessoPct: total > 0 ? Math.round((sucessos / total) * 1000) / 10 : 100, latenciaMediaMs: media, latenciaP50Ms: percentil(50), latenciaP95Ms: percentil(95), totalSpans: this._spans.length, circuitosAbertos, totalAlertasAutoCura: this._alertasAutoCura.length, alertasAutoCuraRecentes: this._alertasAutoCura.slice(-10), resultadosRecentes: this._resultados.slice(-25) };
         }
 
-        /**
-         * Exporta o histórico recente de resultados em CSV pronto para auditoria ou planilha.
-         */
+        /* ADR-208: Neutraliza CSV Formula Injection (=, +, -, @) no início de células */
         exportarResultadosCsv() {
             const cab = ['timestamp', 'traceId', 'contextoId', 'rotina', 'alvo', 'sucesso', 'duracaoMs', 'codigoErro', 'autoCuraUsada'];
-            const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const esc = (v) => {
+                let s = String(v ?? '').replace(/[\r\n]+/g, ' ');
+                if (/^[ \t]*[=+\-@]/.test(s)) s = "'" + s;
+                return `"${s.replace(/"/g, '""')}"`;
+            };
             const linhas = [cab.join(';')];
             this._resultados.forEach((r) => {
-                linhas.push([
-                    new Date(r.ts).toISOString(), r.traceId, r.contextoId, r.rotina,
-                    r.alvo, r.sucesso ? 'SIM' : 'NAO', r.duracaoMs, r.codigoErro, r.autoCuraUsada ? 'SIM' : 'NAO'
-                ].map(esc).join(';'));
+                linhas.push([new Date(r.ts).toISOString(), r.traceId, r.contextoId, r.rotina, r.alvo, r.sucesso ? 'SIM' : 'NAO', r.duracaoMs, r.codigoErro, r.autoCuraUsada ? 'SIM' : 'NAO'].map(esc).join(';'));
             });
             return linhas.join('\n');
         }
@@ -271,68 +180,48 @@
                             st.createIndex('contextoId', 'contextoId', { unique: false });
                         }
                     };
-                    req.onsuccess = () => resolve(req.result);
-                    req.onerror = () => resolve(null);
-                } catch (_) {
-                    resolve(null);
-                }
+                    req.onsuccess = () => {
+                        if (this._destruido) { try { req.result.close(); } catch (_) { } resolve(null); return; }
+                        this._dbInst = req.result; resolve(req.result);
+                    };
+                    req.onerror = () => { this._dbPromise = null; resolve(null); };
+                } catch (_) { this._dbPromise = null; resolve(null); }
             });
             return this._dbPromise;
         }
 
         _persistirResultadoIndexedDb(registro) {
+            if (this._destruido) return;
             this._abrirIndexedDb().then((db) => {
-                if (!db) return;
-                try {
-                    const tx = db.transaction(STORE_RESULTADOS, 'readwrite');
-                    tx.objectStore(STORE_RESULTADOS).put(registro);
-                } catch (_) { }
+                if (!db || this._destruido) return;
+                try { const tx = db.transaction(STORE_RESULTADOS, 'readwrite'); tx.objectStore(STORE_RESULTADOS).put(registro); } catch (_) { }
             }).catch(() => { });
+        }
+
+        destruir() {
+            this._destruido = true;
+            if (this._dbInst && typeof this._dbInst.close === 'function') { try { this._dbInst.close(); } catch (_) { } }
+            this._dbInst = null;
+            this._dbPromise = null;
+            this._resultados.length = 0;
+            this._spans.length = 0;
+            this._alertasAutoCura.length = 0;
+            this._circuitos.clear();
+            return true;
         }
     }
 
     return JusGovAutomateObservabilidade;
 }));
-
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
         if (!rootRes || typeof rootRes !== 'object') return;
-        const MOD_ID = "observabilidade_otel";
+        const MOD_ID = 'observabilidade_otel';
         const reg = rootRes.__JUSGOV_MOD_RESILIENCIA__ || (rootRes.__JUSGOV_MOD_RESILIENCIA__ = Object.create(null));
-        let _profSinal = 0;
-        let _seqSinal = 0;
-        const _hashEvento = (txt) => {
-            let h = 0x811c9dc5;
-            const s = String(txt || '').slice(0, 240);
-            for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
-            return h.toString(16).padStart(8, '0');
-        };
-        const _despacharViaLocal = (ehAbort, msg, payload) => {
-            try {
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComunicacao === 'function') {
-                    const ackL = monObs.enviarComunicacao({
-                        origem: MOD_ID,
-                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
-                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
-                        payload,
-                        eventoUid: payload.eventoUid,
-                        eventHash: payload.eventHash
-                    });
-                    if (ackL && ackL.ok) return true;
-                }
-                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
-                    rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload);
-                    if (ehAbort && rootRes.JusGovInstanciaWatchdogParalelo && typeof rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido === 'function') {
-                        rootRes.JusGovInstanciaWatchdogParalelo.registrarFechamentoIndevido(MOD_ID, msg, payload);
-                    }
-                    return true;
-                }
-                return false;
-            } catch (_) { return false; }
-        };
+        let _profSinal = 0, _seqSinal = 0;
+        const _hashEvento = (txt) => { let h = 0x811c9dc5; const s = String(txt || '').slice(0, 240); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0; return h.toString(16).padStart(8, '0'); };
         const _despacharSinal = (ehAbort, codigo, mensagem, detalhes) => {
             if (_profSinal >= 2) return null;
             _profSinal++;
@@ -340,74 +229,11 @@
                 const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
                 const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
                 const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
-                const payload = Object.assign({
-                    moduloId: MOD_ID,
-                    origem: MOD_ID,
-                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
-                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
-                    mensagem: msg,
-                    motivo: msg,
-                    eventHash,
-                    eventoUid
-                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
-                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
-                if (_despacharViaLocal(ehAbort, msg, payload)) {
-                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
-                }
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    try {
-                        chrome.runtime.sendMessage(Object.assign({
-                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
-                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
-                    } catch (_) { }
-                }
-                return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
-            } catch (_) {
-                return null;
-            } finally {
-                _profSinal = Math.max(0, _profSinal - 1);
-            }
+                const payload = Object.assign({ moduloId: MOD_ID, origem: MOD_ID, codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')), mensagem: msg, ehAbort: Boolean(ehAbort), eventoUid, eventHash, ts: Date.now() }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') { rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo(MOD_ID, payload); return { ok: true, eventoUid, eventHash, transporte: 'direto_memoria' }; }
+                return { ok: true, eventoUid, eventHash, transporte: 'local_sem_health' };
+            } catch (_) { return null; } finally { _profSinal = Math.max(0, _profSinal - 1); }
         };
-        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
-            try {
-                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
-                const destNorm = String(destino || '*').trim().toLowerCase();
-                const acaoNorm = String(acao || 'evento').trim();
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
-                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
-                }
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    return new Promise((resolve) => {
-                        try {
-                            chrome.runtime.sendMessage({
-                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
-                                origem: MOD_ID,
-                                destino: destNorm,
-                                subacao: acaoNorm,
-                                payload: dados || {},
-                                modoAvisoEntrega: opts.modoAvisoEntrega,
-                                ttlAvisoMs: opts.ttlAvisoMs,
-                                timeoutRepasseMs: opts.timeoutRepasseMs,
-                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
-                            }, (resp) => {
-                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
-                                resolve(resp || { ok: false });
-                            });
-                        } catch (_) { resolve({ ok: false }); }
-                    });
-                }
-                return Promise.resolve({ ok: false });
-            } catch (_) {
-                return Promise.resolve({ ok: false });
-            }
-        };
-        reg[MOD_ID] = Object.freeze({
-            moduloId: MOD_ID,
-            origem: "src/mod-automate/runtime/observabilidade-otel.js",
-            reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
-            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
-            enviarComunicacao: _enviarComunicacaoModulo
-        });
+        reg[MOD_ID] = Object.freeze({ moduloId: MOD_ID, origem: 'src/mod-automate/runtime/observabilidade-otel.js', reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx), reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx) });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));

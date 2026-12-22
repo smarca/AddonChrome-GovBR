@@ -1,10 +1,10 @@
 /* ============================================================================
 - Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
 - Autor/Contato: smarca@gmail.com
-- Módulo: Automação Web (Pipe Engine Assíncrono — Browser, DOM Ativo, IDB, Crypto, File System & Bridge MV3)
+- Módulo: Automação Web (Pipe Engine Assíncrono - Browser, DOM Ativo, IDB, Crypto, File System & Bridge MV3)
 - Origem: src/mod-automate/runtime/pipe-engine-async.js
-- Hash: 27f6a57309cf42b940fb149de0182657
-- Sign: dd9d309756131c98445920ef8df9015f05dcb15c56615ccb1ca5406f9e78ee3f
+- Hash: b6ec2a426adb26d3ae211f7608e957ff
+- Sign: aaab39c7863eea48395a9155f462e507e79b61676f4a62e2a8f8edff8d87d171
 - ============================================================================ */
 
 /*
@@ -21,7 +21,9 @@
     if (typeof module === 'object' && module.exports) {
         module.exports = factory(root);
     } else {
-        root.JusGovMarcaPipeAsync = factory(root);
+        const ClsPipeAsync = factory(root);
+        root.JusGovMarcaPipeAsync = ClsPipeAsync;
+        root.JusGovMarcaPipeEngineAsync = ClsPipeAsync;
     }
 }(typeof self !== 'undefined' ? self : this, function (root) {
     'use strict';
@@ -58,6 +60,7 @@
     /* IndexedDB nativo leve para Categorias 42, 53 e 57 (Stores: dados, memoria, processados, auditoria, checkpoints) */
     const DB_NAME = 'JusGovBR_PipeEngine_DB';
     const DB_VERSION = 1;
+    /* Abrir Idb na interface do usuario */
     function abrirIdb() {
         return new Promise((resolve, reject) => {
             if (typeof indexedDB === 'undefined') { reject(new Error('IndexedDB indisponível neste contexto.')); return; }
@@ -72,6 +75,7 @@
             req.onerror = () => reject(req.error || new Error('Erro ao abrir IndexedDB.'));
         });
     }
+    /* Rotina auxiliar: idb op */
     async function idbOp(storeName, mode, fn) {
         const db = await abrirIdb();
         return await new Promise((resolve, reject) => {
@@ -82,6 +86,7 @@
             req.onerror = () => reject(req.error);
         });
     }
+    /* Rotina auxiliar: idb get all */
     async function idbGetAll(storeName) {
         const db = await abrirIdb();
         return await new Promise((resolve, reject) => {
@@ -92,15 +97,24 @@
         });
     }
 
+    /* Rotina auxiliar: dormir */
     function dormir(ms) { return new Promise((r) => setTimeout(r, Math.max(0, Number(ms) || 0))); }
+    /* ENG-00.1 / NAT-06: Fast-path C++ nativo via BaseModulo.elementoVisivelNativo (Element.prototype.checkVisibility) */
     function ehVisivelEl(el) {
+        if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.elementoVisivelNativo === 'function') {
+            return JusGovBaseModulo.elementoVisivelNativo(el);
+        }
         if (!el || el.nodeType !== 1) return false;
+        if (typeof el.checkVisibility === 'function') {
+            try { if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (_) { }
+        }
         const cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
         if (cs && (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0')) return false;
         const r = el.getBoundingClientRect ? el.getBoundingClientRect() : { width: 1, height: 1 };
         return r.width > 0 && r.height > 0;
     }
 
+    /* Coletar Profundo no escopo do modulo */
     function coletarProfundo(sel, apenasPrimeiro) {
         if (typeof document === 'undefined' || !sel) return apenasPrimeiro ? null : [];
         const res = [];
@@ -130,15 +144,34 @@
         return apenasPrimeiro ? (res[0] || null) : res;
     }
 
+    /* Rotina auxiliar: sha hex */
     async function shaHex(alg, txt) {
         const buf = await crypto.subtle.digest(alg, new TextEncoder().encode(String(txt ?? '')));
         return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
     }
+    /* Rotina auxiliar: hmac sha256 hex */
     async function hmacSha256Hex(chave, txt) {
         const enc = new TextEncoder();
         const key = await crypto.subtle.importKey('raw', enc.encode(String(chave ?? '')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
         const sig = await crypto.subtle.sign('HMAC', key, enc.encode(String(txt ?? '')));
         return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+    /* Rotina auxiliar: aes gcm cript */
+    /* ADR-239: Conversores Base64 em chunks de 8KB O(N) + validação segura contra Base64 URL-safe/corrompido */
+    function _bytesParaBase64(bytesOuAb) {
+        const u8 = bytesOuAb instanceof Uint8Array ? bytesOuAb : new Uint8Array(bytesOuAb || 0);
+        let bin = '';
+        for (let i = 0; i < u8.length; i += 8192) bin += String.fromCharCode(...u8.subarray(i, i + 8192));
+        return btoa(bin);
+    }
+    function _base64ParaBytes(b64Bruto) {
+        const limpo = String(b64Bruto || '').replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+        if (!limpo) return new Uint8Array(0);
+        const pad = limpo.length % 4 === 0 ? limpo : limpo + '='.repeat(4 - (limpo.length % 4));
+        const bin = atob(pad);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
     }
     async function aesGcmCript(txt, senha) {
         const enc = new TextEncoder();
@@ -149,13 +182,12 @@
         const cipher = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(String(txt ?? ''))));
         const merged = new Uint8Array(salt.length + iv.length + cipher.length);
         merged.set(salt, 0); merged.set(iv, 16); merged.set(cipher, 28);
-        let bin = ''; merged.forEach((b) => { bin += String.fromCharCode(b); });
-        return btoa(bin);
+        return _bytesParaBase64(merged);
     }
+    /* Rotina auxiliar: aes gcm decript */
     async function aesGcmDecript(b64, senha) {
-        const bin = atob(String(b64 || ''));
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const bytes = _base64ParaBytes(b64);
+        if (bytes.length < 29) throw new Error('Payload AES-GCM inválido ou truncado.');
         const salt = bytes.slice(0, 16), iv = bytes.slice(16, 28), cipher = bytes.slice(28);
         const enc = new TextEncoder();
         const baseKey = await crypto.subtle.importKey('raw', enc.encode(String(senha ?? '')), 'PBKDF2', false, ['deriveKey']);
@@ -163,42 +195,55 @@
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
         return new TextDecoder().decode(plain);
     }
+    /* ADR-239: Pipeline nativo pipeThrough evita deadlock de backpressure em payloads > 64KB e unhandled rejection */
     async function gzipB64(txt, comprimir) {
         if (comprimir) {
-            const cs = new CompressionStream('gzip');
-            const w = cs.writable.getWriter();
-            w.write(new TextEncoder().encode(String(txt ?? ''))); w.close();
-            const ab = await new Response(cs.readable).arrayBuffer();
-            let bin = ''; new Uint8Array(ab).forEach((b) => { bin += String.fromCharCode(b); });
-            return btoa(bin);
+            const bytesIn = new TextEncoder().encode(String(txt ?? ''));
+            const streamComp = new Response(bytesIn).body.pipeThrough(new CompressionStream('gzip'));
+            const ab = await new Response(streamComp).arrayBuffer();
+            return _bytesParaBase64(ab);
         }
-        const bin = atob(String(txt || ''));
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const ds = new DecompressionStream('gzip');
-        const w = ds.writable.getWriter(); w.write(bytes); w.close();
-        return await new Response(ds.readable).text();
+        const bytes = _base64ParaBytes(txt);
+        const streamDesc = new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
+        return await new Response(streamDesc).text();
     }
 
+    /* Rola apenas dentro do proprio frame/container rolavel mais proximo, evitando deslocar iframes/casca externa do PJe */
+    function _rolarContidoPipe(el, opts = {}) {
+        if (!el || typeof el.scrollIntoView !== 'function') return;
+        try {
+            if (typeof el.getBoundingClientRect === 'function') {
+                const r = el.getBoundingClientRect();
+                const win = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                const vw = (win && win.innerWidth) || 0, vh = (win && win.innerHeight) || 0;
+                if (vw > 0 && vh > 0 && r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= vh && r.left >= 0 && r.right <= vw) return;
+            }
+            el.scrollIntoView({ container: 'nearest', block: opts.block || 'nearest', inline: opts.inline || 'nearest', behavior: opts.behavior || 'instant' });
+        } catch (_) {
+            try { el.scrollIntoView({ block: opts.block || 'nearest', inline: opts.inline || 'nearest', behavior: opts.behavior || 'instant' }); } catch (_2) { }
+        }
+    }
+    /* Rotina auxiliar: invocar bridge mv3 */
     async function invocarBridgeMv3(cmdEn, entrada, args) {
         if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
             throw new Error(`Comando MV3 "${cmdEn}" requer execução dentro da extensão Chrome.`);
         }
         let payloadIn = entrada;
         if (typeof HTMLElement !== 'undefined' && entrada instanceof HTMLElement) {
-            entrada.scrollIntoView({ block: 'center', behavior: 'instant' });
+            _rolarContidoPipe(entrada, { block: 'nearest', behavior: 'instant' });
             const r = entrada.getBoundingClientRect();
             payloadIn = { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), rect: { x: r.x, y: r.y, width: r.width, height: r.height } };
         }
-        const resp = await new Promise((resolve) => {
+        const resp = await new Promise((resolve, reject) => {
             const PipeSyncGate = (root && root.JusGovMarcaPipeEngine) || null;
             if (PipeSyncGate && typeof PipeSyncGate.operacaoPermitidaNoManifest === 'function') {
                 const gA = PipeSyncGate.operacaoPermitidaNoManifest(cmdEn);
                 if (!gA.permitida) {
-                    return Promise.reject(new Error(`Função "${cmdEn}" desabilitada dinamicamente pelo manifest.json (requer permissão: ${gA.faltantes.join(', ')}).`));
+                    reject(new Error(`Função "${cmdEn}" desabilitada dinamicamente pelo manifest.json (requer permissão: ${gA.faltantes.join(', ')}).`));
+                    return;
                 }
             }
-            chrome.runtime.sendMessage({ acao: 'PIPE_MV3_EXEC', command: cmdEn, input: payloadIn, args: args || [] }, (r) => {
+            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'PIPE_MV3_EXEC', command: cmdEn, input: payloadIn, args: args || [] }, (r) => {
                 if (chrome.runtime) void chrome.runtime.lastError;
                 resolve(r || { ok: false, error: 'Sem resposta do Service Worker.' });
             });
@@ -208,6 +253,7 @@
         return resp.result;
     }
 
+    /* Rotina auxiliar: dividir topo por delimitador */
     function dividirTopoPorDelimitador(expr, delim) {
         const out = []; let buf = ''; let prof = 0; let q = null; let esc = false;
         for (let i = 0; i < expr.length; i++) {
@@ -226,12 +272,20 @@
         return out;
     }
 
+    /* Classe JusGovMarcaPipeAsync: encapsula a logica e o estado de jus gov marca pipe async */
     class JusGovMarcaPipeAsync {
+        /* Getter NULL_OBJECT: retorna o valor atual de null object */
         static get NULL_OBJECT() {
             return Object.freeze({
                 avaliarPipelineAsync: async (e, v) => v,
+                executarAsync: async (v) => v,
                 executarPassoAsync: async () => ({ tratado: false })
             });
+        }
+
+        /* BUG-186: Alias canônico consumido pelo Interpretador AST (Modo 1) e Transpilador (Modo 2) */
+        static async executarAsync(valorEntrada, expressaoBruta, opcoes = {}) {
+            return await JusGovMarcaPipeAsync.avaliarPipelineAsync(expressaoBruta, valorEntrada, opcoes);
         }
 
         /**
@@ -260,7 +314,7 @@
                 for (let i = 0; i < ramosCoal.length; i++) {
                     try {
                         const v = await JusGovMarcaPipeAsync.avaliarPipelineAsync(ramosCoal[i], valorInicial, opcoes);
-                        if (v !== null && v !== undefined && v !== '') return v;
+                        if (v !== null && v !== undefined) return v;
                     } catch (_) { }
                 }
                 return null;
@@ -276,6 +330,8 @@
                 if ((tk.startsWith('"') && tk.endsWith('"')) || (tk.startsWith("'") && tk.endsWith("'"))) {
                     return tk.slice(1, -1).replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\r/g, '\r').replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
                 }
+                if (/^(?:@item|@param|\$item|\$_item)$/i.test(tk)) return ('item' in variaveis) ? variaveis.item : valCtx;
+                if (/^(?:\$index|\$_index)$/i.test(tk)) return ('index' in variaveis) ? variaveis.index : 0;
                 if (tk.startsWith('$') || tk.startsWith('&_')) {
                     const segs = tk.replace(/^(?:\$\$_?|\$__?|\$_?|&_)/, '').replace(/\?\./g, '.').split('.').filter(Boolean);
                     let cur = variaveis[segs[0]];
@@ -352,6 +408,10 @@
                     if (rSync && rSync.tratado) {
                         valAtual = rSync.valor;
                         if (rSync.elDom !== undefined) elDomAtual = rSync.elDom;
+                    } else if (typeof PipeSync._executarPassoBaseAutonomo === 'function') {
+                        const rBase = PipeSync._executarPassoBaseAutonomo(stageStr, valAtual, { variaveisSnapshot: variaveis, gravarVar: (k, v) => { variaveis[k] = v; } });
+                        if (rBase && rBase.tratado) valAtual = rBase.valor;
+                        else throw new Error(`Operação desconhecida no Pipe Engine Async: "${stageStr}"`);
                     } else {
                         throw new Error(`Operação desconhecida no Pipe Engine Async: "${stageStr}"`);
                     }
@@ -361,6 +421,7 @@
             return valAtual;
         }
 
+        /* Executa rotina operacional: executar passo async */
         static async executarPassoAsync(passoBruto, estado, ctxH = {}) {
             const p = String(passoBruto || '').trim();
             const PipeSync = (root && root.JusGovMarcaPipeEngine) || null;
@@ -448,8 +509,8 @@
                 else if (fnEn === 'double_click') el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
                 else if (fnEn === 'right_click') el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
                 else if (fnEn === 'hover') ['pointerover', 'mouseover', 'mouseenter', 'mousemove'].forEach((ev) => el.dispatchEvent(new MouseEvent(ev, { bubbles: true })));
-                else if (fnEn === 'focus') el.focus();
-                else if (fnEn === 'scroll_into_view') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                else if (fnEn === 'focus') el.focus({ preventScroll: true });
+                else if (fnEn === 'scroll_into_view') _rolarContidoPipe(el, { block: 'nearest', behavior: 'smooth' });
                 else if (fnEn === 'clear_input') { el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
                 return ok(el, el);
             }
@@ -457,7 +518,7 @@
                 if (!el) throw new Error(`Elemento DOM nulo para "${fnEn}".`);
                 const texto = await resStr(0, '');
                 const delay = fnEn === 'human_type' ? Math.max(15, Math.round(12000 / Math.max(10, await resNum(1, 65)))) : Math.max(0, await resNum(1, 0));
-                el.focus();
+                el.focus({ preventScroll: true });
                 if (delay <= 0) {
                     el.value = texto;
                     el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -515,8 +576,49 @@
             if (fnEn === 'paste_html') {
                 if (!el) throw new Error('Editor destino nulo em paste_html.');
                 const h = await resStr(0, '');
-                el.focus();
-                if (el.isContentEditable) el.innerHTML = h; else el.value = h;
+                el.focus({ preventScroll: true });
+                if (el.isContentEditable) {
+                    /* ADR-234 (ROOT-00 MV3): Sanitização DOM nativa via DOMParser + DocumentFragment (zero innerHTML) */
+                    const docAlvo = el.ownerDocument || (typeof document !== 'undefined' ? document : null);
+                    if (typeof DOMParser === 'function' && docAlvo) {
+                        const parsedH = new DOMParser().parseFromString(String(h || ''), 'text/html');
+                        const TAGS_PROIB = new Set(['SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'LINK', 'STYLE', 'META', 'BASE', 'FORM']);
+                        const limparNo = (no) => {
+                            if (!no) return null;
+                            if (no.nodeType === 3) return docAlvo.createTextNode(no.nodeValue || '');
+                            if (no.nodeType !== 1) return null;
+                            const tag = String(no.tagName || '').toUpperCase();
+                            if (TAGS_PROIB.has(tag)) return null;
+                            const novo = docAlvo.createElement(tag.toLowerCase());
+                            for (let ai = 0; ai < (no.attributes ? no.attributes.length : 0); ai++) {
+                                const at = no.attributes[ai];
+                                const nmA = String(at.name || '').toLowerCase(), valA = String(at.value || '').trim();
+                                if (nmA.startsWith('on') || nmA === 'srcdoc') continue;
+                                if ((nmA === 'href' || nmA === 'src' || nmA === 'xlink:href' || nmA === 'action') && /^(?:javascript|vbscript|data\s*:\s*text\/html)/i.test(valA)) continue;
+                                try { novo.setAttribute(nmA, at.value); } catch (_) { }
+                            }
+                            for (let ci = 0; ci < no.childNodes.length; ci++) {
+                                const fnC = limparNo(no.childNodes[ci]);
+                                if (fnC) novo.appendChild(fnC);
+                            }
+                            return novo;
+                        };
+                        const frag = docAlvo.createDocumentFragment();
+                        const corpoH = parsedH && parsedH.body;
+                        if (corpoH) {
+                            for (let bi = 0; bi < corpoH.childNodes.length; bi++) {
+                                const nSafe = limparNo(corpoH.childNodes[bi]);
+                                if (nSafe) frag.appendChild(nSafe);
+                            }
+                        }
+                        if (typeof el.replaceChildren === 'function') el.replaceChildren(frag);
+                        else { el.textContent = ''; el.appendChild(frag); }
+                    } else {
+                        el.textContent = String(h || '');
+                    }
+                } else {
+                    el.value = h;
+                }
                 el.dispatchEvent(new Event('input', { bubbles: true }));
                 el.dispatchEvent(new Event('change', { bubbles: true }));
                 return ok(el, el);
@@ -537,9 +639,7 @@
                 if (dados instanceof Blob) blob = dados;
                 else {
                     const b64 = String(dados || '').includes(',') ? String(dados).split(',')[1] : String(dados || '');
-                    const bin = atob(b64), arr = new Uint8Array(bin.length);
-                    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-                    blob = new Blob([arr], { type: mime });
+                    blob = new Blob([_base64ParaBytes(b64)], { type: mime });
                 }
                 const dt = new DataTransfer();
                 dt.items.add(new File([blob], nome, { type: mime }));
@@ -549,39 +649,70 @@
             }
             if (fnEn === 'fetch_blob_base64') {
                 const r = await fetch(txt, { credentials: 'include' });
-                const ab = await r.arrayBuffer();
-                let bin = ''; new Uint8Array(ab).forEach((b) => { bin += String.fromCharCode(b); });
-                return ok(btoa(bin));
+                return ok(_bytesParaBase64(await r.arrayBuffer()));
             }
+            /* ADR-239: Extração segura (alvo, timeout) sem confundir argumento de busca com timeout quando txt está vazio */
+            const resAlvoETo = async (defTo = 10000) => {
+                const txtStr = (typeof val === 'string') ? val : '';
+                const pipeComTo = Boolean(txtStr && argsRaw.length === 1);
+                const alvoRes = pipeComTo ? txtStr : ((argsRaw.length >= 1 ? await resStr(0, '') : '') || txtStr);
+                const toRes = argsRaw.length >= 2 ? await resNum(1, defTo) : (pipeComTo ? await resNum(0, defTo) : defTo);
+                return { alvo: alvoRes, to: Math.max(0, toRes) };
+            };
+
+            /* ADR-239: Bloco _ehExt() promovido ANTES de wait_* (antes era código morto inalcançável no Offscreen!) */
+            const _ehExt = () => (typeof location !== 'undefined' && String(location.protocol || '').toLowerCase() === 'chrome-extension:');
+            const _witPipe = (fn, a = []) => (ctxH && ctxH.ponteWit && typeof ctxH.ponteWit.invocarWit === 'function') ? ctxH.ponteWit.invocarWit(fn, a, { signal: ctxH.signal }) : Promise.resolve(null);
+            if (_ehExt() && ctxH && ctxH.ponteWit && typeof ctxH.ponteWit.invocarWit === 'function') {
+                if (fnEn === 'current_url') return ok(String((await _witPipe('tab.url', [])) || ''));
+                if (fnEn === 'page_title') return ok(String((await _witPipe('tab.title', [])) || ''));
+                if (fnEn === 'navigate') return ok(Boolean(await _witPipe('web.navigate', [txt])));
+                if (fnEn === 'reload_page') return ok(Boolean(await _witPipe('tab.reload', [])));
+                if (fnEn === 'copy_clipboard') { await _witPipe('clipboard.set', [txt]); return ok(val); }
+                if (fnEn === 'read_clipboard') return ok(String((await _witPipe('clipboard.get', [])) || ''));
+                if (fnEn === 'wait_selector') { const { alvo: sW, to: tW } = await resAlvoETo(10000); return ok(Boolean(await _witPipe('web.wait', [sW, tW]))); }
+                if (fnEn === 'wait_hidden') { const { alvo: sH, to: tH } = await resAlvoETo(10000); return ok(Boolean(await _witPipe('web.waitGone', [sH, tH]))); }
+                if (fnEn === 'wait_text') { const { alvo: sT, to: tT } = await resAlvoETo(10000); return ok(Boolean(await _witPipe('web.waitContent', [sT, '', tT]))); }
+                if (fnEn === 'wait_url_change') { const rU = await _witPipe('tab.waitChanged', ['', 'url', await resNum(0, 10000)]); return ok((rU && rU.url) || ''); }
+                if (fnEn === 'wait_dom_stable') return ok(Boolean(await _witPipe('sync.domStable', [await resNum(0, 450), await resNum(1, 10000)])));
+                if (fnEn === 'wait_network_idle') return ok(Boolean(await _witPipe('sync.netIdle', [await resNum(0, 450), await resNum(1, 10000)])));
+                if (fnEn === 'deep_query' || fnEn === 'by_text' || fnEn === 'by_role' || fnEn === 'smart_locate' || fnEn === 'heal_selector') return ok(await _witPipe('web.locate', [await resStr(0, '') || txt]));
+                if (fnEn === 'deep_query_all') return ok((await _witPipe('web.readAll', [await resStr(0, '') || txt])) || []);
+                if (fnEn === 'get_cookie') return ok(await invocarBridgeMv3('chrome_get_cookie', await resStr(0, '') || txt, []));
+                if (fnEn === 'set_cookie') return ok(await invocarBridgeMv3('chrome_set_cookie', await resStr(0, ''), [await resStr(1, ''), await resNum(2, 0)]));
+            }
+
             if (fnEn === 'wait_selector' || fnEn === 'wait_hidden' || fnEn === 'wait_text' || fnEn === 'wait_url_change' || fnEn === 'wait_condition' || fnEn === 'wait_dom_stable' || fnEn === 'wait_network_idle') {
-                const to = await resNum(argsRaw.length >= 2 ? 1 : 0, 10000);
-                const tFim = Date.now() + to;
                 if (fnEn === 'wait_selector') {
-                    const sel = argsRaw.length >= 2 ? await resStr(0, '') : (txt || await resStr(0, ''));
+                    const { alvo: sel, to } = await resAlvoETo(10000);
+                    const tFim = Date.now() + to;
                     while (Date.now() < tFim) { const a = coletarProfundo(sel, true); if (a) return ok(a, a); await dormir(150); }
                     throw new Error(`Timeout aguardando seletor: ${sel}`);
                 }
                 if (fnEn === 'wait_hidden') {
-                    const sel = argsRaw.length >= 2 ? await resStr(0, '') : (txt || await resStr(0, ''));
+                    const { alvo: sel, to } = await resAlvoETo(10000);
+                    const tFim = Date.now() + to;
                     while (Date.now() < tFim) { const a = coletarProfundo(sel, true); if (!a || !ehVisivelEl(a)) return ok(true); await dormir(150); }
                     return ok(false);
                 }
                 if (fnEn === 'wait_text') {
-                    const alvo = argsRaw.length >= 2 ? await resStr(0, '') : (txt || await resStr(0, ''));
-                    while (Date.now() < tFim) { const corpo = el ? el.innerText : (document.body ? document.body.innerText : ''); if (String(corpo || '').includes(alvo)) return ok(true); await dormir(150); }
+                    const { alvo, to } = await resAlvoETo(10000);
+                    const tFim = Date.now() + to;
+                    while (Date.now() < tFim) { const corpo = el ? (el.innerText || el.textContent) : (document.body ? (document.body.innerText || document.body.textContent) : ''); if (String(corpo || '').includes(alvo)) return ok(true); await dormir(150); }
                     return ok(false);
                 }
                 if (fnEn === 'wait_url_change') {
+                    const to = await resNum(0, 10000), tFim = Date.now() + to;
                     const url0 = typeof location !== 'undefined' ? location.href : '';
                     while (Date.now() < tFim) { if (typeof location !== 'undefined' && location.href !== url0) return ok(location.href); await dormir(150); }
                     return ok(url0);
                 }
                 if (fnEn === 'wait_condition') {
-                    const pred = argsRaw[0] || '';
+                    const pred = argsRaw[0] || '', to = await resNum(1, 10000), tFim = Date.now() + to;
                     while (Date.now() < tFim) { if (await ctxH.avaliarSub(pred, val)) return ok(true); await dormir(200); }
                     return ok(false);
                 }
-                const quiet = await resNum(0, 450);
+                const quiet = await resNum(0, 450), to = await resNum(1, 10000), tFim = Date.now() + to;
                 let ultMut = Date.now();
                 let obs = null;
                 if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined' && document.body) {
@@ -592,11 +723,11 @@
                 finally { if (obs) obs.disconnect(); }
             }
             if (fnEn === 'scroll_until_found') {
-                const alvo = argsRaw.length >= 2 ? await resStr(0, '') : (txt || await resStr(0, ''));
-                const maxR = Math.max(1, Math.trunc(await resNum(argsRaw.length >= 2 ? 1 : 0, 15)));
+                const { alvo, to: maxRRaw } = await resAlvoETo(15);
+                const maxR = Math.max(1, Math.trunc(maxRRaw || 15));
                 for (let k = 0; k < maxR; k++) {
                     const a = (alvo.startsWith('.') || alvo.startsWith('#') || alvo.includes('[')) ? coletarProfundo(alvo, true) : Array.from(document.querySelectorAll('*')).find((x) => ehVisivelEl(x) && x.children.length === 0 && String(x.textContent || '').includes(alvo));
-                    if (a) { a.scrollIntoView({ block: 'center' }); return ok(a, a); }
+                    if (a) { _rolarContidoPipe(a, { block: 'nearest', behavior: 'instant' }); return ok(a, a); }
                     if (typeof window !== 'undefined') window.scrollBy(0, 600);
                     await dormir(350);
                 }
@@ -611,7 +742,7 @@
             if (fnEn === 'reload_page') { if (typeof location !== 'undefined') location.reload(); return ok(true); }
             if (fnEn === 'copy_clipboard') {
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    await new Promise((r) => chrome.runtime.sendMessage({ acao: 'COPIAR_CLIPBOARD_OFFSCREEN', texto: txt, html: '' }, () => { if (chrome.runtime) void chrome.runtime.lastError; r(); }));
+                    await new Promise((r) => ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'COPIAR_CLIPBOARD_OFFSCREEN', texto: txt, html: '' }, () => { if (chrome.runtime) void chrome.runtime.lastError; r(); }));
                 }
                 return ok(val);
             }
@@ -659,14 +790,25 @@
                 const fn = await resStr(0, 'export.txt'), mime = await resStr(1, fn.endsWith('.json') ? 'application/json' : (fn.endsWith('.csv') ? 'text/csv;charset=utf-8' : 'text/plain;charset=utf-8'));
                 const blob = val instanceof Blob ? val : new Blob([typeof val === 'object' ? JSON.stringify(val, null, 2) : String(val ?? '')], { type: mime });
                 const u = URL.createObjectURL(blob), a = document.createElement('a');
-                a.href = u; a.download = fn; document.body.appendChild(a); a.click(); a.remove();
+                /* R3-01: Monta link de download na raiz HTML */
+                a.href = u; a.download = fn; (document.documentElement || document.body).appendChild(a); a.click(); a.remove();
                 setTimeout(() => URL.revokeObjectURL(u), 2000);
                 return ok(true);
             }
             if (fnEn === 'get_cookie') {
                 if (typeof document === 'undefined') return ok('');
                 const nm = await resStr(0, '') || txt;
-                const mapC = {}; document.cookie.split(';').forEach((pC) => { const ix = pC.indexOf('='); if (ix > 0) mapC[pC.slice(0, ix).trim()] = decodeURIComponent(pC.slice(ix + 1).trim()); });
+                /* R3-01: Protege decodeURIComponent contra cookies com '%' literal (evita URIError) */
+                const mapC = {};
+                document.cookie.split(';').forEach((pC) => {
+                    const ix = pC.indexOf('=');
+                    if (ix > 0) {
+                        const brutoC = pC.slice(ix + 1).trim();
+                        let decC = brutoC;
+                        try { decC = decodeURIComponent(brutoC); } catch (_) { decC = brutoC; }
+                        mapC[pC.slice(0, ix).trim()] = decC;
+                    }
+                });
                 return ok(nm ? (mapC[nm] || '') : mapC);
             }
             if (fnEn === 'set_cookie') {
@@ -682,7 +824,15 @@
                 return ok(true);
             }
             if (fnEn === 'broadcast_msg') {
-                if (typeof BroadcastChannel !== 'undefined') { const bc = new BroadcastChannel(await resStr(0, 'jusgov_pipe')); bc.postMessage(await resArg(1, val)); bc.close(); }
+                if (typeof BroadcastChannel !== 'undefined') {
+                    let bc = null;
+                    try {
+                        bc = new BroadcastChannel(await resStr(0, 'jusgov_pipe'));
+                        bc.postMessage(await resArg(1, val));
+                    } catch (_) { return ok(false); } finally {
+                        try { if (bc) bc.close(); } catch (_) { }
+                    }
+                }
                 return ok(true);
             }
 
@@ -724,16 +874,18 @@
                 }
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                     try {
-                        chrome.runtime.sendMessage({ acao: 'EXIBIR_MENSAGEM_NA_TELA', payload: { idHost: 'jusgov-pipe-toast', mensagem: msgUx, corBorda, duracaoMs: dur, posicao: 'topo_centro' } }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'EXIBIR_MENSAGEM_NA_TELA', payload: { idHost: 'jusgov-pipe-toast', mensagem: msgUx, corBorda, duracaoMs: dur, posicao: 'topo_centro' } }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                         return ok(val);
                     } catch (_) { }
                 }
-                if (typeof document !== 'undefined' && document.body) {
+                const raizToastPipe = (typeof document !== 'undefined') ? (document.documentElement || document.body) : null;
+                if (raizToastPipe) {
                     const dv = document.createElement('div');
                     dv.textContent = msgUx;
                     dv.style.cssText = `position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2147483647;padding:8px 16px;border-radius:8px;color:#f8fafc;background:#1e293b;border:1.5px solid ${corBorda};font:700 12px system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.36);cursor:pointer;`;
                     dv.addEventListener('click', () => dv.remove(), { once: true });
-                    document.body.appendChild(dv);
+                    /* AUD-24: Injecao obrigatoria na raiz HTML */
+                    raizToastPipe.appendChild(dv);
                     setTimeout(() => { if (dv.parentNode) dv.remove(); }, dur);
                 }
                 return ok(val);
@@ -881,7 +1033,7 @@
                 const ref = _mapaDestiladoRefs.get(idM);
                 if (!ref) throw new Error('ID não encontrado no mapa destilado: ' + idM);
                 if (acM === 'click') ref.click();
-                else if (acM === 'type') { ref.focus(); ref.value = vM; ref.dispatchEvent(new Event('input', { bubbles: true })); ref.dispatchEvent(new Event('change', { bubbles: true })); }
+                else if (acM === 'type') { ref.focus({ preventScroll: true }); ref.value = vM; ref.dispatchEvent(new Event('input', { bubbles: true })); ref.dispatchEvent(new Event('change', { bubbles: true })); }
                 else if (acM === 'select') await ctxH.avaliarSub(`select_option(${JSON.stringify(vM)})`, ref);
                 return ok(ref, ref);
             }
@@ -957,7 +1109,11 @@
                 const col = await resStr(0, 'default');
                 if (fnEn === 'semantic_remember') {
                     const meta = await resArg(1, '');
-                    await idbOp('memoria', 'readwrite', (st) => st.put({ __pk: `${col}::${Date.now()}_${Math.random()}`, col, text: txt, meta, ts: Date.now() }));
+                    /* ENG-00.1 / NAT-03: Substitui Math.random() por UID criptografico nativo (crypto.randomUUID) */
+                    const pkMem = (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.gerarUidNativo === 'function')
+                        ? `${col}::${JusGovBaseModulo.gerarUidNativo('mem')}`
+                        : `${col}::${(typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') ? crypto.randomUUID() : Date.now()}`;
+                    await idbOp('memoria', 'readwrite', (st) => st.put({ __pk: pkMem, col, text: txt, meta, ts: Date.now() }));
                     return ok(true);
                 }
                 if (fnEn === 'semantic_recall') {
@@ -1054,15 +1210,20 @@
                 const f = await val.getFile(), tp = (await resStr(0, 'text')).toLowerCase();
                 if (tp === 'json') return ok(JSON.parse(await f.text()));
                 if (tp === 'arraybuffer') return ok(await f.arrayBuffer());
-                if (tp === 'base64') { const ab = await f.arrayBuffer(); let bin = ''; new Uint8Array(ab).forEach((b) => { bin += String.fromCharCode(b); }); return ok(btoa(bin)); }
+                if (tp === 'base64') return ok(_bytesParaBase64(await f.arrayBuffer()));
                 return ok(await f.text());
             }
             if (fnEn === 'write_local_file') {
                 const dirH = await resArg(0), nome = await resStr(1, 'arquivo.txt'), cont = argsRaw.length >= 3 ? await resArg(2) : val;
                 const fh = await dirH.getFileHandle(nome, { create: true });
                 const wr = await fh.createWritable();
-                await wr.write((typeof cont === 'object' && !(cont instanceof Blob)) ? JSON.stringify(cont, null, 2) : cont);
-                await wr.close();
+                try {
+                    await wr.write((typeof cont === 'object' && !(cont instanceof Blob)) ? JSON.stringify(cont, null, 2) : cont);
+                    await wr.close();
+                } catch (errWr) {
+                    try { await wr.abort(); } catch (_) { }
+                    throw errWr;
+                }
                 return ok(true);
             }
 
@@ -1072,11 +1233,20 @@
                 const urlWs = await resStr(0, ''), toMs = Math.max(500, await resNum(1, 5000));
                 if (typeof WebSocket === 'undefined' || !urlWs) throw new Error('WebSocket ou URL indisponível.');
                 return ok(await new Promise((resolve, reject) => {
+                    let encerradoWs = false;
                     const ws = new WebSocket(urlWs);
-                    const tm = setTimeout(() => { try { ws.close(); } catch (_) { } reject(new Error('Timeout WebSocket')); }, toMs);
-                    ws.onopen = () => ws.send(typeof val === 'string' ? val : JSON.stringify(val));
-                    ws.onmessage = (ev) => { clearTimeout(tm); try { ws.close(); } catch (_) { } resolve(ev.data); };
-                    ws.onerror = () => { clearTimeout(tm); reject(new Error('Falha na conexão WebSocket.')); };
+                    const concluirWs = (okWs, dadoOuErr) => {
+                        if (encerradoWs) return;
+                        encerradoWs = true;
+                        clearTimeout(tm);
+                        try { ws.close(); } catch (_) { }
+                        if (okWs) resolve(dadoOuErr); else reject(dadoOuErr);
+                    };
+                    const tm = setTimeout(() => concluirWs(false, new Error('Timeout WebSocket')), toMs);
+                    ws.onopen = () => { try { ws.send(typeof val === 'string' ? val : JSON.stringify(val)); } catch (errS) { concluirWs(false, errS); } };
+                    ws.onmessage = (ev) => concluirWs(true, ev.data);
+                    ws.onerror = () => concluirWs(false, new Error('Falha na conexão WebSocket.'));
+                    ws.onclose = () => concluirWs(false, new Error('WebSocket fechado antes de receber resposta.'));
                 }));
             }
             if (fnEn === 'http_stream_lines') {
@@ -1104,7 +1274,7 @@
                 return ok(rW);
             }
             if (fnEn === 'wait_network') {
-                const pat = txt || await resStr(0, ''), toMs = Math.max(500, await resNum(argsRaw.length >= 2 ? 1 : 0, 10000));
+                const { alvo: pat, to: toRawNet } = await resAlvoETo(10000); const toMs = Math.max(500, toRawNet || 10000);
                 const cap = await invocarBridgeMv3('cdp_network_capture', pat, [Math.min(toMs, 15000)]);
                 if (Array.isArray(cap) && cap.length > 0 && cap[0].requestId) {
                     const corpo = await invocarBridgeMv3('cdp_get_response_body', cap[0].requestId, []);
@@ -1116,9 +1286,7 @@
                 let b64Pdf = txt;
                 if (/^https?:\/\//i.test(txt) || txt.startsWith('blob:')) {
                     const rP = await fetch(txt, { credentials: 'include' });
-                    const abP = await rP.arrayBuffer();
-                    let binP = ''; new Uint8Array(abP).forEach((b) => { binP += String.fromCharCode(b); });
-                    b64Pdf = btoa(binP);
+                    b64Pdf = _bytesParaBase64(await rP.arrayBuffer());
                 }
                 return ok(await invocarBridgeMv3('offscreen_exec', null, ['parse_pdf', { base64: b64Pdf }]));
             }
@@ -1175,7 +1343,7 @@
     return JusGovMarcaPipeAsync;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

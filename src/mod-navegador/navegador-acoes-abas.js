@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Gerenciador de Guias e Navegador
 - Origem: src/mod-navegador/navegador-acoes-abas.js
-- Hash: 75aded0255213e74bc6e0ef244010dbf
-- Sign: 814a5e2d2adff36acdd8348416e4062e8f5930fb67c84f13c85de6ff5f494d68
+- Hash: 63826f1f48d6752a8d58c1ff98738fc4
+- Sign: b8435731ddcb5e14695d660812e6b20f0b2fad0e4b83b0c5397391cfa5bd81ec
 - ============================================================================ */
 
 /*
@@ -87,23 +87,35 @@
                 const abas = await api.tabs.query({});
                 const monitorarOrig = Boolean(cfg.monitorarUrlOriginalAbertura);
                 const monitorarAtual = (cfg.monitorarUrlAtualPagina !== false);
-                const abaExistente = abas.find(t => {
-                    if (sender && sender.tab && t.id === sender.tab.id) return false;
+                const protegerModificadas = (cfg.protegerGuiasModificadas !== false);
+                /* NAV-03: Ordena candidatas pela mais antiga e respeita protegerGuiasModificadas */
+                const abasOrdenadas = [...(Array.isArray(abas) ? abas : [])].sort((a, b) => {
+                    const regA = mapaAbas.get(a.id);
+                    const regB = mapaAbas.get(b.id);
+                    const tsA = (regA && typeof regA.criadaEm === 'number') ? regA.criadaEm : (a.id || 0);
+                    const tsB = (regB && typeof regB.criadaEm === 'number') ? regB.criadaEm : (b.id || 0);
+                    return (tsA !== tsB) ? (tsA - tsB) : ((a.id || 0) - (b.id || 0));
+                });
+                const abaExistente = abasOrdenadas.find(t => {
+                    if (!t || (sender && sender.tab && t.id === sender.tab.id)) return false;
                     const reg = mapaAbas.get(t.id);
                     const uAtual = normalizador(t.url || t.pendingUrl || '');
                     const uRegAtual = (reg && reg.urlAtual) ? normalizador(reg.urlAtual) : '';
                     const uEstab = (reg && reg.urlEstabilizada) ? normalizador(reg.urlEstabilizada) : '';
-                    if (monitorarAtual && (urlAlvoNorm === uAtual || (uRegAtual && urlAlvoNorm === uRegAtual) || (uEstab && urlAlvoNorm === uEstab))) return true;
-                    if (monitorarOrig && reg) {
-                        const uOrig = reg.urlOriginal ? normalizador(reg.urlOriginal) : '';
-                        return (uOrig && urlAlvoNorm === uOrig) || (uRegAtual && urlAlvoNorm === uRegAtual);
+                    const uOrig = (reg && reg.urlOriginal) ? normalizador(reg.urlOriginal) : '';
+                    const navegadaOuMod = Boolean(reg && (reg.paginaModificada || (uOrig && uOrig !== 'about:blank' && uOrig !== uAtual)));
+                    if (protegerModificadas && navegadaOuMod && urlAlvoNorm !== uAtual) return false;
+                    if (monitorarAtual && (urlAlvoNorm === uAtual || (uRegAtual && urlAlvoNorm === uRegAtual && uAtual === uRegAtual) || (uEstab && urlAlvoNorm === uEstab && uAtual === uEstab))) return true;
+                    if (monitorarOrig && reg && !(protegerModificadas && navegadaOuMod)) {
+                        return Boolean(uOrig && urlAlvoNorm === uOrig);
                     }
                     return false;
                 });
                 if (abaExistente) {
-                    const emPrimeiroPlano = (cfg.abaEmPrimeiroPlano !== undefined)
-                        ? Boolean(cfg.abaEmPrimeiroPlano)
-                        : (cfg.abaEmSegundoPlano === false);
+                    /* NAV-03: Usa reutilizarAbasFocoPrimeiroPlano (preferencia especifica de reutilizacao de abas) */
+                    const emPrimeiroPlano = (cfg.reutilizarAbasFocoPrimeiroPlano !== undefined)
+                        ? (cfg.reutilizarAbasFocoPrimeiroPlano !== false)
+                        : ((cfg.abaEmPrimeiroPlano !== undefined) ? Boolean(cfg.abaEmPrimeiroPlano) : (cfg.abaEmSegundoPlano === false));
                     if (emPrimeiroPlano) {
                         await api.tabs.update(abaExistente.id, { active: true });
                         if (abaExistente.windowId && !(sender && sender.url && sender.url.includes('options.html')) && api.windows) {
@@ -120,7 +132,9 @@
             const api = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
             if (!api || !api.tabs || !urlBruta) return false;
             try {
-                const urlAlvo = (sender && sender.tab && sender.tab.url) ? new URL(urlBruta, sender.tab.url).href : urlBruta;
+                const urlAlvo = (sender && sender.tab && sender.tab.url) ? new URL(urlBruta, sender.tab.url).href : String(urlBruta);
+                /* NAV-03: Bloqueia esquemas inseguros (javascript:, vbscript:, data:text/html) antes de abrir guia */
+                if (/^\s*(?:javascript|vbscript):|^\s*data:text\/html/i.test(urlAlvo)) return false;
                 const cfg = config || this._p_configuracoes || {};
                 const emPrimeiroPlano = (cfg.abaEmPrimeiroPlano !== undefined)
                     ? Boolean(cfg.abaEmPrimeiroPlano)
@@ -140,7 +154,8 @@
             const api = chromeApi || (typeof chrome !== 'undefined' ? chrome : null);
             if (!api || !urlBruta) return false;
             try {
-                const urlAlvo = (sender && sender.tab && sender.tab.url) ? new URL(urlBruta, sender.tab.url).href : urlBruta;
+                const urlAlvo = (sender && sender.tab && sender.tab.url) ? new URL(urlBruta, sender.tab.url).href : String(urlBruta);
+                if (/^\s*(?:javascript|vbscript):|^\s*data:text\/html/i.test(urlAlvo)) return false;
                 if (api.downloads && typeof api.downloads.download === 'function') {
                     try {
                         await api.downloads.download({ url: urlAlvo });
@@ -160,7 +175,7 @@
     return Object.freeze(NavegadorAcoesAbas);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

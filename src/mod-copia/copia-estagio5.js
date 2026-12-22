@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-estagio5.js
-- Hash: 4feb6ccda51f42aa46c2e74444e828e4
-- Sign: 66c73958a03e7f4035736270af0d7e7738bb97173bd5780491f4a5380d6e8aa6
+- Hash: 9800d1524414e6fb06897ac6ffce76fb
+- Sign: c5062b15dcea690c17e6ab34cb23be02ec02833efaaad9f47e489b34b16accf1
 - ============================================================================ */
 
 /*
@@ -49,6 +49,7 @@
     /* Classe principal do módulo: EstagioParagrafos */
     class EstagioParagrafos {
         #constantes;
+        #est1Fallback = null;
 
         constructor(constantes = null) {
             this.#constantes = constantes || (typeof window !== 'undefined' && window.JusGovConstantes ? window.JusGovConstantes : {});
@@ -103,6 +104,8 @@
                 let novoFimRel = fatia.length;
 
                 while ((mFront = regexFronteira.exec(fatia)) !== null) {
+                    /* SEL-09: Guarda contra loop infinito em match de largura zero */
+                    if (mFront[0].length === 0) { regexFronteira.lastIndex++; continue; }
                     const posInicioProximoPar = mFront.index + mFront[0].length;
                     const posFimParAnterior = mFront.index + (mFront[1] ? mFront[1].length : 1);
                     if (posInicioProximoPar <= idxRel) {
@@ -132,7 +135,12 @@
             const { texto } = mapa;
             let pos = Math.max(0, Math.min(idx, texto.length - 1));
 
-            const est1 = estagio1Instancia || (typeof window !== 'undefined' && window.JusGovEstagioUnidadeAtomicaInstancia ? window.JusGovEstagioUnidadeAtomicaInstancia : null);
+            /* EST-04: Instancia fallback real de EstagioUnidadeAtomica quando estagio1Instancia nao for injetada */
+            let est1 = estagio1Instancia || (typeof window !== 'undefined' && window.JusGovEstagioUnidadeAtomicaInstancia ? window.JusGovEstagioUnidadeAtomicaInstancia : null);
+            if (!est1 && typeof window !== 'undefined' && typeof window.JusGovEstagioUnidadeAtomica === 'function') {
+                if (!this.#est1Fallback) this.#est1Fallback = new window.JusGovEstagioUnidadeAtomica(this.#constantes);
+                est1 = this.#est1Fallback;
+            }
             const unidade = est1 ? est1.expandirUnidadeAtomicaEstagio1(texto, pos) : null;
 
             if (unidade) {
@@ -216,7 +224,7 @@
     window.JusGovEstagioParagrafos = Object.freeze(EstagioParagrafos);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/mod-automate.js
-- Hash: 4ce1f44621b95a27897e3c94163df4ba
-- Sign: e380044e4e247eed957e913fd0e968cf8a3b1893a730157cd34857f781e2ed12
+- Hash: f67b475a51f5395c03767351a3bfd4b2
+- Sign: 3f06dcb20e718e0e97908b64173fff3ad369cda2d2af91280013ceff786d7f16
 - ============================================================================ */
 
 /*
@@ -29,6 +29,8 @@
     if (typeof module === 'object' && module.exports) {
         module.exports = factory();
     } else {
+        /* ENG-03 (Idempotencia): evita sobrescrever a classe em re-injecoes sob demanda na mesma aba/frame */
+        if (root && typeof root.JusGovModuloAutomate === 'function') return;
         root.JusGovModuloAutomate = factory();
     }
 }(typeof self !== 'undefined' ? self : this, function () {
@@ -75,13 +77,14 @@
                 (globalRef && globalRef.__JUSGOV_AUTOMATE_DADOS_PRELOAD__) ||
                 SCHEMA_FALLBACK_VAZIO;
 
-            this.dadosAutomate = JSON.parse(JSON.stringify(dadosIniciais));
+            this.dadosAutomate = ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(dadosIniciais);
             this.seletores = null;
             this.espera = null;
             this.dialogos = null;
             this.motorFluxo = null;
             this.minimizado = false;
-            this.fechadaNaAba = true;
+            this.fechadaNaAba = false;
+            this._ocultadaManualmenteNaAba = false;
             this.barraX = null;
             this.contextosOverrides = {};
             this._limparOuvintesBarra = null;
@@ -104,7 +107,7 @@
             this._logsSubframes = [];
             this._tarefaSubframe = '';
             this._processoSubframe = '';
-            this._idFrameLocal = 'fr_' + Math.random().toString(36).slice(2, 8);
+            this._idFrameLocal = 'fr_' + ((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)));
 
             this._inicializarSubmodulos(opcoes);
         }
@@ -178,6 +181,64 @@
         }
 
         /**
+         * Garante instancia local do observador reativo de objetos DOM (Zero-Polling).
+         * @returns {Object|null}
+         */
+        _garantirObservadorReativo() {
+            if (this._observadorReativoLocal) return this._observadorReativoLocal;
+            const gRef = typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this);
+            const ClsObs = gRef && gRef.JusGovObservadorObjetosReativo;
+            if (typeof ClsObs !== 'function') return null;
+            this._observadorReativoLocal = new ClsObs({
+                seletores: this.seletores || null,
+                aoAtualizarVariavel: (v, val, meta) => this._notificarVinculoAtualizado(v, val, '', meta),
+                aoDispararRotina: (rot, meta) => this._notificarVinculoAtualizado('', null, rot, meta)
+            });
+            return this._observadorReativoLocal;
+        }
+
+        /**
+         * Fallback nativo de envio ao Service Worker (Onda 1 / Dual-Plane): garante funcionamento
+         * em subframes e antes do late-binding de automate-barra-status.js (sem bloquear instalacao da barra).
+         */
+        enviarComandoBackground(acao, payload = {}) {
+            return new Promise((resolve) => {
+                try {
+                    if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
+                        resolve({ ok: false, sucesso: false, erro: 'runtime_indisponivel' });
+                        return;
+                    }
+                    const envRt = (typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a);
+                    envRt('automate', Object.assign({ acao: String(acao || '') }, (payload && typeof payload === 'object') ? payload : {}), (r) => {
+                        if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, sucesso: false, erro: chrome.runtime.lastError.message }); return; }
+                        resolve(r || { ok: false, sucesso: false });
+                    });
+                } catch (e) { resolve({ ok: false, sucesso: false, erro: String((e && e.message) || e) }); }
+            });
+        }
+
+        /**
+         * Envia atualizacao de vinculo DOM ou evento reativo para o Service Worker/Offscreen.
+         */
+        _notificarVinculoAtualizado(variavel, valor, evento = '', meta = {}) {
+            try {
+                if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return;
+                ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', {
+                    acao: 'HAL_BINDINGS_UPDATE',
+                    contextoId: this._ctxObservacaoAtual || this.contextoAtivoId || '',
+                    sessaoId: this._sessaoObservacaoAtual || '',
+                    frameUrl: typeof location !== 'undefined' ? String(location.href || '') : '',
+                    variavel: String(variavel || ''),
+                    valor,
+                    evento: String(evento || ''),
+                    objeto: String((meta && meta.objeto) || ''),
+                    motivo: String((meta && meta.motivo) || 'refresh'),
+                    ts: Date.now()
+                }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+            } catch (_) { }
+        }
+
+        /**
          * Ativa ou desativa globalmente o modulo de automacao.
          * Quando desativado (`false`), interrompe imediatamente qualquer aguardo/fluxo em andamento
          * e remove a barra flutuante caso nao haja auto-ativacao por dominio na aba.
@@ -194,17 +255,21 @@
                 this.fechadaNaAba = true;
             } else {
                 if (opcoes && opcoes.restaurarBarra === true) {
+                    this._ocultadaManualmenteNaAba = false;
                     this.fechadaNaAba = false;
                     if (opcoes.expandir === true) this.minimizado = false;
+                } else if (!this._ocultadaManualmenteNaAba) {
+                    this.fechadaNaAba = false;
                 }
             if (typeof window !== 'undefined' && window === window.top) {
                 this.carregarDadosDeclarativos().then(() => {
-                    this._sincronizarAbaFilhaAutomacao();
-                    this.renderizarOuRemoverBarraControlePje(true);
+                    if (typeof this._sincronizarAbaFilhaAutomacao === 'function') this._sincronizarAbaFilhaAutomacao();
+                    if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
                 }).catch(() => { });
             }
             }
-            this.renderizarOuRemoverBarraControlePje(true);
+            /* Estabilizacao Base (Onda 1): guarda defensiva obrigatoria pois automate-barra-status.js e exclusivo do frame topo (allFrames: false) */
+            if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
             return this.ativo;
         }
 
@@ -216,6 +281,26 @@
             return Boolean(this.ativo);
         }
 
+        /* ADR-213: Fallback base de transporte ao SW (disponível mesmo em subframes onde automate-barra-status.js não carrega) */
+        async enviarComandoBackground(acao, payload = {}) {
+            if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
+                return { sucesso: false, motivo: 'RUNTIME_INDISPONIVEL' };
+            }
+            return new Promise((resolve) => {
+                try {
+                    const enviar = (typeof JusGovComunicador !== 'undefined' && typeof JusGovComunicador.enviarRuntimeSegura === 'function')
+                        ? JusGovComunicador.enviarRuntimeSegura
+                        : (_o, ..._a) => chrome.runtime.sendMessage(..._a);
+                    enviar('automate', Object.assign({ acao }, payload), (resposta) => {
+                        if (chrome.runtime && chrome.runtime.lastError) resolve({ sucesso: false, erro: chrome.runtime.lastError.message });
+                        else resolve(resposta || { sucesso: false });
+                    });
+                } catch (e) {
+                    resolve({ sucesso: false, erro: String(e) });
+                }
+            });
+        }
+
         /**
          * Interrompe qualquer espera, loop ou dialogo aberto pelo modulo.
          */
@@ -223,6 +308,8 @@
             if (typeof this.pararMonitorAutomacao === 'function') {
                 this.pararMonitorAutomacao();
             }
+            if (this._hotkeysRegistrados) this._hotkeysRegistrados.clear();
+            if (this._listenerHotkeyPagina && typeof document !== 'undefined') { try { document.removeEventListener('keydown', this._listenerHotkeyPagina, true); } catch (_) { } this._listenerHotkeyPagina = null; }
             if (this.espera && typeof this.espera.definirAbortar === 'function') {
                 this.espera.definirAbortar(true);
             }
@@ -243,6 +330,47 @@
          * @param {Object} [dadosCustom]
          * @returns {Promise<Object>}
          */
+        /* BUG-196: Registra erros/quebras de parser na carga de pacotes .md sem lancar TypeError */
+        _registrarQuebraParserExecucao(erroObj = {}) {
+            try {
+                if (!Array.isArray(this._errosParserAtivos)) this._errosParserAtivos = [];
+                const item = {
+                    codigo: String((erroObj && erroObj.codigo) || 'PARSER_ERRO'),
+                    arquivo: String((erroObj && erroObj.arquivo) || 'pacote.md'),
+                    linha: Number((erroObj && erroObj.linha) || 1),
+                    mensagem: String((erroObj && (erroObj.mensagem || erroObj.erro)) || 'Erro ao interpretar automação').slice(0, 400),
+                    ts: Date.now()
+                };
+                const chave = `${item.arquivo}|${item.linha}|${item.codigo}|${item.mensagem}`;
+                if (!this._errosParserAtivos.some((e) => e && `${e.arquivo}|${e.linha}|${e.codigo}|${e.mensagem}` === chave)) {
+                    this._errosParserAtivos.push(item);
+                    if (this._errosParserAtivos.length > 60) this._errosParserAtivos.shift();
+                }
+                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', {
+                        acao: 'AUTOMATE_MONITOR_PUBLICAR_DIAGNOSTICO',
+                        diagnostico: {
+                            origem: 'mod_automate_parser',
+                            codigo: item.codigo,
+                            severidade: 'err',
+                            syslogNivel: 3,
+                            mensagem: `${item.arquivo} (L${item.linha}): ${item.mensagem}`,
+                            ts: item.ts
+                        }
+                    }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                }
+            } catch (_) { }
+        }
+
+        /* Rotina auxiliar: carregar dados declarativos */
+        _garantirDialogos() {
+            if (this.dialogos) return this.dialogos;
+            const gRef = (typeof window !== 'undefined' ? window : (typeof self !== 'undefined' ? self : null));
+            const ClsDlg = gRef && gRef.JusGovAutomateDialogos;
+            if (typeof ClsDlg === 'function') { try { this.dialogos = new ClsDlg({ documentoRaiz: this.documentoRaiz || (typeof document !== 'undefined' ? document : null) }); } catch (_) { this.dialogos = null; } }
+            return this.dialogos;
+        }
+
         async carregarDadosDeclarativos(dadosCustom = null) {
             let dadosCarregados = dadosCustom;
 
@@ -253,9 +381,19 @@
                 } else if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                     try {
                         const ClsMd = (typeof self !== 'undefined' && typeof self.JusGovAutomateParserMd === 'function') ? self.JusGovAutomateParserMd : null;
-                        const respPacs = await new Promise((resolve) => {
-                            chrome.runtime.sendMessage({ acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (r) => resolve(chrome.runtime.lastError ? null : r));
-                        });
+                        /* Estabilizacao Base (Dual-Plane 6 scripts): quando o parser MD nao esta na pagina, consulta contextos elegiveis direto no Coordenador Offscreen */
+                        if (!ClsMd && typeof window !== 'undefined' && window === window.top) {
+                            const respCoord = await new Promise((resolve) => {
+                                ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'AUTOMATE_OBTER_PAINEL_PAGINA', url: (typeof location !== 'undefined' && location.href) || '' }, (r) => resolve(chrome.runtime.lastError ? null : r));
+                            });
+                            if (respCoord && respCoord.ok && Array.isArray(respCoord.contextos)) {
+                                this._contextosPainelOffscreenCache = respCoord.contextos.slice();
+                                dadosCarregados = { contextos: respCoord.contextos.slice(), variaveisGlobaisPreDefinidas: [], comandosInternos: [], repositorioObjetos: {}, variaveisPadrao: {}, algoritmosEsperaIteracao: {} };
+                            }
+                        }
+                        const respPacs = (!dadosCarregados) ? await new Promise((resolve) => {
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'OBTER_PACOTES_MODULO', modulo: 'mod-automate' }, (r) => resolve(chrome.runtime.lastError ? null : r));
+                        }) : null;
                         if (respPacs && respPacs.ok && Array.isArray(respPacs.itens) && respPacs.itens.length > 0) {
                             const mesclado = { contextos: [], variaveisGlobaisPreDefinidas: [], comandosInternos: [], repositorioObjetos: {}, variaveisPadrao: {}, algoritmosEsperaIteracao: {} };
                             const idsCtxVistos = new Set();
@@ -277,8 +415,12 @@
                                     }
                                     idsCtxVistos.add(idFinal);
                                     mesclado.contextos.push(c);
-                                    if (c.repositorioObjetos && typeof c.repositorioObjetos === 'object') Object.assign(mesclado.repositorioObjetos, c.repositorioObjetos);
-                                    if (Array.isArray(c.comandosInternos)) mesclado.comandosInternos.push(...c.comandosInternos);
+                                    /* BUG-229: Contextos base ou desabilitados nao sobrescrevem o repositorio global de objetos/comandos ativos */
+                                    const ehBaseOuDesab = Boolean(c.somenteBase || c.habilitado === false);
+                                    if (!ehBaseOuDesab) {
+                                        if (c.repositorioObjetos && typeof c.repositorioObjetos === 'object') Object.assign(mesclado.repositorioObjetos, c.repositorioObjetos);
+                                        if (Array.isArray(c.comandosInternos)) mesclado.comandosInternos.push(...c.comandosInternos);
+                                    }
                                 });
                                 const listaG = Array.isArray(pacObj.variaveisGlobaisPreDefinidas) ? pacObj.variaveisGlobaisPreDefinidas : (Array.isArray(pacObj.globais) ? pacObj.globais : []);
                                 listaG.forEach((g) => {
@@ -291,20 +433,14 @@
                                 if (!Array.isArray(this._errosParserAtivos)) this._errosParserAtivos = [];
                                 const AudClsMd = (typeof self !== 'undefined' && self.JusGovMarcaAuditorParserProfundo) || (typeof window !== 'undefined' && window.JusGovMarcaAuditorParserProfundo) || null;
                                 const audMd = AudClsMd ? new AudClsMd({ parserMd: parser }) : null;
+                                const compsMdAud = [];
                                 respPacs.itens.filter((it) => it.tipo === 'md' && it.texto).forEach((it) => {
                                     try {
                                         const comp = parser.compilarMarkdownParaDados(it.texto);
                                         anexarPacote(comp);
+                                        compsMdAud.push({ arquivo: it.arquivo || 'pacote.md', comp });
                                         if (comp && comp.diagnosticoParser && Array.isArray(comp.diagnosticoParser.erros) && comp.diagnosticoParser.erros.length > 0) {
                                             comp.diagnosticoParser.erros.forEach((ep) => this._registrarQuebraParserExecucao(Object.assign({ arquivo: it.arquivo || 'pacote.md' }, ep)));
-                                        }
-                                        if (audMd && comp && Array.isArray(comp.contextos)) {
-                                            comp.contextos.forEach((cx) => {
-                                                const repCx = audMd.auditarContextoCompleto(cx, { incluirRoundTrip: false });
-                                                if (repCx && Array.isArray(repCx.erros) && repCx.erros.length > 0) {
-                                                    repCx.erros.forEach((ep) => this._registrarQuebraParserExecucao(Object.assign({ arquivo: it.arquivo || 'pacote.md' }, ep)));
-                                                }
-                                            });
                                         }
                                     } catch (errMdLoad) {
                                         this._registrarQuebraParserExecucao({
@@ -315,6 +451,32 @@
                                         });
                                     }
                                 });
+                            }
+                            /* FEAT-155 / ADR-183: Resolve heranca declarativa de contextos (- somenteBase: true -> - herda:) antes de auditar e expor ao motor */
+                            if (mesclado.contextos.length > 0) {
+                                const CtxClsH = (typeof self !== 'undefined' && self.JusGovAutomateContextos) || (typeof window !== 'undefined' && window.JusGovAutomateContextos) || null;
+                                if (CtxClsH && typeof CtxClsH.resolverHerancaContextos === 'function') {
+                                    CtxClsH.resolverHerancaContextos(mesclado.contextos);
+                                    mesclado.contextos.forEach((cx) => {
+                                        if (cx && !cx.somenteBase && cx.habilitado !== false && cx.repositorioObjetos) {
+                                            Object.assign(mesclado.repositorioObjetos, cx.repositorioObjetos);
+                                        }
+                                    });
+                                }
+                            }
+                            if (typeof ClsMd === 'function' && Array.isArray(mesclado.contextos)) {
+                                const AudClsPos = (typeof self !== 'undefined' && self.JusGovMarcaAuditorParserProfundo) || (typeof window !== 'undefined' && window.JusGovMarcaAuditorParserProfundo) || null;
+                                const audPos = AudClsPos ? new AudClsPos({ parserMd: new ClsMd() }) : null;
+                                if (audPos) {
+                                    mesclado.contextos.forEach((cx) => {
+                                        /* BUG-229 / ADR-183: Nao audita contextos declarados como somenteBase ou desabilitados */
+                                        if (!cx || cx.somenteBase || cx.habilitado === false) return;
+                                        const repCx = audPos.auditarContextoCompleto(cx, { incluirRoundTrip: false });
+                                        if (repCx && Array.isArray(repCx.erros) && repCx.erros.length > 0) {
+                                            repCx.erros.forEach((ep) => this._registrarQuebraParserExecucao(Object.assign({ arquivo: cx.id || 'pacote.md' }, ep)));
+                                        }
+                                    });
+                                }
                             }
                             if (mesclado.contextos.length > 0 || mesclado.variaveisGlobaisPreDefinidas.length > 0) {
                                 dadosCarregados = mesclado;
@@ -331,7 +493,7 @@
                 dadosCarregados = { contextos: [], comandosInternos: [], repositorioObjetos: {}, variaveisPadrao: {}, algoritmosEsperaIteracao: {} };
             }
             if (dadosCarregados && typeof dadosCarregados === 'object') {
-                this.dadosAutomate = JSON.parse(JSON.stringify(dadosCarregados));
+                this.dadosAutomate = ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(dadosCarregados);
                 /* Frente 7: Verifica data de modificacao (data: DD/MM/AAAA HH:MM:SS) dos pacotes .md;
                  * se superior a ultima versao ativa, forca stop em tudo, cleanup de caches/overrides e reload */
                 try {
@@ -361,7 +523,8 @@
                                 id: c.id,
                                 nome: c.nome || c.id,
                                 habilitado: c.habilitado !== false,
-                                escopoExecucao: c.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser',
+                                escopoExecucao: c.escopoExecucao === 'apenas_principal' ? 'apenas_principal' : (c.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser'),
+                                cicloMain: c.cicloMain === 'unica_vez' ? 'unica_vez' : 'loop_reativo',
                                 modoPartida: c.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia',
                                 urlsBase: Array.isArray(c.urlsBase) ? c.urlsBase : [],
                                 dataModificacao: String(c.dataModificacao || '')
@@ -472,13 +635,16 @@
                         }
                     }
                 } catch (eMergeBd) { /* silencioso em headless/mock */ }
-                if (this.contextosOverrides && Object.keys(this.contextosOverrides).length > 0) {
+                if (this.contextosOverrides && Object.keys(this.contextosOverrides).length > 0 && typeof this.aplicarSobrescritasContextos === 'function') {
                     this.aplicarSobrescritasContextos(this.contextosOverrides);
                 }
-                if (Array.isArray(this.dadosAutomate.contextos)) {
+                const todosCtxsHidratar = []
+                    .concat(Array.isArray(this.dadosAutomate.contextos) ? this.dadosAutomate.contextos : [])
+                    .concat(Array.isArray(this.dadosAutomate.contextosUsuario) ? this.dadosAutomate.contextosUsuario : []);
+                if (todosCtxsHidratar.length > 0) {
                     if (!this.dadosAutomate.repositorioObjetos) this.dadosAutomate.repositorioObjetos = {};
                     if (!this.dadosAutomate.variaveisPadrao) this.dadosAutomate.variaveisPadrao = {};
-                    this.dadosAutomate.contextos.forEach((ctxItem) => {
+                    todosCtxsHidratar.forEach((ctxItem) => {
                         if (ctxItem && ctxItem.repositorioObjetos && typeof ctxItem.repositorioObjetos === 'object') {
                             Object.keys(ctxItem.repositorioObjetos).forEach((kObj) => {
                                 if (!this.dadosAutomate.repositorioObjetos[kObj]) this.dadosAutomate.repositorioObjetos[kObj] = ctxItem.repositorioObjetos[kObj];
@@ -510,11 +676,11 @@
          * @returns {Object}
          */
         obterSchemaDeclarativo() {
-            return JSON.parse(JSON.stringify(this.dadosAutomate));
+            return ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(this.dadosAutomate);
         }
 
         /**
-         * Registra ou atualiza um objeto XPath/CSS/PAD-Custom no repositorio em memoria (API Pseudo-Editor).
+         * Registra ou atualiza um objeto XPath/CSS/Composto no repositorio em memoria (API Pseudo-Editor).
          * @param {string} idObjeto
          * @param {Object} definicaoObjeto
          * @returns {boolean}
@@ -524,7 +690,7 @@
             if (!this.dadosAutomate.repositorioObjetos) {
                 this.dadosAutomate.repositorioObjetos = {};
             }
-            this.dadosAutomate.repositorioObjetos[idObjeto] = JSON.parse(JSON.stringify(definicaoObjeto));
+            this.dadosAutomate.repositorioObjetos[idObjeto] = ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(definicaoObjeto);
             if (this.seletores) {
                 return this.seletores.registrarObjeto(idObjeto, definicaoObjeto);
             }
@@ -608,6 +774,7 @@
             return Boolean(this.monitorAtivo || (this.motorFluxo && this.motorFluxo.emExecucao));
         }
 
+        /* Verifica condicao ou integridade: esta contexto pausado */
         estaContextoPausado(ctxId = '') {
             if (ctxId && this.execucoesPorContexto[ctxId]) {
                 return Boolean(this.execucoesPorContexto[ctxId].pausado);
@@ -617,6 +784,7 @@
             return ids.every((k) => this.execucoesPorContexto[k] && this.execucoesPorContexto[k].pausado);
         }
 
+        /* Persistir Sessao Monitor Global mantendo consistencia do estado */
         _persistirSessaoMonitorGlobal() {
             if (typeof window === 'undefined' || window !== window.top || typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local) return;
             const ativoAlgum = this.possuiExecucaoAtiva();
@@ -626,7 +794,7 @@
                         ativo: ativoAlgum,
                         modo: this.modoMonitor || 'Silente',
                         pausado: this.estaContextoPausado(),
-                        contextosAtivos: JSON.parse(JSON.stringify(this.execucoesPorContexto || {})),
+                        contextosAtivos: ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : (v) => structuredClone(v))(this.execucoesPorContexto || {}),
                         ultimoStatusGlobal: {
                             status: this._statusPrincipal || '',
                             substatus: this._substatus || '',
@@ -643,6 +811,7 @@
             } catch (_) { }
         }
 
+        /* Sincronizar Aba Filha Automacao mantendo consistencia do estado */
         _sincronizarAbaFilhaAutomacao(sessaoOpcional = null) {
             if (typeof window === 'undefined' || window !== window.top) return;
             const aplicarSessao = (sess) => {
@@ -680,7 +849,7 @@
                     this._ehAbaFilhaCriadaNaAutomacao = false;
                     this.fechadaNaAba = true;
                 }
-                this.renderizarOuRemoverBarraControlePje(true);
+                if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
             };
 
             if (sessaoOpcional) {
@@ -694,6 +863,7 @@
             }
         }
 
+        /* Executa rotina operacional: tratar telemetria motor local */
         _tratarTelemetriaMotorLocal(snap) {
             if (!snap || typeof snap !== 'object') return;
             if (typeof window !== 'undefined' && window === window.top) {
@@ -740,6 +910,7 @@
             }
         }
 
+        /* Executa rotina operacional: iniciar automacao contexto */
         iniciarAutomacaoContexto(contextoId = '', modo = 'Silente') {
             const ctxsUrl = (typeof this.listarContextosCompativeisComUrl === 'function') ? this.listarContextosCompativeisComUrl() : [];
             const idAlvo = String(contextoId || (ctxsUrl[0] && ctxsUrl[0].id) || '');
@@ -752,6 +923,18 @@
                         const itC = ctxDef.constantesContexto[kc];
                         if (kc && itC !== undefined) this.motorFluxo.definirConstante(kc, itC.valor !== undefined ? itC.valor : itC, true);
                     });
+                }
+                /* UX-110: Aplica parametros individuais deste contexto (motor, auto-cura e idioma) na execucao paralela */
+                if (ctxDef) {
+                    if (this.motorFluxo._ponteVmPje && typeof this.motorFluxo._ponteVmPje.definirPreferencias === 'function') {
+                        this.motorFluxo._ponteVmPje.definirPreferencias({
+                            modoMotorVm: ctxDef.modoMotorVm === 'declarativo' ? 'declarativo' : 'modo1_interpretado',
+                            autoCuraAtiva: ctxDef.autoCuraAtiva !== false
+                        });
+                    }
+                    if (this.motorFluxo.seletores && typeof this.motorFluxo.seletores.definirAutoCuraAtiva === 'function') {
+                        this.motorFluxo.seletores.definirAutoCuraAtiva(ctxDef.autoCuraAtiva !== false);
+                    }
                 }
             }
             const existente = this.execucoesPorContexto[idAlvo];
@@ -772,8 +955,8 @@
                         payload: { contextoId: idAlvo, modo: novoModo, modoAnterior, variaveis: varsSnap }
                     }).catch(() => { });
                 }
-                this.atualizarStatusBarra(`${existente.modo} ●`, `Configuração aplicada (${existente.modo})`);
-                this.renderizarOuRemoverBarraControlePje(true);
+                if (typeof this.atualizarStatusBarra === 'function') this.atualizarStatusBarra(`${existente.modo} ●`, `Configuração aplicada (${existente.modo})`);
+                if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
                 return existente;
             }
             this.execucoesPorContexto[idAlvo] = {
@@ -790,6 +973,7 @@
             return this.execucoesPorContexto[idAlvo];
         }
 
+        /* Executa rotina operacional: pausar ou retomar contexto */
         pausarOuRetomarContexto(contextoId = '', opcoes = {}) {
             const ids = contextoId ? [contextoId] : Object.keys(this.execucoesPorContexto);
             const temForcado = Boolean(opcoes && typeof opcoes.pausadoForcado === 'boolean');
@@ -825,8 +1009,8 @@
                     payload: { pausado: tudoPausado }
                 }).catch(() => { });
             }
-            this.atualizarStatusBarra(tudoPausado ? '⏸ Pausado' : `${this.modoMonitor || 'Silente'} ●`, tudoPausado ? 'Execução temporariamente pausada' : 'Execução retomada');
-            this.renderizarOuRemoverBarraControlePje(true);
+            if (typeof this.atualizarStatusBarra === 'function') this.atualizarStatusBarra(tudoPausado ? '⏸ Pausado' : `${this.modoMonitor || 'Silente'} ●`, tudoPausado ? 'Execução temporariamente pausada' : 'Execução retomada');
+            if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
             return { pausado: tudoPausado };
         }
 
@@ -836,14 +1020,14 @@
         _removerMinitaskbarImediato() {
             try {
                 if (typeof document !== 'undefined') {
-                    const idsBarra = ['jusgov-automate-barra-pje', 'jusgov-pje-barra-controle', 'jusgov-minibarra-automate'];
+                    const idsBarra = ['jusgov-automate-barra-status', 'jusgov-pje-barra-controle', 'jusgov-minibarra-automate'];
                     idsBarra.forEach((id) => {
                         const el = document.getElementById(id);
                         if (el) el.remove();
                     });
                 }
                 if (typeof this.renderizarOuRemoverBarraControlePje === 'function') {
-                    this.renderizarOuRemoverBarraControlePje(true);
+                    if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
                 }
             } catch (_) { }
         }
@@ -887,6 +1071,7 @@
             return { recarregar: false };
         }
 
+        /* Executa rotina operacional: parar automacao contexto */
         pararAutomacaoContexto(contextoId = '', opcoes = {}) {
             this._removerMinitaskbarImediato();
             if (!(opcoes && opcoes.origemBackground === true) && typeof window !== 'undefined' && window === window.top && typeof this.enviarComandoBackground === 'function') {
@@ -901,10 +1086,11 @@
                 this.pararMonitorAutomacao();
             } else {
                 this._persistirSessaoMonitorGlobal();
-                this.renderizarOuRemoverBarraControlePje(true);
+                if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
             }
         }
 
+        /* Executa rotina operacional: iniciar monitor automacao */
         iniciarMonitorAutomacao(modo = 'Silente', contextoIdOpcional = '') {
             const ctxsUrl = (typeof this.listarContextosCompativeisComUrl === 'function') ? this.listarContextosCompativeisComUrl() : [];
             const idCtx = String(contextoIdOpcional || (ctxsUrl[0] && ctxsUrl[0].id) || '');
@@ -984,8 +1170,20 @@
             if (typeof this._publicarEstadoBolinhaPai === 'function') this._publicarEstadoBolinhaPai();
         }
 
+        /* Executa rotina operacional: parar monitor automacao */
         pararMonitorAutomacao() {
             this._removerMinitaskbarImediato();
+            if (this._sessaoDebugRemoto) {
+                const sDbgRef = this._sessaoDebugRemoto;
+                this._sessaoDebugRemoto = null;
+                try { if (sDbgRef.abortCtrl) sDbgRef.abortCtrl.abort(); } catch (_) { }
+                try { if (sDbgRef.motor && typeof sDbgRef.motor.abortar === 'function') sDbgRef.motor.abortar(); } catch (_) { }
+                try {
+                    if (typeof this.enviarComandoBackground === 'function') {
+                        this.enviarComandoBackground('AUTOMATE_DEBUG_EVENTO', { evento: 'STOPPED', contextoId: this.contextoAtivoId || '' }).catch(() => { });
+                    }
+                } catch (_) { }
+            }
             const estavaAtivo = this.monitorAtivo || this.possuiExecucaoAtiva();
             this.execucoesPorContexto = {};
             this._monitorLocalPausado = false;
@@ -996,16 +1194,22 @@
             this._pararMonitorLocalPje();
             if (this.motorFluxo) { if (this.motorFluxo._comandosEmCurso) this.motorFluxo._comandosEmCurso.clear(); if (this.motorFluxo._ultimaChaveExecCmd) this.motorFluxo._ultimaChaveExecCmd.clear(); }
             this.consoleExpandido = false;
-            this.fechadaNaAba = true;
+            this._espelhoPaiBolinha = null;
             this._ehAbaFilhaCriadaNaAutomacao = false;
+            if (this._papelGuiaAutomate === 'filha') this._papelGuiaAutomate = '';
             this._telemetriaSubframes = {};
             if (typeof this._pararTimerMiniConsole === 'function') this._pararTimerMiniConsole();
             this._persistirSessaoMonitorGlobal();
-            if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
+            const ativoUrlStop = (typeof this.estaEfetivamenteAtivoNaUrl === 'function') ? this.estaEfetivamenteAtivoNaUrl() : Boolean(this.ativo && Array.isArray(this._contextosPainelOffscreenCache) && this._contextosPainelOffscreenCache.length > 0);
+            const manterPrincipalDisp = Boolean(!this._ocultadaManualmenteNaAba && ativoUrlStop);
+            this.fechadaNaAba = !manterPrincipalDisp;
+            if (typeof this._publicarEstadoBolinhaPai === 'function') {
+                try { this._publicarEstadoBolinhaPai(null, false); } catch (_) { }
+            }
             try {
                 const docRm = this.documentoRaiz || (typeof document !== 'undefined' ? document : null);
                 if (docRm) {
-                    ['jusgov-automate-mini-console', 'jusgov-automate-pje-barra', 'jusgov-automate-dialog-overlay'].forEach((idRm) => {
+                    ['jusgov-automate-mini-console', 'jusgov-automate-dialog-overlay'].forEach((idRm) => {
                         const elRm = docRm.getElementById(idRm);
                         if (elRm) {
                             try { if (typeof elRm.hidePopover === 'function') elRm.hidePopover(); } catch (_) { }
@@ -1014,6 +1218,7 @@
                     });
                 }
             } catch (_) { }
+            if (typeof this.renderizarOuRemoverBarraControlePje === 'function') this.renderizarOuRemoverBarraControlePje(true);
             if (estavaAtivo && typeof window !== 'undefined' && window === window.top && typeof this.enviarComandoBackground === 'function') {
                 this.enviarComandoBackground('AUTOMATE_TAREFA_GLOBAL_PARAR', {}).catch(() => { });
                 this.enviarComandoBackground('AUTOMATE_BROADCAST_ABA', {
@@ -1037,6 +1242,7 @@
             return (doc && typeof doc.querySelector === 'function') ? doc : null;
         }
 
+        /* Executa rotina operacional: notificar status barra topo */
         _notificarStatusBarraTopo(texto, detalhe = '') {
             if (typeof window !== 'undefined' && window === window.top) {
                 if (typeof this.atualizarStatusBarra === 'function') this.atualizarStatusBarra(texto, detalhe);
@@ -1074,6 +1280,7 @@
                 : true;
         }
 
+        /* Executa rotina operacional: iniciar monitor local pje */
         async _iniciarMonitorLocalPje(opcoes = {}) {
             this._pararMonitorLocalPje();
             if (!this.motorFluxo) return;
@@ -1092,7 +1299,7 @@
                 this._contextoForcadoAbaId = String(opcoes.contextoId);
                 if (this.motorFluxo) this.motorFluxo.contextoAtivoId = this._contextoForcadoAbaId;
             }
-            /* ADR-044: Sincroniza imediatamente variáveis de sessão (ex.: escolhas de cfg_inicial) recebidas da guia-mãe */
+            /* ADR-044: Sincroniza imediatamente variáveis de sessão (escolhas do diálogo inicial do contexto) recebidas da guia-mãe */
             if (opcoes && opcoes.variaveis && typeof opcoes.variaveis === 'object' && typeof this.motorFluxo.importarEstadoVariaveis === 'function') {
                 this.motorFluxo.importarEstadoVariaveis(opcoes.variaveis, false);
             }
@@ -1115,23 +1322,124 @@
                     return this._subtelaCorrespondeAoFrameAtual(ctxLocalDef, stEv);
                 })
             );
-            const mainJaEmCurso = temEventoAberturaMain || Boolean(this.motorFluxo._comandosEmCurso && (this.motorFluxo._comandosEmCurso.has('main') || this.motorFluxo._comandosEmCurso.has('Main')));
-            if (this.modoMonitor !== 'Silente' && !this._loopOrquestradorEmCurso && !mainJaEmCurso && typeof this.motorFluxo._buscarSubfluxoCustomizadoBd === 'function') {
-                const rotinaMain = this.motorFluxo._buscarSubfluxoCustomizadoBd('main', idCtxLocal);
-                const frameCompativelMain = rotinaMain && this._subtelaCorrespondeAoFrameAtual(ctxLocalDef, rotinaMain.subtelaId || '');
-                if (rotinaMain && frameCompativelMain && !this._monitorLocalPausado && !this.estaContextoPausado()) {
-                    this._loopOrquestradorEmCurso = true;
-                    (async () => {
-                        try {
-                            await this.motorFluxo.executarSubfluxoPorNome('main', idCtxLocal ? { __contextoForcado: idCtxLocal } : {});
-                        } catch (_) { } finally {
-                            this._loopOrquestradorEmCurso = false;
-                        }
-                    })();
+            /* FEAT-167: Ciclo Continuo Reativo Zero-CPU do main() (impulso por eventos + freio adaptativo anti-spinning) */
+            const rotinaMain = (typeof this.motorFluxo._buscarSubfluxoCustomizadoBd === 'function')
+                ? this.motorFluxo._buscarSubfluxoCustomizadoBd('main', idCtxLocal)
+                : null;
+            const frameCompativelMain = rotinaMain && this._subtelaCorrespondeAoFrameAtual(ctxLocalDef, rotinaMain.subtelaId || '');
+            const mainJaEmCurso = Boolean(this.motorFluxo._comandosEmCurso && (this.motorFluxo._comandosEmCurso.has('main') || this.motorFluxo._comandosEmCurso.has('Main')));
+            if (rotinaMain && frameCompativelMain && !this._loopOrquestradorEmCurso && !mainJaEmCurso) {
+                const modoCicloMain = (ctxLocalDef && ctxLocalDef.cicloMain === 'unica_vez') ? 'unica_vez' : 'loop_reativo';
+                if (!temEventoAberturaMain || modoCicloMain === 'loop_reativo') {
+                    this._iniciarCicloReativoMain(idCtxLocal, modoCicloMain);
                 }
             }
         }
 
+        /* FEAT-167: Orquestrador de Ciclo Continuo Reativo Zero-CPU do main() */
+        _acordarCicloMain(motivo = 'evento') {
+            if (!this._cicloMainAtivo) return;
+            this._cicloMainSinalPendente = String(motivo || 'evento');
+            if (typeof this._cicloMainResolverEspera === 'function') {
+                const fnRes = this._cicloMainResolverEspera;
+                this._cicloMainResolverEspera = null;
+                if (this._cicloMainTimerEspera) {
+                    clearTimeout(this._cicloMainTimerEspera);
+                    this._cicloMainTimerEspera = null;
+                }
+                try { fnRes(this._cicloMainSinalPendente); } catch (_) { }
+            }
+        }
+
+        /* Executa rotina operacional: parar ciclo reativo main */
+        _pararCicloReativoMain() {
+            this._cicloMainAtivo = false;
+            this._loopOrquestradorEmCurso = false;
+            this._cicloMainSinalPendente = '';
+            if (this._cicloMainTimerEspera) {
+                clearTimeout(this._cicloMainTimerEspera);
+                this._cicloMainTimerEspera = null;
+            }
+            if (typeof this._cicloMainResolverEspera === 'function') {
+                const fnRes = this._cicloMainResolverEspera;
+                this._cicloMainResolverEspera = null;
+                try { fnRes('parar'); } catch (_) { }
+            }
+        }
+
+        /* Executa rotina operacional: iniciar ciclo reativo main */
+        _iniciarCicloReativoMain(idCtxLocal = '', modoCicloMain = 'loop_reativo') {
+            this._pararCicloReativoMain();
+            if (!this.motorFluxo || typeof this.motorFluxo.executarSubfluxoPorNome !== 'function') return;
+            this._cicloMainAtivo = true;
+            this._loopOrquestradorEmCurso = true;
+            const ehLoopContinuo = modoCicloMain !== 'unica_vez';
+            const aguardarProximoImpulso = (freioMinMs) => new Promise((resolve) => {
+                if (!this._cicloMainAtivo || !this.monitorAtivo) { resolve('parar'); return; }
+                const esperarImpulsoReal = () => {
+                    if (!this._cicloMainAtivo || !this.monitorAtivo) { resolve('parar'); return; }
+                    if (this._cicloMainSinalPendente) {
+                        const mot = this._cicloMainSinalPendente;
+                        this._cicloMainSinalPendente = '';
+                        resolve(mot);
+                        return;
+                    }
+                    this._cicloMainResolverEspera = resolve;
+                    const oculto = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+                    this._cicloMainTimerEspera = setTimeout(() => {
+                        this._cicloMainTimerEspera = null;
+                        this._cicloMainResolverEspera = null;
+                        resolve('vigilia');
+                    }, oculto ? 30000 : 8000);
+                };
+                if (freioMinMs > 0) {
+                    this._cicloMainTimerEspera = setTimeout(() => {
+                        this._cicloMainTimerEspera = null;
+                        esperarImpulsoReal();
+                    }, freioMinMs);
+                } else {
+                    esperarImpulsoReal();
+                }
+            });
+
+            (async () => {
+                let iteracoesRapidasSeguidas = 0;
+                try {
+                    while (this._cicloMainAtivo && this.monitorAtivo) {
+                        if (this._monitorLocalPausado || this.estaContextoPausado()) {
+                            await aguardarProximoImpulso(400);
+                            continue;
+                        }
+                        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+                            await aguardarProximoImpulso(1000);
+                            continue;
+                        }
+                        const t0 = Date.now();
+                        this._cicloMainSinalPendente = '';
+                        try {
+                            await this.motorFluxo.executarSubfluxoPorNome('main', idCtxLocal ? { __contextoForcado: idCtxLocal } : {});
+                        } catch (_) { }
+                        if (!ehLoopContinuo || !this._cicloMainAtivo || !this.monitorAtivo) break;
+
+                        const duracaoMs = Date.now() - t0;
+                        if (duracaoMs < 120) {
+                            iteracoesRapidasSeguidas = Math.min(6, iteracoesRapidasSeguidas + 1);
+                        } else {
+                            iteracoesRapidasSeguidas = 0;
+                        }
+                        const freioMs = iteracoesRapidasSeguidas > 0
+                            ? Math.min(5000, 250 * Math.pow(2, iteracoesRapidasSeguidas - 1))
+                            : 120;
+                        await aguardarProximoImpulso(freioMs);
+                    }
+                } finally {
+                    this._cicloMainAtivo = false;
+                    this._loopOrquestradorEmCurso = false;
+                }
+            })();
+        }
+
+        /* Executa rotina operacional: iniciar motor eventos generico */
         _iniciarMotorEventosGenerico() {
             this._pararMotorEventosGenerico();
             if (!this.motorFluxo || typeof document === 'undefined') return;
@@ -1221,12 +1529,19 @@
                 const texto = String(this.seletores.extrairTextoElemento ? this.seletores.extrairTextoElemento(el, false) : (el.textContent || '')).trim();
                 const attrs = (el.className || '') + '|' + (el.getAttribute ? (el.getAttribute('disabled') || '') + '|' + (el.getAttribute('aria-disabled') || '') + '|' + (el.getAttribute('style') || '') : '');
                 const desabilitado = Boolean(el.disabled || (el.getAttribute && el.getAttribute('aria-disabled') === 'true'));
+                /* ENG-00.1 / NAT-06: Fast-path C++ nativo via BaseModulo.elementoVisivelNativo (checkVisibility) */
                 let visivel = true;
                 try {
-                    const winEl = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
-                    if (winEl && typeof winEl.getComputedStyle === 'function') {
-                        const st = winEl.getComputedStyle(el);
-                        if (st.display === 'none' || st.visibility === 'hidden') visivel = false;
+                    if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.elementoVisivelNativo === 'function') {
+                        visivel = JusGovBaseModulo.elementoVisivelNativo(el);
+                    } else if (typeof el.checkVisibility === 'function') {
+                        visivel = el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+                    } else {
+                        const winEl = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                        if (winEl && typeof winEl.getComputedStyle === 'function') {
+                            const st = winEl.getComputedStyle(el);
+                            if (st.display === 'none' || st.visibility === 'hidden') visivel = false;
+                        }
                     }
                 } catch (_) { }
                 return { existe: true, texto, attrs, desabilitado, visivel };
@@ -1313,6 +1628,7 @@
                     dispararEventosDeclarativos((ev, ctx) => ev.alvoTipo !== 'objeto' && ev.tipoEvento === 'ciclo_continuo' && (!ev.subtelaId || subtelaAtivaNoUrl(ctx, ev.subtelaId, urlAt, titAt)), urlAt, {});
                 }
                 if (ehMutacao) {
+                    this._acordarCicloMain('mutacao_dom');
                     this.motorFluxo.executarComandosPorGatilho('ao_carregar_parte', urlAt, {}).catch(() => { });
                     this.motorFluxo.executarComandosPorGatilho('ao_mutar_dom', urlAt, {}).catch(() => { });
                     dispararEventosDeclarativos((ev) => ev.alvoTipo !== 'objeto' && ev.tipoEvento === 'mudanca_conteudo', urlAt, {});
@@ -1331,6 +1647,7 @@
                 if (!el || (el.closest && el.closest('[data-jusgov-ignore="true"], #jusgov-automate-pje-barra'))) return;
                 processarMudancasVinculos(this.motorFluxo.sincronizarVariaveisVinculadasDom(ev.type, el));
                 const urlAt = (typeof location !== 'undefined' && location.href) ? location.href : urlBase;
+                if (ev.type === 'click' || ev.type === 'change' || ev.type === 'submit' || ev.type === 'keydown') this._acordarCicloMain(ev.type);
                 this.motorFluxo.executarComandosPorGatilho('ao_evento_objeto', urlAt, { _Evento_Tipo: ev.type, _Evento_Alvo_Elemento: el }).catch(() => { });
                 if (this.seletores) {
                     dispararEventosDeclarativos((evCfg) => {
@@ -1383,6 +1700,7 @@
                     const fnW = () => {
                         if (!this.monitorAtivo || this._monitorLocalPausado) return;
                         const urlAt = (typeof location !== 'undefined' && location.href) ? location.href : urlBase;
+                        if (nomeWinEv === 'focus' || nomeWinEv === 'visibilitychange' || nomeWinEv === 'hashchange' || nomeWinEv === 'popstate') this._acordarCicloMain(nomeWinEv);
                         dispararEventosDeclarativos((ev, ctx) => ev.alvoTipo !== 'objeto' && ev.tipoEvento === tipoEvJan && (!ev.subtelaId || subtelaAtivaNoUrl(ctx, ev.subtelaId, urlAt, this._ultimoTituloEvento)), urlAt, { _Janela_Evento: nomeWinEv });
                     };
                     try {
@@ -1421,9 +1739,10 @@
                 dispararEventosDeclarativos((ev, ctx) => ev.alvoTipo !== 'objeto' && ev.tipoEvento === 'refresh' && (!ev.subtelaId || subtelaAtivaNoUrl(ctx, ev.subtelaId, urlBase, this._ultimoTituloEvento)), urlBase, {});
             }
             avaliarTransicoesDom(false);
-            /* ADR-020: Polling de 650ms eliminado — transições 100% dirigidas por MutationObserver, eventos de navegação e observadores por objeto */
+            /* ADR-020: Polling de 650ms eliminado - transições 100% dirigidas por MutationObserver, eventos de navegação e observadores por objeto */
         }
 
+        /* Executa rotina operacional: parar motor eventos generico */
         _pararMotorEventosGenerico() {
             if (this._timerEventosGen) { clearInterval(this._timerEventosGen); this._timerEventosGen = null; }
             if (this.motorFluxo && this.motorFluxo.observadorObjetos) { try { this.motorFluxo.observadorObjetos.limparTudo(); } catch (_) { } }
@@ -1433,7 +1752,9 @@
             }
         }
 
+        /* Executa rotina operacional: parar monitor local pje */
         _pararMonitorLocalPje() {
+            this._pararCicloReativoMain();
             this._pararMotorEventosGenerico();
             this.monitorAtivo = false;
             this._processandoNovoProc = false;
@@ -1463,9 +1784,10 @@
             this._logsSubframes = [];
             this._tarefaSubframe = '';
             this._processoSubframe = '';
-            this._idFrameLocal = 'fr_' + Math.random().toString(36).slice(2, 8);
+            this._idFrameLocal = 'fr_' + ((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)));
         }
 
+        /* Rotina auxiliar: gerar seletor gravacao dom */
         _gerarSeletorGravacaoDom(el) {
             if (!el || el.nodeType !== 1) return null;
             const tag = String(el.tagName || '').toLowerCase();
@@ -1492,6 +1814,7 @@
             return { tipo: 'CSS', seletor: partes.join(' > ') || tag };
         }
 
+        /* Executa rotina operacional: iniciar gravador acoes pagina */
         iniciarGravadorAcoesPagina() {
             this.pararGravadorAcoesPagina();
             this._gravadorAtivo = true;
@@ -1546,6 +1869,7 @@
             return true;
         }
 
+        /* Atualizar Badge Gravador mantendo consistencia do estado */
         _atualizarBadgeGravador(qtd) {
             if (typeof window === 'undefined' || window !== window.top || typeof document === 'undefined' || !document.body) return;
             let b = document.getElementById('jusgov-gravador-acoes-badge');
@@ -1556,11 +1880,13 @@
                 b.setAttribute('data-jusgov-ignore', 'true');
                 b.style.cssText = 'position:fixed;bottom:14px;right:14px;z-index:2147483647;background:#7f1d1d;color:#fff;border:2px solid #f87171;border-radius:999px;padding:6px 14px;font-family:sans-serif;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,0.45);';
                 b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); this.pararGravadorAcoesPagina(); if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) chrome.storage.local.set({ jusgovAutomateGravadorAtivo: false }); });
-                document.body.appendChild(b);
+                /* AUD-24: Injecao obrigatoria na raiz HTML */
+                (document.documentElement || document.body).appendChild(b);
             }
             b.textContent = `🔴 Gravando ações (${Number(qtd) || 0}) - Clique aqui p/ parar`;
         }
 
+        /* Executa rotina operacional: parar gravador acoes pagina */
         pararGravadorAcoesPagina() {
             this._gravadorAtivo = false;
             if (this._timerGravadorFrames) { clearInterval(this._timerGravadorFrames); this._timerGravadorFrames = null; }
@@ -1597,10 +1923,15 @@
                     timerVigiliaContexto = null;
                 }
                 try { inst.abortarExecucao(); } catch (_) { }
+                /* AUD-16: Destroi listeners/timers de SincronizacaoWeb ao desmontar aba orfa apos reload */
+                const liberarRecursosPagina = () => {
+                    try { if (inst.motorFluxo && inst.motorFluxo.sincronizacao && typeof inst.motorFluxo.sincronizacao.destruir === 'function') inst.motorFluxo.sincronizacao.destruir(); } catch (_) { }
+                    try { if (inst._observadorReativoLocal && typeof inst._observadorReativoLocal.parar === 'function') inst._observadorReativoLocal.parar(); } catch (_) { }
+                    try { if (window.JusGovInstanciaUiInjector && typeof window.JusGovInstanciaUiInjector.destruir === 'function') window.JusGovInstanciaUiInjector.destruir(); } catch (_) { }
+                    try { if (typeof inst._limparOuvintesBarra === 'function') inst._limparOuvintesBarra(); } catch (_) { }
+                };
+                liberarRecursosPagina();
                 inst.fechadaNaAba = true;
-                try {
-                    if (typeof inst._limparOuvintesBarra === 'function') inst._limparOuvintesBarra();
-                } catch (_) { }
                 const barraOrfa = document.getElementById('jusgov-automate-pje-barra');
                 if (barraOrfa && barraOrfa.__jusgovAutomateOwner === inst) {
                     barraOrfa.remove();
@@ -1615,7 +1946,7 @@
                 document.addEventListener('visibilitychange', desmontarSeContextoInvalido, { passive: true, signal: controladorVidaAutomate.signal });
                 document.addEventListener('pointerdown', desmontarSeContextoInvalido, { capture: true, passive: true, signal: controladorVidaAutomate.signal });
                 window.addEventListener('focus', desmontarSeContextoInvalido, { passive: true, signal: controladorVidaAutomate.signal });
-                window.addEventListener('pagehide', desmontarSeContextoInvalido, { passive: true, signal: controladorVidaAutomate.signal });
+                window.addEventListener('pagehide', () => { if (!desmontarSeContextoInvalido()) { try { inst.abortarExecucao(); } catch (_) { } try { if (inst._observadorReativoLocal && typeof inst._observadorReativoLocal.parar === 'function') inst._observadorReativoLocal.parar(); } catch (_) { } try { if (window.JusGovInstanciaUiInjector && typeof window.JusGovInstanciaUiInjector.destruir === 'function') window.JusGovInstanciaUiInjector.destruir(); } catch (_) { } } }, { passive: true, signal: controladorVidaAutomate.signal });
             }
 
             const sincronizarAtivacaoStorage = () => {
@@ -1634,7 +1965,7 @@
                     try {
                         if (chrome.storage.local) {
                             const loc = await chrome.storage.local.get(['jusgovConfigSyncPendente', 'jusgovAutomateContextosCustom', 'jusgovAutomatePrefsPadrao']);
-                            if (loc && loc.jusgovAutomatePrefsPadrao) inst._usarApenasSidePanel = Boolean(loc.jusgovAutomatePrefsPadrao.usarApenasSidePanel);
+                            inst._usarApenasSidePanel = false;
                             if (window === window.top && !inst._ouvinteLogGlobalSpReg) {
                                 inst._ouvinteLogGlobalSpReg = true;
                                 window.addEventListener('jusgov:automate-log', () => {
@@ -1643,16 +1974,16 @@
                                     }
                                 });
                                 try {
-                                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_SIDEPANEL_CONSULTAR_PRESENCA' }, (rP) => {
+                                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'AUTOMATE_SIDEPANEL_CONSULTAR_PRESENCA' }, (rP) => {
                                         if (chrome.runtime && chrome.runtime.lastError) return;
                                         if (rP && rP.aberto) {
                                             inst._sidePanelGlobalAberto = true;
                                             if (typeof inst._publicarSnapshotParaSidePanelGlobal === 'function') inst._publicarSnapshotParaSidePanelGlobal();
                                         }
                                     });
-                                    chrome.runtime.sendMessage({ acao: 'AUTOMATE_SOLICITAR_ESPELHO_PAI' }, (rEspInit) => {
+                                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'AUTOMATE_SOLICITAR_ESPELHO_PAI' }, (rEspInit) => {
                                         if (chrome.runtime && chrome.runtime.lastError) return;
-                                        if (rEspInit && rEspInit.ok && rEspInit.ehFilha && rEspInit.estadoPai) {
+                                        if (rEspInit && rEspInit.ok && rEspInit.ehFilha && rEspInit.estadoPai && (rEspInit.estadoPai.executando === true || rEspInit.estadoPai.pausado === true)) {
                                             inst._espelhoPaiBolinha = rEspInit.estadoPai;
                                             inst._ehAbaFilhaCriadaNaAutomacao = true;
                                             inst._papelGuiaAutomate = 'filha';
@@ -1666,7 +1997,7 @@
                                 if (chrome.storage && chrome.storage.onChanged) {
                                     chrome.storage.onChanged.addListener((ch, area) => {
                                         if (area === 'local' && ch && ch.jusgovAutomatePrefsPadrao && ch.jusgovAutomatePrefsPadrao.newValue) {
-                                            inst._usarApenasSidePanel = Boolean(ch.jusgovAutomatePrefsPadrao.newValue.usarApenasSidePanel);
+                                            inst._usarApenasSidePanel = false;
                                             if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                                         }
                                     });
@@ -1675,7 +2006,7 @@
                             if (loc && loc.jusgovConfigSyncPendente && typeof loc.jusgovConfigSyncPendente === 'object') {
                                 Object.assign(cfg, loc.jusgovConfigSyncPendente);
                             }
-                            if (loc && loc.jusgovAutomateContextosCustom && typeof loc.jusgovAutomateContextosCustom === 'object') {
+                            if (loc && loc.jusgovAutomateContextosCustom && typeof loc.jusgovAutomateContextosCustom === 'object' && typeof inst.aplicarSobrescritasContextos === 'function') {
                                 inst.aplicarSobrescritasContextos(loc.jusgovAutomateContextosCustom);
                             }
                         }
@@ -1686,13 +2017,18 @@
                             (async () => {
                                 try {
                                     await inst.carregarDadosDeclarativos().catch(() => { });
-                                    const ctxsComp = inst.listarContextosCompativeisComUrl();
+                                    const ctxsLocalBoot = (typeof inst.listarContextosCompativeisComUrl === 'function') ? inst.listarContextosCompativeisComUrl() : [];
+                                    const ctxsComp = ctxsLocalBoot.length > 0 ? ctxsLocalBoot : (Array.isArray(inst._contextosPainelOffscreenCache) ? inst._contextosPainelOffscreenCache : []);
+                                    if (ctxsComp.length > 0 && !inst._ocultadaManualmenteNaAba) {
+                                        inst.fechadaNaAba = false;
+                                        if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
+                                    }
                                     for (let ci = 0; ci < ctxsComp.length; ci++) {
                                         const cComp = ctxsComp[ci];
                                         const rAut = await inst.enviarComandoBackground('AUTOMATE_CONSULTAR_AUTORIZACAO_GUIA', {
                                             contextoId: cComp.id,
-                                            escopoExecucao: cComp.escopoExecucao || 'global_browser',
-                                            modoPartida: cComp.modoPartida || 'manual_guia',
+                                            escopoExecucao: cComp.escopoExecucao || 'guia_mestre',
+                                            modoPartida: cComp.modoPartida || 'auto_url',
                                             ehSubtelaFilhaPassiva: Boolean(cComp.ehSubtelaFilhaPassiva)
                                         }).catch(() => null);
                                         if (rAut && rAut.autorizada) {
@@ -1707,18 +2043,22 @@
                                                 inst.minimizado = true;
                                                 inst.consoleExpandido = false;
                                                 inst.enviarComandoBackground('AUTOMATE_SOLICITAR_ESPELHO_PAI', { contextoId: cComp.id }).then((rEsp) => {
-                                                    if (rEsp && rEsp.ok && rEsp.estadoPai) {
+                                                    if (rEsp && rEsp.ok && rEsp.ehFilha && rEsp.estadoPai && (rEsp.estadoPai.executando === true || rEsp.estadoPai.pausado === true)) {
                                                         inst._espelhoPaiBolinha = rEsp.estadoPai;
                                                         if (rEsp.estadoPai.tabPaiId) inst._tabMestreId = Number(rEsp.estadoPai.tabPaiId);
+                                                    } else {
+                                                        inst._espelhoPaiBolinha = null;
+                                                        inst._ehAbaFilhaCriadaNaAutomacao = false;
+                                                        if (!cComp.ehSubtelaFilhaPassiva) inst._papelGuiaAutomate = '';
                                                     }
-                                                    inst.renderizarOuRemoverBarraControlePje(true);
-                                                }).catch(() => { inst.renderizarOuRemoverBarraControlePje(true); });
+                                                    if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
+                                                }).catch(() => { if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true); });
                                                 continue;
                                             }
                                             if (!inst.execucoesPorContexto[cComp.id] || !inst.execucoesPorContexto[cComp.id].ativo) {
                                                 const modoAuto = (rAut.sessao && rAut.sessao.modo) || 'Silente';
                                                 inst.iniciarAutomacaoContexto(cComp.id, modoAuto);
-                                                inst.renderizarOuRemoverBarraControlePje(true);
+                                                if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                                             }
                                         }
                                     }
@@ -1762,14 +2102,18 @@
 
             sincronizarAtivacaoStorage();
 
-            if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+            /* ARQ-93: Guarda idempotente contra registro duplicado de ouvintes em reinjecao retroativa ou paginas multi-iframe */
+            const jaRegAutomate = (typeof window !== 'undefined' && window.__JUSGOV_AUTOMATE_LISTENERS_REGISTRADOS__ === true);
+            if (typeof window !== 'undefined' && !jaRegAutomate) window.__JUSGOV_AUTOMATE_LISTENERS_REGISTRADOS__ = true;
+
+            if (!jaRegAutomate && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
                 chrome.storage.onChanged.addListener((changes, area) => {
                     if (area === 'sync' && changes.automatePjeAtivo !== undefined) {
                         inst.definirAtivo(Boolean(changes.automatePjeAtivo.newValue), { restaurarBarra: false });
                     } else if (area === 'local' && changes.jusgovAutomateMonitorSessao && window === window.top) {
                         inst._sincronizarAbaFilhaAutomacao(changes.jusgovAutomateMonitorSessao.newValue || null);
                     } else if (area === 'local' && (changes.jusgovAutomateObjetosUsuario || changes.jusgovAutomateComandosUsuario || changes.jusgovAutomateComandosOverrides || changes.jusgovAutomateContextosUsuario || changes.jusgovAutomateGlobaisUsuario || changes.jusgovAutomateVariaveisUsuario)) {
-                        inst.carregarDadosDeclarativos().then(() => inst.renderizarOuRemoverBarraControlePje(true)).catch(() => { });
+                        inst.carregarDadosDeclarativos().then(() => { if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true); }).catch(() => { });
                     } else if (area === 'local' && (changes.jusgovConfigSyncPendente || changes.perfilAtivoId || changes.jusgovAutomateContextosCustom)) {
                         sincronizarAtivacaoStorage();
                     }
@@ -1779,8 +2123,9 @@
             if (typeof window !== 'undefined' && !window.__JUSGOV_CTRL_F12_STUDIO_LISTENER__) {
                 window.__JUSGOV_CTRL_F12_STUDIO_LISTENER__ = true;
                 window.addEventListener('keydown', (ev) => {
-                    if (!ev) return;
-                    const ehF12 = ev.key === 'F12' || ev.code === 'F12' || ev.keyCode === 123;
+                    /* R3-04: Ignora repeticao de tecla e remove o ultimo keyCode obsoleto do projeto */
+                    if (!ev || ev.repeat) return;
+                    const ehF12 = ev.key === 'F12' || ev.code === 'F12';
                     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ehF12) {
                         ev.preventDefault();
                         ev.stopPropagation();
@@ -1788,14 +2133,14 @@
                         const ctxAt = typeof inst.obterContextoAtivoParaUrl === 'function' ? inst.obterContextoAtivoParaUrl() : null;
                         const ctxId = (ctxAt && ctxAt.id) ? ctxAt.id : '';
                         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_STUDIO', contextoId: ctxId }, () => {
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'AUTOMATE_ABRIR_STUDIO', contextoId: ctxId }, () => {
                                 if (chrome.runtime) void chrome.runtime.lastError;
                             });
                         }
                     }
                 }, true);
             }
-            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+            if (!jaRegAutomate && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
                 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
                     if (!msg || typeof msg.acao !== 'string') return false;
                     if (msg.acao === 'atualizarEstadoModulo' && msg.automatePjeAtivo !== undefined) {
@@ -1806,9 +2151,9 @@
                         if (typeof sendResponse === 'function') sendResponse({ ok: true, ativo: inst.estaAtivo() });
                         return false;
                     }
-                    /* ADR-060 / ARQ-92: Depurador Remoto Ao Vivo na Aba Ativa (Studio <-> Interpretador AST / Motor Híbrido) */
+                    /* ADR-060 / ARQ-92 / Parte 1.5 (ROOT-28): Depurador Remoto Ao Vivo na Aba Ativa (somente rota canônica AUTOMATE_DEBUG_RUN_AST) */
                     const acaoDbg = msg.acao || msg.type || '';
-                    if ((acaoDbg === 'AUTOMATE_DEBUG_RUN_AST' || acaoDbg === 'RUN_HYBRID_AST') && (msg.alvoFrameEspecifico || window === window.top)) {
+                    if (acaoDbg === 'AUTOMATE_DEBUG_RUN_AST' && (msg.alvoFrameEspecifico || window === window.top)) {
                         (async () => {
                             try {
                                 if (inst._sessaoDebugRemoto && inst._sessaoDebugRemoto.motor) {
@@ -1860,9 +2205,10 @@
                                     }
                                     const ClsPMd = (typeof self !== 'undefined' && typeof self.JusGovAutomateParserMd === 'function') ? self.JusGovAutomateParserMd : null;
                                     const parserMd = (inst.motorFluxo && inst.motorFluxo._parserMd) || (ClsPMd ? new ClsPMd() : null);
-                                    if (cmdHit && parserMd && typeof parserMd.serializarPassosParaMarca === 'function') {
+                                    if (cmdHit) {
                                         nomeRotinaDebug = cmdHit.id || cmdHit.nome || 'rotina';
-                                        codigoOrigem = parserMd.serializarPassosParaMarca(cmdHit.passos || [], 0, cmdHit).join('\n');
+                                        if (typeof cmdHit.codigoFonteMarca === 'string' && cmdHit.codigoFonteMarca.trim()) codigoOrigem = cmdHit.codigoFonteMarca;
+                                        else if (parserMd && typeof parserMd.serializarPassosParaMarca === 'function') codigoOrigem = parserMd.serializarPassosParaMarca(cmdHit.passos || [], 0, cmdHit).join('\n');
                                     }
                                 }
                                 /* ADR-080 (1a): Código JS moderno com Parser JS Local ESTree + Adaptador ESTree (classes, import/export, destructuring, rest/spread, templates) */
@@ -1891,8 +2237,10 @@
                                 }
                                 if (!unidadeAlvo && codigoOrigem && typeof ParCls === 'function' && typeof IrCls === 'function') {
                                     let codExec = codigoOrigem;
-                                    if (NormCls) {
-                                        codExec = NormCls.normalizarLinhasParaCompilador(codExec.split(/\r?\n/), msg.dialeto || 'marca').linhas.join('\n');
+                                    const dialLow = String(msg.dialeto || 'marca').trim().toLowerCase();
+                                    /* ADR-234: Para Marca, ParCls.analisarCodigo() já aplica desugarMarcaPascal preservando linhas 1-para-1 (breakpoints exatos no SidePanel) */
+                                    if (NormCls && dialLow && dialLow !== 'marca' && dialLow !== 'jg') {
+                                        codExec = NormCls.normalizarLinhasParaCompilador(codExec.split(/\r?\n/), dialLow).linhas.join('\n');
                                     }
                                     const pr = new ParCls().analisarCodigo(codExec, { arquivo: msg.arquivo || 'debug_ao_vivo.marca' });
                                     if (pr && pr.erros && pr.erros.length > 0) return { ok: false, erro: `Erro de sintaxe (L${pr.erros[0].linha || 1}): ${pr.erros[0].mensagem}` };
@@ -1903,7 +2251,7 @@
                                 if (!unidadeAlvo) {
                                     const semParserMd = typeof self !== 'undefined' && typeof self.JusGovAutomateParserMd !== 'function';
                                     const motivoAusencia = semParserMd
-                                        ? 'Parser Markdown (JusGovAutomateParserMd) indisponível nesta aba — recarregue a extensão.'
+                                        ? 'Parser Markdown (JusGovAutomateParserMd) indisponível nesta aba - recarregue a extensão.'
                                         : (!codigoOrigem
                                             ? 'Nenhum contexto ou rotina disponível nesta guia. Selecione "✎ Código Rápido" e escreva um comando para depurar.'
                                             : 'Falha ao construir Unidade AST/IR para a rotina selecionada.');
@@ -1911,8 +2259,18 @@
                                 }
 
                                 const ponteAtiva = (inst.motorFluxo && inst.motorFluxo._ponteVmPje) || null;
+                                if (ponteAtiva && typeof ponteAtiva.definirContextoAtivo === 'function') {
+                                    const ctxsCompD = (typeof inst.listarContextosCompativeisComUrl === 'function') ? inst.listarContextosCompativeisComUrl() : [];
+                                    const todosDeclD = (typeof inst.listarTodosContextosDeclarados === 'function') ? inst.listarTodosContextosDeclarados() : [];
+                                    const idCtxD = msg.contextoId || (ctxsCompD[0] && ctxsCompD[0].id) || '';
+                                    const ctxDbgAtivo = todosDeclD.find((c) => c && c.id === idCtxD) || todosDeclD[0] || null;
+                                    if (ctxDbgAtivo) {
+                                        const varsDbg = inst.motorFluxo ? inst.motorFluxo.variaveis : null;
+                                        ponteAtiva.definirContextoAtivo(ctxDbgAtivo, { lerVariavel: (k) => (varsDbg ? varsDbg[k] : undefined), definirVariavel: (k, v) => { if (varsDbg) varsDbg[k] = v; } });
+                                    }
+                                }
                                 const ehDbg = Boolean(msg.debugMode);
-                                const modoFinal = ehDbg ? 'modo1_interpretado' : String(msg.modoExecucao || 'modo2_hibrido');
+                                const modoFinal = String(msg.modoExecucao === 'declarativo' && !ehDbg ? 'declarativo' : 'modo1_interpretado');
                                 /* ADR-082: Garante Content Bus persistente conectado via ChromePortBridge('studio-content:0') */
                                 if (!inst._contentBus && typeof self !== 'undefined' && typeof self.JusGovStudioMessageBus === 'function') {
                                     inst._contentBus = new self.JusGovStudioMessageBus();
@@ -1924,8 +2282,14 @@
                                         inst._diagnosticService = new self.JusGovDiagnosticService(inst._contentBus);
                                     }
                                 }
+                                /* DBG-09: Encerra e limpa qualquer sessao de depuracao anterior antes de iniciar nova (evita vazamento e eventos concorrentes) */
+                                if (inst._sessaoDebugRemoto) {
+                                    try { if (inst._sessaoDebugRemoto.motor && typeof inst._sessaoDebugRemoto.motor.abortar === 'function') inst._sessaoDebugRemoto.motor.abortar(); } catch (_) { }
+                                    try { if (inst._sessaoDebugRemoto.abortCtrl && typeof inst._sessaoDebugRemoto.abortCtrl.abort === 'function') inst._sessaoDebugRemoto.abortCtrl.abort(); } catch (_) { }
+                                    inst._sessaoDebugRemoto = null;
+                                }
                                 const delayPassoDbg = Math.max(0, Math.min(15000, Number(msg.passoDelayMs !== undefined ? msg.passoDelayMs : 1000) || 0));
-                                const motorDbg = new InterpCls({ ponteWit: ponteAtiva, modoExecucao: modoFinal, debugMode: ehDbg, passoDelayMs: delayPassoDbg, bus: inst._contentBus || null });
+                                const motorDbg = new InterpCls({ ponteWit: ponteAtiva, modoExecucao: modoFinal, debugMode: ehDbg, passoDelayMs: delayPassoDbg, modoVelocidadeDebug: msg.modoVelocidadeDebug === 'objeto' ? 'objeto' : 'todos', bus: inst._contentBus || null });
                                 if (Array.isArray(msg.breakpoints)) msg.breakpoints.forEach((lnBp) => motorDbg.definirBreakpoint(Number(lnBp)));
                                 const abortCtrl = typeof AbortController === 'function' ? new AbortController() : null;
                                 inst._sessaoDebugRemoto = { motor: motorDbg, abortCtrl, iniciadoEm: Date.now() };
@@ -1946,15 +2310,22 @@
                                     if (!cmdSub) { cacheSubrotinasAst.set(nmL, null); return null; }
                                     const ClsPMdS = (typeof self !== 'undefined' && typeof self.JusGovAutomateParserMd === 'function') ? self.JusGovAutomateParserMd : null;
                                     const parserMdS = (inst.motorFluxo && inst.motorFluxo._parserMd) || (ClsPMdS ? new ClsPMdS() : null);
-                                    if (!parserMdS || typeof parserMdS.serializarPassosParaMarca !== 'function' || typeof ParCls !== 'function' || typeof IrCls !== 'function') return null;
-                                    const codSub = parserMdS.serializarPassosParaMarca(cmdSub.passos || [], 0, cmdSub).join('\n');
-                                    const prSub = new ParCls().analisarCodigo(codSub, { arquivo: (cmdSub.id || nomeFnAlvo) + '.marca' });
-                                    if (!prSub || (prSub.erros && prSub.erros.length > 0)) { cacheSubrotinasAst.set(nmL, null); return null; }
-                                    const uniSub = new IrCls().construirUnidadeNormalizada(prSub.ast, { arquivo: (cmdSub.id || nomeFnAlvo) + '.marca' });
+                                    if (typeof IrCls !== 'function') return null;
+                                    let codSub = (typeof cmdSub.codigoFonteMarca === 'string' && cmdSub.codigoFonteMarca.trim()) ? cmdSub.codigoFonteMarca : '';
+                                    if (!codSub && parserMdS && typeof parserMdS.serializarPassosParaMarca === 'function') codSub = parserMdS.serializarPassosParaMarca(cmdSub.passos || [], 0, cmdSub).join('\n');
+                                    let astSub = (cmdSub.ast && typeof cmdSub.ast === 'object') ? cmdSub.ast : null;
+                                    if (!astSub) {
+                                        if (!codSub || typeof ParCls !== 'function') { cacheSubrotinasAst.set(nmL, null); return null; }
+                                        const prSub = new ParCls().analisarCodigo(codSub, { arquivo: (cmdSub.id || nomeFnAlvo) + '.marca' });
+                                        if (!prSub || (prSub.erros && prSub.erros.length > 0)) { cacheSubrotinasAst.set(nmL, null); return null; }
+                                        astSub = prSub.ast;
+                                    }
+                                    const uniSub = new IrCls().construirUnidadeNormalizada(astSub, { arquivo: (cmdSub.id || nomeFnAlvo) + '.marca' });
                                     const spec = {
                                         nome: cmdSub.id || nomeFnAlvo,
                                         codigoFonte: codSub,
                                         unidadeIrAst: uniSub,
+                                        parametrosEntrada: cmdSub.parametrosEntrada || '',
                                         variaveisLocais: Array.isArray(cmdSub.variaveisLocais) ? cmdSub.variaveisLocais : []
                                     };
                                     cacheSubrotinasAst.set(nmL, spec);
@@ -1969,6 +2340,7 @@
                                     iniciarPausado: ehDbg,
                                     execucaoContinua: msg.execucaoContinua !== false,
                                     passoDelayMs: delayPassoDbg,
+                                    modoVelocidadeDebug: msg.modoVelocidadeDebug === 'objeto' ? 'objeto' : 'todos',
                                     notificarUiDebug: true,
                                     bus: inst._contentBus || null,
                                     codigoFonte: codigoOrigem,
@@ -1987,6 +2359,23 @@
                                         const mapC = (ctxAt0 && ctxAt0.constantesContexto && typeof ctxAt0.constantesContexto === 'object') ? ctxAt0.constantesContexto : {};
                                         Object.keys(mapC).forEach((kc) => { if (kc && mapC[kc]) outC[kc] = mapC[kc].valor !== undefined ? mapC[kc].valor : mapC[kc]; });
                                         return outC;
+                                    })(),
+                                    /* AUD-34 / FEAT-156 + FEAT-155: Propaga Variaveis Funcao do contexto e Variaveis Locais da rotina raiz ao Depurador AST */
+                                    variaveisFuncao: (() => {
+                                        const ctxsAt = (typeof inst.listarContextosCompativeisComUrl === 'function') ? inst.listarContextosCompativeisComUrl() : [];
+                                        const ctxAt0 = ctxsAt.find((c) => c && c.id === msg.contextoId) || ctxsAt[0] || null;
+                                        return []
+                                            .concat(ctxAt0 && Array.isArray(ctxAt0.variaveisFuncao) ? ctxAt0.variaveisFuncao : [])
+                                            .concat(inst.dadosAutomate && Array.isArray(inst.dadosAutomate.variaveisFuncao) ? inst.dadosAutomate.variaveisFuncao : []);
+                                    })(),
+                                    variaveisLocais: (() => {
+                                        const ctxsAt = (typeof inst.listarContextosCompativeisComUrl === 'function') ? inst.listarContextosCompativeisComUrl() : [];
+                                        const ctxAt0 = ctxsAt.find((c) => c && c.id === msg.contextoId) || ctxsAt[0] || null;
+                                        const cmdsAt = [].concat(ctxAt0 && Array.isArray(ctxAt0.comandosInternos) ? ctxAt0.comandosInternos : [])
+                                            .concat(inst.dadosAutomate && Array.isArray(inst.dadosAutomate.comandosInternos) ? inst.dadosAutomate.comandosInternos : []);
+                                        const nmRaizLow = String(nomeRotinaDebug || '').trim().toLowerCase();
+                                        const cmdRaiz = nmRaizLow ? cmdsAt.find((c) => c && (String(c.id || '').toLowerCase() === nmRaizLow || String(c.nome || '').toLowerCase() === nmRaizLow)) : null;
+                                        return (cmdRaiz && Array.isArray(cmdRaiz.variaveisLocais)) ? cmdRaiz.variaveisLocais : [];
                                     })(),
                                     variaveisGlobais: (() => {
                                         const outG = {};
@@ -2012,6 +2401,19 @@
                     if ((acaoDbg === 'DEBUG_STEP_NEXT' || acaoDbg === 'AUTOMATE_DEBUG_STEP_INTO' || acaoDbg === 'DEBUG_STEP_INTO') && window === window.top) {
                         const okS = Boolean(inst._sessaoDebugRemoto && inst._sessaoDebugRemoto.motor && inst._sessaoDebugRemoto.motor.avancarEntrando());
                         if (typeof sendResponse === 'function') sendResponse({ ok: okS });
+                        return false;
+                    }
+                    if ((acaoDbg === 'AUTOMATE_DEBUG_NEXT_CALL' || acaoDbg === 'DEBUG_NEXT_CALL') && window === window.top) {
+                        const okNc = Boolean(inst._sessaoDebugRemoto && inst._sessaoDebugRemoto.motor && typeof inst._sessaoDebugRemoto.motor.irParaProximoCall === 'function' && inst._sessaoDebugRemoto.motor.irParaProximoCall());
+                        if (typeof sendResponse === 'function') sendResponse({ ok: okNc });
+                        return false;
+                    }
+                    if ((acaoDbg === 'AUTOMATE_DEBUG_SET_VELOCIDADE_MODO' || acaoDbg === 'DEBUG_SET_VELOCIDADE_MODO') && window === window.top) {
+                        const sDv = inst._sessaoDebugRemoto;
+                        const mdV = (sDv && sDv.motor && typeof sDv.motor.definirModoVelocidadeDebug === 'function')
+                            ? sDv.motor.definirModoVelocidadeDebug(msg.modoVelocidadeDebug)
+                            : (msg.modoVelocidadeDebug === 'objeto' ? 'objeto' : 'todos');
+                        if (typeof sendResponse === 'function') sendResponse({ ok: true, modoVelocidadeDebug: mdV });
                         return false;
                     }
                     if ((acaoDbg === 'AUTOMATE_DEBUG_STEP_OVER' || acaoDbg === 'DEBUG_STEP_OVER') && window === window.top) {
@@ -2044,36 +2446,6 @@
                         if (sD && sD.motor) { sD.motor._modoDepuracao = false; sD.motor.retomar(); }
                         if (typeof sendResponse === 'function') sendResponse({ ok: Boolean(sD && sD.motor) });
                         return false;
-                    }
-                    if (acaoDbg === 'AUTOMATE_TRANSPILAR_JS_INVERSO' && window === window.top) {
-                        (async () => {
-                            try {
-                                const TrCls = (typeof self !== 'undefined' && typeof self.JusGovMarcaTranspiladorJs === 'function') ? self.JusGovMarcaTranspiladorJs : null;
-                                const IrClsT = (typeof self !== 'undefined' && typeof self.JusGovMarcaIrAstNormalizada === 'function') ? self.JusGovMarcaIrAstNormalizada : null;
-                                const ParJsCls = (typeof self !== 'undefined' && typeof self.JusGovMarcaParserJsEstree === 'function') ? self.JusGovMarcaParserJsEstree : null;
-                                const AdaptCls = (typeof self !== 'undefined' && typeof self.JusGovMarcaAdaptadorEstree === 'function') ? self.JusGovMarcaAdaptadorEstree : null;
-                                const ParClsT = (typeof self !== 'undefined' && typeof self.JusGovMarcaParser === 'function') ? self.JusGovMarcaParser : null;
-                                if (!TrCls || !IrClsT) return { ok: false, erro: 'Transpilador indisponível.' };
-                                const codIn = String(msg.codigoFonte || '').trim();
-                                if (!codIn) return { ok: false, erro: 'Código vazio.' };
-                                let uniT = null;
-                                const ParPasClsT = (typeof self !== 'undefined' && typeof self.JusGovMarcaParserPascal === 'function') ? self.JusGovMarcaParserPascal : null;
-                                if (String(msg.dialeto || '').toLowerCase() === 'pascal' && ParPasClsT && AdaptCls) {
-                                    uniT = new IrClsT().construirUnidadeNormalizada(AdaptCls.normalizar(ParPasClsT.parse(codIn)), { arquivo: 'exportado.pas', otimizar: false });
-                                } else if (String(msg.dialeto || '').toLowerCase() === 'js' && ParJsCls && AdaptCls) {
-                                    uniT = new IrClsT().construirUnidadeNormalizada(AdaptCls.normalizar(ParJsCls.parse(codIn)), { arquivo: 'exportado.js', otimizar: false });
-                                } else if (ParClsT) {
-                                    const prT = new ParClsT().analisarCodigo(codIn, { arquivo: 'exportado.marca' });
-                                    if (prT && prT.erros && prT.erros.length > 0) return { ok: false, erro: prT.erros[0].mensagem };
-                                    uniT = new IrClsT().construirUnidadeNormalizada(prT.ast, { arquivo: 'exportado.marca' });
-                                }
-                                if (!uniT) return { ok: false, erro: 'Falha ao construir IR.' };
-                                return new TrCls().transpilarParaJsFonte(uniT, { nomeFuncao: msg.nomeFuncao || 'rotinaExportada' });
-                            } catch (eTr) {
-                                return { ok: false, erro: String((eTr && eTr.message) || eTr) };
-                            }
-                        })().then((r) => { if (typeof sendResponse === 'function') sendResponse(r); });
-                        return true;
                     }
                     if ((acaoDbg === 'AUTOMATE_DEBUG_EVALUATE' || acaoDbg === 'DEBUG_EVALUATE') && window === window.top) {
                         const sD = inst._sessaoDebugRemoto;
@@ -2123,13 +2495,9 @@
                                 if (!cmdHit) cmdHit = cmdsR.find((c) => c && c.tipoRotina === 'primaria') || cmdsR[0] || null;
                                 const ClsPMd = (typeof self !== 'undefined' && typeof self.JusGovAutomateParserMd === 'function') ? self.JusGovAutomateParserMd : null;
                                 const parserMd = (inst.motorFluxo && inst.motorFluxo._parserMd) || (ClsPMd ? new ClsPMd() : null);
-                                if (cmdHit && parserMd && typeof parserMd.serializarPassosParaMarca === 'function') {
-                                    return {
-                                        ok: true,
-                                        rotinaId: cmdHit.id || cmdHit.nome || '',
-                                        rotinaNome: cmdHit.nomePad || cmdHit.nome || cmdHit.id || '',
-                                        codigoFonte: parserMd.serializarPassosParaMarca(cmdHit.passos || [], 0, cmdHit).join('\n')
-                                    };
+                                if (cmdHit) {
+                                    const codFonteSp = (typeof cmdHit.codigoFonteMarca === 'string' && cmdHit.codigoFonteMarca.trim()) ? cmdHit.codigoFonteMarca : ((parserMd && typeof parserMd.serializarPassosParaMarca === 'function') ? parserMd.serializarPassosParaMarca(cmdHit.passos || [], 0, cmdHit).join('\n') : '');
+                                    return { ok: true, rotinaId: cmdHit.id || cmdHit.nome || '', rotinaNome: cmdHit.nomePad || cmdHit.nome || cmdHit.id || '', codigoFonte: codFonteSp };
                                 }
                                 return { ok: false, codigoFonte: '', rotinaId: '' };
                             } catch (_) { return { ok: false, codigoFonte: '', rotinaId: '' }; }
@@ -2143,7 +2511,13 @@
                             try { if (sD.motor) sD.motor.abortar(); } catch (_) { }
                             inst._sessaoDebugRemoto = null;
                         }
-                        if (typeof sendResponse === 'function') sendResponse({ ok: true });
+                        if (msg.encerrarMonitorTambem || !inst.possuiExecucaoAtiva()) {
+                            if (typeof inst.pararMonitorAutomacao === 'function') inst.pararMonitorAutomacao();
+                            inst.abortarExecucao();
+                            if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
+                        }
+                        if (typeof inst._publicarSnapshotParaSidePanelGlobal === 'function') inst._publicarSnapshotParaSidePanelGlobal();
+                        if (typeof sendResponse === 'function') sendResponse({ ok: true, executandoAlgum: inst.possuiExecucaoAtiva() });
                         return false;
                     }
                     /* ADR-061 / ADR-068: Handlers genéricos do Painel Lateral (reaproveita snapshot canônico do mini-console + presença Zero-CPU) */
@@ -2151,7 +2525,7 @@
                         inst._sidePanelGlobalAberto = Boolean(msg.ativo);
                         if (inst._sidePanelGlobalAberto && typeof inst._publicarSnapshotParaSidePanelGlobal === 'function') {
                             inst.carregarDadosDeclarativos().catch(() => { }).finally(() => {
-                                inst._publicarSnapshotParaSidePanelGlobal();
+                                if (typeof inst._publicarSnapshotParaSidePanelGlobal === 'function') inst._publicarSnapshotParaSidePanelGlobal();
                             });
                         }
                         if (typeof sendResponse === 'function') sendResponse({ ok: true, ativo: inst._sidePanelGlobalAberto });
@@ -2195,12 +2569,19 @@
                         return false;
                     }
                     if (msg.acao === 'AUTOMATE_ABRIR_DIALOGO_CFG' && window === window.top) {
+                        if (!inst.motorFluxo && typeof inst.enviarComandoBackground === 'function') {
+                            inst.enviarComandoBackground('AUTOMATE_ABRIR_DIALOGO_CFG', { contextoId: msg.contextoId || '', url: (typeof location !== 'undefined' && location.href) || '' })
+                                .then((r) => sendResponse(r || { ok: false }))
+                                .catch((e) => sendResponse({ ok: false, erro: String(e) }));
+                            return true;
+                        }
                         if (typeof inst.abrirDialogoConfiguracao === 'function') inst.abrirDialogoConfiguracao();
                         if (typeof sendResponse === 'function') sendResponse({ ok: true });
                         return false;
                     }
                     if (msg.acao === 'AUTOMATE_ESPELHAR_BOLINHA_FILHA' && window === window.top) {
-                        if (msg.estadoPai && typeof msg.estadoPai === 'object') {
+                        const paiAtivoMsg = Boolean(msg.estadoPai && typeof msg.estadoPai === 'object' && (msg.estadoPai.executando === true || msg.estadoPai.pausado === true));
+                        if (paiAtivoMsg && msg.limpar !== true) {
                             inst._espelhoPaiBolinha = msg.estadoPai;
                             inst._ehAbaFilhaCriadaNaAutomacao = true;
                             if (!inst._promovidaTitularGlobal) inst._papelGuiaAutomate = 'filha';
@@ -2209,8 +2590,10 @@
                             inst.minimizado = true;
                             inst.consoleExpandido = false;
                             if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
-                        } else if (msg.limpar === true) {
+                        } else {
                             inst._espelhoPaiBolinha = null;
+                            inst._ehAbaFilhaCriadaNaAutomacao = false;
+                            if (inst._papelGuiaAutomate === 'filha') inst._papelGuiaAutomate = '';
                             if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                         }
                         if (typeof sendResponse === 'function') sendResponse({ ok: true });
@@ -2232,22 +2615,14 @@
                         return false;
                     }
                     if (msg.acao === 'AUTOMATE_ALTERNAR_BARRA' && window === window.top) {
-                        const emExecAntes = Boolean(inst.monitorAtivo || (inst.motorFluxo && inst.motorFluxo.emExecucao));
-                        const visivelAntes = Boolean((inst.estaEfetivamenteAtivoNaUrl() || emExecAntes) && !inst.fechadaNaAba);
-                        if (visivelAntes) {
-                            if (emExecAntes) {
-                                inst.abortarExecucao();
-                                if (typeof inst.atualizarStatusBarra === 'function') {
-                                    inst.atualizarStatusBarra('Parado', 'Automação interrompida ao fechar barra pelo Popup');
-                                }
-                            }
-                            inst.fechadaNaAba = true;
-                            inst.renderizarOuRemoverBarraControlePje(true);
-                        } else {
-                            inst.definirAtivo(true, { restaurarBarra: true, expandir: true });
-                        }
-                        const emExecAgora = Boolean(inst.monitorAtivo || (inst.motorFluxo && inst.motorFluxo.emExecucao));
-                        const visivelAgora = Boolean((inst.estaEfetivamenteAtivoNaUrl() || emExecAgora) && !inst.fechadaNaAba);
+                        /* UX-104: Bolinha de execução não pode mais ser ocultada manualmente */
+                        inst._ocultadaManualmenteNaAba = false;
+                        inst._usarApenasSidePanel = false;
+                        inst.fechadaNaAba = false;
+                        if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
+                        const emExecAgora = Boolean(inst.monitorAtivo || (inst._estadoOffscreenCache && inst._estadoOffscreenCache.executando) || (inst.motorFluxo && inst.motorFluxo.emExecucao));
+                        const ativoUrlAlt = (typeof inst.estaEfetivamenteAtivoNaUrl === 'function') ? inst.estaEfetivamenteAtivoNaUrl() : Boolean(inst.ativo && Array.isArray(inst._contextosPainelOffscreenCache) && inst._contextosPainelOffscreenCache.length > 0);
+                        const visivelAgora = Boolean((ativoUrlAlt || emExecAgora) && !inst.fechadaNaAba);
                         if (typeof sendResponse === 'function') {
                             sendResponse({
                                 ok: true,
@@ -2258,6 +2633,37 @@
                         }
                         return false;
                     }
+                    if (msg.acao === 'AUTOMATE_DESTACAR_ELEMENTO_AO_VIVO' && (msg.alvoFrameEspecifico || window === window.top)) {
+                        (async () => {
+                            await inst.carregarDadosDeclarativos().catch(() => { });
+                            const defObj = msg.definicaoObjeto && typeof msg.definicaoObjeto === 'object' ? msg.definicaoObjeto : null;
+                            const urlAt = (typeof location !== 'undefined' && location.href) || '';
+                            const titAt = (inst.seletores && inst.seletores.obterTituloPagina()) || String(document.title || '');
+                            if (!defObj || !inst.seletores) return { ok: true, url: urlAt, titulo: titAt, encontrado: false, qtd: 0 };
+                            const varsTesteObj = (msg.variaveisTeste && typeof msg.variaveisTeste === 'object') ? msg.variaveisTeste : {};
+                            const els = inst.seletores.localizarTodosElementos(defObj, varsTesteObj);
+                            const qtd = Array.isArray(els) ? els.length : 0;
+                            if (qtd === 0) return { ok: true, url: urlAt, titulo: titAt, encontrado: false, qtd: 0 };
+                            const rotulo = String(msg.rotulo || (msg.objetoId ? ('@_' + String(msg.objetoId).replace(/^@_?/, '')) : 'Elemento'));
+                            const duracaoMs = Math.max(800, Math.min(15000, Number(msg.duracaoMs) || 4000));
+                            const acoesHal = (typeof self !== 'undefined' && self.JusGovInstanciaBrowserHalAcoes) || (typeof window !== 'undefined' && window.JusGovInstanciaBrowserHalAcoes) || null;
+                            if (acoesHal && typeof acoesHal.destacarElementos === 'function') {
+                                const rDest = acoesHal.destacarElementos(els, { rotulo, duracaoMs });
+                                return { ok: Boolean(rDest && rDest.ok), url: urlAt, titulo: titAt, encontrado: true, qtd };
+                            }
+                            try {
+                                if (els[0] && typeof els[0].scrollIntoView === 'function') els[0].scrollIntoView({ block: 'center', behavior: 'smooth' });
+                                els.slice(0, 30).forEach((no) => {
+                                    const pO = no.style.outline, pS = no.style.boxShadow;
+                                    no.style.outline = '3px solid #f59e0b';
+                                    no.style.boxShadow = '0 0 0 4px rgba(250,204,21,0.75)';
+                                    setTimeout(() => { try { no.style.outline = pO; no.style.boxShadow = pS; } catch (_) { } }, duracaoMs);
+                                });
+                            } catch (_) { }
+                            return { ok: true, url: urlAt, titulo: titAt, encontrado: true, qtd };
+                        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
+                        return true;
+                    }
                     if (msg.acao === 'AUTOMATE_INSPECIONAR_OBJETO_AO_VIVO' && (msg.alvoFrameEspecifico || window === window.top)) {
                         (async () => {
                             await inst.carregarDadosDeclarativos().catch(() => { });
@@ -2267,7 +2673,9 @@
                             if (!defObj || !inst.seletores) {
                                 return { ok: true, url: urlAt, titulo: titAt, encontrado: false, qtd: 0, propriedades: {} };
                             }
-                            const els = inst.seletores.localizarTodosElementos(defObj, {});
+                            /* FEAT-158: Aceita variaveis manuais informadas no Studio para testar seletores condicionais */
+                            const varsTesteObj = (msg.variaveisTeste && typeof msg.variaveisTeste === 'object') ? msg.variaveisTeste : {};
+                            const els = inst.seletores.localizarTodosElementos(defObj, varsTesteObj);
                             const qtd = Array.isArray(els) ? els.length : 0;
                             const el0 = qtd > 0 ? els[0] : null;
                             const props = {};
@@ -2282,7 +2690,7 @@
                                         const ehDomAttr = ['value', 'disabled', 'readOnly', 'checked', 'selected', 'hidden', 'id', 'class', 'name', 'role', 'type', 'title', 'aria-label', 'href', 'src', 'placeholder'].includes(nomeP);
                                         const existeNoEl = !ehDomAttr || (el0.hasAttribute && el0.hasAttribute(nomeP === 'readOnly' ? 'readonly' : nomeP)) || (nomeP in el0);
                                         if (existeNoEl) {
-                                            const vP = inst.seletores.obterDetalheElemento(defObj, nomeP, {});
+                                            const vP = inst.seletores.obterDetalheElemento(defObj, nomeP, varsTesteObj);
                                             props[nomeP] = (vP !== null && vP !== undefined) ? String(vP) : '';
                                         }
                                     } catch (_) { }
@@ -2306,7 +2714,7 @@
                                 let qSel = 0;
                                 try {
                                     const defUnit = Object.assign({}, defObj, { seletores: [sItem] });
-                                    const elsUnit = inst.seletores.localizarTodosElementos(defUnit, {});
+                                    const elsUnit = inst.seletores.localizarTodosElementos(defUnit, varsTesteObj);
                                     qSel = Array.isArray(elsUnit) ? elsUnit.length : 0;
                                 } catch (_) { qSel = 0; }
                                 const achouSel = qSel > 0;
@@ -2324,18 +2732,260 @@
                         })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
                         return true;
                     }
+                    /* Helper Dual-Plane: avalia vinculos DOM com definicoes do Studio (sem motorFluxo na pagina) */
+                    const avaliarVinculosDomAoVivo = (selMotor, vinculosDom, mapaDefsObjetos, variaveisBase) => {
+                        const variaveis = {};
+                        const errosVariaveis = {};
+                        if (!selMotor || !Array.isArray(vinculosDom) || vinculosDom.length === 0) return { variaveis, errosVariaveis };
+                        const varsObj = (variaveisBase && typeof variaveisBase === 'object') ? variaveisBase : {};
+                        for (let i = 0; i < vinculosDom.length; i++) {
+                            const b = vinculosDom[i];
+                            if (!b || b.desabilitado || !b.variavel) continue;
+                            const idObjLimpo = String(b.objeto || '').replace(/^@_?/, '').trim();
+                            const prop = String(b.propriedade || 'Text').trim();
+                            const propLow = prop.toLowerCase();
+                            let valor = undefined;
+                            try {
+                                if (idObjLimpo === '__page__' || propLow === 'pagetitle') {
+                                    valor = selMotor.obterTituloPagina();
+                                } else {
+                                    const defObj = (mapaDefsObjetos && mapaDefsObjetos[idObjLimpo]) ? mapaDefsObjetos[idObjLimpo] : null;
+                                    if (mapaDefsObjetos && !defObj) continue;
+                                    const alvo = defObj || idObjLimpo;
+                                    const els = selMotor.localizarTodosElementos(alvo, varsObj);
+                                    if (propLow === 'exists' || propLow === 'existe') valor = String(els.length > 0);
+                                    else if (propLow === 'count' || propLow === 'quantidade') valor = String(els.length);
+                                    else if (els.length === 0) {
+                                        if (String(b.aoFalhar || '').toLowerCase() === 'erro') errosVariaveis[b.variavel] = 'Objeto não encontrado';
+                                        continue;
+                                    } else {
+                                        const idxBruto = parseInt(String(b.indice || '1'), 10);
+                                        const idxNum = Number.isNaN(idxBruto) || idxBruto === 0 ? 1 : idxBruto;
+                                        const pos = idxNum < 0 ? (els.length + idxNum) : (idxNum - 1);
+                                        if (pos < 0 || pos >= els.length) continue;
+                                        if (pos === 0) valor = selMotor.obterDetalheElemento(alvo, prop, varsObj);
+                                        else {
+                                            const el = els[pos];
+                                            if (propLow === 'own text' || propLow === 'owntext') valor = selMotor.extrairTextoElemento(el, true);
+                                            else if (propLow === 'title') valor = selMotor.extrairTitleElemento(el);
+                                            else if (propLow === 'text' || propLow === 'innertext' || propLow === 'textcontent') valor = selMotor.extrairTextoElemento(el, false);
+                                            else if (propLow === 'number' || propLow === 'numero') valor = selMotor.extrairNumeroDeTexto(selMotor.extrairTextoElemento(el, false) || String(el.value || ''));
+                                            else if (propLow === 'value') valor = el.value !== undefined ? String(el.value) : String(el.getAttribute('value') || '');
+                                            else if (['checked', 'disabled', 'selected', 'readonly', 'hidden'].includes(propLow)) {
+                                                const pr = propLow === 'readonly' ? 'readOnly' : propLow;
+                                                valor = (pr in el) ? String(Boolean(el[pr])) : String(Boolean(el.hasAttribute(propLow)));
+                                            } else {
+                                                const vA = el.getAttribute ? el.getAttribute(prop) : null;
+                                                valor = vA !== null && vA !== undefined ? String(vA) : (el[prop] !== undefined ? String(el[prop]) : '');
+                                            }
+                                        }
+                                    }
+                                }
+                            } catch (eV) { errosVariaveis[b.variavel] = String((eV && eV.message) || eV); continue; }
+                            if (valor !== null && valor !== undefined) {
+                                let sVal = String(valor);
+                                const rxStr = String(b.regex || '').trim();
+                                if (rxStr && rxStr !== '-') {
+                                    try { const m = sVal.match(new RegExp(rxStr, 'i')); sVal = m ? (m[1] !== undefined ? m[1] : m[0]) : ''; }
+                                    catch (eRx) { errosVariaveis[b.variavel] = 'Regex inválida: ' + String((eRx && eRx.message) || eRx); continue; }
+                                }
+                                const transf = String(b.transformacoes || '').trim();
+                                if (transf) {
+                                    transf.split('|').forEach((et) => {
+                                        const t = et.trim().toLowerCase();
+                                        if (t === 'trim') sVal = sVal.trim();
+                                        else if (t === 'compactar') sVal = sVal.replace(/\s+/g, ' ').trim();
+                                        else if (t === 'upper' || t === 'maiusculas') sVal = sVal.toUpperCase();
+                                        else if (t === 'lower' || t === 'minusculas') sVal = sVal.toLowerCase();
+                                        else if (t === 'numeros') sVal = sVal.replace(/\D+/g, '');
+                                    });
+                                }
+                                variaveis[b.variavel] = sVal;
+                            }
+                        }
+                        return { variaveis, errosVariaveis };
+                    };
+                    /* UX-115 / ADR-179: Teste Online de Passo/Linha direto do Editor do Studio (objetos, variaveis, condicao e diagnostico completo) */
+                    if (msg.acao === 'AUTOMATE_TESTAR_PASSO_ONLINE' && (msg.alvoFrameEspecifico || window === window.top)) {
+                        (async () => {
+                            const tIni = Date.now();
+                            await inst.carregarDadosDeclarativos().catch(() => { });
+                            const ctxIdAlvo = String(msg.contextoId || '').trim();
+                            const passoAlvo = (msg.passo && typeof msg.passo === 'object') ? msg.passo : {};
+                            const objetosRef = Array.isArray(msg.objetosRef) ? msg.objetosRef : [];
+                            const varsRef = Array.isArray(msg.varsRef) ? msg.varsRef : [];
+                            const defsObjMsg = (msg.definicoesObjetos && typeof msg.definicoesObjetos === 'object') ? msg.definicoesObjetos : null;
+                            const vincsMsg = Array.isArray(msg.vinculosDom) ? msg.vinculosDom : null;
+                            const varsBaseMsg = (msg.variaveisBase && typeof msg.variaveisBase === 'object') ? msg.variaveisBase : {};
+                            const urlAt = (typeof location !== 'undefined' && location.href) || '';
+                            const titAt = (inst.seletores && typeof inst.seletores.obterTituloPagina === 'function' ? inst.seletores.obterTituloPagina() : '') || String((typeof document !== 'undefined' && document.title) || '');
+
+                            if (inst.motorFluxo && ctxIdAlvo) {
+                                const ctxAnt = inst.motorFluxo.contextoAtivoId;
+                                inst.motorFluxo.contextoAtivoId = ctxIdAlvo;
+                                try {
+                                    inst.motorFluxo.sincronizarVariaveisVinculadasDom('teste_online_passo', null, { __contextoExecucaoId: ctxIdAlvo });
+                                } catch (_) { }
+                                if (ctxAnt) inst.motorFluxo.contextoAtivoId = ctxAnt;
+                            }
+
+                            /* 1) Avalia vinculos DOM enviados pelo Studio (Dual-Plane) e inspeciona objetos */
+                            const detalhesObjetos = [];
+                            const selMotor = inst.seletores || null;
+                            const halInst = (typeof self !== 'undefined' && self.JusGovInstanciaBrowserHal) || (typeof window !== 'undefined' && window.JusGovInstanciaBrowserHal) || null;
+                            const resDomPasso = (vincsMsg && selMotor) ? avaliarVinculosDomAoVivo(selMotor, vincsMsg, defsObjMsg, varsBaseMsg) : { variaveis: {}, errosVariaveis: {} };
+                            const bagVars = Object.assign({}, varsBaseMsg, resDomPasso.variaveis, (inst.motorFluxo && inst.motorFluxo.variaveis) ? inst.motorFluxo.variaveis : {});
+                            for (let i = 0; i < objetosRef.length; i++) {
+                                const idObj = String(objetosRef[i] || '').replace(/^@_?/, '').trim();
+                                if (!idObj) continue;
+                                let encontrado = false, qtd = 0, visivel = false, texto = '', tag = '', erroObj = '';
+                                try {
+                                    const alvoDef = (defsObjMsg && defsObjMsg[idObj]) ? defsObjMsg[idObj] : idObj;
+                                    let el = null;
+                                    if (selMotor && typeof selMotor.localizarTodosElementos === 'function') {
+                                        const els = selMotor.localizarTodosElementos(alvoDef, bagVars);
+                                        if (Array.isArray(els) && els.length > 0) { qtd = els.length; el = els[0]; }
+                                    }
+                                    if (!el && halInst && typeof halInst.resolverElemento === 'function') {
+                                        el = halInst.resolverElemento(alvoDef);
+                                        if (el) qtd = 1;
+                                    }
+                                    if (el) {
+                                        encontrado = true;
+                                        tag = String(el.tagName || '').toLowerCase();
+                                        texto = String(el.innerText !== undefined ? el.innerText : (el.textContent || el.value || '')).trim().slice(0, 120);
+                                        if (typeof el.checkVisibility === 'function') {
+                                            try { visivel = Boolean(el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })); } catch (_) { visivel = true; }
+                                        } else { visivel = true; }
+                                    }
+                                } catch (eO) { erroObj = String((eO && eO.message) || eO); }
+                                detalhesObjetos.push({ id: idObj, encontrado, qtd, visivel, tag, texto, erro: erroObj });
+                            }
+
+                            /* 2) Leitura individual de cada Variavel referenciada na linha */
+                            const detalhesVars = [];
+                            const chavesBag = Object.keys(bagVars);
+                            for (let i = 0; i < varsRef.length; i++) {
+                                const rawV = String(varsRef[i] || '').trim();
+                                if (!rawV) continue;
+                                const nomeLimpo = rawV.replace(/^(?:\$\$_?|\$__?|\$_?|&_)/, '');
+                                let valor = undefined;
+                                if (Object.prototype.hasOwnProperty.call(bagVars, rawV)) valor = bagVars[rawV];
+                                else if (Object.prototype.hasOwnProperty.call(bagVars, nomeLimpo)) valor = bagVars[nomeLimpo];
+                                else {
+                                    const nLow = nomeLimpo.toLowerCase();
+                                    const chMatch = chavesBag.find((k) => k.replace(/^(?:\$\$_?|\$__?|\$_?|&_)/, '').toLowerCase() === nLow);
+                                    if (chMatch) valor = bagVars[chMatch];
+                                }
+                                const existe = valor !== undefined;
+                                const vazio = !existe || valor === null || String(valor).trim() === '';
+                                detalhesVars.push({
+                                    sigilo: rawV,
+                                    nome: nomeLimpo,
+                                    existe,
+                                    vazio,
+                                    tipo: existe ? (valor === null ? 'null' : typeof valor) : 'indefinida',
+                                    valor: existe ? (typeof valor === 'object' ? JSON.stringify(valor).slice(0, 140) : String(valor).slice(0, 140)) : '(não definida)'
+                                });
+                            }
+
+                            /* 3) Avaliacao segura do resultado da linha (somente leitura/condicao/espera/HAL, sem efeitos colaterais destrutivos) */
+                            const ac = String(passoAlvo.acao || '').toUpperCase();
+                            let resultadoLinha = null;
+                            let erroLinha = '';
+                            let modoExec = 'inspecao';
+                            try {
+                                if (ac === 'IF_CONDITION' || ac === 'LOOP_WHILE' || ac === 'LOOP_DO_WHILE') {
+                                    if (inst.motorFluxo) {
+                                        const exprC = String(passoAlvo.fx || (passoAlvo.condicao && passoAlvo.condicao.fx) || '').trim();
+                                        if (exprC && typeof inst.motorFluxo.avaliarExpressaoSegura === 'function') {
+                                            resultadoLinha = Boolean(inst.motorFluxo.avaliarExpressaoSegura(exprC, {}));
+                                            modoExec = 'avaliacao_condicao';
+                                        } else if (typeof inst.motorFluxo.avaliarCondicao === 'function') {
+                                            resultadoLinha = Boolean(inst.motorFluxo.avaliarCondicao(passoAlvo.condicao || {}, {}));
+                                            modoExec = 'avaliacao_condicao';
+                                        }
+                                    } else {
+                                        modoExec = 'inspecao_vars_dual_plane';
+                                        resultadoLinha = null;
+                                    }
+                                } else if (['AGUARDAR_ELEMENTOS', 'WAIT_ELEMENT', 'WAIT_NOT_ELEMENT', 'DOM_OBJECT_STATE'].includes(ac)) {
+                                    const todosAchados = detalhesObjetos.length > 0 && detalhesObjetos.every((o) => o.encontrado);
+                                    resultadoLinha = ac === 'WAIT_NOT_ELEMENT' ? !todosAchados : todosAchados;
+                                    modoExec = 'checagem_dom';
+                                } else if (['CLICK', 'POPULATE_TEXT', 'WEB_CLICK_FIRST_VISIBLE', 'WEB_CLICK_TEXT', 'WEB_SMART_CLICK', 'WEB_SMART_FILL'].includes(ac)) {
+                                    const alvoOk = detalhesObjetos.length > 0 && detalhesObjetos[0].encontrado;
+                                    resultadoLinha = alvoOk ? 'Pronto para executar (alvo localizado na página)' : 'Alvo não localizado nesta página/frame';
+                                    if (!alvoOk && detalhesObjetos.length > 0) erroLinha = `Objeto "@_${detalhesObjetos[0].id}" não encontrado no DOM atual.`;
+                                    modoExec = 'dry_run_seguro';
+                                } else if (['DOM_EXTRACT_TABLE', 'DOM_SMART_SEARCH', 'DOM_ACQUIRE', 'DOM_TREE_NAV', 'DOM_RECT_GLOBAL'].includes(ac) && halInst) {
+                                    const alvoH = detalhesObjetos.length > 0 ? detalhesObjetos[0].id : String(passoAlvo.objeto || passoAlvo.seletor || '');
+                                    if (ac === 'DOM_EXTRACT_TABLE') resultadoLinha = halInst.extrairTabela(alvoH);
+                                    else if (ac === 'DOM_SMART_SEARCH') resultadoLinha = halInst.buscarTextoInteligente(String(passoAlvo.texto || ''));
+                                    else if (ac === 'DOM_RECT_GLOBAL') resultadoLinha = halInst.obterRetanguloGlobalLocal(alvoH);
+                                    else if (ac === 'DOM_ACQUIRE') resultadoLinha = halInst.adquirirHandle(alvoH);
+                                    else resultadoLinha = halInst.obterPai(alvoH);
+                                    modoExec = 'hal_leitura';
+                                } else {
+                                    resultadoLinha = detalhesObjetos.length > 0
+                                        ? (detalhesObjetos.every((o) => o.encontrado) ? 'Alvos localizados' : 'Algum alvo não encontrado')
+                                        : 'Inspeção concluída';
+                                }
+                            } catch (eL) {
+                                erroLinha = String((eL && eL.message) || eL);
+                            }
+
+                            return {
+                                ok: !erroLinha,
+                                duracaoMs: Date.now() - tIni,
+                                url: urlAt,
+                                titulo: titAt,
+                                modoExec,
+                                resultadoLinha,
+                                erroLinha,
+                                detalhesObjetos,
+                                detalhesVars
+                            };
+                        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erroLinha: String((e && e.message) || e) }));
+                        return true;
+                    }
                     if ((msg.acao === 'AUTOMATE_TESTAR_CONTEXTO_VIVO') && (msg.alvoFrameEspecifico || window === window.top)) {
                         (async () => {
                             await inst.carregarDadosDeclarativos().catch(() => { });
                             const ctxIdAlvo = String(msg.contextoId || '').trim();
+                            const urlAt = (typeof location !== 'undefined' && location.href) || '';
+                            const titAt = (inst.seletores && inst.seletores.obterTituloPagina()) || String(document.title || '');
+                            const defsObjMsg = (msg.definicoesObjetos && typeof msg.definicoesObjetos === 'object') ? msg.definicoesObjetos : null;
+                            const vincsMsg = Array.isArray(msg.vinculosDom) ? msg.vinculosDom : null;
+                            const varsBaseMsg = (msg.variaveisBase && typeof msg.variaveisBase === 'object') ? msg.variaveisBase : {};
+                            /* Caminho Dual-Plane prioritario: usa definicoes e subtelas ja resolvidas no Studio */
+                            if (defsObjMsg) {
+                                const objetosTestadosDp = {};
+                                Object.keys(defsObjMsg).forEach((idO) => {
+                                    const defO = defsObjMsg[idO];
+                                    if (!defO || defO.desabilitado === true || defO.desativado === true) {
+                                        objetosTestadosDp[idO] = { encontrado: false, qtd: 0 };
+                                        return;
+                                    }
+                                    try {
+                                        const els = inst.seletores ? inst.seletores.localizarTodosElementos(defO, varsBaseMsg) : [];
+                                        objetosTestadosDp[idO] = { encontrado: els.length > 0, qtd: els.length };
+                                    } catch (_) { objetosTestadosDp[idO] = { encontrado: false, qtd: 0 }; }
+                                });
+                                const resDomDp = avaliarVinculosDomAoVivo(inst.seletores, vincsMsg || [], defsObjMsg, varsBaseMsg);
+                                return {
+                                    ok: true, url: urlAt, titulo: titAt,
+                                    subtelasAtivas: Array.isArray(msg.subtelasAtivasFrameNomes) ? msg.subtelasAtivasFrameNomes.slice() : [],
+                                    subtelasAtivasIds: Array.isArray(msg.subtelasAtivasFrame) ? msg.subtelasAtivasFrame.slice() : [],
+                                    objetos: objetosTestadosDp, variaveis: resDomDp.variaveis, errosVariaveis: resDomDp.errosVariaveis
+                                };
+                            }
                             if (inst.motorFluxo) {
                                 const ctxAnt = inst.motorFluxo.contextoAtivoId;
                                 if (ctxIdAlvo) inst.motorFluxo.contextoAtivoId = ctxIdAlvo;
                                 inst.motorFluxo.sincronizarVariaveisVinculadasDom('inspecao_studio', null, ctxIdAlvo ? { __contextoExecId: ctxIdAlvo } : {});
                                 if (ctxIdAlvo && ctxAnt) inst.motorFluxo.contextoAtivoId = ctxAnt;
                             }
-                            const urlAt = (typeof location !== 'undefined' && location.href) || '';
-                            const titAt = (inst.seletores && inst.seletores.obterTituloPagina()) || String(document.title || '');
                             const subtelasAtivas = [];
                             const subtelasAtivasIds = new Set();
                             const mapaSubtelasCtx = new Map();
@@ -2348,13 +2998,35 @@
                                     let camRel = urlAt;
                                     try { const uo = new URL(urlAt); camRel = (uo.pathname || '/') + (uo.search || '') + (uo.hash || ''); } catch (_) { }
                                     const bases = Array.isArray(ctxObj.urlsBase) ? ctxObj.urlsBase : [];
+                                    const doms = Array.isArray(ctxObj.dominios) ? ctxObj.dominios : [];
                                     const urlSemProtoLow = urlAt.replace(/^https?:/i, '').toLowerCase();
-                                    pertenceBaseCtx = bases.length === 0 ? true : bases.some((b) => {
+                                    let hostAt = '';
+                                    try { hostAt = (new URL(urlAt)).hostname.toLowerCase(); } catch (_) { }
+                                    const casarWildcard = (valor, padrao) => {
+                                        if (typeof inst._casarPadraoFlexivel === 'function') {
+                                            return Boolean(inst._casarPadraoFlexivel(valor, padrao).ok);
+                                        }
+                                        const esc = String(padrao || '').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+                                        return new RegExp('^' + esc + '$', 'i').test(String(valor || ''));
+                                    };
+                                    const bateBase = bases.some((b) => {
                                         const bl = String(b || '').trim().replace(/\/+$/, '').toLowerCase();
                                         if (!bl) return false;
                                         if (bl === '*' || bl === '<all_urls>' || bl === '*://*/*') return true;
+                                        if (bl.includes('*')) {
+                                            return bl.startsWith('//') ? casarWildcard(urlSemProtoLow, bl) : casarWildcard(urlAt.toLowerCase(), bl);
+                                        }
                                         return bl.startsWith('//') ? urlSemProtoLow.startsWith(bl) : urlAt.toLowerCase().startsWith(bl);
                                     });
+                                    const bateDom = Boolean(hostAt) && doms.some((d) => {
+                                        const dl = String(d || '').trim().toLowerCase();
+                                        if (!dl) return false;
+                                        if (dl.startsWith('*.')) return hostAt === dl.slice(2) || hostAt.endsWith('.' + dl.slice(2));
+                                        return dl.includes('*') ? casarWildcard(hostAt, dl) : (hostAt === dl || hostAt.endsWith('.' + dl));
+                                    });
+                                    pertenceBaseCtx = (bases.length === 0 && doms.length === 0)
+                                        ? true
+                                        : (bateBase || bateDom || Boolean(msg.abaPertenceContexto && typeof window !== 'undefined' && window === window.top));
                                     if (Array.isArray(ctxObj.subtelas)) {
                                         ctxObj.subtelas.forEach((st) => {
                                             if (st && st.id) mapaSubtelasCtx.set(st.id, st);
@@ -2423,7 +3095,7 @@
                                 await inst.carregarDadosDeclarativos().catch(() => { });
                             }
                             /* ADR-096 / BUG-174: Minipopup jamais deve listar contexto quebrado crítico ou sem rotinas executáveis */
-                            const ctxsBrutos = inst.listarContextosCompativeisComUrl();
+                            const ctxsBrutos = (typeof inst.listarContextosCompativeisComUrl === 'function') ? inst.listarContextosCompativeisComUrl() : [];
                             const ctxs = ctxsBrutos.filter((c) => {
                                 if (!c || c._quebradoCritico === true || c.habilitado === false) return false;
                                 const cmdsC = []
@@ -2433,7 +3105,8 @@
                                         : []);
                                 return cmdsC.length > 0;
                             });
-                            const barraVisivel = Boolean((ctxs.length > 0 || inst._espelhoPaiBolinha) && !inst._usarApenasSidePanel && (inst.estaEfetivamenteAtivoNaUrl() || inst.possuiExecucaoAtiva() || inst._ehAbaFilhaCriadaNaAutomacao || inst._espelhoPaiBolinha) && !inst.fechadaNaAba);
+                            const ativoUrlPn = (typeof inst.estaEfetivamenteAtivoNaUrl === 'function') ? inst.estaEfetivamenteAtivoNaUrl() : Boolean(inst.ativo && (ctxs.length > 0 || (Array.isArray(inst._contextosPainelOffscreenCache) && inst._contextosPainelOffscreenCache.length > 0)));
+                            const barraVisivel = Boolean((ctxs.length > 0 || inst._espelhoPaiBolinha) && !inst._usarApenasSidePanel && (ativoUrlPn || inst.possuiExecucaoAtiva() || inst._ehAbaFilhaCriadaNaAutomacao || inst._espelhoPaiBolinha) && !inst.fechadaNaAba);
                             const enriquecidos = [];
                             for (let i = 0; i < ctxs.length; i++) {
                                 const c = ctxs[i];
@@ -2490,6 +3163,11 @@
                                     debugPausado: Boolean(inst._sessaoDebugRemoto && inst._sessaoDebugRemoto.motor && inst._sessaoDebugRemoto.motor.estaPausado()),
                                     ativo: Boolean((ex && ex.ativo) || (inst._sessaoDebugRemoto && inst._sessaoDebugRemoto.motor) || (infoAut && infoAut.autorizada && (infoAut.papel === 'global_browser' || infoAut.papel === 'filha'))),
                                     pausado: Boolean((ex && ex.pausado) || (inst._sessaoDebugRemoto && inst._sessaoDebugRemoto.motor && inst._sessaoDebugRemoto.motor.estaPausado()) || (infoAut && infoAut.sessao && (infoAut.sessao.pausado || infoAut.sessao.estado === 'pausada'))),
+                                    trabalhandoAtivo: Boolean(
+                                        (inst.motorFluxo && (inst.motorFluxo.emExecucao || (Array.isArray(inst.motorFluxo._pilhaFluxosExecucao) && inst.motorFluxo._pilhaFluxosExecucao.length > 0))) ||
+                                        (inst._sessaoDebugRemoto && inst._sessaoDebugRemoto.motor && !inst._sessaoDebugRemoto.motor.estaPausado()) ||
+                                        (typeof window !== 'undefined' && window.JusGovBaseModulo && !window.JusGovBaseModulo.obterAtividadeModulo('motor_fluxo', 8000).emIdle)
+                                    ),
                                     modo: (ex && ex.modo) || 'Silente',
                                     inicioTs: (ex && ex.inicioTs) || (infoAut && infoAut.sessao && infoAut.sessao.inicioTs) || 0,
                                     ciclos: Number((ex && ex.ciclos) || 0),
@@ -2522,14 +3200,20 @@
                                 if (!inst.dadosAutomate || !Array.isArray(inst.dadosAutomate.contextos) || inst.dadosAutomate.contextos.length === 0) {
                                     await inst.carregarDadosDeclarativos().catch(() => { });
                                 }
-                                const ctxsNav = inst.listarContextosCompativeisComUrl();
+                                const ctxsNav = (typeof inst.listarContextosCompativeisComUrl === 'function') ? inst.listarContextosCompativeisComUrl() : [];
                                 if (ctxsNav.length === 0) {
-                                    /* Navegou para fora de qualquer contexto gerenciado: limpa barra local sem deixar residuo */
+                                    /* Navegou para fora de qualquer contexto gerenciado: limpa bolinha/estado sem deixar residuo */
                                     if (!inst.possuiExecucaoAtiva()) {
-                                        inst.fechadaNaAba = true;
-                                        inst.renderizarOuRemoverBarraControlePje(true);
+                                        inst._espelhoPaiBolinha = null;
+                                        inst._ehAbaFilhaCriadaNaAutomacao = false;
+                                        if (inst._papelGuiaAutomate === 'filha') inst._papelGuiaAutomate = '';
+                                        if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                                     }
                                     return { ok: true, adotada: false, foraDeContexto: true };
+                                }
+                                if (!inst._ocultadaManualmenteNaAba) {
+                                    inst.fechadaNaAba = false;
+                                    if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                                 }
                                 let adotouAlgum = false;
                                 for (const cNav of ctxsNav) {
@@ -2548,13 +3232,13 @@
                                     if (ehFilhaNav) {
                                         inst._ehAbaFilhaCriadaNaAutomacao = true;
                                         inst.fechadaNaAba = true;
-                                        inst.renderizarOuRemoverBarraControlePje(true);
+                                        if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                                         continue;
                                     }
                                     if (!inst.execucoesPorContexto[cNav.id] || !inst.execucoesPorContexto[cNav.id].ativo) {
                                         const modoAutoNav = (rAutNav.sessao && rAutNav.sessao.modo) || 'Silente';
                                         inst.iniciarAutomacaoContexto(cNav.id, modoAutoNav);
-                                        inst.renderizarOuRemoverBarraControlePje(true);
+                                        if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                                         adotouAlgum = true;
                                     }
                                 }
@@ -2577,7 +3261,7 @@
                                 ativo: true, pausado: false, modo: msg.modo || 'Silente', inicioTs: Date.now(), ciclos: 0
                             }, inst.execucoesPorContexto[msg.contextoId] || {});
                         }
-                        inst.renderizarOuRemoverBarraControlePje(true);
+                        if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                         sendResponse({ ok: true, promovida: true });
                         return false;
                     }
@@ -2586,6 +3270,9 @@
                             if (!inst.estaAtivo()) inst.definirAtivo(true, { restaurarBarra: true, expandir: false });
                             inst._escopoForcadoSessao = msg.escopoExecucao || '';
                             inst._papelGuiaAutomate = msg.escopoExecucao === 'guia_mestre' ? 'mestre' : 'global_browser';
+                            if (!inst.motorFluxo && typeof inst.enviarComandoBackground === 'function') {
+                                return await inst.enviarComandoBackground('AUTOMATE_PLAY_CONTEXTO', { contextoId: msg.contextoId || '', escopoExecucao: msg.escopoExecucao || '', pularDialogo: Boolean(msg.pularDialogo), url: (typeof location !== 'undefined' && location.href) || '' });
+                            }
                             if (typeof inst.iniciarContextoComParametros === 'function') {
                                 const rInit = await inst.iniciarContextoComParametros(msg.contextoId || '', {
                                     escopoExecucao: msg.escopoExecucao,
@@ -2596,34 +3283,302 @@
                                 return Object.assign({ ok: Boolean(rInit && rInit.confirmado !== false) }, rInit || {});
                             }
                             await inst.carregarDadosDeclarativos();
-                            const ctxsDisp = inst.listarContextosCompativeisComUrl();
+                            const ctxsDisp = (typeof inst.listarContextosCompativeisComUrl === 'function') ? inst.listarContextosCompativeisComUrl() : [];
                             const idAlvoPlay = String(msg.contextoId || (ctxsDisp[0] && ctxsDisp[0].id) || '');
                             if (inst.motorFluxo && idAlvoPlay) inst.motorFluxo.contextoAtivoId = idAlvoPlay;
                             if (typeof inst._carregarParametrosStorage === 'function') await inst._carregarParametrosStorage(idAlvoPlay);
                             const modoSalvo = inst.motorFluxo ? String(inst.motorFluxo.obterVariavel('_Modo_Execucao', 'Silente')) : 'Silente';
                             const ex = inst.iniciarAutomacaoContexto(idAlvoPlay, modoSalvo);
-                            inst.atualizarStatusBarra(modoSalvo === 'Silente' ? 'Silente ●' : `${modoSalvo} ●`, `Modo ativo: ${modoSalvo} - aguardando seleção`);
-                            inst.renderizarOuRemoverBarraControlePje(true);
+                            if (typeof inst.atualizarStatusBarra === 'function') inst.atualizarStatusBarra(modoSalvo === 'Silente' ? 'Silente ●' : `${modoSalvo} ●`, `Modo ativo: ${modoSalvo} - aguardando seleção`);
+                            if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                             return { ok: true, sucesso: true, estado: ex };
                         })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String(e) }));
                         return true;
                     }
-                    if (msg.acao === 'AUTOMATE_INFRAME_LOCAL_EXEC') {
-                        const wdLoc = (typeof window !== 'undefined' && window.JusGovWebDomModerno) || null;
-                        const elsLoc = wdLoc ? wdLoc.consultarProfundo(String(msg.seletorInterno || ''), document, { incluirIframes: false, incluirShadow: true }) : [];
-                        if (elsLoc.length === 0) { sendResponse({ ok: false, qtd: 0 }); return false; }
-                        const el0 = elsLoc[0];
-                        const acF = String(msg.acaoFrame || 'query').toLowerCase();
-                        let valRes = null;
-                        if (acF === 'exists' || acF === 'existe') valRes = true;
-                        else if (acF === 'click' || acF === 'pointerclick') valRes = wdLoc.clicarRealista(el0);
-                        else if (acF === 'fill') valRes = wdLoc.preencherRealista(el0, String(msg.valor || ''));
-                        else if (acF === 'dispatch') valRes = wdLoc.dispararEvento(el0, String(msg.tipoEvento || 'input'), msg.opcoes || {});
-                        else if (acF === 'rect') valRes = wdLoc.obterDomRect(el0);
-                        else if (acF === 'dataset') valRes = wdLoc.lerDataset(el0, msg.atributo !== 'Text' ? msg.atributo : '');
-                        else valRes = String(el0.innerText || el0.textContent || el0.value || '').trim();
-                        sendResponse({ ok: true, qtd: elsLoc.length, valor: valRes, frameUrl: String(location.href || '') });
+                    if (msg.acao === 'HAL_OBSERVAR_VINCULOS') {
+                        const obs = typeof inst._garantirObservadorReativo === 'function' ? inst._garantirObservadorReativo() : null;
+                        if (!obs) { sendResponse({ ok: false, erro: 'observador_reativo_indisponivel' }); return false; }
+                        inst._ctxObservacaoAtual = String(msg.contextoId || inst.contextoAtivoId || '');
+                        inst._sessaoObservacaoAtual = String(msg.sessaoId || '');
+                        if (msg.limparAntes !== false && typeof obs.removerTodas === 'function') obs.removerTodas();
+                        let qtdReg = 0;
+                        const lista = [].concat(Array.isArray(msg.vinculos) ? msg.vinculos : [], Array.isArray(msg.estadosSubtela) ? msg.estadosSubtela : []);
+                        const urlFrameAtual = typeof location !== 'undefined' ? String(location.href || '').toLowerCase() : '';
+                        const ehIframeAtual = typeof window !== 'undefined' && window !== window.top;
+                        const casaRotaSubtela = (st) => {
+                            if (!st || typeof st !== 'object') return true;
+                            const tpSt = String(st.tipo || st.tipoContainer || '').toLowerCase();
+                            if (tpSt === 'iframe' && !ehIframeAtual) return false;
+                            if (tpSt === 'janela' && ehIframeAtual) return false;
+                            const testaP = (p) => { const s = String(p || '').trim().toLowerCase(); if (!s) return false; const rxS = '^' + s.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'; try { return new RegExp(rxS, 'i').test(urlFrameAtual) || urlFrameAtual.includes(s.replace(/\*/g, '')); } catch (_) { return urlFrameAtual.includes(s.replace(/\*/g, '')); } };
+                            if (Array.isArray(st.excluirRotas) && st.excluirRotas.some(testaP)) return false;
+                            if (Array.isArray(st.rotas) && st.rotas.length > 0) return st.rotas.some(testaP);
+                            return true;
+                        };
+                        for (let i = 0; i < lista.length; i++) {
+                            const it = lista[i];
+                            if (!it || it.desabilitado || (!it.objeto && !it.seletor)) continue;
+                            if (it.subtela && !casaRotaSubtela(it.subtela)) continue;
+                            obs.observarObjeto(it.objeto || it.seletor, {
+                                variavel: it.variavel || '',
+                                propriedade: it.propriedade || 'Text',
+                                regex: it.regex || '',
+                                evento: it.evento || '',
+                                condicao: it.condicao || 'exists',
+                                onEvento: (evOuInfo, infoOpc) => { const info = (infoOpc && typeof infoOpc === 'object') ? infoOpc : ((evOuInfo && typeof evOuInfo === 'object') ? evOuInfo : {}); const evNm = (typeof evOuInfo === 'string' && evOuInfo) ? evOuInfo : (it.evento || info.evento || ''); inst._notificarVinculoAtualizado(it.variavel || '', info.valor, evNm, info); }
+                            });
+                            qtdReg++;
+                        }
+                        sendResponse({ ok: true, registrados: qtdReg, frameUrl: typeof location !== 'undefined' ? String(location.href || '') : '' });
                         return false;
+                    }
+                    if (msg.acao === 'AUTOMATE_SINCRONIZAR_ESTADO_OFFSCREEN' && window === window.top) {
+                        const estOff = (msg.estado && typeof msg.estado === 'object') ? msg.estado : null;
+                        inst._estadoOffscreenCache = estOff;
+                        const ctxIdOff = estOff && estOff.contextoAtivoId ? String(estOff.contextoAtivoId) : '';
+                        if (ctxIdOff && (!Array.isArray(inst._contextosPainelOffscreenCache) || inst._contextosPainelOffscreenCache.length === 0)) {
+                            inst._contextosPainelOffscreenCache = [{ id: ctxIdOff, nome: String((estOff && estOff.contextoNome) || ctxIdOff) }];
+                        }
+                        const ativoOff = Boolean(estOff && (estOff.executando || estOff.pausado));
+                        inst.monitorAtivo = ativoOff;
+                        if (estOff && estOff.modo) inst.modoMonitor = String(estOff.modo);
+                        if (ctxIdOff) {
+                            if (ativoOff) inst.execucoesPorContexto[ctxIdOff] = Object.assign({ ativo: true, pausado: Boolean(estOff.pausado), modo: String(estOff.modo || 'Silente'), inicioTs: Date.now() }, inst.execucoesPorContexto[ctxIdOff] || {}, { ativo: true, pausado: Boolean(estOff.pausado) });
+                            else delete inst.execucoesPorContexto[ctxIdOff];
+                        }
+                        if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') {
+                            inst.renderizarOuRemoverBarraControlePje(true);
+                        }
+                        sendResponse({ ok: true });
+                        return false;
+                    }
+                    if (msg.acao === 'HAL_LOCAL_EXEC') {
+                        (async () => {
+                            const gRef = (typeof self !== 'undefined' ? self : window);
+                            const halAcoes = gRef.JusGovInstanciaBrowserHalAcoes || (typeof gRef.JusGovBrowserHalAcoes === 'function' ? (gRef.JusGovInstanciaBrowserHalAcoes = new gRef.JusGovBrowserHalAcoes()) : null);
+                            const halDrv = gRef.JusGovInstanciaBrowserHal || (typeof gRef.JusGovBrowserHalDriver === 'function' ? (gRef.JusGovInstanciaBrowserHal = new gRef.JusGovBrowserHalDriver()) : null);
+                            const opHal = String(msg.operacao || '').trim(), argsHal = Array.isArray(msg.args) ? msg.args : [];
+                            if (opHal === 'http.pageFetch') {
+                                const urlF = String(argsHal[0] || '').trim();
+                                const opF = (argsHal[1] && typeof argsHal[1] === 'object') ? argsHal[1] : {};
+                                if (!urlF || typeof fetch !== 'function') return { ok: false, encontrou: false, erro: 'fetch_indisponivel' };
+                                const respF = await fetch(urlF, { method: String(opF.method || 'GET'), headers: opF.headers || undefined, body: opF.body !== undefined ? (typeof opF.body === 'string' ? opF.body : JSON.stringify(opF.body)) : undefined, credentials: opF.credentials || 'include', signal: (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(Math.min(30000, Number(opF.timeoutMs) || 12000)) : undefined });
+                                const ctF = (respF.headers && respF.headers.get) ? String(respF.headers.get('content-type') || '') : '';
+                                const dataF = ctF.includes('application/json') ? await respF.json().catch(() => null) : await respF.text().catch(() => '');
+                                return { ok: true, encontrou: respF.ok, resultado: { ok: respF.ok, status: respF.status, data: dataF } };
+                            }
+                            /* Parte 1.5 (ARQ-142 / ADR-181): Inspecao ao vivo de objeto via HAL_EXEC_FRAME (cross-origin + Shadow DOM + handleId) */
+                            if (opHal === 'dom.inspectObject') {
+                                const defObjHal = (argsHal[0] && typeof argsHal[0] === 'object') ? argsHal[0] : null;
+                                const varsHalObj = (argsHal[1] && typeof argsHal[1] === 'object') ? argsHal[1] : {};
+                                const urlHalAt = (typeof location !== 'undefined' && location.href) || '';
+                                const titHalAt = (inst.seletores && typeof inst.seletores.obterTituloPagina === 'function' ? inst.seletores.obterTituloPagina() : '') || String((typeof document !== 'undefined' && document.title) || '');
+                                if (!defObjHal || !inst.seletores) return { ok: true, encontrou: false, resultado: { ok: true, url: urlHalAt, titulo: titHalAt, encontrado: false, qtd: 0, propriedades: {}, resultadosPorSeletor: [], idxVencedor: -1 } };
+                                const elsHal = inst.seletores.localizarTodosElementos(defObjHal, varsHalObj);
+                                const qtdHal = Array.isArray(elsHal) ? elsHal.length : 0;
+                                const elHal0 = qtdHal > 0 ? elsHal[0] : null;
+                                const propsHal = { exists: String(qtdHal > 0), count: String(qtdHal), pagetitle: titHalAt };
+                                if (elHal0) {
+                                    propsHal.tag = (elHal0.tagName || '').toLowerCase();
+                                    ['Text', 'Own Text', 'number', 'hasnumber', 'value', 'disabled', 'readOnly', 'checked', 'selected', 'hidden', 'id', 'class', 'name', 'role', 'type', 'title', 'aria-label', 'href', 'src', 'placeholder'].forEach((np) => {
+                                        try {
+                                            const ehAt = ['value', 'disabled', 'readOnly', 'checked', 'selected', 'hidden', 'id', 'class', 'name', 'role', 'type', 'title', 'aria-label', 'href', 'src', 'placeholder'].includes(np);
+                                            if (!ehAt || (elHal0.hasAttribute && elHal0.hasAttribute(np === 'readOnly' ? 'readonly' : np)) || (np in elHal0)) {
+                                                const vP = inst.seletores.obterDetalheElemento(defObjHal, np, varsHalObj);
+                                                propsHal[np] = (vP !== null && vP !== undefined) ? String(vP) : '';
+                                            }
+                                        } catch (_) { }
+                                    });
+                                }
+                                const resPorSel = [];
+                                let idxVenc = -1;
+                                const lstS = Array.isArray(defObjHal.seletores) ? defObjHal.seletores : [];
+                                for (let si = 0; si < lstS.length; si++) {
+                                    const sIt = lstS[si];
+                                    let qS = 0;
+                                    try { const eU = inst.seletores.localizarTodosElementos(Object.assign({}, defObjHal, { seletores: [sIt] }), varsHalObj); qS = Array.isArray(eU) ? eU.length : 0; } catch (_) { qS = 0; }
+                                    if (qS > 0 && idxVenc < 0) idxVenc = si;
+                                    resPorSel.push({ idx: si, tipo: sIt && sIt.tipo, expressao: sIt && sIt.expressao, encontrado: qS > 0, qtd: qS, vencedor: idxVenc === si });
+                                }
+                                const handleId = (elHal0 && halDrv && typeof halDrv.adquirirHandle === 'function') ? halDrv.adquirirHandle(elHal0) : '';
+                                return { ok: true, encontrou: qtdHal > 0, resultado: { ok: true, url: urlHalAt, titulo: titHalAt, encontrado: qtdHal > 0, qtd: qtdHal, propriedades: propsHal, resultadosPorSeletor: resPorSel, idxVencedor: idxVenc, handleId } };
+                            }
+                                                        /* Leitura inteligente de variavel vinculada a DOM: aguarda pagina/iframe e objeto pai conforme timeoutMs (0 = imediato) */
+                            if (opHal === 'dom.readBinding') {
+                                const alvoB = argsHal[0], propB = String(argsHal[1] || 'Text'), rxB = String(argsHal[2] || ''), toB = Math.max(0, Number(argsHal[3] || 0));
+                                if (toB > 0 && typeof document !== 'undefined' && document.readyState === 'loading') {
+                                    await new Promise((resL) => { const tmL = setTimeout(resL, Math.min(toB, 4000)); document.addEventListener('DOMContentLoaded', () => { clearTimeout(tmL); resL(); }, { once: true }); });
+                                }
+                                let elB = halDrv ? halDrv.resolverElemento(alvoB) : null;
+                                if (!elB && toB > 0 && halAcoes && typeof halAcoes.aguardarElemento === 'function') {
+                                    await halAcoes.aguardarElemento(alvoB, toB);
+                                    elB = halDrv ? halDrv.resolverElemento(alvoB) : null;
+                                }
+                                if (!elB) return { ok: true, encontrou: false, resultado: { disponivel: false, valor: '' } };
+                                const obsB = typeof inst._garantirObservadorReativo === 'function' ? inst._garantirObservadorReativo() : null;
+                                let valB = '';
+                                if (obsB && typeof obsB._extrairValor === 'function') valB = obsB._extrairValor({ objeto: alvoB, propriedade: propB, regex: rxB }, elB);
+                                else {
+                                    valB = String(elB.innerText !== undefined ? elB.innerText : (elB.textContent || elB.value || '')).trim();
+                                    if (rxB && valB) { try { const mb = valB.match(new RegExp(rxB, 'i')); valB = mb ? String(mb[1] !== undefined ? mb[1] : mb[0]) : ''; } catch (_) { } }
+                                }
+                                return { ok: true, encontrou: true, resultado: { disponivel: true, valor: valB } };
+                            }
+                            if (opHal === 'dom.watchObject' || opHal === 'dom.waitAndSync' || opHal === 'dom.refreshBindings' || opHal === 'dom.state' || opHal === 'dom.bind' || opHal === 'dom.on' || opHal === 'dom.unwatchObject' || opHal === 'dom.unwatchAll') {
+                                const obs = typeof inst._garantirObservadorReativo === 'function' ? inst._garantirObservadorReativo() : null;
+                                if (opHal === 'dom.watchObject' && obs) {
+                                    const idW = obs.observarObjeto(argsHal[0], { variavel: String(argsHal[1] || ''), propriedade: String(argsHal[2] || 'Text'), regex: String(argsHal[3] || ''), aoMudarRotina: String(argsHal[4] || ''), evento: String(argsHal[4] || '') });
+                                    return { ok: true, encontrou: Boolean(idW), resultado: idW };
+                                }
+                                if (opHal === 'dom.waitAndSync') {
+                                    if (halAcoes && typeof halAcoes.aguardarElemento === 'function') await halAcoes.aguardarElemento(argsHal[0], Number(argsHal[3]) || 15000);
+                                    const elW = halDrv ? halDrv.resolverElemento(argsHal[0]) : null;
+                                    const propW = String(argsHal[2] || 'Text');
+                                    let valW = '';
+                                    if (elW) {
+                                        if (obs && typeof obs._extrairValor === 'function') valW = obs._extrairValor({ objeto: argsHal[0], propriedade: propW, regex: '' }, elW);
+                                        else if (propW.toLowerCase() === 'href') valW = String(elW.getAttribute ? (elW.getAttribute('href') || '') : (elW.href || '')).trim();
+                                        else valW = String(elW.innerText !== undefined ? elW.innerText : (elW.textContent || elW.value || '')).trim();
+                                    }
+                                    if (elW && typeof inst._notificarVinculoAtualizado === 'function') inst._notificarVinculoAtualizado(String(argsHal[1] || ''), valW, '', { objeto: argsHal[0], motivo: 'waitAndSync' });
+                                    return { ok: true, encontrou: Boolean(elW), resultado: valW };
+                                }
+                                if (opHal === 'dom.refreshBindings' && obs) {
+                                    const alvoRb = argsHal[0] || '';
+                                    /* Atualiza seletores re-interpolados (ex.: :eq($_ContadorProcSequencialX)) nos observadores ativos do objeto */
+                                    if (alvoRb && typeof alvoRb === 'object' && alvoRb.id && obs._observacoes) {
+                                        const idRbL = String(alvoRb.id).trim().toLowerCase();
+                                        obs._observacoes.forEach((rg) => { if (rg && String(rg.objeto || '').trim().toLowerCase() === idRbL) rg.alvoObjeto = alvoRb; });
+                                    }
+                                    const qR = typeof obs.atualizarTodosVinculos === 'function' ? obs.atualizarTodosVinculos(alvoRb) : 0;
+                                    /* Retorna tambem o mapa de valores atualizados para sincronizacao imediata no Offscreen */
+                                    const valoresAt = {};
+                                    if (obs._observacoes && typeof obs._observacoes.forEach === 'function') {
+                                        obs._observacoes.forEach((rg) => { if (rg && rg.variavel && rg.estavaPresente && rg.ultimoValor !== undefined) valoresAt[rg.variavel] = rg.ultimoValor; });
+                                    }
+                                    return { ok: true, encontrou: Object.keys(valoresAt).length > 0, resultado: { qtd: qR, valores: valoresAt } };
+                                }
+                                if (opHal === 'dom.state') {
+                                    const alvoSt = argsHal[0] || argsHal[1] || argsHal[2];
+                                    const wMs = Number(argsHal[4]) || 0;
+                                    if (wMs > 0 && halAcoes && typeof halAcoes.aguardarElemento === 'function') await halAcoes.aguardarElemento(alvoSt, wMs);
+                                    const elSt = halDrv ? halDrv.resolverElemento(alvoSt) : null;
+                                    const resSt = elSt ? { exists: true, visible: Boolean(elSt.offsetParent !== null || (elSt.getBoundingClientRect && elSt.getBoundingClientRect().width > 0)), text: String(elSt.innerText || elSt.textContent || '').trim(), value: elSt.value !== undefined ? String(elSt.value) : '' } : { exists: false, visible: false, text: '', value: '' };
+                                    return { ok: true, encontrou: Boolean(elSt), resultado: resSt };
+                                }
+                                if ((opHal === 'dom.bind' || opHal === 'dom.on') && obs) {
+                                    const cfgB = opHal === 'dom.bind'
+                                        ? { variavel: String(argsHal[1] || ''), evento: String(argsHal[2] || ''), condicao: String(argsHal[3] || 'exists'), propriedade: String(argsHal[4] || 'Text') }
+                                        : { evento: String(argsHal[1] || ''), condicao: String(argsHal[2] || 'exists'), variavel: String(argsHal[3] || '') };
+                                    const idB = obs.observarObjeto(argsHal[0], cfgB);
+                                    return { ok: true, encontrou: Boolean(idB), resultado: idB };
+                                }
+                                if (opHal === 'dom.unwatchObject' && obs) {
+                                    return { ok: true, encontrou: true, resultado: obs.removerObservacao(String(argsHal[0] || '')) };
+                                }
+                                if (opHal === 'dom.unwatchAll' && obs) {
+                                    return { ok: true, encontrou: true, resultado: obs.removerTodas() };
+                                }
+                            }
+                            /* Parte 2.2 (ARQ-142 / ADR-187): Hotkeys declarativos na página (listener único keydown, zero polling) */
+                            if (opHal === 'ui.registerHotkey' || opHal === 'ui.unregisterHotkey') {
+                                const normCombo = (s) => String(s || '').toLowerCase().split('+').map((p) => p.trim()).filter(Boolean).sort().join('+');
+                                const comboKey = normCombo(argsHal[0]);
+                                if (!comboKey) return { ok: true, encontrou: false, resultado: false };
+                                if (!inst._hotkeysRegistrados) inst._hotkeysRegistrados = new Map();
+                                if (opHal === 'ui.unregisterHotkey') return { ok: true, encontrou: true, resultado: inst._hotkeysRegistrados.delete(comboKey) };
+                                inst._hotkeysRegistrados.set(comboKey, { evento: String(argsHal[1] || comboKey), emInputs: Boolean(argsHal[2] && argsHal[2].emInputs) });
+                                if (!inst._listenerHotkeyPagina && typeof document !== 'undefined') {
+                                    inst._listenerHotkeyPagina = (ev) => {
+                                        if (!inst._hotkeysRegistrados || inst._hotkeysRegistrados.size === 0) return;
+                                        const partes = [];
+                                        if (ev.ctrlKey) partes.push('ctrl'); if (ev.altKey) partes.push('alt'); if (ev.shiftKey) partes.push('shift'); if (ev.metaKey) partes.push('meta');
+                                        const k = String(ev.key || '').toLowerCase();
+                                        if (k && !['control', 'alt', 'shift', 'meta'].includes(k)) partes.push(k);
+                                        const regH = inst._hotkeysRegistrados.get(partes.sort().join('+'));
+                                        if (!regH) return;
+                                        const tagAt = String((ev.target && ev.target.tagName) || '').toUpperCase();
+                                        if (!regH.emInputs && (tagAt === 'INPUT' || tagAt === 'TEXTAREA' || tagAt === 'SELECT' || (ev.target && ev.target.isContentEditable))) return;
+                                        try { ev.preventDefault(); } catch (_) { }
+                                        if (typeof inst._notificarVinculoAtualizado === 'function') inst._notificarVinculoAtualizado('', comboKey, regH.evento, { motivo: 'hotkey' });
+                                    };
+                                    document.addEventListener('keydown', inst._listenerHotkeyPagina, true);
+                                }
+                                return { ok: true, encontrou: true, resultado: true };
+                            }
+                            /* Parte 2.1 (ARQ-142 / ADR-181): Despacho local 0ms de ui.* para JusGovUiInjector */
+                            if (opHal.startsWith('ui.')) {
+                                const uiInj = gRef.JusGovInstanciaUiInjector || (typeof gRef.JusGovUiInjector === 'function' ? (gRef.JusGovInstanciaUiInjector = new gRef.JusGovUiInjector()) : null);
+                                if (uiInj && typeof uiInj.executarAcaoUi === 'function') {
+                                    const resUi = await uiInj.executarAcaoUi(opHal, argsHal);
+                                    const okUi = opHal === 'ui.mount'
+                                        ? Boolean(resUi && resUi.ok !== false && resUi.montado !== false)
+                                        : (opHal === 'ui.enhanceEach'
+                                            ? Boolean(resUi && resUi.ok !== false)
+                                            : Boolean(resUi && (resUi === true || (typeof resUi === 'object' && resUi.ok !== false))));
+                                    return { ok: true, encontrou: okUi, resultado: resUi };
+                                }
+                                return { ok: false, encontrou: false, erro: 'ui_injector_indisponivel' };
+                            }
+                            if (halDrv && typeof halDrv[opHal] === 'function') {
+                                const resDrv = await halDrv[opHal].apply(halDrv, argsHal);
+                                let achouDrv = true;
+                                if (opHal === 'contarElementos') achouDrv = Number(resDrv) > 0;
+                                else if (opHal === 'testarSeletor') achouDrv = Boolean(resDrv && resDrv.quantidade > 0);
+                                else if (opHal === 'extrairTabela' || opHal === 'aguardarRespostaRede' || opHal === 'aguardarMudancaRota' || opHal === 'aguardarRedeAposAcao') achouDrv = Boolean(resDrv && resDrv.ok);
+                                else if (opHal === 'aguardarRedeOciosa' || opHal === 'adicionarClasse' || opHal === 'removerClasse' || opHal === 'definirEstilo' || opHal === 'removerEstilo' || opHal === 'moverAntesDe' || opHal === 'definirPropriedade' || opHal === 'garantirVisivel') achouDrv = Boolean(resDrv);
+                                else if (opHal === 'obterAtributo' || opHal === 'obterPropriedade' || opHal === 'alternarClasse') achouDrv = Boolean(halDrv.resolverElemento(argsHal[0]));
+                                else achouDrv = !(resDrv === null || resDrv === undefined || (Array.isArray(resDrv) && resDrv.length === 0));
+                                return { ok: true, encontrou: achouDrv, resultado: resDrv };
+                            }
+                            if (halAcoes && typeof halAcoes.executarAcao === 'function') {
+                                const resAc = await halAcoes.executarAcao(opHal, argsHal);
+                                let achouAc = false;
+                                if (opHal === 'web.notExists' || opHal === 'web.waitGone' || opHal === 'web.waitDisappear' || opHal === 'dom.waitGone') achouAc = !Boolean(resAc);
+                                else if (opHal === 'web.isVisible' || opHal === 'web.isEnabled' || opHal === 'web.isObscured' || opHal === 'dom.isVisible' || opHal === 'dom.isEnabled' || opHal === 'dom.isSeen' || opHal === 'dom.metaGet' || opHal === 'web.dataset') achouAc = Boolean(halDrv && halDrv.resolverElemento(argsHal[0]));
+                                else if (opHal === 'web.clickMatching') achouAc = Number(resAc) > 0;
+                                else if (opHal === 'web.contains' || opHal === 'web.waitContent' || opHal === 'web.waitText' || opHal === 'dom.waitText') achouAc = Boolean(resAc);
+                                else if (opHal === 'web.inFrame') achouAc = Boolean(resAc && resAc.ok);
+                                else achouAc = !(resAc === false || resAc === null || resAc === undefined || resAc === '' || (Array.isArray(resAc) && resAc.length === 0));
+                                return { ok: true, encontrou: achouAc, resultado: resAc };
+                            }
+                            return { ok: false, encontrou: false, erro: 'hal_local_indisponivel' };
+                        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, encontrou: false, erro: String((e && e.message) || e) }));
+                        return true;
+                    }
+                    if (msg.acao === 'HAL_DIALOG_EXEC') {
+                        if (window !== window.top) return false;
+                        (async () => {
+                            const dlgInst = typeof inst._garantirDialogos === 'function' ? inst._garantirDialogos() : inst.dialogos;
+                            if (!dlgInst) return { ok: false, erro: 'dialogos_indisponivel' };
+                            const tp = String(msg.tipoDialogo || '').toLowerCase(), p = (msg.payload && typeof msg.payload === 'object') ? msg.payload : {};
+                            if (tp === 'form' || tp === 'date') return { ok: true, resultado: await dlgInst.exibirFormularioDeclarativoCompacto(p.defTela || {}, p.valoresAtuais || {}) };
+                            if (tp === 'message' || tp === 'msgbox') return { ok: true, resultado: await dlgInst.exibirDialogoMensagemTimeout({ titulo: String(p.titulo || 'Automação'), mensagem: String(p.mensagem || ''), botoes: String(p.botoes || 'OK'), timeoutSegundos: Number(p.timeoutSegundos || 0), botaoPadraoTimeout: String(p.botaoPadraoTimeout || '') }) };
+                            if (tp === 'input') return { ok: true, resultado: await dlgInst.exibirDialogoInputSequencial({ titulo: String(p.titulo || 'Entrada'), mensagem: String(p.mensagem || ''), valorPadrao: String(p.valorPadrao ?? ''), placeholder: String(p.placeholder || '') }) };
+                            if (tp === 'select') return { ok: true, resultado: await dlgInst.exibirDialogoSelecaoMovimento({ titulo: String(p.titulo || 'Selecionar'), mensagem: String(p.mensagem || ''), itens: Array.isArray(p.itens) ? p.itens : [], botoes: p.botoes !== undefined ? p.botoes : '', onClose: String(p.onClose || '') }) };
+                            return { ok: false, erro: 'tipo_dialogo_desconhecido' };
+                        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, erro: String((e && e.message) || e) }));
+                        return true;
+                    }
+                    if (msg.acao === 'AUTOMATE_INFRAME_LOCAL_EXEC') {
+                        (async () => {
+                            const gRef = (typeof self !== 'undefined' ? self : window);
+                            const halDrv = gRef.JusGovInstanciaBrowserHal || (typeof gRef.JusGovBrowserHalDriver === 'function' ? (gRef.JusGovInstanciaBrowserHal = new gRef.JusGovBrowserHalDriver()) : null);
+                            const halAc = gRef.JusGovInstanciaBrowserHalAcoes || (typeof gRef.JusGovBrowserHalAcoes === 'function' ? (gRef.JusGovInstanciaBrowserHalAcoes = new gRef.JusGovBrowserHalAcoes()) : null);
+                            const elsLoc = halDrv ? halDrv.localizarTodos(String(msg.seletorInterno || ''), document) : [];
+                            if (elsLoc.length === 0) return { ok: false, qtd: 0 };
+                            const el0 = elsLoc[0], acF = String(msg.acaoFrame || 'query').toLowerCase();
+                            let valRes = null;
+                            if (acF === 'exists' || acF === 'existe') valRes = true;
+                            else if ((acF === 'click' || acF === 'pointerclick') && halAc) valRes = await halAc.clicar(el0);
+                            else if (acF === 'fill' && halAc) valRes = await halAc.digitar(el0, String(msg.valor || ''));
+                            else if (acF === 'dispatch' && halAc) valRes = await halAc.executarAcao('web.dispatch', [el0, String(msg.tipoEvento || 'input'), msg.opcoes || {}]);
+                            else if (acF === 'rect' && halDrv) valRes = halDrv.obterRetanguloLocal(el0);
+                            else if (acF === 'dataset' && halAc) valRes = await halAc.executarAcao('web.dataset', [el0, msg.atributo !== 'Text' ? msg.atributo : '']);
+                            else valRes = String(el0.innerText || el0.textContent || el0.value || '').trim();
+                            return { ok: true, qtd: elsLoc.length, valor: valRes, frameUrl: String(location.href || '') };
+                        })().then((r) => sendResponse(r)).catch((e) => sendResponse({ ok: false, qtd: 0, erro: String((e && e.message) || e) }));
+                        return true;
                     }
                     if (msg.acao === 'AUTOMATE_PAUSAR_CONTEXTO') {
                         if (window === window.top) {
@@ -2660,11 +3615,15 @@
                             if (!inst.possuiExecucaoAtiva()) {
                                 inst.abortarExecucao();
                                 inst.consoleExpandido = false;
-                                inst.fechadaNaAba = true;
+                                inst._espelhoPaiBolinha = null;
                                 inst._ehAbaFilhaCriadaNaAutomacao = false;
+                                if (inst._papelGuiaAutomate === 'filha') inst._papelGuiaAutomate = '';
+                                const ativoUrlSt1 = (typeof inst.estaEfetivamenteAtivoNaUrl === 'function') ? inst.estaEfetivamenteAtivoNaUrl() : Boolean(inst.ativo && Array.isArray(inst._contextosPainelOffscreenCache) && inst._contextosPainelOffscreenCache.length > 0);
+                                inst.fechadaNaAba = Boolean(inst._ocultadaManualmenteNaAba || !ativoUrlSt1);
                                 inst._telemetriaSubframes = {};
                                 if (typeof inst._pararTimerMiniConsole === 'function') inst._pararTimerMiniConsole();
-                                inst.renderizarOuRemoverBarraControlePje(true);
+                                if (typeof inst._publicarEstadoBolinhaPai === 'function') inst._publicarEstadoBolinhaPai(null, false);
+                                if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                             }
                         } else {
                             inst.abortarExecucao();
@@ -2673,7 +3632,14 @@
                         return false;
                     }
                     if (msg.acao === 'AUTOMATE_ABRIR_CFG' && window === window.top) {
-                        inst.abrirDialogoConfiguracao(msg.contextoId || '')
+                        if (!inst.motorFluxo && typeof inst.enviarComandoBackground === 'function') {
+                            inst.enviarComandoBackground('AUTOMATE_ABRIR_DIALOGO_CFG', { contextoId: msg.contextoId || '', url: (typeof location !== 'undefined' && location.href) || '' })
+                                .then((r) => sendResponse(r || { confirmado: false }))
+                                .catch((e) => sendResponse({ confirmado: false, erro: String(e) }));
+                            return true;
+                        }
+                        if (typeof inst.abrirDialogoConfiguracao !== 'function') { sendResponse({ confirmado: false, erro: 'barra_indisponivel' }); return false; }
+                        (typeof inst.abrirDialogoConfiguracao === 'function' ? inst.abrirDialogoConfiguracao(msg.contextoId || '') : Promise.resolve({ sucesso: false, erro: 'barra_indisponivel' }))
                             .then((res) => sendResponse(res || { confirmado: false }))
                             .catch((err) => sendResponse({ confirmado: false, erro: String(err) }));
                         return true;
@@ -2682,11 +3648,15 @@
                         if (typeof inst.pararMonitorAutomacao === 'function') inst.pararMonitorAutomacao();
                         inst.abortarExecucao();
                         inst.consoleExpandido = false;
-                        inst.fechadaNaAba = true;
+                        inst._espelhoPaiBolinha = null;
                         inst._ehAbaFilhaCriadaNaAutomacao = false;
+                        if (inst._papelGuiaAutomate === 'filha') inst._papelGuiaAutomate = '';
+                        const ativoUrlSt2 = (typeof inst.estaEfetivamenteAtivoNaUrl === 'function') ? inst.estaEfetivamenteAtivoNaUrl() : Boolean(inst.ativo && Array.isArray(inst._contextosPainelOffscreenCache) && inst._contextosPainelOffscreenCache.length > 0);
+                        inst.fechadaNaAba = Boolean(inst._ocultadaManualmenteNaAba || !ativoUrlSt2);
                         inst._telemetriaSubframes = {};
                         if (typeof inst._pararTimerMiniConsole === 'function') inst._pararTimerMiniConsole();
-                        inst.renderizarOuRemoverBarraControlePje(true);
+                        if (typeof inst._publicarEstadoBolinhaPai === 'function') inst._publicarEstadoBolinhaPai(null, false);
+                        if (typeof inst.renderizarOuRemoverBarraControlePje === 'function') inst.renderizarOuRemoverBarraControlePje(true);
                         sendResponse({ sucesso: true, executando: false });
                         return false;
                     }
@@ -2701,20 +3671,18 @@
                         if (inst.motorFluxo && typeof inst.motorFluxo.definirVariavel === 'function') {
                             inst.motorFluxo.definirVariavel('_Modo_Execucao', modoNovo);
                         }
-                        /* Se saiu de Silente para modo ativo (Sequencial/Manual/Loop/Visivel) e main não está rodando neste frame, dispara main! */
-                        if (modoAnt === 'Silente' && modoNovo !== 'Silente' && !inst._loopOrquestradorEmCurso && inst.motorFluxo && typeof inst.motorFluxo._buscarSubfluxoCustomizadoBd === 'function') {
+                        /* FEAT-167 / BUG-199: Acorda imediatamente o ciclo reativo do main() ou inicia-o com a politica cicloMain */
+                        if (inst._cicloMainAtivo && typeof inst._acordarCicloMain === 'function') {
+                            inst._acordarCicloMain('atualizar_variaveis');
+                        } else if (!inst._loopOrquestradorEmCurso && inst.motorFluxo && typeof inst.motorFluxo._buscarSubfluxoCustomizadoBd === 'function') {
                             const ctxsL = (typeof inst.listarContextosCompativeisComUrl === 'function') ? inst.listarContextosCompativeisComUrl() : [];
                             const idC = String(msg.contextoId || (ctxsL[0] && ctxsL[0].id) || '');
                             const ctxD = ctxsL.find((c) => c && c.id === idC) || ctxsL[0] || null;
                             const rotM = inst.motorFluxo._buscarSubfluxoCustomizadoBd('main', idC);
                             const mainEmCurso = Boolean(inst.motorFluxo._comandosEmCurso && (inst.motorFluxo._comandosEmCurso.has('main') || inst.motorFluxo._comandosEmCurso.has('Main')));
                             if (rotM && !mainEmCurso && inst._subtelaCorrespondeAoFrameAtual(ctxD, rotM.subtelaId || '')) {
-                                inst._loopOrquestradorEmCurso = true;
-                                (async () => {
-                                    try { await inst.motorFluxo.executarSubfluxoPorNome('main', idC ? { __contextoForcado: idC } : {}); }
-                                    catch (_) { }
-                                    finally { inst._loopOrquestradorEmCurso = false; }
-                                })();
+                                const modoCmUpd = (ctxD && ctxD.cicloMain === 'unica_vez') ? 'unica_vez' : 'loop_reativo';
+                                inst._iniciarCicloReativoMain(idC, modoCmUpd);
                             }
                         }
                         if (typeof sendResponse === 'function') sendResponse({ ok: true, modo: modoNovo });
@@ -2838,12 +3806,12 @@
                             document.addEventListener('click', onClickRec, true);
                             document.addEventListener('change', onChangeRec, true);
                             let badge = null;
-                            if (window === window.top && document.body) {
+                            if (window === window.top && (document.documentElement || document.body)) {
                                 badge = document.createElement('div');
                                 badge.id = 'jusgov-gravador-badge';
                                 Object.assign(badge.style, { position: 'fixed', top: '8px', right: '8px', zIndex: '2147483647', background: '#991b1b', color: '#fff', padding: '5px 10px', borderRadius: '999px', fontFamily: 'sans-serif', fontSize: '12px', fontWeight: '700', boxShadow: '0 4px 12px rgba(0,0,0,0.4)' });
                                 badge.textContent = '🔴 Gravando ações para o Studio...';
-                                document.body.appendChild(badge);
+                                (document.documentElement || document.body).appendChild(badge);
                             }
                             window.__jusgovGravadorAcoesAtivo = { onClickRec, onChangeRec, badge };
                         }
@@ -3014,7 +3982,7 @@
                                     sec.style.cssText = 'margin-top:2px;padding-left:4px;border-left:2px solid #f59e0b;';
                                     const titO = document.createElement('div');
                                     titO.style.cssText = 'color:#fde68a;font-weight:700;';
-                                    titO.textContent = `🎯 @${itemC.obj.id}${itemC.obj.descricao ? ' — ' + itemC.obj.descricao : ''}`;
+                                    titO.textContent = `🎯 @${itemC.obj.id}${itemC.obj.descricao ? ' - ' + itemC.obj.descricao : ''}`;
                                     sec.appendChild(titO);
 
                                     if (itemC.assoc.vars.length > 0) {
@@ -3068,7 +4036,8 @@
                                 flt.setAttribute('data-jusgov-ignore', 'true');
                                 flt.style.cssText = `position:fixed !important;left:${Math.min((window.innerWidth || 1024) - 340, Math.max(8, clientX + 14))}px !important;top:${Math.min((window.innerHeight || 700) - 180, Math.max(8, clientY + 14))}px !important;max-width:330px !important;z-index:2147483647 !important;pointer-events:none !important;box-shadow:0 8px 24px rgba(0,0,0,0.55) !important;`;
                                 flt.appendChild(box);
-                                if (document.body) document.body.appendChild(flt);
+                                const raizFlt = document.documentElement || document.body;
+                                if (raizFlt) raizFlt.appendChild(flt);
                             }
                         };
 
@@ -3097,7 +4066,7 @@
 
         const _ext_JusGovModuloAutomate = [
         { g: 'JusGovAutomateContextos', p: './automate-contextos.js' },
-        { g: 'JusGovAutomateBarraPje', p: './automate-barra-pje.js' }
+        { g: 'JusGovAutomateBarraPje', p: './automate-barra-status.js' }
     ];
     for (let i = 0; i < _ext_JusGovModuloAutomate.length; i++) {
         const it = _ext_JusGovModuloAutomate[i];
@@ -3109,11 +4078,11 @@
         }
     }
 
-    Object.freeze(JusGovModuloAutomate.prototype);
+    if (typeof window === 'undefined' || window !== window.top || typeof self.JusGovAutomateBarraPje === 'function') { Object.freeze(JusGovModuloAutomate.prototype); }
     return JusGovModuloAutomate;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

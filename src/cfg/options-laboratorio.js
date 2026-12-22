@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/options-laboratorio.js
-- Hash: fab9242249dae3bc7764b8d9243cfc57
-- Sign: 706772b2123c896b9add8d84763aaf783ade3b0b8763e64fc66dd6b178139886
+- Hash: 760619d62a200f13503a08d62be1c40a
+- Sign: f9d4fa8a00554608cb10b5d9ce16ccf07b81e58c97f405287f5c3ed2f91c498b
 - ============================================================================ */
 
 /*
@@ -46,20 +46,7 @@
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
-const _comEnviarRuntime = (msg, cb) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarRuntime === 'function') return com.enviarRuntime('ui_options_lab', msg, cb);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_options_lab', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    return (typeof cb === 'function') ? chrome.runtime.sendMessage(env, cb) : chrome.runtime.sendMessage(env);
-};
-const _comEnviarAba = (tabId, msg, a3, a4) => {
-    const com = (typeof globalThis !== 'undefined' && globalThis.JusGovComunicacaoUi) || null;
-    if (com && typeof com.enviarAba === 'function') return com.enviarAba('ui_options_lab', tabId, msg, a3, a4);
-    const env = (msg && typeof msg === 'object') ? Object.assign({}, msg, { owner: msg.owner || 'ui_options_lab', dataMensagemIso: msg.dataMensagemIso || new Date().toISOString(), viaComunicacao: true }) : msg;
-    if (a4 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3, a4);
-    if (a3 !== undefined) return chrome.tabs.sendMessage(tabId, env, a3);
-    return chrome.tabs.sendMessage(tabId, env);
-};
+const { enviarRuntime: _comEnviarRuntime, enviarAba: _comEnviarAba } = globalThis.JusGovComunicador.obterCanal('laboratorio');
 
     const PRIORIDADES_LOG = Object.freeze({
         TRACE: 10,
@@ -73,6 +60,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     /* Classe principal do módulo: OptionsLaboratorio */
     class OptionsLaboratorio {
         #historicoConsole = [];
+        #repoIdbLab = (typeof JusGovRepositorioIdbTelemetria === 'function') ? new JusGovRepositorioIdbTelemetria({ maxRegistros: 250 }) : null;
         #nivelMinimoLog = PRIORIDADES_LOG.WARN;
         #interceptadorInstalado = false;
         #inicializado = false;
@@ -215,8 +203,11 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             const linhaFormatada = `${dd}/${mm}/${aaaa} ${hh}:${min}:${ss}.${dms} [${prioFormatada}] ${textoMsg}`;
 
             this.#historicoConsole.push(linhaFormatada);
-            if (this.#historicoConsole.length > 250) {
-                this.#historicoConsole.shift();
+            if (this.#historicoConsole.length > 150) {
+                const linhaAntiga = this.#historicoConsole.shift();
+                if (this.#repoIdbLab && typeof this.#repoIdbLab.gravar === 'function') {
+                    this.#repoIdbLab.gravar('laboratorio_console', { linha: linhaAntiga, nivel: prioChave }, true).catch(() => { });
+                }
             }
             if (this.#lblContadorConsole) {
                 this.#lblContadorConsole.textContent = String(this.#historicoConsole.length);
@@ -509,9 +500,11 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden && !this.#leituraManualEmAndamento) this.atualizarVisorClipboardPassivo();
             });
-            setInterval(() => {
+            /* CYC-07: Armazena timer do visor passivo e limpa em pagehide */
+            const idIntervaloVisor = setInterval(() => {
                 if (!document.hidden && !this.#leituraManualEmAndamento) this.atualizarVisorClipboardPassivo();
             }, 5000);
+            window.addEventListener('pagehide', () => clearInterval(idIntervaloVisor), { once: true });
 
             on(this.#btnLimparConsole, 'click', () => {
                 this.#historicoConsole.length = 0;
@@ -607,7 +600,7 @@ const _comEnviarAba = (tabId, msg, a3, a4) => {
     return Object.freeze(OptionsLaboratorio);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Manutenção e Limpeza
 - Origem: src/mod-manut/mod-manut.js
-- Hash: f2badef2814a9baca667009397f8a0dd
-- Sign: 45275fbd602b6512012a35c729338cb260c005d3ca46c6e75f066e9e5bf6d764
+- Hash: ca2a74e15a8ca02027862a049adb881f
+- Sign: 864976eaab7a254d1aaa7ef79dc49b9d76054134eb9b13b2b1ad908e5e3aa733
 - ============================================================================ */
 
 /*
@@ -266,9 +266,12 @@
             }
             if (!this._mapaAtividade) return;
             const salvar = async () => {
-                if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                    await chrome.storage.local.set({ [CHAVE_MAPA_COOKIES]: this._mapaAtividade });
-                }
+                /* NAV-07: Isola erros transitorios de cota/storage para nunca quebrar fila _promessaFlush */
+                try {
+                    if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
+                        await chrome.storage.local.set({ [CHAVE_MAPA_COOKIES]: this._mapaAtividade });
+                    }
+                } catch (_) { }
             };
             this._promessaFlush = (this._promessaFlush || Promise.resolve()).then(salvar, salvar);
             await this._promessaFlush;
@@ -345,6 +348,7 @@
          * @returns {Promise<void>}
          */
         async tratarCookieAlterado(changeInfo) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_manut', 'tratarCookieAlterado'); } catch (_) { }
             try {
                 if (!changeInfo || !changeInfo.cookie) return;
                 const mapa = await this._carregarMapaAtividade();
@@ -369,6 +373,7 @@
          * @returns {Promise<void>}
          */
         async registrarAcessoUrl(url, forcarImediato = false) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_manut', 'registrarAcessoUrl'); } catch (_) { }
             try {
                 const hostname = this._extrairHostnameHttp(url);
                 if (!hostname) return;
@@ -412,6 +417,7 @@
          * @returns {Promise<{ok: boolean, motivo?: string, cookiesRemovidos?: number, cookiesPreservados?: number, cacheLimpo?: boolean, timestamp?: number, idade?: string, erro?: string}>}
          */
         async executarAutoLimpezaCacheECookies(forcar = false, _inicioSessao = false, obterConfigFn) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_manut', 'limpeza_cache_cookies'); } catch (_) { }
             if (this._limpezaEmCurso) {
                 return { ok: false, motivo: 'limpeza_em_andamento' };
             }
@@ -477,7 +483,9 @@
                         await chrome.browsingData.remove({ since: 0 }, { cache: true });
                         cacheLimpo = true;
                         if (chrome.storage && chrome.storage.local) {
-                            await chrome.storage.local.set({ [CHAVE_ULTIMA_LIMPEZA_CACHE]: agora });
+                            try {
+                                await chrome.storage.local.set({ [CHAVE_ULTIMA_LIMPEZA_CACHE]: agora });
+                            } catch (_) { }
                         }
                     }
                 }
@@ -501,7 +509,7 @@
     return ModuloManutencao;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

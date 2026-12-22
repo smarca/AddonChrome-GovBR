@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/estilos-temas.json
-- Hash: e6d3065a24ada664669406a0574b9a2b
-- Sign: 6f32f71577cbfa2373e9534b1170b4f7308d41a121d4459aa7fac2f53733f184
+- Hash: 4a5ee3fb683e8364afc7c76b7ca6aec2
+- Sign: e6280a554228ea4ac6faeceea2c30fa4e3c4011d66c386c6305abf76822c75eb
 - ============================================================================ */
 
 {
@@ -78,7 +78,7 @@
       "nome": "Preservar Notificações de Erro e Alerta",
       "categoria": "protecao",
       "descricao": "Mantém visíveis e clicáveis as notificações críticas de erro, falha ou alerta.",
-      "declaracoesCss": "display: flex !important; visibility: visible !important; opacity: 1 !important; pointer-events: auto !important;",
+      "declaracoesCss": "visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; color: inherit !important;",
       "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
@@ -93,8 +93,8 @@
       "id": "est_destravar_cursor_rolagem",
       "nome": "Destravar Cursor de Espera e Rolagem",
       "categoria": "fluidez",
-      "descricao": "Restaura o ponteiro padrão do mouse e libera a rolagem vertical da página.",
-      "declaracoesCss": "cursor: auto !important; overflow-y: auto !important; pointer-events: auto !important;",
+      "descricao": "Restaura o ponteiro padrão do mouse e libera cliques bloqueados sem alterar o overflow nativo da página.",
+      "declaracoesCss": "cursor: auto !important; pointer-events: auto !important;",
       "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
@@ -102,7 +102,7 @@
       "nome": "Preservar Operação em Lote / Progressbar",
       "categoria": "protecao",
       "descricao": "Garante visibilidade e interação normais em barras de progresso e assinadores em lote.",
-      "declaracoesCss": "opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2147483000 !important;",
+      "declaracoesCss": "pointer-events: auto !important; z-index: 10000 !important;",
       "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     },
     {
@@ -111,6 +111,14 @@
       "categoria": "realce",
       "descricao": "Aplica contorno e fundo suaves para destacar áreas relevantes da página.",
       "declaracoesCss": "outline: 2px solid rgba(56, 189, 248, 0.75) !important; outline-offset: 2px !important; background-color: rgba(56, 189, 248, 0.06) !important;",
+      "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
+    },
+    {
+      "id": "est_preservar_alerta_perigo",
+      "nome": "Preservar Alerta Crítico Visível com Texto Legível",
+      "categoria": "protecao",
+      "descricao": "Mantém visível e com texto legível elementos críticos de erro/perigo (li.alert.alert-danger) sem deixar caixas vazias.",
+      "declaracoesCss": "visibility: visible !important; opacity: 1 !important; pointer-events: auto !important; color: inherit !important; font-size: inherit !important;",
       "grupo": "Bloqueio Total e Minimizar Modal Não-Invasivo"
     }
   ],
@@ -235,6 +243,26 @@
               "ocultarAposCargaMs": 2200,
               "ativo": true,
               "descricao": "Garante que spinners .loaderWrapper do PJe/Angular sejam ocultados após o carregamento da página."
+            },
+            {
+              "id": "reg_bloquear_dialog_message_modal",
+              "nome": "PJe: Bloquear modal div#dialogMessage.modal-popup",
+              "tipoSeletor": "CSS",
+              "expressao": "div#dialogMessage.modal-popup",
+              "estiloId": "est_bloqueio_total",
+              "urlsEspecificas": [],
+              "observacao": "PJe: Oculta e bloqueia o modal #dialogMessage.modal-popup",
+              "ativo": true
+            },
+            {
+              "id": "reg_preservar_li_alert_danger",
+              "nome": "PJe: Preservar alerta crítico li.alert.alert-danger",
+              "tipoSeletor": "CSS",
+              "expressao": "li.alert.alert-danger:not(:empty), li.alert.alert-danger:not(:empty) *",
+              "estiloId": "est_preservar_alerta_perigo",
+              "urlsEspecificas": [],
+              "observacao": "PJe: Mantém visível e com texto legível alertas críticos li.alert.alert-danger",
+              "ativo": true
             }
           ],
           "subgrupos": [
@@ -293,13 +321,34 @@
             {
               "id": "reg_tema_eproc_cortinas",
               "tipoSeletor": "CSS",
-              "expressao": "#divInfraAviso:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), #divInfraAvisoFundo:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), .infraAviso:not([class*=\"Progresso\" i]):not([class*=\"Lote\" i]), .infraAvisoFundo:not([class*=\"Progresso\" i]):not([class*=\"Lote\" i]), #divCarregando, .divCarregando, #divInfraCarregando",
+              "expressao": "#divInfraAviso:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), #divInfraAvisoFundo:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), .infraAviso:not([class*=\"Progresso\" i]):not([class*=\"Lote\" i]), .infraAvisoFundo:not([class*=\"Progresso\" i]):not([class*=\"Lote\" i]), .infraFundoTransparente[id*=\"Aviso\" i]:not([id*=\"Progresso\" i]):not([id*=\"Lote\" i]), #divCarregando, .divCarregando, #divInfraCarregando, .blockUI.blockOverlay:not(:has(.infraBarraProgresso, .progress-bar)), .blockUI.blockMsg:not(:has(.infraBarraProgresso, .progress-bar)), .blockUI.blockPage:not(:has(.infraBarraProgresso, .progress-bar))",
               "estiloId": "est_minimizar_modal",
               "urlsEspecificas": [
-                "//eproc*.jus.br/*",
-                "//*.jus.br/eproc*"
+                "//eproc*.jus.br/*"
               ],
-              "observacao": "Eproc: Cortinas InfraPHP e divCarregando minimizadas sem travar tela",
+              "observacao": "Eproc: Neutraliza máscaras InfraPHP e cortinas de bloqueio sem afetar lotes/progresso (unificado de eproc-anti-ampulheta.css)",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_eproc_progresso_lote",
+              "tipoSeletor": "CSS",
+              "expressao": "#divInfraProgresso, .infraBarraProgresso, [id*=\"infraProgresso\" i], [class*=\"infraProgresso\" i], #divInfraAviso[id*=\"Lote\" i], .infraAviso[class*=\"Lote\" i], .infraBarraProgressoContainer, .progress-bar, [role=\"progressbar\"], #divInfraDialogo, .infraDialogo, #divInfraMensagemConfirmacao",
+              "estiloId": "est_preservar_progresso_lote",
+              "urlsEspecificas": [
+                "//eproc*.jus.br/*"
+              ],
+              "observacao": "Eproc: Preserva assinaturas em lote, barras de progresso e diálogos de confirmação",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_eproc_cursor",
+              "tipoSeletor": "CSS",
+              "expressao": "html[style*=\"wait\" i], body[style*=\"wait\" i], *[style*=\"cursor: wait\" i]:not([id*=\"Progresso\" i]), *[style*=\"cursor:wait\" i]:not([id*=\"Progresso\" i])",
+              "estiloId": "est_destravar_cursor_rolagem",
+              "urlsEspecificas": [
+                "//eproc*.jus.br/*"
+              ],
+              "observacao": "Eproc: Limpa cursor wait órfão fora de telas de progresso",
               "ativo": true
             }
           ]
@@ -330,6 +379,20 @@
                 "//frontend.prd.cnj.cloud/*"
               ],
               "observacao": "PDPJ/PJe Cloud/STF/STJ: Ocultação de backdrops vazios Angular CDK e máscaras de bloqueio",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_pdpj_progresso_dialogos",
+              "tipoSeletor": "CSS",
+              "expressao": "mat-progress-bar, p-progressbar, .br-loading:not(.is-loading), [role=\"progressbar\"], .cdk-overlay-pane:has(mat-progress-bar, p-progressbar, [role=\"progressbar\"]), .cdk-overlay-pane:has([role=\"dialog\"]), .cdk-overlay-backdrop:has(+ .cdk-overlay-pane [role=\"dialog\"])",
+              "estiloId": "est_preservar_progresso_lote",
+              "urlsEspecificas": [
+                "//*.pdpj.jus.br/*",
+                "//*.stf.jus.br/*",
+                "//*.stj.jus.br/*",
+                "//prevjud*"
+              ],
+              "observacao": "PDPJ/STF/STJ: Preserva barras lineares de upload e diálogos Material concretos (unificado de pdpj-stf-stj-anti-ampulheta.css)",
               "ativo": true
             }
           ]
@@ -380,6 +443,30 @@
               ],
               "observacao": "SEEU/Projudi: Cortinas DWR disabledZone e aguarde não-invasivas",
               "ativo": true
+            },
+            {
+              "id": "reg_tema_seeu_progresso_lote",
+              "tipoSeletor": "CSS",
+              "expressao": "#modalProcessandoLote, [id*=\"Lote\" i][id*=\"Progresso\" i], .progresso-lote, .progressBar, .progress-bar, progress, [role=\"progressbar\"]",
+              "estiloId": "est_preservar_progresso_lote",
+              "urlsEspecificas": [
+                "//seeu.pje.jus.br/*",
+                "//projudi*.jus.br/*"
+              ],
+              "observacao": "SEEU/Projudi: Preserva liquidação de penas e barras de processamento em lote (unificado de seeu-projudi-anti-ampulheta.css)",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_seeu_cursor",
+              "tipoSeletor": "CSS",
+              "expressao": "html[style*=\"wait\" i], body[style*=\"wait\" i], *[style*=\"cursor: wait\" i]:not([id*=\"Progresso\" i]), *[style*=\"cursor:wait\" i]:not([id*=\"Progresso\" i])",
+              "estiloId": "est_destravar_cursor_rolagem",
+              "urlsEspecificas": [
+                "//seeu.pje.jus.br/*",
+                "//projudi*.jus.br/*"
+              ],
+              "observacao": "SEEU/Projudi: Destrava cursor wait fora de lotes em progresso",
+              "ativo": true
             }
           ]
         },
@@ -403,7 +490,31 @@
                 "//*.jus.br/esaj*",
                 "//saj*.jus.br/*"
               ],
-              "observacao": "SAJ/e-SAJ: Bloqueio total de máscaras Kendo UI e bloqueioTela",
+              "observacao": "SAJ/e-SAJ: Bloqueio total de máscaras de carregamento e bloqueioTela",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_saj_assinatura_lote",
+              "tipoSeletor": "CSS",
+              "expressao": "[id*=\"AssinaturaLote\" i], [class*=\"assinatura-lote\" i], .saj-lote-loading, .progress-bar, .k-progressbar, [role=\"progressbar\"]",
+              "estiloId": "est_preservar_progresso_lote",
+              "urlsEspecificas": [
+                "//esaj*.jus.br/*",
+                "//saj*.jus.br/*"
+              ],
+              "observacao": "SAJ/e-SAJ: Preserva assinador WebSigner e barras Kendo em lote (unificado de saj-anti-ampulheta.css)",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_saj_cursor",
+              "tipoSeletor": "CSS",
+              "expressao": "html[style*=\"wait\" i], body[style*=\"wait\" i], *[style*=\"cursor: wait\" i]:not([id*=\"Assinatura\" i]), *[style*=\"cursor:wait\" i]:not([id*=\"Assinatura\" i])",
+              "estiloId": "est_destravar_cursor_rolagem",
+              "urlsEspecificas": [
+                "//esaj*.jus.br/*",
+                "//saj*.jus.br/*"
+              ],
+              "observacao": "SAJ/e-SAJ: Destrava cursor wait fora de rotinas de assinatura",
               "ativo": true
             }
           ]
@@ -429,6 +540,30 @@
               ],
               "observacao": "Creta JEF: Bloqueio total de div_aguarde e tela_bloqueio",
               "ativo": true
+            },
+            {
+              "id": "reg_tema_creta_progresso_lote",
+              "tipoSeletor": "CSS",
+              "expressao": "[id*=\"lote\" i][id*=\"progresso\" i], [id*=\"aguarde\" i][id*=\"lote\" i], .creta-lote-bloqueio, progress, .progress-bar",
+              "estiloId": "est_preservar_progresso_lote",
+              "urlsEspecificas": [
+                "//*.trf5.jus.br/creta*",
+                "//*.trf5.jus.br/jef*"
+              ],
+              "observacao": "Creta/JEF: Preserva atos financeiros em lote DPU/INSS (unificado de creta-anti-ampulheta.css)",
+              "ativo": true
+            },
+            {
+              "id": "reg_tema_creta_cursor",
+              "tipoSeletor": "CSS",
+              "expressao": "html[style*=\"wait\" i], body[style*=\"wait\" i], *[style*=\"cursor: wait\" i]:not([id*=\"lote\" i]), *[style*=\"cursor:wait\" i]:not([id*=\"lote\" i])",
+              "estiloId": "est_destravar_cursor_rolagem",
+              "urlsEspecificas": [
+                "//*.trf5.jus.br/creta*",
+                "//*.trf5.jus.br/jef*"
+              ],
+              "observacao": "Creta/JEF: Destrava cursor wait órfão fora de lotes",
+              "ativo": true
             }
           ]
         }
@@ -446,7 +581,7 @@
         {
           "id": "reg_tema_web_blockui",
           "tipoSeletor": "CSS",
-          "expressao": ".blockUI.blockOverlay:not(:has(.progress, .progress-bar, [role=\"progressbar\"])), .blockUI.blockMsg:not(:has(.progress, .progress-bar, [role=\"progressbar\"])), .swal2-container.swal2-backdrop-show:has(.swal2-loading), .loading-mask:not(:has(.progress-bar)), .loader-mask:not(:has(.progress-bar)), .loading-overlay:not(:has(.progress-bar)), .loader-overlay:not(:has(.progress-bar)), .loading-backdrop:not(:has(.progress-bar)), .modal-backdrop.show:empty, .modal-backdrop.fade.in:empty",
+          "expressao": ".blockUI.blockOverlay:not(:has(.progress, .progress-bar, [role=\"progressbar\"])), .blockUI.blockMsg:not(:has(.progress, .progress-bar, [role=\"progressbar\"])), .swal2-container.swal2-backdrop-show:has(.swal2-loading), .k-loading-mask, .loading-mask:not(:has(.progress-bar)), .loader-mask:not(:has(.progress-bar)), .loading-overlay:not(:has(.progress-bar)), .loader-overlay:not(:has(.progress-bar)), .loading-backdrop:not(:has(.progress-bar)), .modal-backdrop.show:empty, .modal-backdrop.fade.in:empty",
           "estiloId": "est_minimizar_modal",
           "urlsEspecificas": [],
           "observacao": "Web Geral: Minimiza cortinas de carregamento sem barra de progresso",
@@ -475,7 +610,7 @@
         {
           "id": "reg_tema_jud_lote_protegido",
           "tipoSeletor": "CSS",
-          "expressao": "#mpProgressoContainer:not([style*=\"display: none\"]), #mpProgresso:not([style*=\"display: none\"]), pje-assinatura-lote, #divAvisoAssinatura:not([style*=\"display: none\"]), #divInfraAreaProcessamento:not([style*=\"display: none\"])",
+          "expressao": "#mpProgressoContainer, #mpProgresso, [id*=\"mpProgresso\" i], pje-assinatura-lote, [class*=\"assinatura-lote\" i], .rich-progress-bar, #divAvisoAssinatura, #divInfraAreaProcessamento",
           "estiloId": "est_preservar_progresso_lote",
           "urlsEspecificas": [],
           "observacao": "Sistemas Judiciários: Preserva barras de progresso e assinadores em lote",
@@ -501,7 +636,8 @@
         "est_sem_animacoes_ajax",
         "est_destravar_cursor_rolagem",
         "est_preservar_progresso_lote",
-        "est_destaque_suave"
+        "est_destaque_suave",
+        "est_preservar_alerta_perigo"
       ]
     }
   ]

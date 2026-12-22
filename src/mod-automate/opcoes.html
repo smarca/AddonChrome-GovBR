@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/opcoes.html
-- Hash: 99b781af400d3fa4d08d58dd32ce16b3
-- Sign: b04bcc9126727a657fc8edc3446a2d84829e865d8cdd710c6f1bb1b117f9179d
+- Hash: 2041c0bde6a517c74dfb2ffd13631a50
+- Sign: 95a6ab0b6d236021629aaef864193abd8e2569cd6f4258fbef9dd562983de6ac
 - ============================================================================ -->
 
 <!--
@@ -44,22 +44,22 @@
 
                 <!-- Visão Geral Atemporal da Linguagem e Arquitetura -->
                 <div class="setting-item jg-subcard jg-subcard-col">
-                    <div class="setting-label">📘 Como Funciona (Ideia Geral — Linguagem Marca)</div>
+                    <div class="setting-label">📘 Como Funciona (Ideia Geral - Linguagem Marca)</div>
                     <div class="setting-help">
                         O motor é <strong>100% genérico</strong>: toda regra vive em arquivos portáteis <code>.md</code> editáveis no Studio (visualmente, em código ou com apoio de IA externa). Os pilares básicos da linguagem são:
                     </div>
                     <div class="jg-grid-pilares">
                         <div class="jg-pilar-card">
-                            <strong>🌐 Contextos &amp; Telas (<code>#</code>):</strong> Isolam cada site, rota, janela e iframe.
+                            <strong>🌐 Contextos &amp; Telas (<code>#_</code> / <code>##_</code>):</strong> Isolam cada site, rota, subtela, iframe e tabela.
                         </div>
                         <div class="jg-pilar-card">
-                            <strong>🧩 Objetos (<code>@</code>) &amp; Variáveis (<code>$</code>):</strong> Elementos da página (CSS/XPath/Shadow DOM) ligados a dados.
+                            <strong>🧩 Objetos (<code>@_</code>) &amp; Variáveis (<code>$_</code> / <code>$__</code> / <code>&amp;_</code> / <code>$$_</code>):</strong> Elementos DOM, dados locais/globais e introspecção (<code>obj.inspect</code>).
                         </div>
                         <div class="jg-pilar-card">
-                            <strong>🔔 Eventos (<code>%</code>) &amp; Fluxos (<code>()</code>):</strong> Ações disparadas automaticamente sem travar o navegador.
+                            <strong>🔔 Eventos (<code>%_</code>) &amp; Marca v2.5:</strong> Blocos <code>BEGIN...END</code>, expressões <code>${ ... }</code>, comentários <code>// </code>/<code># </code>/<code>REM </code> e realce ao vivo.
                         </div>
                         <div class="jg-pilar-card">
-                            <strong>🛟 Contingência &amp; IA:</strong> Suporte nativo a <code>fallback</code>, importação parcial, Diff e tradução de linguagens.
+                            <strong>🛟 Contingência &amp; IA:</strong> Suporte nativo a <code>FALLBACK</code>/<code>RETRY</code>, autocompletar hierarquizado c/ máscaras e importação/Diff para IA externa.
                         </div>
                     </div>
                     <div class="jg-txt-muted" style="font-size: 11px;">
@@ -67,36 +67,15 @@
                     </div>
                 </div>
 
-                <!-- Parâmetros Gerais do Motor -->
+                <!-- Execucao Paralela por Contexto & Acesso ao Painel Lateral (UX-110 / ADR-176) -->
                 <div class="setting-item jg-subcard jg-subcard-wrap">
                     <div style="flex: 1; min-width: 220px;">
-                        <div class="setting-label">Parâmetros Padrão de Execução</div>
+                        <div class="setting-label">Execução Paralela por Contexto</div>
                         <div class="setting-help">
-                            Escopo, modo de partida, motor de execução e auto-cura padrão para os contextos (personalizável por contexto no Studio).
+                            Escopo, disparo, motor de execução, idioma e auto-cura são configurados individualmente em <strong>Configurações do Contexto</strong> no Studio, permitindo que vários contextos rodem em paralelo com parâmetros próprios (padrão: <strong>Guia atual e suas filhas</strong> · <strong>Automático ao abrir o site</strong>).
                         </div>
                     </div>
                     <div class="jg-flex-row">
-                        <select id="optAutomateEscopoPadrao" class="form-select jg-select-compacto" title="Alcance padrão da automação">
-                            <option value="global_browser">🌐 Todas as guias abertas</option>
-                            <option value="guia_mestre">📑 Apenas guia atual e filhas</option>
-                        </select>
-                        <select id="optAutomatePartidaPadrao" class="form-select jg-select-compacto" title="Modo de acionamento padrão">
-                            <option value="manual_guia">✋ Manual (guia atual e filhas)</option>
-                            <option value="auto_url">⚡ Automático ao abrir o site</option>
-                        </select>
-                        <select id="optAutomateModoMotorVm" class="form-select jg-select-compacto" title="Modo de execução dos fluxos Marca">
-                            <option value="modo2_hibrido">⚡ Modo 2: Híbrido (Tiered V8 CWS-Safe)</option>
-                            <option value="modo1_interpretado">🔍 Modo 1: Totalmente Interpretado (AST Pausa/Debug)</option>
-                            <option value="declarativo">📋 Motor Declarativo (Fallback)</option>
-                        </select>
-                        <select id="optAutomateIdiomaCodigo" class="form-select jg-select-compacto" title="Idioma padrão de exibição dos comandos e pipes no Studio (ajuda e dicas permanecem sempre em pt_BR)">
-                            <option value="pt_BR">🇧🇷 Comandos em Português (pt_BR)</option>
-                            <option value="en_US">🇺🇸 Comandos em Inglês (en_US)</option>
-                        </select>
-                        <label class="jg-check-pill" title="Recupera automaticamente seletores quebrados usando atributos estáveis">
-                            <input type="checkbox" id="optAutomateAutoCuraAtiva" checked>
-                            <span>🩹 Auto-Cura</span>
-                        </label>
                         <button type="button" id="btnAbrirSidePanelAutomate" class="btn-secondary" style="padding:4px 8px;font-size:11px;" title="Abrir o Painel Lateral nativo do Chrome">◫ Painel Lateral</button>
                     </div>
                 </div>
@@ -116,7 +95,7 @@
                     </div>
                     <div id="barraSaudeWatchdogOpcoes" class="jg-barra-metrica">
                         <span id="txtSaudeWatchdogOpcoes" class="jg-txt-ok">🛡️ Watchdog: Saudável</span>
-                        <span id="txtMetricasObserverOpcoes" class="jg-txt-muted">Assinantes: — · Erros: 0</span>
+                        <span id="txtMetricasObserverOpcoes" class="jg-txt-muted">Assinantes: - · Erros: 0</span>
                     </div>
                     <div id="barraSlaObservabilidadeOpcoes" class="jg-barra-metrica">
                         <span id="txtSlaObservabilidadeOpcoes">📊 SLA: 100% · P50: 0ms · P95: 0ms · Auto-Cura: 0 · Circuitos: 0</span>

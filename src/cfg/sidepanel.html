@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Núcleo Base (Painel Lateral Nativo Chrome Side Panel)
 - Origem: src/cfg/sidepanel.html
-- Hash: f7fdf83a4035e8e69d99559d5422a32d
-- Sign: 4cae4c0132edad9cb5423f220cc1a57ba9fcb1096e35da2b44ea5d65d5a9a7d6
+- Hash: 06ce1c35e7ae41c7d2f3b6161ee46d7d
+- Sign: f4ec92c88e44c3d762a2f4d9f7af5a71adf456434da160647921fffcc3a19a19
 - ============================================================================ -->
 
 <!DOCTYPE html>
@@ -14,7 +14,7 @@
  * - Responsabilidade: Painel Lateral Nativo (chrome.sidePanel + fallback Janela Lateral Acoplada)
  *   atualizado globalmente em tempo real pelo Hub do Service Worker (`jusgov-sidepanel-live`),
  *   com botões inteligentes (Play ↔ Parar, Pausar ↔ Retomar), menu de contexto (botão direito)
- *   em todo o painel (incluindo delay por instrução 0–15s no Play), fontes narrow, variáveis
+ *   em todo o painel (incluindo delay por instrução 0-15s no Play), fontes narrow, variáveis
  *   agrupadas/filtráveis/classificáveis e Trilha de Depuração Hierárquica sem horários com
  *   rolagem interna nos grupos abertos e switch Condensado (padrão) / Expandir Tudo.
  * - Referências: ROOT-00 (Prioridade -99 CWS MV3), ROOT-21, ROOT-24, ADR-061 a ADR-078, UX-70.
@@ -22,7 +22,7 @@
 <html lang="pt-BR" data-densidade="ultra_colado">
 <head>
     <meta charset="UTF-8">
-    <title>JusGovBR — Painel Lateral</title>
+    <title>JusGovBR - Painel Lateral</title>
     <link rel="stylesheet" href="sidepanel.css">
 </head>
 <body>
@@ -35,7 +35,7 @@
             </div>
         </div>
         <div class="sp-header-actions">
-            <button type="button" class="sp-btn sp-btn-dens" id="btnSpDensidade" title="Densidade: Ultra Colado (U0 — Padrão). Ordem: N → N0 → C → C0 → U → U0 | Botão Direito: Menu">U0</button>
+            <button type="button" class="sp-btn sp-btn-dens" id="btnSpDensidade" title="Densidade: Ultra Colado (U0 - Padrão). Ordem: N → N0 → C → C0 → U → U0 | Botão Direito: Menu">U0</button>
             <button type="button" class="sp-btn" id="btnSpAtualizar" title="Atualizar estado agora">↻</button>
             <button type="button" class="sp-btn" id="btnSpEngenharia" title="Engenharia ao Vivo: Camadas da Linguagem &amp; Módulos do Sistema (Health, Watchdog, Comunicação)">🏗️</button>
             <button type="button" class="sp-btn" id="btnSpStudio" title="Abrir Studio">🧭</button>
@@ -48,6 +48,12 @@
         <button type="button" class="sp-mode-btn" data-sp-modo="dividir" title="Dividir painel entre Monitor (40%) e Debug (60%)">◫ Dividir</button>
     </nav>
 
+    <div class="sp-ctx-bar sp-oculto" id="spCtxBar" aria-label="Seleção de contexto de automação">
+        <span class="sp-ctx-ico" aria-hidden="true">🏛️</span>
+        <select id="selSpContexto" class="sp-select sp-ctx-select" title="Escolha o contexto de automação para o Monitor e o Depurador"></select>
+        <span class="sp-badge sp-ctx-qtd" id="spCtxQtd" title="Contextos compatíveis nesta guia">0</span>
+    </div>
+
     <div class="sp-stage modo-monitor" id="spStage">
         <!-- PAINEL 1: MONITOR GLOBAL (BOTÃO INTELIGENTE PLAY <-> PARAR + CONFIG; OCULTO NO MODO DIVIDIR) -->
         <section class="sp-pane" id="paneMonitor" aria-label="Monitor de Automação">
@@ -55,11 +61,11 @@
             <div class="sp-card sp-card-ctrl">
                 <div class="sp-card-hdr sp-hdr-monitor">
                     <span>Controles &amp; Status</span>
-                    <span class="sp-badge" id="spModo">—</span>
+                    <span class="sp-badge" id="spModo">-</span>
                 </div>
                 <div class="sp-status-row">
                     <span class="sp-status-main" id="spStatus">Ocioso</span>
-                    <span class="sp-badge sp-badge-inline" id="spModoInline">—</span>
+                    <span class="sp-badge sp-badge-inline" id="spModoInline">-</span>
                 </div>
                 <div class="sp-status-sub" id="spSubstatus">Abra uma página compatível com um contexto do Studio.</div>
                 <div class="sp-controls sp-controls-monitor">
@@ -69,22 +75,42 @@
                 </div>
             </div>
 
-            <!-- CORPO COMPARTILHADO (100% REAPROVEITADO DE automate-monitor-painel-ui.js) -->
+            <!-- CORPO COMPARTILHADO (1o: Subtelas & Rotas de Entrada colapsavel) -->
             <div id="spMonitorCorpo" class="sp-monitor-corpo">
                 <div class="sp-status-sub">Aguardando sincronização global da aba ativa...</div>
             </div>
 
-            <!-- ADR-081: Informações migradas do Minipopup para o Painel Lateral (Guias Filhas, Outras Guias Mãe, Escopo e Dormindo) -->
-            <details class="sp-card sp-vars-details" id="detSpSessoesGlobais">
+            <!-- UX-105 / UX-107: Sessoes, Guias & Escopo em 2o lugar, expandido por padrao, arvore hierarquica limpa -->
+            <details class="sp-card sp-vars-details" id="detSpSessoesGlobais" open>
                 <summary class="sp-card-hdr" style="cursor:pointer;list-style:none;">
                     <span>🌐 Sessões, Guias &amp; Escopo</span>
                     <span class="sp-badge" id="spSessoesQtd">0</span>
                 </summary>
                 <div class="sp-sessoes-host" id="spSessoesHost">
-                    <div class="sp-trail-empty">Nenhuma sessão multi-guia ativa.</div>
+                    <div class="sp-trail-empty">Nenhuma sessão ativa no navegador.</div>
                 </div>
             </details>
 
+            <!-- UX-105: Console em penultimo, colapsavel e de menor prioridade espacial (cede espaco ao Debug se faltar) -->
+            <details class="sp-card sp-vars-details sp-console-baixa-prioridade" id="detSpMonitorConsole" open>
+                <summary class="sp-card-hdr" style="cursor:pointer;list-style:none;">
+                    <span>📜 Console (Erros &amp; Mensagens)</span>
+                    <div class="sp-trail-hdr-actions">
+                        <span class="sp-badge" id="spConsoleQtd">0</span>
+                        <button type="button" class="sp-btn sp-btn-xs sp-var-tgl ativo" id="btnSpConsoleIrUltimo" title="Ir para o último log e acompanhar automaticamente">⬇ Último</button>
+                    </div>
+                </summary>
+                <!-- UI-09: Filtro inline nao-bloqueante do console (substitui window.prompt) -->
+                <div class="sp-console-filtro-bar sp-oculto" id="spConsoleFiltroBar" style="display:flex;align-items:center;gap:4px;padding:3px 6px;border-bottom:1px solid #1e293b;background:#09101f;">
+                    <input type="text" id="inpSpConsoleFiltro" class="sp-input-inline" placeholder="Filtrar console (espaço/vírgula ou -excluir)..." style="flex:1;min-width:0;padding:2px 6px;font-size:10px;background:#020617;color:#e2e8f0;border:1px solid #334155;border-radius:4px;" />
+                    <button type="button" class="sp-btn sp-btn-xs" id="btnSpConsoleFiltroLimpar" title="Limpar filtro e fechar">×</button>
+                </div>
+                <div class="sp-console-host" id="spMonitorConsoleHost">
+                    <div class="sp-trail-empty">Aguardando mensagens ou erros da automação...</div>
+                </div>
+            </details>
+
+            <!-- UX-105: Variaveis por ultimo e colapsavel -->
             <details class="sp-card sp-vars-details" id="detSpMonitorVars">
                 <summary class="sp-card-hdr" style="cursor:pointer;list-style:none;">
                     <span>📦 Variáveis (Locais / Contexto / Globais)</span>
@@ -110,35 +136,27 @@
             <div class="sp-pane-tag sp-pane-tag-dbg">🐞 DEPURADOR REAL PRO (GLOBAL AO VIVO)</div>
             <div class="sp-card sp-card-ctrl">
                 <div class="sp-card-hdr sp-hdr-dbg">
-                    <span>Alvo &amp; Motor</span>
+                    <span>Alvo</span>
                     <span class="sp-badge" id="spDbgBadge">Pronto · 1s</span>
                 </div>
                 <div class="sp-dbg-grid">
-                    <select id="selSpDbgRotina" class="sp-select" title="Escolha a rotina do contexto para depurar desde o início ou Código Rápido">
+                    <select id="selSpDbgRotina" class="sp-select sp-bp-full" title="Escolha a rotina do contexto para depurar desde o início ou Código Rápido">
                         <option value="__principal__">⚡ Rotina Principal</option>
                         <option value="__codigo__">✎ Código Rápido</option>
                     </select>
-                    <select id="selSpDbgModo" class="sp-select" title="Modo do motor de execução">
-                        <option value="modo1_interpretado">Modo 1: Interpretado</option>
-                        <option value="modo2_hibrido">Modo 2: Híbrido V8</option>
-                    </select>
                 </div>
                 <div class="sp-dbg-grid" id="spDbgRowExtras">
-                    <select id="selSpDbgDialeto" class="sp-select sp-oculto" title="Dialeto do código rápido">
-                        <option value="marca">Marca (Base)</option>
-                        <option value="js">JavaScript</option>
-                        <option value="python">Python</option>
-                        <option value="pascal">Pascal (Estruturado)</option>
-                        <option value="power_fx">Power Fx</option>
+                    <select id="selSpDbgDialeto" class="sp-select sp-oculto" title="Linguagem ativa: Marca (ROOT-40)">
+                        <option value="marca">Marca</option>
                     </select>
                     <input type="text" id="inpSpDbgBreakpoints" class="sp-input sp-bp-full" placeholder="Breakpoints (ex: 2, 5)" title="Linhas para pausar automaticamente (separadas por vírgula)">
                 </div>
-                <textarea id="txtSpDbgCodigo" class="sp-textarea sp-oculto" rows="3" spellcheck="false" placeholder="Digite código rápido Marca/JS/Python para depurar na aba ativa..."></textarea>
+                <textarea id="txtSpDbgCodigo" class="sp-textarea sp-oculto" rows="3" spellcheck="false" placeholder="Digite código rápido em Marca (ex.: flow.status(text.concat('Item: ', $_Id));)..."></textarea>
                 <div class="sp-diag-bar sp-oculto" id="spDbgDiagBar" title="Diagnóstico em tempo real (DiagnosticService → Diagnostic.reported)"></div>
                 <div class="sp-help-drawer sp-oculto" id="spDbgHelpDrawer"></div>
 
-                <div class="sp-controls sp-controls-dbg-all">
-                    <button type="button" class="sp-btn sp-btn-primary" id="btnDbgRun" title="Executar continuamente (1000ms/passo · Botão direito: definir intervalo 0–15s)"><span class="sp-ico">▶</span><span class="sp-lbl"> Play</span></button>
+                <div class="sp-controls sp-controls-dbg-all" style="position:sticky;top:0;z-index:20;background:var(--sp-bg,#12141a);padding:4px 0;border-bottom:1px solid rgba(148,163,184,0.18);">
+                    <button type="button" class="sp-btn sp-btn-primary" id="btnDbgRun" title="Executar continuamente (1000ms/passo · Botão direito: definir intervalo 0-15s)"><span class="sp-ico">▶</span><span class="sp-lbl"> Play</span></button>
                     <button type="button" class="sp-btn sp-btn-warn" id="btnDbgStepStart" title="Iniciar depuração desde o início (pausando na 1ª instrução)"><span class="sp-ico">🐞</span><span class="sp-lbl"> Início</span></button>
                     <button type="button" class="sp-btn sp-btn-primary sp-oculto" id="btnDbgResume" disabled title="Continuar execução até o próximo breakpoint (F5)"><span class="sp-ico">▶▶</span><span class="sp-lbl"> Cont.</span></button>
                     <button type="button" class="sp-btn" id="btnDbgPause" disabled title="Pausar / Retomar execução (F5)"><span class="sp-ico">⏸</span><span class="sp-lbl"> Pausa</span></button>
@@ -149,6 +167,7 @@
                     <button type="button" class="sp-btn sp-btn-step" id="btnDbgStepOver" disabled title="Executar Linha Inteira (Step Over / F10): executa função ou bloco composto inteiro sem entrar nele"><span class="sp-ico">⏭</span><span class="sp-lbl"> Linha</span></button>
                     <button type="button" class="sp-btn sp-btn-step" id="btnDbgStepInto" disabled title="Entrar (Step Into / F11): avança 1 passo entrando em funções e blocos"><span class="sp-ico">⬇</span><span class="sp-lbl"> Entrar</span></button>
                     <button type="button" class="sp-btn sp-btn-step" id="btnDbgStepOut" disabled title="Sair da Função/Bloco (Step Out / Shift+F11): executa até sair da função ou bloco atual"><span class="sp-ico">⬆</span><span class="sp-lbl"> Sair</span></button>
+                    <button type="button" class="sp-btn sp-btn-step" id="btnDbgNextCall" disabled title="Ir para o próximo Call: executa até a próxima chamada de função/procedimento e pausa antes dela para escolher Linha (inteiro) ou Entrar"><span class="sp-ico">📞</span><span class="sp-lbl"> Call</span></button>
                 </div>
 
                 <!-- Visor de 3 Linhas (Anterior / Corrente / Próxima) em fonte Narrow com visão completa + expansão total -->
@@ -167,11 +186,11 @@
                 <div class="sp-status-sub" id="spDbgStatus">Botão direito em qualquer área abre opções rápidas.</div>
             </div>
 
-            <div class="sp-card sp-card-vars-dbg">
-                <div class="sp-card-hdr">
+            <details class="sp-card sp-card-vars-dbg sp-vars-details" id="detSpDbgVars" open>
+                <summary class="sp-card-hdr" style="cursor:pointer;list-style:none;">
                     <span>📦 Variáveis no Passo</span>
                     <span class="sp-badge" id="spDbgVarsQtd">0</span>
-                </div>
+                </summary>
                 <div class="sp-var-bar">
                     <input type="text" id="inpSpDbgVarsFiltro" class="sp-input sp-var-filtro" placeholder="Filtrar múltiplas (ex: item, status | -tmp)" title="Filtro múltiplo: separe termos por espaço, vírgula ou | (ex.: autos, etiq). Use -termo para excluir.">
                     <button type="button" class="sp-btn sp-btn-xs sp-var-tgl ativo" id="btnSpDbgVarsAgrupar" title="Agrupar por escopo: Ativo (padrão: Locais recolhido, demais expandidos · Clique: alternar agrupado/plano · Botão direito: expandir/recolher)">⊞</button>
@@ -183,11 +202,11 @@
                 <div class="sp-var-list sp-var-list-dbg" id="spDbgVarsHost"></div>
                 <!-- ADR-081: Console Watch / REPL ao vivo (`Debugger.evaluate`) no frame pausado (100% CSP-Safe sem eval) -->
                 <div class="sp-var-bar sp-eval-bar">
-                    <input type="text" id="inpSpDbgEval" class="sp-input sp-var-filtro" placeholder="> Avaliar expressão no frame (ex: a + 10)" title="Debugger.evaluate (Watch/REPL ao vivo no frame atual — pressione Enter)">
+                    <input type="text" id="inpSpDbgEval" class="sp-input sp-var-filtro" placeholder="> Avaliar expressão no frame (ex: a + 10)" title="Debugger.evaluate (Watch/REPL ao vivo no frame atual - pressione Enter)">
                     <button type="button" class="sp-btn sp-btn-xs sp-btn-primary" id="btnSpDbgEval" title="Avaliar expressão no frame atual">▶</button>
                 </div>
                 <div class="sp-eval-res sp-oculto" id="spDbgEvalRes"></div>
-            </div>
+            </details>
 
             <!-- ADR-082 (1a): Gráfico de Tempos (Profiler.frame) + Trilha DOM (DOM.actionTrace) + Call Stack via StudioMessageBus -->
             <details class="sp-card sp-vars-details" id="detSpProfilerDom">
@@ -215,16 +234,17 @@
                 </div>
             </details>
 
-            <div class="sp-card sp-card-grow sp-card-trail">
-                <div class="sp-card-hdr">
+            <details class="sp-card sp-card-grow sp-card-trail sp-vars-details" id="detSpDbgTrail" open>
+                <summary class="sp-card-hdr" style="cursor:pointer;list-style:none;">
                     <span>🌿 Trilha Hierárquica</span>
                     <div class="sp-trail-hdr-actions">
                         <span class="sp-badge" id="spDbgTrailQtd">0</span>
+                        <button type="button" class="sp-btn sp-btn-xs sp-var-tgl ativo" id="btnDbgTrailIrUltimo" title="Ir para o último item e acompanhar automaticamente (desativa sozinho ao rolar para ler linhas anteriores)">⬇ Último</button>
                         <button type="button" class="sp-btn sp-btn-xs sp-var-tgl" id="btnDbgTrailExpandAll" role="switch" aria-checked="false" title="Modo Condensado (Padrão): mantém funções abertas enquanto executam e condensa ao terminar. Clique para ativar Expandir Tudo (atual e futuras)">⊞</button>
                         <button type="button" class="sp-btn sp-btn-xs" id="btnDbgTrailSort" title="Alternar ordem: Cronológica / Mais recente">⇅</button>
                         <button type="button" class="sp-btn sp-btn-xs" id="btnDbgLimpar" title="Limpar trilha">🧹</button>
                     </div>
-                </div>
+                </summary>
                 <div class="sp-var-bar">
                     <input type="text" id="inpSpDbgTrailFiltro" class="sp-input sp-var-filtro" placeholder="Filtrar trilha (função, linha, texto | -termo)" title="Filtro múltiplo na trilha hierárquica: revela automaticamente funções com passos correspondentes.">
                     <button type="button" class="sp-btn sp-btn-xs" id="btnSpDbgTrailLimparFiltro" title="Limpar filtro da trilha">×</button>
@@ -232,22 +252,32 @@
                 <div class="sp-trail-tree" id="spDbgTrailHost">
                     <div class="sp-trail-empty">Nenhum evento de depuração ainda.</div>
                 </div>
-            </div>
+            </details>
         </section>
     </div>
 
     <!-- Menu de Contexto Inteligente (Botão Direito em Todo o Painel Lateral) -->
     <div id="spContextMenu" class="sp-ctx-menu sp-oculto" role="menu"></div>
 
+    <script src="../lib/lib-concorrencia-assincrona.js"></script>
+    <script src="../lib/lib-base-modulo.js"></script>
+    <script src="../lib/lib-comunicador.js"></script>
+    <script src="../lib/lib-interface-usuario.js"></script>
     <script src="../lib/lib-sessao-temp.js"></script>
-    <script src="../mod-automate/compiler/parser-js-estree.js"></script>
-    <script src="../mod-automate/compiler/parser-pascal-canonico.js"></script>
-    <script src="../mod-automate/compiler/adaptador-estree.js"></script>
+    <script src="../mod-automate/compiler/lexer.js"></script>
+    <script src="../mod-automate/runtime/stdlib-crypto-nativo.js"></script>
+    <script src="../mod-automate/runtime/stdlib-matriz-engine.js"></script>
+    <script src="../mod-automate/runtime/stdlib-ajuda-introspeccao.js"></script>
     <script src="../mod-automate/runtime/stdlib-crypto-ambiente.js"></script>
     <script src="../mod-automate/runtime/barramento-protocolo.js"></script>
     <script src="../mod-automate/runtime/pipe-engine.js"></script>
     <script src="../mod-automate/runtime/pipe-engine-async.js"></script>
-    <script src="../mod-automate/automate-monitor-painel-ui.js"></script>
+    <script src="../mod-kernel/kernel-memoria.js"></script>
+    <script src="../mod-kernel/kernel-ui-bridge.js"></script>
+    <script src="../mod-kernel/mod-kernel.js"></script>
+    <script src="../mod-kernel/kernel-inspetor-vars-ui.js"></script>
+    <script src="../mod-kernel/kernel-monitor-painel-ui.js"></script>
+    <script src="../lib/lib-ui-sync-cliente.js"></script>
     <script src="sidepanel.js"></script>
 </body>
 </html>

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Anti-Ampulheta
 - Origem: src/mod-anti-ampulheta/pje-anti-ampulheta.css
-- Hash: f499637abc59c4ed7c96c8dc05ae8546
-- Sign: e8a8314eeeeadcbe71d557071351228f25fdd08f6b97e7759cba3448b8e3f8d1
+- Hash: 19bd2217bdeea6a29cbfe6e0f3aa2cf4
+- Sign: 6567050ec8061b0685badca38a919ce97f121443310f0f8ab83eac34ef91cd38
 - ============================================================================ */
 
 @charset "UTF-8";
@@ -126,4 +126,10 @@ div.loaderWrapper.ng-star-inserted.jusgov-loader-oculto-pos-carga,
     visibility: hidden !important;
     opacity: 0 !important;
     pointer-events: none !important;
+}
+
+/* === BLINDAGEM DE LAYOUT PJE NOVO PAINEL (CHROME): corrige -moz-hidden-unscrollable e impede deslocamento do #ngFrame === */
+div.principal:has(> .content > #pageBody.novoPainel),
+#pageBody.scroll-y.novoPainel {
+    overflow: clip !important;
 }

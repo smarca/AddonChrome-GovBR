@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-ui-autoaprendizado.js
-- Hash: 3e1c4e1c35948a0e1cfbd2097dfb8f6c
-- Sign: b4f4f05723adfc2895458b0a891e38be0afdaaf62372d3ed5088fbfe9c1e459a
+- Hash: f8cf13c197eed31053ec2b9428f8599a
+- Sign: ca9fd75cdf802b6d1343233c82a45bf4dbebe2d9e35d5ea9ed0165520e025b57
 - ============================================================================ */
 
 /*
@@ -113,11 +113,11 @@
 
             /* Congela o snapshot estrutural para esta sessão (aplicação assíncrona entre sessões) */
             this._recalcularPromovidosNosBastidores();
-            this._snapshotSessao = JSON.parse(JSON.stringify({
+            this._snapshotSessao = ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : structuredClone)({
                 ativo: this._estado.ativo,
                 fixadoManual: this._estado.fixadoManual,
                 itensPromovidos: this._estado.itensPromovidos.slice()
-            }));
+            });
             this._inicializado = true;
             return this.obterPreferenciasLayout();
         }
@@ -266,7 +266,7 @@
     return JusGovUiAutoAprendizado;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

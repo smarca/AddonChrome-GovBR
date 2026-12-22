@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Auditoria e Testes (Debug)
 - Origem: src/cfg/mod-debug/debug-verificadores.js
-- Hash: 640123b0152819e9a2225f0ed26e51e2
-- Sign: 456bfab5e4cd5d5a7b9dca125d9e5c1d4cfced58323e78f71d9de55897296071
+- Hash: 710c907b7655522cde6eeff02d78a646
+- Sign: 0bbaa59567f25d2076d847305a845af335e9b970adb283d79cb8e7d041712f7e
 - ============================================================================ */
 
 /*
@@ -810,6 +810,15 @@
             );
         }
 
+        /* TEST-22: Asserções estritas expect_eq e expect_throws na categoria Verificadores */
+        if (typeof ctx.expect_eq === 'function' && typeof ctx.expect_throws === 'function') {
+            ctx.expect_eq(validador.validarCPF('529.982.247-25').valido, true, 'TEST22_VERIFICADORES', 'expect_eq valida CPF legítimo estritamente true');
+            ctx.expect_eq(validador.validarCPF('111.111.111-11').valido, false, 'TEST22_VERIFICADORES', 'expect_eq rejeita CPF repetido estritamente false');
+            ctx.expect_eq(validador.validarData('29/02/2024').valido, true, 'TEST22_VERIFICADORES', 'expect_eq aceita data bissexta 29/02/2024');
+            ctx.expect_eq(validador.validarData('29/02/2025').valido, false, 'TEST22_VERIFICADORES', 'expect_eq rejeita 29/02/2025');
+            ctx.expect_throws(() => { Object.freeze(Object.create(null)).__mutacao = 1; }, TypeError, 'TEST22_VERIFICADORES', 'expect_throws valida imutabilidade em strict mode');
+        }
+
         /* ==================================================================
          * BATERIA 14: FUZZING DE ROBUSTEZ E ESTRESSE DE ENTRADAS
          * Executa testes estocásticos de robustez e estresse de fronteira:
@@ -824,7 +833,7 @@
     return Object.freeze(DebugVerificadores);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

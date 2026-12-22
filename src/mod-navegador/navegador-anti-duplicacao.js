@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Gerenciador de Guias e Navegador
 - Origem: src/mod-navegador/navegador-anti-duplicacao.js
-- Hash: 3595bd1b6fe0651b5585d79fa6fd75bb
-- Sign: fb51d78b9309a1c91eff1330f07601b9585b61e3cc5b5b1d863647e1bf07ebc4
+- Hash: 95dcb696585ef18ace89898140dc849a
+- Sign: cf6bbbc098b19802b08a5bd6950a7af35bd4034fe98a5cb9f85f2f5a75c09320
 - ============================================================================ */
 
 /*
@@ -165,6 +165,11 @@
                     const abas = await chromeApi.tabs.query({});
                     if (Array.isArray(abas)) {
                         const agora = Date.now();
+                        /* NAV-01: Poda IDs de abas encerradas que sobraram na sessao antes de sincronizar as vivas */
+                        const idsVivosInit = new Set(abas.map((t) => t && t.id).filter((id) => typeof id === 'number'));
+                        for (const idSalvo of [...this._p_mapaAbasUrls.keys()]) {
+                            if (!idsVivosInit.has(idSalvo)) this._p_mapaAbasUrls.delete(idSalvo);
+                        }
                         abas.forEach((t) => {
                             const u = this.normalizarUrlParaComparacao(t.url || t.pendingUrl || '');
                             if (u && u !== 'about:blank' && !u.startsWith('chrome://')) {
@@ -495,10 +500,17 @@
                                 return { duplicada: true, abaExistente };
                             }
 
-                            /* Apenas fecha se for comprovadamente uma nova guia descartável recém-criada */
+                            /* NAV-01: Protege contra race condition de eventos onUpdated concorrentes usando _p_abasFechando */
+                            if (this._p_abasFechando.has(tabId)) {
+                                return { duplicada: true, abaExistente };
+                            }
+                            this._p_abasFechando.add(tabId);
                             try {
                                 await chromeApi.tabs.remove(tabId);
-                            } catch (_) { }
+                            } catch (_) {
+                            } finally {
+                                this._p_abasFechando.delete(tabId);
+                            }
                             return { duplicada: true, abaExistente };
                         }
                     }
@@ -760,7 +772,7 @@
     return Object.freeze(GerenciadorAntiDuplicacao);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

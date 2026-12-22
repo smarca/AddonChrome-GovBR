@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-urls.js
-- Hash: e72764f8e0d0d95a677f8a265ede68c9
-- Sign: edbe2ac3ed419831353fe82995ef41a26959d2c14744cb6366056dc01f95de9d
+- Hash: c158ae5a25f190391615c95d527a3db9
+- Sign: 2cb16daee108b91063cf7dd11c2c75f8193b41032283875c4ee37d1bb912e15f
 - ============================================================================ */
 
 /*
@@ -122,14 +122,21 @@
             }
             if (!Array.isArray(padroes) || padroes.length === 0) return false;
 
-            /* Passo 2.4: Testar cada mascara convertendo '*' em '.*' */
+            /* Passo 2.4: Fast-path nativo URLPattern (ENG-00.1 / ROOT-34) + fallback RegExp com subdominio opcional */
+            const BaseUrlRef = (typeof globalThis !== 'undefined' && globalThis.JusGovBaseModulo) || null;
             for (let i = 0; i < padroes.length; i++) {
                 const padrao = padroes[i];
                 if (!padrao) continue;
                 if (padrao === '<all_urls>' || padrao === '*://*/*') return true;
+                const patLimpo = String(padrao).trim();
+                if (typeof URLPattern === 'function' && BaseUrlRef && typeof BaseUrlRef.testarUrlNativo === 'function') {
+                    try {
+                        if (BaseUrlRef.testarUrlNativo(url, patLimpo)) return true;
+                    } catch (_) { }
+                }
 
                 try {
-                    const regexEscapada = padrao.trim().replace(/[.+^${}()|[\]\\]/g, '\\$&');
+                    const regexEscapada = patLimpo.replace(/[.+^${}()|[\]\\]/g, '\\$&');
                     const regexComSubdominioOpcional = regexEscapada
                         .replace(/^\*:\/\//, '[^/:]+://')
                         .replace(/:\/\/\*\\\./g, '://(?:[^/]+\\.)?');
@@ -178,7 +185,7 @@
     return Object.freeze(JusGovUrls);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

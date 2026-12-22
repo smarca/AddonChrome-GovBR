@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca de Verificadores Matemáticos
 - Origem: src/lib-verificadores/lib-verificadores.js
-- Hash: c28150cb0558a984f3760807e7007bff
-- Sign: 88f3ac768001977df7643db153a77a52269e0c40fe6ea58d7844b4b704de4f39
+- Hash: 08dfa00700a61b79156c94d7190943ef
+- Sign: 9e3e0b3d7dd607fbee5584aa07c6a5075bbb6bdd985da3f44505384d3be70b1a
 - ============================================================================ */
 
 /*
@@ -17,23 +17,7 @@
  *   validarLinhaArrecadacaoTributos, validarBoletoBancario, validarData, validarHorario,
  *   validarBissexto, validarNumeroGenericoFallback, validarModulo10, validarModulo11, validarModulo97,
  *   calcularMatrizDeCNPJ, escaparTextoHtml, formatarRespostaErro, formatarRespostaWiki, formatarRespostaGenericaCinza
- * - Padrão Arquitetural: UMD (Universal Module Definition) para compatibilidade cruzada
- *   com Service Worker (Background MV3), Content Scripts, Popups/Options e ambiente Node/Jest.
- * - Regras / Seções: Diretrizes 1/4/11/16, Seção 6.42, Seção 6.60, Seção 6.78 (BP-06 / ARQ-01)
- *
- * ESPECIFICAÇÃO DE ENGENHARIA E DIRETRIZES DE MANUTENÇÃO (BLUEPRINT):
- * 1) FINALIDADE:
- *    Biblioteca pura de verificação matemática e forense para documentos públicos, títulos bancários,
- *    identificadores governamentais e datas do calendário gregoriano. Segregada estritamente dos geradores
- *    de números e do Service Worker principal para máxima coesão e independência funcional.
- * 2) ARITMÉTICA MODULAR E TURBOFAN (V8):
- *    Todos os cálculos utilizam operações bitwise (| 0, >>> 0) e inteiros primitivos (SMI - Small Integers)
- *    para otimização de registradores no compilador JIT TurboFan do Google Chrome V8.
- *    Cálculos de processos do CNJ (Módulo 97) utilizam nativamente BigInt para prevenir perda de precisão
- *    IEEE-754 em inteiros superiores a 2^53 - 1 (Number.MAX_SAFE_INTEGER).
- * 3) RESILIÊNCIA E DEPENDÊNCIAS DEFENSIVAS:
- *    Acessa de forma segura as tabelas e expressões regulares de JusGovConstantes com fallbacks
- *    locais embutidos para execução isolada em qualquer contexto.
+ * - Regras / Seções: Diretrizes 1/4/11/16, Seção 6.42, Seção 6.60, Seção 6.78 (BP-06 / ARQ-01), FEAT-169 (ADR-204)
  */
 
 (function (raiz, fabrica) {
@@ -81,10 +65,25 @@
         'Sábado'
     ]);
 
-    /*
-     * FUNÇÃO AUXILIAR: escaparTextoHtml
-     * OBJETIVO DE RECONSTRUÇÃO: Escapar caracteres especiais para injeção segura no innerHTML.
-     */
+    const LIMITE_DIAS_UTEIS_POPUP = 366;
+
+    /* Obtém instância de JusGovLibCalendarioFeriados (ROOT-22 Safe-Delete: retorna null se ausente) e aquece hidratação */
+    function obterCalendarioFeriadosAtivo() {
+        const g = (typeof self !== 'undefined') ? self : ((typeof window !== 'undefined') ? window : null);
+        if (!g) return null;
+        let inst = g.JusGovInstanciaCalendarioFeriados || null;
+        if (!inst && typeof g.JusGovLibCalendarioFeriados === 'function') {
+            try {
+                inst = new g.JusGovLibCalendarioFeriados();
+                g.JusGovInstanciaCalendarioFeriados = inst;
+            } catch (_) { return null; }
+        }
+        if (inst && typeof inst.inicializar === 'function') {
+            try { const p = inst.inicializar(); if (p && typeof p.catch === 'function') p.catch(() => { }); } catch (_) { }
+        }
+        return inst;
+    }
+
     function escaparTextoHtml(str) {
         return String(str || '')
             .replace(/&/g, '&amp;')
@@ -94,12 +93,6 @@
             .replace(/'/g, '&#39;');
     }
 
-    /*
-     * FUNÇÃO AUXILIAR: formatarRespostaErro
-     * OBJETIVO DE RECONSTRUÇÃO: Estruturar mensagens de alerta visual em até 4 linhas legíveis,
-     * contendo o título com inicial maiúscula em negrito, o dado incorreto em sublinhado
-     * e os motivos discriminados por tópicos (hífens), sem revelar dígitos calculados esperados.
-     */
     function formatarRespostaErro(tituloHtml, tituloPuro, dadoIncorreto, motivos) {
         const dadoLimpo = String(dadoIncorreto || '').trim();
         const listaMotivos = Array.isArray(motivos) ? motivos.slice(0, 3) : [];
@@ -123,26 +116,23 @@
         };
     }
 
-    /*
-     * FUNÇÃO AUXILIAR: formatarRespostaWiki
-     * OBJETIVO DE RECONSTRUÇÃO: Estruturar mensagens informativas da Wiki Forense em verde (dias úteis)
-     * ou azul céu (finais de semana), contendo o tipo e número doc com inicial maiúscula e tique verde,
-     * e subtítulo com os metadados do documento (espécie, ramo, tribunal, região fiscal, matriz/filial, dia da semana).
-     */
+    /* FEAT-169: suporta destaque violeta exclusivo quando detalhes.ehFeriado === true (sem alterar nada quando não for feriado) */
     function formatarRespostaWiki(tipo, tituloDoc, dadoPrincipal, subtitulo, detalhes = {}) {
         const dadoLimpo = String(dadoPrincipal || '').trim();
         const subLimpo = String(subtitulo || '').trim();
         const rotuloDoc = tituloDoc ? `${escaparTextoHtml(tituloDoc)} ` : '';
+        const ehFeriado = Boolean(detalhes && detalhes.ehFeriado);
         const ehFimDeSemana = Boolean(detalhes && detalhes.ehFimDeSemana);
-        const corCabecalho = ehFimDeSemana ? '#0284c7' : '#15803d';
-        const corSubtitulo = ehFimDeSemana ? '#075985' : '#166534';
+        const corCabecalho = ehFeriado ? '#7e22ce' : (ehFimDeSemana ? '#0284c7' : '#15803d');
+        const corSubtitulo = ehFeriado ? '#581c87' : (ehFimDeSemana ? '#075985' : '#166534');
         const linhasSub = subLimpo.split('\n').map(l => l.trim()).filter(Boolean);
         const linhasHtmlExtra = Array.isArray(detalhes && detalhes.linhasHtmlExtra) ? detalhes.linhasHtmlExtra : [];
         const subFormatadoHtml = linhasSub.map(l => `<div>${escaparTextoHtml(l)}</div>`).join('') + linhasHtmlExtra.join('');
         const cabecalhoHtml = `<div style="margin-bottom:3px;color:${corCabecalho};"><b>[${escaparTextoHtml(tipo)}]:</b> ${rotuloDoc}<u style="text-decoration:underline;font-weight:400;">${escaparTextoHtml(dadoLimpo)}</u> <span style="text-decoration:none;font-weight:700;">✓</span></div>`;
         const corpoHtml = `<div style="font-size:11.5px;font-weight:600;color:${corSubtitulo};line-height:1.35;padding-left:1px;">${subFormatadoHtml}</div>`;
         const htmlCompleto = `${cabecalhoHtml}${corpoHtml}`;
-        const msgTexto = `[${tipo}]: ${tituloDoc ? tituloDoc + ' ' : ''}${dadoLimpo} ✓\n${subLimpo}`;
+        const textoFeriadoLinha = (ehFeriado && detalhes && detalhes.feriadoLinhaTexto) ? `\n${detalhes.feriadoLinhaTexto}` : '';
+        const msgTexto = `[${tipo}]: ${tituloDoc ? tituloDoc + ' ' : ''}${dadoLimpo} ✓\n${subLimpo}${textoFeriadoLinha}`;
 
         return {
             valido: true,
@@ -155,17 +145,11 @@
             subtitulo: subLimpo,
             detalhes: detalhes,
             ehFimDeSemana: ehFimDeSemana,
+            ehFeriado: ehFeriado,
             ...detalhes
         };
     }
 
-    /*
-     * FUNÇÃO AUXILIAR: formatarRespostaGenericaCinza
-     * DIRETRIZ ROOT 6.42: Estruturar mensagens informativas de validação matemática genérica
-     * em cartão cinza neutro no formato:
-     * [Mod11]: <u>nnnnnnnnnnn</u> <span style="text-decoration:none;color:#16a34a;">✓</span>
-     * Se múltiplos cálculos baterem simultaneamente, cada algoritmo é exibido em nova linha.
-     */
     function formatarRespostaGenericaCinza(listaValidacoes, dadoPrincipal) {
         const dadoLimpo = String(dadoPrincipal || '').trim();
         const linhasHtml = listaValidacoes.map(item => {
@@ -196,7 +180,8 @@
 
     class JusGovVerificadores {
         constructor() {
-            /* Construtor limpo preparado para JIT monomórfico */
+            /* FEAT-169: Aquece instância de calendário de feriados de forma não-bloqueante no boot */
+            obterCalendarioFeriadosAtivo();
         }
 
         static get NOMES_MESES() { return NOMES_MESES; }
@@ -215,20 +200,11 @@
             return formatarRespostaGenericaCinza(listaValidacoes, dadoPrincipal);
         }
 
-        /*
-         * MÉTODO: validarBissexto
-         * REFERÊNCIA HELP: Item 7 -- Regra do Calendário Gregoriano para Anos Bissextos.
-         */
         validarBissexto(ano) {
-            /* Passo 2.1: Aplicar aritmética modular inteira (SMI) */
             const anoInt = ano | 0;
             return (anoInt % 4 === 0 && (anoInt % 100 !== 0 || anoInt % 400 === 0));
         }
 
-        /*
-         * MÉTODO: validarDataCalendario
-         * Valida se uma combinação (dia, mês, ano) existe no calendário gregoriano.
-         */
         validarDataCalendario(dia, mes, ano) {
             const d = dia | 0;
             const m = mes | 0;
@@ -239,28 +215,24 @@
             return (d >= 1 && d <= limite);
         }
 
-        /*
-         * MÉTODO: obterNomeDiaSemana
-         * Retorna o nome por extenso do dia da semana (Domingo a Sábado).
-         */
         obterNomeDiaSemana(dia, mes, ano) {
             const dt = new Date(ano | 0, (mes | 0) - 1, dia | 0);
             return NOMES_DIAS_SEMANA[dt.getDay()] || 'Desconhecido';
         }
 
         /*
-         * MÉTODO: validarData
-         * REFERÊNCIA HELP: Item 7 -- Validação Matemática de Datas.
+         * MÉTODO: validarData (FEAT-169 / ADR-204)
+         * - Integra JusGovLibCalendarioFeriados para destaque de feriado (sem alterar nem indicar nada quando não for feriado),
+         *   faixa inferior inteira com calendário de origem + descrição e contagem de dias úteis (-45d - 42u (...))
+         *   exclusivamente para intervalos de até 366 dias (+/-).
          */
         validarData(dataStr) {
-            /* Passo 2.2: Extrair componentes suportando formato numérico e extenso/abreviado */
             const textoLimpo = String(dataStr || '').trim();
             let dia = 0;
             let mes = 0;
             let ano = 0;
             let anoDoisDigitos = false;
 
-            /* Desacoplamento consumindo as constantes isoladas em JusGovConstantes com fallback local */
             const constantes = (typeof self !== 'undefined' && self.JusGovConstantes) || (typeof window !== 'undefined' && window.JusGovConstantes) || null;
             const rxPartesData = (constantes && constantes.REGEX_AUDITORIA && constantes.REGEX_AUDITORIA.PARTES_DATA)
                 ? constantes.REGEX_AUDITORIA.PARTES_DATA
@@ -295,7 +267,6 @@
                 }
             }
 
-            /* Passo 2.3: Expandir anos de 2 dígitos */
             if (anoDoisDigitos) {
                 ano = ano > 30 ? 1900 + ano : 2000 + ano;
             }
@@ -303,21 +274,14 @@
             const ehBissexto = this.validarBissexto(ano);
             const motivos = [];
 
-            /* Caso A: Mês fora da faixa válida (1 a 12) */
             if (mes < 1 || mes > 12) {
                 motivos.push(`Mês ${mes} inexistente no calendário`);
-                if (dia < 1 || dia > 31) {
-                    motivos.push('Dia incorreto');
-                }
-                if (!ehBissexto) {
-                    motivos.push('Não é ano bissexto');
-                } else {
-                    motivos.push('Mêses variam de 1 a 12');
-                }
+                if (dia < 1 || dia > 31) motivos.push('Dia incorreto');
+                if (!ehBissexto) motivos.push('Não é ano bissexto');
+                else motivos.push('Meses variam de 1 a 12');
                 return formatarRespostaErro('Data Inválida', 'Data Invalida', textoLimpo, motivos);
             }
 
-            /* Caso B: Mês entre 1 e 12, verificar limite de dias */
             const limiteDiasMes = (mes === 2 && ehBissexto) ? 29 : DIAS_POR_MES_PADRAO[mes];
             const nomeMes = NOMES_MESES[mes] || `Mês ${mes}`;
 
@@ -330,9 +294,7 @@
                     } else {
                         motivos.push(`Fevereiro possui no máximo ${limiteDiasMes} dias`);
                         motivos.push(`Dia incorreto (${dia})`);
-                        if (!ehBissexto) {
-                            motivos.push('Não é ano bissexto');
-                        }
+                        if (!ehBissexto) motivos.push('Não é ano bissexto');
                     }
                 } else if (limiteDiasMes === 30 && dia === 31) {
                     motivos.push(`${nomeMes} possui apenas 30 dias`);
@@ -344,22 +306,33 @@
                 return formatarRespostaErro('Data Inválida', 'Data Invalida', textoLimpo, motivos);
             }
 
-            /* Passo 2.4: Data válida identificada -- calcular dia da semana para Wiki Forense */
             const dataObj = new Date(ano, mes - 1, dia);
-            const diaSemanaIdx = dataObj.getDay(); // 0 = Domingo, 1 = Segunda-feira, ..., 6 = Sábado
+            const diaSemanaIdx = dataObj.getDay();
             const nomeDiaSemana = NOMES_DIAS_SEMANA[diaSemanaIdx] || 'Dia da Semana';
             const ehFimDeSemana = (diaSemanaIdx === 0 || diaSemanaIdx === 6);
 
-            /* Identificação de Data Futura com sufixo descritivo (ex: Dia Útil - Data Futura) */
             const hojeLocal = new Date();
             hojeLocal.setHours(0, 0, 0, 0);
             const dataObjZeroHora = new Date(ano, mes - 1, dia, 0, 0, 0, 0);
             const ehDataFutura = dataObjZeroHora.getTime() > hojeLocal.getTime();
             const sufixoFuturo = ehDataFutura ? ' - Data Futura' : '';
 
-            const descDiaPadrao = ehFimDeSemana
-                ? `${nomeDiaSemana} (Final de Semana${sufixoFuturo})`
-                : `${nomeDiaSemana} (Dia Útil${sufixoFuturo})`;
+            const dataIso = `${String(ano).padStart(4, '0')}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+            const hojeIso = `${String(hojeLocal.getFullYear()).padStart(4, '0')}-${String(hojeLocal.getMonth() + 1).padStart(2, '0')}-${String(hojeLocal.getDate()).padStart(2, '0')}`;
+
+            /* FEAT-169: Consulta de feriado via LibCalendarioFeriados (silencioso quando não for feriado) */
+            const cal = obterCalendarioFeriadosAtivo();
+            const feriadoInfo = (cal && typeof cal.consultarFeriado === 'function') ? cal.consultarFeriado(dataIso) : null;
+            const ehFeriado = Boolean(feriadoInfo && feriadoInfo.ehFeriado);
+            const ehDiaUtil = !ehFimDeSemana && !ehFeriado;
+
+            const descDiaPadrao = ehFeriado
+                ? (ehFimDeSemana
+                    ? `${nomeDiaSemana} (Final de Semana - Feriado${sufixoFuturo})`
+                    : `${nomeDiaSemana} (Feriado${sufixoFuturo})`)
+                : (ehFimDeSemana
+                    ? `${nomeDiaSemana} (Final de Semana${sufixoFuturo})`
+                    : `${nomeDiaSemana} (Dia Útil${sufixoFuturo})`);
 
             const matchHoraInterno = textoLimpo.match(/(?:[\s,]+(?:\p{L}s|a)?\s*([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?:\s*(?:BRT|BRST|UTC|GMT))?)$/iu);
             const tipoFinal = matchHoraInterno ? 'Data e Horário' : 'Data';
@@ -372,8 +345,18 @@
                 ? `${dataPadronizada} ${String(matchHoraInterno[1]).padStart(2, '0')}:${matchHoraInterno[2]}${matchHoraInterno[3] ? ':' + matchHoraInterno[3] : ''}`
                 : dataPadronizada;
 
-            /* Frente 5: 3a linha de saldo de dias e decomposicao (+Xd/-Xd (Yd, Zm, Wa)), sem dia da semana redundante na 1a linha */
+            /* UX-109 + FEAT-169: Saldo de dias + dias úteis (-45d - 42u (...)) somente para intervalos de até 366 dias (+/-) */
             const diffDiasSaldo = Math.round((dataObjZeroHora.getTime() - hojeLocal.getTime()) / 86400000);
+            const absDiff = Math.abs(diffDiasSaldo);
+            let diasUteisSaldo = null;
+            let feriadosPeriodo = [];
+            if (diffDiasSaldo !== 0 && absDiff <= LIMITE_DIAS_UTEIS_POPUP && cal && typeof cal.contarDiasUteisEntre === 'function') {
+                try { diasUteisSaldo = cal.contarDiasUteisEntre(hojeIso, dataIso, true); } catch (_) { diasUteisSaldo = null; }
+                if (typeof cal.listarFeriadosEntre === 'function') {
+                    try { feriadosPeriodo = cal.listarFeriadosEntre(hojeIso, dataIso); } catch (_) { feriadosPeriodo = []; }
+                }
+            }
+
             let linhaSaldoTexto = 'Hoje (0d)';
             let linhaSaldoHtml = '<div style="margin-top:2px;font-weight:600;color:#475569;">Hoje (0d)</div>';
             if (diffDiasSaldo !== 0) {
@@ -393,17 +376,57 @@
                     anos -= 1;
                     meses += 12;
                 }
+                /* Decomposicao completa em dias (d), semanas (s), meses (m) e anos (a) */
+                const semanas = Math.floor(diasR / 7);
+                const diasRem = diasR % 7;
                 const partes = [];
-                if (diasR > 0) partes.push(`${diasR}d`);
+                if (diasRem > 0) partes.push(`${diasRem}d`);
+                if (semanas > 0) partes.push(`${semanas}s`);
                 if (meses > 0) partes.push(`${meses}m`);
                 if (anos > 0) partes.push(`${anos}a`);
-                const temDecomp = (meses > 0 || anos > 0) && partes.length > 0;
-                const absD = Math.abs(diffDiasSaldo);
-                linhaSaldoTexto = temDecomp ? `${sinal}${absD}d (${partes.join(', ')})` : `${sinal}${absD}d`;
-                const parenHtml = temDecomp
-                    ? ` <span style="color:${corSinal};font-weight:700;">(</span><span>${partes.join(', ')}</span><span style="color:${corSinal};font-weight:700;">)</span>`
-                    : '';
-                linhaSaldoHtml = `<div style="margin-top:2px;font-weight:600;"><span style="color:${corSinal};font-weight:700;">${sinal}</span><span>${absD}d</span>${parenHtml}</div>`;
+                const temDecomp = (semanas > 0 || meses > 0 || anos > 0) && partes.length > 0;
+                const temUteis = (typeof diasUteisSaldo === 'number');
+                const absUteis = temUteis ? Math.abs(diasUteisSaldo) : 0;
+                const partesSinalTxt = partes.map((pt) => `${sinal}${pt}`).join(', ');
+                const partesSinalHtml = partes.map((pt) => `<span style="color:${corSinal};font-weight:700;">${sinal}</span><span>${pt}</span>`).join('<span style="color:#64748b;">, </span>');
+                if (temUteis && temDecomp) {
+                    linhaSaldoTexto = `${sinal}${absDiff}d (${sinal}${absUteis}u: ${partesSinalTxt})`;
+                    linhaSaldoHtml = `<div style="margin-top:2px;font-weight:600;"><span style="color:${corSinal};font-weight:700;">${sinal}</span><span>${absDiff}d</span> <span style="color:#64748b;font-weight:600;">(</span><span style="color:${corSinal};font-weight:700;">${sinal}</span><span style="font-weight:700;">${absUteis}u</span><span style="color:#64748b;font-weight:600;">: </span>${partesSinalHtml}<span style="color:#64748b;font-weight:600;">)</span></div>`;
+                } else if (temUteis) {
+                    linhaSaldoTexto = `${sinal}${absDiff}d (${sinal}${absUteis}u)`;
+                    linhaSaldoHtml = `<div style="margin-top:2px;font-weight:600;"><span style="color:${corSinal};font-weight:700;">${sinal}</span><span>${absDiff}d</span> <span style="color:#64748b;font-weight:600;">(</span><span style="color:${corSinal};font-weight:700;">${sinal}</span><span style="font-weight:700;">${absUteis}u</span><span style="color:#64748b;font-weight:600;">)</span></div>`;
+                } else if (temDecomp) {
+                    linhaSaldoTexto = `${sinal}${absDiff}d (${partesSinalTxt})`;
+                    linhaSaldoHtml = `<div style="margin-top:2px;font-weight:600;"><span style="color:${corSinal};font-weight:700;">${sinal}</span><span>${absDiff}d</span> <span style="color:#64748b;font-weight:600;">(</span>${partesSinalHtml}<span style="color:#64748b;font-weight:600;">)</span></div>`;
+                } else {
+                    linhaSaldoTexto = `${sinal}${absDiff}d`;
+                    linhaSaldoHtml = `<div style="margin-top:2px;font-weight:600;"><span style="color:${corSinal};font-weight:700;">${sinal}</span><span>${absDiff}d</span></div>`;
+                }
+            }
+
+            const linhasExtra = [linhaSaldoHtml];
+            let feriadoLinhaTexto = '';
+            const blocosFaixaFer = [];
+            if (ehFeriado) {
+                const listaFer = (Array.isArray(feriadoInfo.feriados) && feriadoInfo.feriados.length > 0)
+                    ? feriadoInfo.feriados
+                    : [{ categoriaNome: feriadoInfo.categoriaNome || 'Feriado', descricao: feriadoInfo.descricao || 'Feriado' }];
+                feriadoLinhaTexto = listaFer.map((f) => `[${f.categoriaNome || 'Feriado'}]: ${f.descricao || 'Feriado'}`).join(' • ');
+                blocosFaixaFer.push(listaFer.map((f) => `<div style="white-space:nowrap;"><b>${escaparTextoHtml(f.categoriaNome || 'Feriado')}:</b> ${escaparTextoHtml(f.descricao || 'Feriado')}</div>`).join(''));
+            }
+            /* FEAT-173: Lista todos os feriados computados no periodo de dias uteis nas ultimas linhas do popup */
+            const fersPeriodoFiltrados = Array.isArray(feriadosPeriodo)
+                ? (ehFeriado ? feriadosPeriodo.filter((f) => f && f.dataIso !== dataIso) : feriadosPeriodo)
+                : [];
+            if (fersPeriodoFiltrados.length > 0) {
+                const txtPer = fersPeriodoFiltrados.map((f) => `${f.dataBr} [${f.categoriaNome}]: ${f.descricao}`).join(' • ');
+                feriadoLinhaTexto = feriadoLinhaTexto ? `${feriadoLinhaTexto}\nFeriados no período (${fersPeriodoFiltrados.length}): ${txtPer}` : `Feriados no período (${fersPeriodoFiltrados.length}): ${txtPer}`;
+                const sepPer = blocosFaixaFer.length > 0 ? '<div style="margin-top:3px;padding-top:3px;border-top:1px dashed #c084fc;"></div>' : '';
+                const linhasPerHtml = fersPeriodoFiltrados.map((f) => `<tr><td style="white-space:nowrap;padding:1px 6px 1px 0;font-weight:700;vertical-align:top;">${escaparTextoHtml(f.dataBr)}</td><td style="white-space:nowrap;padding:1px 8px 1px 0;font-weight:700;vertical-align:top;">${escaparTextoHtml(f.categoriaNome)}:</td><td style="white-space:nowrap;padding:1px 0;font-weight:500;vertical-align:top;">${escaparTextoHtml(f.descricao)}</td></tr>`).join('');
+                blocosFaixaFer.push(`${sepPer}<div style="font-size:10px;opacity:0.85;margin-bottom:2px;">Feriados no período (${fersPeriodoFiltrados.length}):</div><table style="border-collapse:collapse;border:none;margin:0;padding:0;font-size:11px;line-height:1.3;color:inherit;"><tbody>${linhasPerHtml}</tbody></table>`);
+            }
+            if (blocosFaixaFer.length > 0) {
+                linhasExtra.push(`<div data-jg-feriado-faixa="1" style="margin:5px -12px -6px -12px;padding:4px 12px;background:#f3e8ff;border-top:1px solid #d8b4fe;border-radius:0 0 5px 5px;color:#581c87;font-size:11px;font-weight:600;line-height:1.3;">${blocosFaixaFer.join('')}</div>`);
             }
 
             return formatarRespostaWiki(
@@ -415,25 +438,25 @@
                     dia: dia,
                     mes: mes,
                     ano: ano,
+                    dataIso: dataIso,
                     diaSemana: nomeDiaSemana,
                     diaSemanaIdx: diaSemanaIdx,
                     ehFimDeSemana: ehFimDeSemana,
-                    ehDiaUtil: !ehFimDeSemana,
+                    ehFeriado: ehFeriado,
+                    feriadoInfo: ehFeriado ? feriadoInfo : null,
+                    feriadoLinhaTexto: feriadoLinhaTexto,
+                    ehDiaUtil: ehDiaUtil,
                     ehDataFutura: ehDataFutura,
                     diffDias: diffDiasSaldo,
+                    diasUteis: diasUteisSaldo, feriadosPeriodo: feriadosPeriodo,
                     saldoTexto: linhaSaldoTexto,
-                    linhasHtmlExtra: [linhaSaldoHtml],
+                    linhasHtmlExtra: linhasExtra,
                     horario: matchHoraInterno ? matchHoraInterno[0].trim() : null
                 }
             );
         }
 
-        /*
-         * MÉTODO: validarHorario
-         * REFERÊNCIA HELP: Item 4 -- Validação Matemática de Horários (HH:MM ou HH:MM:SS).
-         */
         validarHorario(horarioStr) {
-            /* Passo 2.5: Validar limites de horas (00-23), minutos (00-59) e segundos opcionais (00-59) */
             const textoLimpo = String(horarioStr || '').trim();
             const constantes = (typeof self !== 'undefined' && self.JusGovConstantes) || (typeof window !== 'undefined' && window.JusGovConstantes) || null;
             const rxPartes = (constantes && constantes.REGEX_AUDITORIA && constantes.REGEX_AUDITORIA.PARTES_HORARIO)
@@ -449,15 +472,9 @@
             const segundo = matchHora[3] !== undefined ? parseInt(matchHora[3], 10) : null;
             const motivos = [];
 
-            if (hora < 0 || hora > 23) {
-                motivos.push(`Hora incorreta (${hora}h): deve variar de 00 a 23`);
-            }
-            if (minuto < 0 || minuto > 59) {
-                motivos.push(`Minuto incorreto (${minuto}min): deve variar de 00 a 59`);
-            }
-            if (segundo !== null && (segundo < 0 || segundo > 59)) {
-                motivos.push(`Segundo incorreto (${segundo}s): deve variar de 00 a 59`);
-            }
+            if (hora < 0 || hora > 23) motivos.push(`Hora incorreta (${hora}h): deve variar de 00 a 23`);
+            if (minuto < 0 || minuto > 59) motivos.push(`Minuto incorreto (${minuto}min): deve variar de 00 a 59`);
+            if (segundo !== null && (segundo < 0 || segundo > 59)) motivos.push(`Segundo incorreto (${segundo}s): deve variar de 00 a 59`);
 
             if (motivos.length > 0) {
                 return formatarRespostaErro('Horário Inválido', 'Horario Invalido', textoLimpo, motivos);
@@ -465,10 +482,9 @@
 
             return { valido: true, tipo: 'Horário', msg: '' };
         }
-
     }
 
-        const _ext_JusGovVerificadores = [
+    const _ext_JusGovVerificadores = [
         { g: 'JusGovLibVerificadoresDocs', p: './lib-verificadores-docs.js' },
         { g: 'JusGovLibVerificadoresBoletos', p: './lib-verificadores-boletos.js' }
     ];
@@ -486,7 +502,7 @@
     return Object.freeze(JusGovVerificadores);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
@@ -505,14 +521,7 @@
             try {
                 const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
                 if (monObs && typeof monObs.enviarComunicacao === 'function') {
-                    const ackL = monObs.enviarComunicacao({
-                        origem: MOD_ID,
-                        destino: ehAbort ? 'watchdog_paralelo' : 'health_central',
-                        acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo',
-                        payload,
-                        eventoUid: payload.eventoUid,
-                        eventHash: payload.eventHash
-                    });
+                    const ackL = monObs.enviarComunicacao({ origem: MOD_ID, destino: ehAbort ? 'watchdog_paralelo' : 'health_central', acao: ehAbort ? 'registrar_fechamento_indevido' : 'relato_passivo', payload, eventoUid: payload.eventoUid, eventHash: payload.eventHash });
                     if (ackL && ackL.ok) return true;
                 }
                 if (rootRes.JusGovInstanciaHealthCentral && typeof rootRes.JusGovInstanciaHealthCentral.receberRelatoPassivo === 'function') {
@@ -532,74 +541,19 @@
                 const msg = String(mensagem || (ehAbort ? 'abort_modulo' : 'erro_modulo')).slice(0, 600);
                 const eventHash = _hashEvento(`${MOD_ID}|${codigo}|${msg}`);
                 const eventoUid = `mod_${Date.now().toString(36)}_${++_seqSinal}_${eventHash}`;
-                const payload = Object.assign({
-                    moduloId: MOD_ID,
-                    origem: MOD_ID,
-                    codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')),
-                    ehBugProprio: !(detalhes && detalhes.ehBugProprio === false),
-                    mensagem: msg,
-                    motivo: msg,
-                    eventHash,
-                    eventoUid
-                }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
-                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
-                if (_despacharViaLocal(ehAbort, msg, payload)) {
-                    return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
-                }
+                const payload = Object.assign({ moduloId: MOD_ID, origem: MOD_ID, codigo: String(codigo || (ehAbort ? 'MODULO_ABORT' : 'BUG_INTERNO_MODULO')), ehBugProprio: !(detalhes && detalhes.ehBugProprio === false), mensagem: msg, motivo: msg, eventHash, eventoUid }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
+                if (_despacharViaLocal(ehAbort, msg, payload)) return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    try {
-                        chrome.runtime.sendMessage(Object.assign({
-                            acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO'
-                        }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; });
-                    } catch (_) { }
+                    try { chrome.runtime.sendMessage(Object.assign({ acao: ehAbort ? 'AUTOMATE_HEALTH_ABORT_MODULO' : 'AUTOMATE_HEALTH_REPORTAR_MODULO' }, payload), () => { if (chrome.runtime) void chrome.runtime.lastError; }); } catch (_) { }
                 }
                 return { ok: true, eventoUid, eventHash, transporte: 'ipc_failback' };
-            } catch (_) {
-                return null;
-            } finally {
-                _profSinal = Math.max(0, _profSinal - 1);
-            }
-        };
-        const _enviarComunicacaoModulo = (destino, acao, dados, opcoes) => {
-            try {
-                const opts = (opcoes && typeof opcoes === 'object') ? opcoes : {};
-                const destNorm = String(destino || '*').trim().toLowerCase();
-                const acaoNorm = String(acao || 'evento').trim();
-                const monObs = rootRes.JusGovInstanciaMonitorAutomateGlobal && rootRes.JusGovInstanciaMonitorAutomateGlobal.observer;
-                if (monObs && typeof monObs.enviarComPrioridade === 'function') {
-                    return monObs.enviarComPrioridade(Object.assign({ origem: MOD_ID, destino: destNorm, acao: acaoNorm, payload: dados || {} }, opts));
-                }
-                if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    return new Promise((resolve) => {
-                        try {
-                            chrome.runtime.sendMessage({
-                                acao: 'AUTOMATE_COMUNICACAO_ENVIAR',
-                                origem: MOD_ID,
-                                destino: destNorm,
-                                subacao: acaoNorm,
-                                payload: dados || {},
-                                modoAvisoEntrega: opts.modoAvisoEntrega,
-                                ttlAvisoMs: opts.ttlAvisoMs,
-                                timeoutRepasseMs: opts.timeoutRepasseMs,
-                                solicitarConfirmacaoRepasse: Boolean(opts.solicitarConfirmacaoRepasse)
-                            }, (resp) => {
-                                if (chrome.runtime && chrome.runtime.lastError) { resolve({ ok: false, erro: chrome.runtime.lastError.message }); return; }
-                                resolve(resp || { ok: false });
-                            });
-                        } catch (_) { resolve({ ok: false }); }
-                    });
-                }
-                return Promise.resolve({ ok: false });
-            } catch (_) {
-                return Promise.resolve({ ok: false });
-            }
+            } catch (_) { return null; } finally { _profSinal = Math.max(0, _profSinal - 1); }
         };
         reg[MOD_ID] = Object.freeze({
             moduloId: MOD_ID,
             origem: "src/lib-verificadores/lib-verificadores.js",
             reportarErro: (err, ctx) => _despacharSinal(false, 'BUG_INTERNO_MODULO', (err && err.message) || err, ctx),
-            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx),
-            enviarComunicacao: _enviarComunicacaoModulo
+            reportarAbort: (motivo, ctx) => _despacharSinal(true, 'MODULO_ABORT', motivo, ctx)
         });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-copiar.js
-- Hash: 0e52b5a07177de8036c578d970149560
-- Sign: 2252af7c47e1a2b5f890a8c07461b9c24814e16ba77fcd8ccef69bb6ab5c887b
+- Hash: 6e3a1aee676cb2a5fec2b04069a3d1ce
+- Sign: 899b7c6c14b15430bc4e4411104a1dea18c016d36222fff76def8ae7c14b2ea4
 - ============================================================================ */
 
 /*
@@ -48,11 +48,17 @@
         _p_deps;
         _p_ultimoTextoBotaoCopiarNativo;
         _p_ultimoTimestampBotaoCopiarNativo;
+        _p_seqAplicarSelecao;
+        _p_timerResetSelecaoAddon;
+        _p_timerDesselecaoPosFlash;
 
         constructor(dependencias = {}) {
             this._p_deps = dependencias || {};
             this._p_ultimoTextoBotaoCopiarNativo = '';
             this._p_ultimoTimestampBotaoCopiarNativo = 0;
+            this._p_seqAplicarSelecao = 0;
+            this._p_timerResetSelecaoAddon = 0;
+            this._p_timerDesselecaoPosFlash = 0;
         }
 
         static get SELETOR_BOTAO_COPIAR_NATIVO() {
@@ -90,6 +96,7 @@
 
         /* Método: executar Copia De Selecao */
         async executarCopiaDeSelecao(rangeAlvo, modoAcumulador = false, textoSobrescrito = null, opcoesCopia = {}) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_copia', 'copiar_selecao'); } catch (_) { }
             if (!rangeAlvo && textoSobrescrito === null) return false;
             const estado = (typeof this._p_deps.obterEstado === 'function') ? this._p_deps.obterEstado() : {};
             const setEstado = (typeof this._p_deps.atualizarEstado === 'function') ? this._p_deps.atualizarEstado : (() => { });
@@ -176,12 +183,14 @@
 
             try {
                 const idInstanciaCopia = (typeof window !== 'undefined')
-                    ? (window.__JUSGOV_ID_INSTANCIA_FRAME__ || (window.__JUSGOV_ID_INSTANCIA_FRAME__ = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`))
+                    ? (window.__JUSGOV_ID_INSTANCIA_FRAME__ || (window.__JUSGOV_ID_INSTANCIA_FRAME__ = `${Date.now()}_${((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)))}`))
                     : 'frame';
                 if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                    chrome.storage.local.set({
+                    /* COP-14: Protege Promise de storage.local.set contra rejeicao em contexto invalidado */
+                    const promNotif = chrome.storage.local.set({
                         ultimaNotificacaoCopiaGlobal: { idOrigem: idInstanciaCopia, texto: textoLimpo, timestamp: Date.now() }
                     });
+                    if (promNotif && typeof promNotif.catch === 'function') promNotif.catch(() => { });
                 }
             } catch (_) { }
 
@@ -248,6 +257,16 @@
                 this._p_deps.limparTimerDebounceSelecao();
             }
 
+            /* COP-04: Cancela timers de cliques anteriores e avanca sequencia monotonica anti-race */
+            const seqAtualCopia = ++this._p_seqAplicarSelecao;
+            if (this._p_timerResetSelecaoAddon) {
+                clearTimeout(this._p_timerResetSelecaoAddon);
+                this._p_timerResetSelecaoAddon = 0;
+            }
+            if (this._p_timerDesselecaoPosFlash) {
+                clearTimeout(this._p_timerDesselecaoPosFlash);
+                this._p_timerDesselecaoPosFlash = 0;
+            }
             setEstado({ selecaoSendoAplicadaPeloAddon: true });
             try {
                 const eraArrasto = Boolean(opcoesSelecao && opcoesSelecao.eraArrasto);
@@ -277,8 +296,10 @@
                     limparImediatamente: false
                 });
 
+                /* REV-03: Repassa preservarHistorico (ex.: ajuste elastico Ctrl+Clique) para nao sobrescrever Slot 2 */
                 const copiou = await this.executarCopiaDeSelecao(rangeAlvo, modoAcumulador, textoSobrescrito, {
                     forcarUmaLinha: Boolean(opcoesSelecao && opcoesSelecao.forcarUmaLinha),
+                    preservarHistorico: Boolean(opcoesSelecao && opcoesSelecao.preservarHistorico),
                     pularMarcadorColado: ehExtensaMultipage,
                     pularAuditoriaPesada: ehExtensaMultipage
                 });
@@ -314,7 +335,9 @@
                     if (tempoFlash > 0 || tempoFlash === -1) {
                         setEstado({ flashExclusivoSemSelecao: true });
                     }
-                    setTimeout(() => {
+                    this._p_timerDesselecaoPosFlash = setTimeout(() => {
+                        this._p_timerDesselecaoPosFlash = 0;
+                        if (seqAtualCopia !== this._p_seqAplicarSelecao) return;
                         const estAtual = (typeof this._p_deps.obterEstado === 'function') ? this._p_deps.obterEstado() : {};
                         if (estAtual.modoRetirarSelecao === 'com_flash') {
                             const flashPresente = Boolean(typeof document !== 'undefined' && document.getElementById('jusgov-flash-contour-container'));
@@ -337,8 +360,11 @@
             } catch (_) {
                 return false;
             } finally {
-                setTimeout(() => {
-                    setEstado({ selecaoSendoAplicadaPeloAddon: false });
+                this._p_timerResetSelecaoAddon = setTimeout(() => {
+                    this._p_timerResetSelecaoAddon = 0;
+                    if (seqAtualCopia === this._p_seqAplicarSelecao) {
+                        setEstado({ selecaoSendoAplicadaPeloAddon: false });
+                    }
                 }, 300);
             }
         }
@@ -443,8 +469,10 @@
                         nivelCopia,
                         formatosExtras
                     });
+                    return true;
                 }
             } catch (_) { }
+            return false;
         }
     }
 
@@ -465,7 +493,7 @@
     window.JusGovGerenciadorCopia = Object.freeze(GerenciadorCopia);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

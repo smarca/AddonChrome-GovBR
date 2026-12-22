@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Teclado e Mouse
 - Origem: src/mod-input/MODULO.md
-- Hash: 5ec9a562a46ba74a3afd4ffc9b80681d
-- Sign: 7a132f7c4a81d87adfe3aa7b536bb1f8554d13eeddb78a4be4259af7cd59fb3f
+- Hash: 19ab2ac44c7d38f968626c7253c9dad5
+- Sign: 960c413ac19f324cf64b22d0f26edc694f219ab56e4fe960600f8c454b5eaf2a
 - ============================================================================ -->
 
 # MODULO / BIBLIOTECA: src/mod-input
@@ -17,11 +17,11 @@ Entradas rapidas (Ins+Ins), atalhos de teclado (F1), navegacao entre campos e bo
 ## Inventario Real de Arquivos (8)
 | Arquivo | Linhas | Exportacao / Papel |
 | :--- | ---: | :--- |
-| `input-atalho-f1.js` | 182 | AtalhoF1Gemini (window.JusGovAtalhoF1Gemini) |
-| `input-botao-meio.js` | 536 | BotaoMeioColagem (window.JusGovBotaoMeioColagem) |
-| `input-botoes-laterais.js` | 189 | BotoesLateraisMouse (window.JusGovBotoesLateraisMouse) |
-| `input-caixa-rapida.js` | 691 | CaixaEntradaRapida (window.JusGovCaixaEntradaRapida) |
-| `input-orquestrador-mouse.js` | 296 | InputOrquestradorMouse (window.JusGovInputOrquestradorMouse) |
-| `input-teclado-campos.js` | 178 | NavegacaoTecladoCampos (window.JusGovNavegacaoTecladoCampos) |
-| `mod-input.js` | 317 | ModuloInput (window.JusGovModuloInput) |
-| `opcoes.html` | 125 | Fragmento de Opções do módulo Teclado, Mouse e Atalho F1 |
+| `input-atalho-f1.js` | 314 | AtalhoF1Gemini (window.JusGovAtalhoF1Gemini) |
+| `input-botao-meio.js` | 696 | BotaoMeioColagem (window.JusGovBotaoMeioColagem) |
+| `input-botoes-laterais.js` | 311 | BotoesLateraisMouse (window.JusGovBotoesLateraisMouse) |
+| `input-caixa-rapida.js` | 825 | CaixaEntradaRapida (window.JusGovCaixaEntradaRapida) |
+| `input-orquestrador-mouse.js` | 440 | InputOrquestradorMouse (window.JusGovInputOrquestradorMouse) |
+| `input-teclado-campos.js` | 320 | NavegacaoTecladoCampos (window.JusGovNavegacaoTecladoCampos) |
+| `mod-input.js` | 439 | ModuloInput (window.JusGovModuloInput) |
+| `opcoes.html` | 130 | Fragmento de Opções do módulo Teclado, Mouse e Atalho F1 |

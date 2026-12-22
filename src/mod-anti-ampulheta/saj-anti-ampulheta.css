@@ -26,17 +26,17 @@
 
 /* ==========================================================================
  * [ESPECIFICACAO FUNCIONAL E REGRAS DE NEGOCIO -- HELP BLUEPRINT PERPETUO]
- * NOME: MODULO SAJ (SOFTPLAN E KENDO UI)
+ * NOME: MODULO SAJ (SISTEMA SAJ)
  *
  * @MAPA-IA:
  * - Arquivo: src/mod-anti-ampulheta/saj-anti-ampulheta.css
- * - Modulo: Anti-Ampulheta SAJ / e-SAJ (Softplan e Kendo UI / TJSP / TJSC / TJMS / TJCE / TJAL / TJAC)
- * - Regras CSS: Neutralizacao de Kendo UI e SAJ overlays (#bloqueioTela, .bloqueioTela, .esajAguarde, .saj-loading, .k-loading-mask, .k-loading-image); Preservacao estrita de WebSigner e assinaturas em lote (.k-loading-mask:has([id*="assinar" i]), [id*="Assinatura" i], [id*="Lote" i])
- * - Compatibilidade: e-SAJ / SAJ Softplan com Kendo UI
+ * - Modulo: Anti-Ampulheta SAJ / e-SAJ (SAJ / e-SAJ / TJSP / TJSC / TJMS / TJCE / TJAL / TJAC)
+ * - Regras CSS: Neutralizacao de cortinas e overlays SAJ (#bloqueioTela, .bloqueioTela, .esajAguarde, .saj-loading, .k-loading-mask, .k-loading-image); Preservacao estrita de WebSigner e assinaturas em lote (.k-loading-mask:has([id*="assinar" i]), [id*="Assinatura" i], [id*="Lote" i])
+ * - Compatibilidade: e-SAJ / SAJ SAJ / e-SAJ
  * ========================================================================== */
 
 /* --------------------------------------------------------------------------
- * REGRA 1: NEUTRALIZACAO DO KENDO UI E SAJ OVERLAY
+ * REGRA 1: NEUTRALIZACAO DO CORTINAS E OVERLAYS SAJ
  * POR QUE: A troca de folha ou a arvore do processo geram blocos de carregamento.
  * Ignoramos essas camadas e forcamos pointer-events none e opacidade 0.01.
  * -------------------------------------------------------------------------- */

@@ -3,11 +3,14 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-base-modulo.js
-- Hash: 96fa9fc4593f7cd0eb6ec4d63954636c
-- Sign: e50e408927cae5b6a04cb58cf39b266fc16ecbe4dcd98270aa1ceb2ca3d136fe
+- Hash: 06a8d1cf2b43456d2ceb681d33032b57
+- Sign: ff4e06406c80c844e5c095129fcef4f684659e76cf09cffb10b2129709b04462
 - ============================================================================ */
 
 /*
+ * ARQUIVO: src/lib/lib-base-modulo.js
+ * PROJETO: JusGovBR - Seleção/Cópia Inteligente
+ * AUTOR/CONTATO: smarca@gmail.com
  * BIBLIOTECA: JusGovBR Libs - Classes-Base POO Reutilizáveis (Herança & Polimorfismo)
  *
  * @MAPA-IA:
@@ -38,6 +41,8 @@
     } else if (typeof module === 'object' && module.exports) {
         module.exports = fabrica();
     } else {
+        /* ENG-03: Guarda de idempotência preservando caches e instanceof dos 6 módulos estáveis no retry */
+        if (raiz && typeof raiz.JusGovBaseModulo === 'function' && typeof raiz.JusGovBaseSyncCfg === 'function' && typeof raiz.JusGovBaseDomListeners === 'function') return;
         const exp = fabrica();
         raiz.JusGovBaseModulo = exp.BaseModulo;
         raiz.JusGovBaseSyncCfg = exp.BaseSyncCfg;
@@ -46,14 +51,298 @@
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
 
-    /* Classe principal do módulo: BaseModulo */
+    const LIMITE_HISTORICO_MODULO = 40;
+    const LIMITE_HISTORICO_GLOBAL = 120;
+    const JANELA_IDLE_PADRAO_MS = 15000;
+    const _obterRaizHist = () => (typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : (typeof window !== 'undefined' ? window : null)));
+    const _obterListaHistoricoGlobal = () => {
+        const r = _obterRaizHist();
+        if (!r) return [];
+        if (!Array.isArray(r.__JUSGOV_HISTORICO_MODULOS__)) r.__JUSGOV_HISTORICO_MODULOS__ = [];
+        return r.__JUSGOV_HISTORICO_MODULOS__;
+    };
+    const _obterMapaAtividadeGlobal = () => {
+        const r = _obterRaizHist();
+        if (!r) return Object.create(null);
+        if (!r.__JUSGOV_ATIVIDADE_MODULOS__ || typeof r.__JUSGOV_ATIVIDADE_MODULOS__ !== 'object') {
+            r.__JUSGOV_ATIVIDADE_MODULOS__ = Object.create(null);
+        }
+        return r.__JUSGOV_ATIVIDADE_MODULOS__;
+    };
+    const _normIdAtiv = (nome) => String(nome || 'modulo').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'modulo';
+
+    /* Classe principal do módulo: BaseModulo (com Histórico Circular e Tolerância a Falhas Universal - ADR-132) */
     class BaseModulo {
+        static _seqUidFallback = 0;
         #nome = 'BaseModulo';
         #inicializado = false;
         #ativo = true;
+        #historico = [];
+        #limiteHistorico = LIMITE_HISTORICO_MODULO;
+        #ultimoTrabalhoTs = 0;
+        #totalTrabalhos = 0;
+        #ultimaAcaoTrabalho = '';
 
         constructor(nome = 'BaseModulo') {
             this.#nome = String(nome || 'BaseModulo');
+        }
+
+        static get JANELA_IDLE_PADRAO_MS() {
+            return JANELA_IDLE_PADRAO_MS;
+        }
+
+        /* ADR-134: Registra trabalho efetivo (nao-idle) de qualquer modulo (herdeiro ou autonomo) */
+        static registrarTrabalhoModulo(moduloId, acao = 'funcao_basica', detalhes = '') {
+            try {
+                const agora = Date.now();
+                const idNorm = _normIdAtiv(moduloId);
+                const mapa = _obterMapaAtividadeGlobal();
+                const prev = mapa[idNorm] || {
+                    modulo: String(moduloId || idNorm),
+                    id: idNorm,
+                    ultimoTrabalhoTs: 0,
+                    totalTrabalhos: 0,
+                    ultimaAcaoTrabalho: '',
+                    ultimoDetalhe: ''
+                };
+                prev.ultimoTrabalhoTs = agora;
+                prev.totalTrabalhos = Number(prev.totalTrabalhos || 0) + 1;
+                prev.ultimaAcaoTrabalho = String(acao || 'funcao_basica').slice(0, 80);
+                if (detalhes) prev.ultimoDetalhe = String(detalhes).slice(0, 180);
+                mapa[idNorm] = prev;
+                const r = _obterRaizHist();
+                const hc = r && r.JusGovInstanciaHealthCentral;
+                if (hc && typeof hc.receberRelatoPassivo === 'function') {
+                    hc.receberRelatoPassivo(idNorm, {
+                        funcional: true,
+                        rodando: true,
+                        trabalho: true,
+                        ultimoTrabalhoTs: agora,
+                        totalTrabalhos: prev.totalTrabalhos,
+                        ultimaAcaoTrabalho: prev.ultimaAcaoTrabalho
+                    });
+                }
+                return Object.assign({ emIdle: false, trabalhandoAtivo: true }, prev);
+            } catch (_) {
+                return null;
+            }
+        }
+
+        static obterAtividadeModulo(moduloId, janelaIdleMs = JANELA_IDLE_PADRAO_MS) {
+            const agora = Date.now();
+            const jan = Math.max(1000, Number(janelaIdleMs) || JANELA_IDLE_PADRAO_MS);
+            const idNorm = _normIdAtiv(moduloId);
+            const mapa = _obterMapaAtividadeGlobal();
+            const reg = mapa[idNorm] || null;
+            const ultTs = reg ? Number(reg.ultimoTrabalhoTs || 0) : 0;
+            const emIdle = !(ultTs > 0 && (agora - ultTs) <= jan);
+            return {
+                id: idNorm,
+                modulo: (reg && reg.modulo) || String(moduloId || idNorm),
+                ultimoTrabalhoTs: ultTs,
+                totalTrabalhos: reg ? Number(reg.totalTrabalhos || 0) : 0,
+                ultimaAcaoTrabalho: (reg && reg.ultimaAcaoTrabalho) || '',
+                tempoDesdeTrabalhoMs: ultTs > 0 ? Math.max(0, agora - ultTs) : -1,
+                emIdle,
+                trabalhandoAtivo: !emIdle
+            };
+        }
+
+        static obterMapaAtividadeModulos(janelaIdleMs = JANELA_IDLE_PADRAO_MS) {
+            const mapa = _obterMapaAtividadeGlobal();
+            const out = {};
+            Object.keys(mapa).forEach((k) => {
+                out[k] = BaseModulo.obterAtividadeModulo(k, janelaIdleMs);
+            });
+            return out;
+        }
+
+        /* ADR-136 / ARQ-134: Primitivas Nativas do Chromium 159+ com fallback seguro (zero dependencias) */
+        static clonarSeguro(valor) {
+            if (valor === null || typeof valor !== 'object') return valor;
+            try { return structuredClone(valor); } catch (_) { }
+            try { return JSON.parse(JSON.stringify(valor)); } catch (_) { return valor; }
+        }
+
+        static _cacheUrlPattern = new Map();
+
+        static criarSinalTimeout(ms, signalExterno = null) {
+            if (signalExterno && signalExterno.aborted) return signalExterno;
+            const sigT = AbortSignal.timeout(Math.max(1, Number(ms) || 1000));
+            return signalExterno ? AbortSignal.any([sigT, signalExterno]) : sigT;
+        }
+
+        static testarUrlNativo(urlStr, padraoStr) {
+            const url = String(urlStr || '').trim();
+            const padrao = String(padraoStr || '').trim();
+            if (!url || !padrao) return false;
+            if (padrao === '*' || padrao === '<all_urls>') return true;
+            const ehRelativo = padrao.startsWith('/') && !padrao.startsWith('//');
+            const cache = BaseModulo._cacheUrlPattern;
+            let matcher = cache.get(padrao);
+            if (!matcher) {
+                if (typeof URLPattern === 'function') {
+                    try {
+                        if (ehRelativo) {
+                            const patRel = padrao.endsWith('?') ? (padrao + '*') : padrao;
+                            const idxHash = patRel.indexOf('#');
+                            const semHash = idxHash >= 0 ? patRel.slice(0, idxHash) : patRel;
+                            const hashPart = idxHash >= 0 ? patRel.slice(idxHash + 1) : '*';
+                            const idxQ = semHash.indexOf('?');
+                            const pathPart = idxQ >= 0 ? semHash.slice(0, idxQ) : semHash;
+                            const searchPart = idxQ >= 0 ? semHash.slice(idxQ + 1) : '*';
+                            matcher = { tipo: 'urlpattern', relativo: true, obj: new URLPattern({ pathname: pathPart || '*', search: searchPart || '*', hash: hashPart || '*' }) };
+                        } else {
+                            let patNorm = padrao.startsWith('//') ? ('*:' + padrao) : padrao;
+                            if (patNorm.endsWith('?')) patNorm += '*';
+                            matcher = { tipo: 'urlpattern', relativo: false, obj: new URLPattern(patNorm) };
+                        }
+                    } catch (_) { }
+                }
+                if (!matcher) {
+                    try {
+                        const patRx = padrao.endsWith('?') ? (padrao + '*') : padrao;
+                        const esc = patRx.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+                        matcher = { tipo: 'regexp', relativo: ehRelativo, obj: new RegExp('^' + esc + '$', 'i') };
+                    } catch (_) { return false; }
+                }
+                if (cache.size >= 256) { const primChave = cache.keys().next().value; if (primChave !== undefined) cache.delete(primChave); }
+                cache.set(padrao, matcher);
+            }
+            try {
+                if (matcher.tipo === 'regexp' && matcher.relativo) {
+                    let alvoRel = url;
+                    try { const uObj = new URL(url); alvoRel = `${uObj.pathname || '/'}${uObj.search || ''}${uObj.hash || ''}`; } catch (_) { }
+                    return Boolean(matcher.obj.test(alvoRel));
+                }
+                return Boolean(matcher.obj.test(url));
+            } catch (_) { return false; }
+        }
+
+        static elementoVisivelNativo(el) {
+            if (!el || el.nodeType !== 1) return false;
+            if (typeof el.checkVisibility === 'function') {
+                try {
+                    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+                } catch (_) { }
+            }
+            try {
+                const win = (el.ownerDocument && el.ownerDocument.defaultView) || (typeof window !== 'undefined' ? window : null);
+                const st = win && typeof win.getComputedStyle === 'function' ? win.getComputedStyle(el) : null;
+                if (st && (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0)) return false;
+                const rect = typeof el.getBoundingClientRect === 'function' ? el.getBoundingClientRect() : null;
+                if (rect && rect.width === 0 && rect.height === 0) return false;
+                return true;
+            } catch (_) {
+                return true;
+            }
+        }
+
+        /* ENG-00.1 / NAT-01: Aplica CSS via Constructable Stylesheets (adoptedStyleSheets) com fallback <style> */
+        static aplicarCssNativo(alvoDocOuShadow, cssTxt, idFallback = '') {
+            const texto = String(cssTxt || '');
+            if (!alvoDocOuShadow || !texto) return false;
+            try {
+                const docOwner = alvoDocOuShadow.ownerDocument || (alvoDocOuShadow.nodeType === 9 ? alvoDocOuShadow : (typeof document !== 'undefined' ? document : null));
+                const CtorSheet = (docOwner && docOwner.defaultView && docOwner.defaultView.CSSStyleSheet)
+                    || (typeof CSSStyleSheet === 'function' ? CSSStyleSheet : null);
+                if (typeof CtorSheet === 'function' && Array.isArray(alvoDocOuShadow.adoptedStyleSheets)) {
+                    if (!BaseModulo._cacheSheetsNativos) BaseModulo._cacheSheetsNativos = new WeakMap();
+                    let mapaAlvo = BaseModulo._cacheSheetsNativos.get(alvoDocOuShadow);
+                    if (!mapaAlvo) { mapaAlvo = new Map(); BaseModulo._cacheSheetsNativos.set(alvoDocOuShadow, mapaAlvo); }
+                    const chave = idFallback || ('css_' + texto.length + '_' + texto.slice(0, 32));
+                    let folha = mapaAlvo.get(chave);
+                    if (!folha) {
+                        folha = new CtorSheet();
+                        folha.replaceSync(texto);
+                        mapaAlvo.set(chave, folha);
+                        if (!alvoDocOuShadow.adoptedStyleSheets.includes(folha)) {
+                            alvoDocOuShadow.adoptedStyleSheets = [...alvoDocOuShadow.adoptedStyleSheets, folha];
+                        }
+                    } else {
+                        folha.replaceSync(texto);
+                    }
+                    return true;
+                }
+            } catch (_) { }
+            try {
+                const docFb = alvoDocOuShadow.ownerDocument || (alvoDocOuShadow.nodeType === 9 ? alvoDocOuShadow : (typeof document !== 'undefined' ? document : null));
+                if (!docFb) return false;
+                let stEl = idFallback && typeof alvoDocOuShadow.getElementById === 'function' ? alvoDocOuShadow.getElementById(idFallback) : null;
+                if (!stEl && idFallback && typeof alvoDocOuShadow.querySelector === 'function') {
+                    stEl = alvoDocOuShadow.querySelector('#' + idFallback);
+                }
+                if (!stEl) {
+                    stEl = docFb.createElement('style');
+                    if (idFallback) stEl.id = idFallback;
+                    const destino = alvoDocOuShadow.nodeType === 9 ? (alvoDocOuShadow.head || alvoDocOuShadow.documentElement) : alvoDocOuShadow;
+                    if (destino && typeof destino.appendChild === 'function') destino.appendChild(stEl);
+                }
+                stEl.textContent = texto;
+                return true;
+            } catch (_) {
+                return false;
+            }
+        }
+
+        /* ENG-00.1 / NAT-08: Cooperacao nativa com o escalonador do navegador via scheduler.yield() (Chromium 115+) */
+        static cederAoNavegador() {
+            if (typeof scheduler !== 'undefined' && scheduler && typeof scheduler.yield === 'function') {
+                return scheduler.yield();
+            }
+            return new Promise((r) => setTimeout(r, 0));
+        }
+
+        /* ENG-00.1 / NAT-09: Copia texto usando Async Clipboard API nativa primeiro, com fallback seguro na raiz HTML */
+        static async copiarTextoNativo(texto) {
+            const s = String(texto ?? '');
+            try {
+                if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(s);
+                    return true;
+                }
+            } catch (_) { }
+            try {
+                if (typeof document !== 'undefined' && typeof document.execCommand === 'function') {
+                    const ta = document.createElement('textarea');
+                    ta.value = s;
+                    ta.setAttribute('readonly', '');
+                    ta.setAttribute('data-jusgov-ignore', 'true');
+                    ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none;left:-9999px;top:0;';
+                    (document.documentElement || document.body).appendChild(ta);
+                    try {
+                        ta.select();
+                        return Boolean(document.execCommand('copy'));
+                    } finally {
+                        ta.remove();
+                    }
+                }
+            } catch (_) { }
+            return false;
+        }
+
+        /* ENG-00.1 / NAT-03: Gera identificador unico delegando a JusGovInfraNativa / crypto.randomUUID() */
+        static gerarUidNativo(prefixo = 'id') {
+            const infra = (typeof globalThis !== 'undefined' && globalThis.JusGovInfraNativa) || null;
+            if (infra && typeof infra.gerarUidSeguro === 'function') return infra.gerarUidSeguro(prefixo);
+            if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+                return `${String(prefixo || 'id')}_${crypto.randomUUID()}`;
+            }
+            return `${String(prefixo || 'id')}_${Date.now().toString(36)}_${(++BaseModulo._seqUidFallback).toString(36)}`;
+        }
+
+        static obterHistoricoGlobal(limite = 60, filtroModulo = '') {
+            const lista = _obterListaHistoricoGlobal();
+            const flt = String(filtroModulo || '').trim().toLowerCase();
+            const filtrada = flt ? lista.filter((it) => it && String(it.modulo || '').toLowerCase().includes(flt)) : lista;
+            const n = Math.max(1, Math.min(LIMITE_HISTORICO_GLOBAL, Number(limite) || 60));
+            return filtrada.slice(-n).map((it) => Object.assign({}, it));
+        }
+
+        static limparHistoricoGlobal() {
+            const lista = _obterListaHistoricoGlobal();
+            lista.length = 0;
+            return true;
         }
 
         get nomeModulo() {
@@ -98,6 +387,109 @@
             return true;
         }
 
+        /* ADR-132: Registra evento operacional ou falha recuperada no histórico circular do módulo + índice global */
+        registrarHistorico(evento, detalhes = '', opcoes = {}) {
+            try {
+                const agora = Date.now();
+                const tipo = String((opcoes && opcoes.tipo) || 'info').toLowerCase();
+                const msg = (typeof detalhes === 'string')
+                    ? detalhes.slice(0, 320)
+                    : String((detalhes && (detalhes.mensagem || detalhes.erro || detalhes.resumo)) || '').slice(0, 320);
+                const reg = {
+                    ts: agora,
+                    dataHora: new Date(agora).toLocaleTimeString('pt-BR'),
+                    modulo: this.#nome,
+                    evento: String(evento || 'evento').slice(0, 80),
+                    tipo,
+                    recuperado: Boolean(opcoes && opcoes.recuperado),
+                    mensagem: msg,
+                    detalhes: (detalhes && typeof detalhes === 'object') ? detalhes : undefined
+                };
+                this.#historico.push(reg);
+                if (this.#historico.length > this.#limiteHistorico) this.#historico.shift();
+                if (!(opcoes && (opcoes.apenasOnline === true || opcoes.idle === true))) {
+                    this.registrarTrabalho(reg.evento, msg);
+                }
+                const glob = _obterListaHistoricoGlobal();
+                glob.push(reg);
+                if (glob.length > LIMITE_HISTORICO_GLOBAL) glob.shift();
+                if (tipo === 'erro' && !(opcoes && opcoes.silenciosoHealth)) {
+                    const r = _obterRaizHist();
+                    const resMap = r && r.__JUSGOV_MOD_RESILIENCIA__;
+                    const modKey = this.#nome.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                    const hnd = resMap && (resMap[modKey] || resMap.lib_base_modulo);
+                    if (hnd && typeof hnd.reportarErro === 'function') {
+                        hnd.reportarErro(msg || evento, { origem: this.#nome, evento: reg.evento, recuperado: reg.recuperado, ehBugProprio: Boolean(opcoes && opcoes.ehBugProprio) });
+                    }
+                }
+                return reg;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        /* ADR-134: Marca que este modulo executou uma funcao basica real (saiu de idle) */
+        registrarTrabalho(acao = 'funcao_basica', detalhes = '') {
+            const agora = Date.now();
+            this.#ultimoTrabalhoTs = agora;
+            this.#totalTrabalhos++;
+            this.#ultimaAcaoTrabalho = String(acao || 'funcao_basica').slice(0, 80);
+            BaseModulo.registrarTrabalhoModulo(this.#nome, this.#ultimaAcaoTrabalho, detalhes);
+            return agora;
+        }
+
+        estaEmIdle(janelaIdleMs = JANELA_IDLE_PADRAO_MS) {
+            const jan = Math.max(1000, Number(janelaIdleMs) || JANELA_IDLE_PADRAO_MS);
+            return !(this.#ultimoTrabalhoTs > 0 && (Date.now() - this.#ultimoTrabalhoTs) <= jan);
+        }
+
+        obterEstadoAtividade(janelaIdleMs = JANELA_IDLE_PADRAO_MS) {
+            const emIdle = this.estaEmIdle(janelaIdleMs);
+            return {
+                modulo: this.#nome,
+                online: Boolean(this.#inicializado && this.#ativo),
+                ultimoTrabalhoTs: this.#ultimoTrabalhoTs,
+                totalTrabalhos: this.#totalTrabalhos,
+                ultimaAcaoTrabalho: this.#ultimaAcaoTrabalho,
+                emIdle,
+                trabalhandoAtivo: !emIdle
+            };
+        }
+
+        obterHistorico(limite = 40) {
+            const n = Math.max(1, Math.min(this.#limiteHistorico, Number(limite) || this.#limiteHistorico));
+            return this.#historico.slice(-n).map((it) => Object.assign({}, it));
+        }
+
+        limparHistorico() {
+            this.#historico.length = 0;
+            return true;
+        }
+
+        /* ADR-132: Wrapper síncrono tolerante a falha - registra no histórico e prossegue com fallback */
+        executarTolerante(nomeAcao, fn, valorFallback = null, contexto = null) {
+            if (typeof fn !== 'function') return valorFallback;
+            try {
+                return fn();
+            } catch (err) {
+                const msg = String((err && err.message) || err || 'erro_desconhecido');
+                this.registrarHistorico(nomeAcao || 'acao_sync', { mensagem: msg, contexto: contexto || undefined }, { tipo: 'erro', recuperado: true });
+                return valorFallback;
+            }
+        }
+
+        /* ADR-132: Wrapper assíncrono tolerante a falha - registra no histórico e prossegue com fallback */
+        async executarToleranteAsync(nomeAcao, fnAsync, valorFallback = null, contexto = null) {
+            if (typeof fnAsync !== 'function') return valorFallback;
+            try {
+                return await fnAsync();
+            } catch (err) {
+                const msg = String((err && err.message) || err || 'erro_desconhecido');
+                this.registrarHistorico(nomeAcao || 'acao_async', { mensagem: msg, contexto: contexto || undefined }, { tipo: 'erro', recuperado: true });
+                return valorFallback;
+            }
+        }
+
         /* Método: destruir */
         destruir() {
             this.#inicializado = false;
@@ -130,7 +522,7 @@
                             this.removerOuvintes();
                             return;
                         }
-                        try { aoMudarStorageFn(changes, area); } catch (_) { }
+                        try { aoMudarStorageFn(changes, area); } catch (errSt) { this.registrarHistorico('storage_onChanged', String((errSt && errSt.message) || errSt), { tipo: 'erro', recuperado: true }); }
                     };
                     chrome.storage.onChanged.addListener(this.#ouvinteStorage);
                 }
@@ -140,7 +532,7 @@
                             this.removerOuvintes();
                             return false;
                         }
-                        try { return aoReceberMensagemFn(msg, sender, sendResponse); } catch (_) { return false; }
+                        try { return aoReceberMensagemFn(msg, sender, sendResponse); } catch (errMsg) { this.registrarHistorico('runtime_onMessage', String((errMsg && errMsg.message) || errMsg), { tipo: 'erro', recuperado: true }); return false; }
                     };
                     chrome.runtime.onMessage.addListener(this.#ouvinteMensagem);
                 }
@@ -211,7 +603,7 @@
                     }
                     return;
                 }
-                return fn(...args);
+                try { return fn(...args); } catch (errDom) { this.registrarHistorico('dom_listener', String((errDom && errDom.message) || errDom), { tipo: 'erro', recuperado: true }); return undefined; }
             };
         }
 
@@ -232,7 +624,7 @@
     });
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
@@ -349,261 +741,3 @@
         });
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));
-
-/* === FACHADA UNICA DE COMUNICACAO DAS UIs (ENG-15 / Direto-First Ultra-Baixa CPU + IPC Melhorado + DLQ) === */
-(function (root) {
-    if (!root || (root.JusGovComunicacaoUi && typeof root.JusGovComunicacaoUi.obterMetricas === 'function' && root.JusGovComunicacaoUi._cpuOptV2)) return;
-    let _seqComUi = 0;
-    let _isoSegCache = -1;
-    let _isoStrCache = '';
-    const _ultimas = [];
-    const _handlers = new Map();
-    const _dedupMap = new Map();
-    const _dlq = [];
-    const _stats = { totalMemoria: 0, totalIpc: 0, totalDedup: 0, totalFalhas: 0, clonesRapidos: 0, latenciaTotalMs: 0, latenciaAmostras: 0, porOwner: {} };
-
-    const _obterIsoRapido = (agora) => {
-        const seg = Math.floor(agora / 1000);
-        if (seg !== _isoSegCache) {
-            _isoSegCache = seg;
-            _isoStrCache = new Date(agora).toISOString();
-        }
-        return _isoStrCache;
-    };
-
-    const _hashLeve = (txt) => {
-        let h = 2166136261;
-        const s = String(txt || '');
-        for (let i = 0; i < s.length; i++) {
-            h ^= s.charCodeAt(i);
-            h = (h * 16777619) >>> 0;
-        }
-        return h.toString(36);
-    };
-
-    const _clonarSeguro = (obj) => {
-        if (obj === null || typeof obj !== 'object') return obj;
-        if (!Array.isArray(obj)) {
-            const rasa = {};
-            let temAninhado = false;
-            const chaves = Object.keys(obj);
-            for (let i = 0; i < chaves.length; i++) {
-                const k = chaves[i];
-                const v = obj[k];
-                if (v !== null && typeof v === 'object') { temAninhado = true; break; }
-                rasa[k] = v;
-            }
-            if (!temAninhado) { _stats.clonesRapidos++; return rasa; }
-        }
-        try { if (typeof structuredClone === 'function') return structuredClone(obj); } catch (_) { }
-        try { return JSON.parse(JSON.stringify(obj)); } catch (_) { return obj; }
-    };
-
-    const _triadeCom = {
-        self: 'comunicador',
-        prioridade: 2,
-        modo: 'ativo+passivo+ocioso_cpu_opt',
-        ultimoPulsoOciosoTs: 0,
-        ultimaAtividadeTs: 0,
-        totalPulsosOciosos: 0,
-        pulsosPoupados: 0,
-        backoffMs: 15000,
-        pares: {
-            health: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' },
-            watchdog: { ok: true, ultimoPassivoTs: 0, ultimoAtivoTs: 0, ultimoTipo: '' }
-        }
-    };
-
-    const _registrarDlq = (owner, acao, eventoUid, erro) => {
-        _stats.totalFalhas++;
-        _triadeCom.backoffMs = 15000;
-        _dlq.push({
-            owner: String(owner || 'ui'),
-            acao: String(acao || 'msg'),
-            eventoUid: String(eventoUid || ''),
-            dataMensagemIso: _obterIsoRapido(Date.now()),
-            erro: String((erro && erro.message) || erro || 'falha_comunicacao')
-        });
-        if (_dlq.length > 50) _dlq.shift();
-    };
-
-    const _contarOwner = (owner) => {
-        const ow = String(owner || 'ui');
-        _stats.porOwner[ow] = (_stats.porOwner[ow] || 0) + 1;
-    };
-
-    const envelopar = (owner, msg) => {
-        if (!msg || typeof msg !== 'object') return msg;
-        const agora = Date.now();
-        _triadeCom.ultimaAtividadeTs = agora;
-        const uid = msg.eventoUid ? String(msg.eventoUid) : (`com_${agora.toString(36)}_${++_seqComUi}`);
-        const ow = String(msg.owner || owner || 'ui').trim();
-        const acaoStr = String(msg.acao || msg.tipo || 'msg');
-        const eHash = msg.eventHash ? String(msg.eventHash) : _hashLeve(`${ow}|${acaoStr}|${uid}`);
-        const env = Object.assign({}, msg, {
-            owner: ow,
-            eventoUid: uid,
-            eventHash: eHash,
-            prioridade: msg.prioridade || 'normal',
-            dataMensagemTs: msg.dataMensagemTs || agora,
-            dataMensagemIso: msg.dataMensagemIso || _obterIsoRapido(agora),
-            viaComunicacao: true
-        });
-        _contarOwner(ow);
-        _ultimas.push({ owner: ow, acao: acaoStr, eventoUid: uid, ts: agora });
-        if (_ultimas.length > 50) _ultimas.shift();
-        return env;
-    };
-
-    const registrarHandler = (acao, fn, opcoes = {}) => {
-        const k = String(acao || '').trim();
-        if (!k || typeof fn !== 'function') return false;
-        if (!_handlers.has(k)) _handlers.set(k, []);
-        _handlers.get(k).push({ fn, owner: String((opcoes && opcoes.owner) || 'local') });
-        return true;
-    };
-
-    const removerHandler = (acao, fn) => {
-        const k = String(acao || '').trim();
-        const arr = _handlers.get(k);
-        if (!arr) return false;
-        const idx = arr.findIndex((h) => h.fn === fn);
-        if (idx >= 0) arr.splice(idx, 1);
-        return idx >= 0;
-    };
-
-    const despacharLocal = (env, cb) => {
-        const lista = env && env.acao ? _handlers.get(String(env.acao)) : null;
-        if (!lista || lista.length === 0) return { atendido: false };
-        const t0 = Date.now();
-        try {
-            const payloadIsolado = _clonarSeguro(env);
-            const resp = lista[0].fn(payloadIsolado, { owner: env.owner, eventoUid: env.eventoUid, transporte: 'memoria' });
-            _stats.totalMemoria++;
-            _stats.latenciaTotalMs += Math.max(0, Date.now() - t0);
-            _stats.latenciaAmostras++;
-            if (typeof cb === 'function') {
-                if (resp && typeof resp.then === 'function') resp.then((r) => cb(r)).catch((e) => { _registrarDlq(env.owner, env.acao, env.eventoUid, e); cb({ ok: false }); });
-                else cb(resp);
-            }
-            return { atendido: true, resultado: (typeof cb === 'function') ? undefined : Promise.resolve(resp) };
-        } catch (e) {
-            _registrarDlq(env.owner, env.acao, env.eventoUid, e);
-            if (typeof cb === 'function') { cb({ ok: false, erro: String((e && e.message) || e) }); return { atendido: true }; }
-            return { atendido: true, resultado: Promise.reject(e) };
-        }
-    };
-
-    const receberSinalTriade = (origem, payload = {}) => {
-        const k = String(origem || '').toLowerCase();
-        if (_triadeCom.pares[k]) {
-            _triadeCom.pares[k].ultimoPassivoTs = Date.now();
-            _triadeCom.pares[k].ok = payload.ok !== false;
-            _triadeCom.pares[k].ultimoTipo = String(payload.tipo || 'sinal');
-        }
-        return { ok: true, self: 'comunicador', prioridade: 2 };
-    };
-
-    const enviarPulsoOciosoTudoCerto = (deadline = null) => {
-        if (typeof document !== 'undefined' && document.hidden) { _triadeCom.pulsosPoupados++; return _triadeCom; }
-        if (deadline && typeof deadline.timeRemaining === 'function' && deadline.timeRemaining() < 4) { _triadeCom.pulsosPoupados++; return _triadeCom; }
-        const agora = Date.now();
-        if (_triadeCom.totalPulsosOciosos > 0 && (agora - _triadeCom.ultimaAtividadeTs) < 10000) {
-            _triadeCom.pulsosPoupados++;
-            _triadeCom.backoffMs = Math.min(120000, _triadeCom.backoffMs * 2);
-            return _triadeCom;
-        }
-        _triadeCom.ultimoPulsoOciosoTs = agora;
-        _triadeCom.totalPulsosOciosos++;
-        _triadeCom.backoffMs = Math.min(120000, _triadeCom.backoffMs * 2);
-        const hc = root.JusGovInstanciaHealthCentral;
-        if (hc && typeof hc.receberSinalTriade === 'function') {
-            hc.receberSinalTriade('comunicador', { tipo: 'tudo_certo', prioridade: 2, owner: 'comunicador', ok: true });
-            _triadeCom.pares.health.ultimoAtivoTs = agora;
-            _triadeCom.pares.health.ok = true;
-        }
-        const wd = root.JusGovInstanciaWatchdogParalelo;
-        if (wd && typeof wd.receberSinalTriade === 'function') {
-            wd.receberSinalTriade('comunicador', { tipo: 'tudo_certo', prioridade: 2, owner: 'comunicador', ok: true });
-            _triadeCom.pares.watchdog.ultimoAtivoTs = agora;
-            _triadeCom.pares.watchdog.ok = true;
-        }
-        return _triadeCom;
-    };
-
-    if (typeof root.requestIdleCallback === 'function') {
-        try { root.requestIdleCallback((dl) => enviarPulsoOciosoTudoCerto(dl), { timeout: 5000 }); } catch (_) { }
-    } else if (typeof setTimeout === 'function') {
-        try { setTimeout(() => enviarPulsoOciosoTudoCerto(null), 15000); } catch (_) { }
-    }
-
-    root.JusGovComunicacaoUi = {
-        _cpuOptV2: true,
-        envelopar,
-        registrarHandler,
-        removerHandler,
-        receberSinalTriade,
-        enviarPulsoOciosoTudoCerto,
-        obterStatusTriade() { return _triadeCom; },
-        ultimasMensagens: _ultimas,
-        obterMetricas() {
-            const media = _stats.latenciaAmostras > 0 ? Math.round((_stats.latenciaTotalMs / _stats.latenciaAmostras) * 100) / 100 : 0;
-            return {
-                totalMemoria: _stats.totalMemoria,
-                totalIpc: _stats.totalIpc,
-                totalDedup: _stats.totalDedup,
-                totalFalhas: _stats.totalFalhas,
-                clonesRapidos: _stats.clonesRapidos,
-                pulsosPoupados: _triadeCom.pulsosPoupados,
-                dlqCount: _dlq.length,
-                latenciaMediaMs: media,
-                porOwner: Object.assign({}, _stats.porOwner),
-                dlq: _dlq.slice(-10)
-            };
-        },
-        enviarRuntime(owner, msg, cb) {
-            const env = envelopar(owner, msg);
-            if (env && env.dedup) {
-                const agora = Date.now();
-                if (_dedupMap.size > 64) {
-                    _dedupMap.forEach((ts, k) => { if ((agora - ts) > 1000) _dedupMap.delete(k); });
-                }
-                const chD = `${env.eventoUid}|${env.eventHash}`;
-                const ant = _dedupMap.get(chD);
-                if (ant && (agora - ant) < 250) {
-                    _stats.totalDedup++;
-                    if (typeof cb === 'function') { cb({ ok: true, deduplicado: true }); return undefined; }
-                    return Promise.resolve({ ok: true, deduplicado: true });
-                }
-                _dedupMap.set(chD, agora);
-            }
-            const local = despacharLocal(env, cb);
-            if (local.atendido) return local.resultado;
-            if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') return undefined;
-            _stats.totalIpc++;
-            const t0 = Date.now();
-            if (typeof cb === 'function') {
-                return chrome.runtime.sendMessage(env, (r) => {
-                    _stats.latenciaTotalMs += Math.max(0, Date.now() - t0);
-                    _stats.latenciaAmostras++;
-                    if (chrome.runtime && chrome.runtime.lastError) _registrarDlq(env.owner, env.acao, env.eventoUid, chrome.runtime.lastError.message);
-                    cb(r);
-                });
-            }
-            const p = chrome.runtime.sendMessage(env);
-            if (p && typeof p.then === 'function') {
-                p.then(() => { _stats.latenciaTotalMs += Math.max(0, Date.now() - t0); _stats.latenciaAmostras++; })
-                 .catch((e) => _registrarDlq(env.owner, env.acao, env.eventoUid, e));
-            }
-            return p;
-        },
-        enviarAba(owner, tabId, msg, arg3, arg4) {
-            const env = envelopar(owner, msg);
-            if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.sendMessage !== 'function') return undefined;
-            _stats.totalIpc++;
-            if (arg4 !== undefined) return chrome.tabs.sendMessage(tabId, env, arg3, arg4);
-            if (arg3 !== undefined) return chrome.tabs.sendMessage(tabId, env, arg3);
-            return chrome.tabs.sendMessage(tabId, env);
-        }
-    };
-})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : window));

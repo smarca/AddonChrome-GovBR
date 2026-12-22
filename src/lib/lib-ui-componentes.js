@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-ui-componentes.js
-- Hash: c3763cb424474a022d5b8d17eda0abdc
-- Sign: f52a9e5ed13a70aa0264e41ce28188f6c2288749215e969a4f2ef74d4e1554b1
+- Hash: c72fe59adaeb24ba2f632f4ffd31d674
+- Sign: c5692508783134585279decf3ab5c4c11693c7d467593446b1299fead2ba06a9
 - ============================================================================ */
 
 /*
@@ -23,6 +23,8 @@
     } else if (typeof module === 'object' && module.exports) {
         module.exports = fabrica();
     } else {
+        /* ENG-03 / Parte 2.1 (ADR-181): Guarda de idempotência preservando _sombrasFechadasPorHost em re-injeções */
+        if (raiz && typeof raiz.JusGovLibUiComponentes === 'function') return;
         raiz.JusGovLibUiComponentes = fabrica();
     }
 }(typeof self !== 'undefined' ? self : this, function () {
@@ -31,6 +33,9 @@
     const Base = (typeof self !== 'undefined' && typeof self.JusGovBaseModulo === 'function')
         ? self.JusGovBaseModulo
         : class BaseFallback { constructor(n) { this._nome = n || 'LibUiComponentes'; } };
+
+    /* AUD-23: Mapa fraco de Shadow Roots fechados por host (evita DOMException em reuso de host Top-Layer) */
+    const _sombrasFechadasPorHost = new WeakMap();
 
     /* Classe principal do módulo: JusGovLibUiComponentes */
     class JusGovLibUiComponentes extends Base {
@@ -41,7 +46,8 @@
         /* Método: criar Host Top Layer */
         static criarHostTopLayer(opcoes = {}) {
             const doc = opcoes.doc || (typeof document !== 'undefined' ? document : null);
-            if (!doc || !doc.body) return null;
+            const raizMontagem = doc && (doc.documentElement || doc.body);
+            if (!doc || !raizMontagem) return null;
             const id = String(opcoes.id || 'jusgov-ui-top-layer-host');
             let host = doc.getElementById(id);
             if (!host) {
@@ -52,18 +58,37 @@
                     host.setAttribute('popover', 'manual');
                 }
                 host.style.cssText = 'position: fixed !important; inset: 0 !important; pointer-events: none !important; background: transparent !important; border: none !important; margin: 0 !important; padding: 0 !important; z-index: 2147483647 !important; overflow: visible !important;';
-                doc.body.appendChild(host);
+                /* AUD-24: Injecao obrigatoria na raiz HTML (document.documentElement) */
+                raizMontagem.appendChild(host);
             }
-            const shadow = host.shadowRoot || host.attachShadow({ mode: opcoes.mode || 'open' });
+            let shadow = _sombrasFechadasPorHost.get(host) || host.shadowRoot || null;
+            if (!shadow) {
+                shadow = host.attachShadow({ mode: opcoes.mode || 'closed' });
+                _sombrasFechadasPorHost.set(host, shadow);
+            }
             const temaLib = (typeof self !== 'undefined' && self.JusGovLibUiTema) ? self.JusGovLibUiTema : null;
             const cssTokens = temaLib ? temaLib.obterCssTokensShadow(opcoes.tema || 'auto', opcoes.densidade || 'compacto') : '';
-            let stEl = shadow.getElementById('jg-ui-tokens-style');
-            if (!stEl) {
-                stEl = doc.createElement('style');
-                stEl.id = 'jg-ui-tokens-style';
-                shadow.appendChild(stEl);
+            const cssCompFinal = cssTokens + '\n' + String(opcoes.cssExtra || '');
+            let usouSheetComp = false;
+            try {
+                if (typeof CSSStyleSheet === 'function' && shadow && Array.isArray(shadow.adoptedStyleSheets)) {
+                    if (!shadow.__jgSheetTokens) shadow.__jgSheetTokens = new CSSStyleSheet();
+                    shadow.__jgSheetTokens.replaceSync(cssCompFinal);
+                    if (!shadow.adoptedStyleSheets.includes(shadow.__jgSheetTokens)) {
+                        shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, shadow.__jgSheetTokens];
+                    }
+                    usouSheetComp = true;
+                }
+            } catch (_) { usouSheetComp = false; }
+            if (!usouSheetComp) {
+                let stEl = shadow.getElementById('jg-ui-tokens-style');
+                if (!stEl) {
+                    stEl = doc.createElement('style');
+                    stEl.id = 'jg-ui-tokens-style';
+                    shadow.appendChild(stEl);
+                }
+                stEl.textContent = cssCompFinal;
             }
-            stEl.textContent = cssTokens + '\n' + String(opcoes.cssExtra || '');
             if (typeof host.showPopover === 'function') {
                 try { if (!host.matches || !host.matches(':popover-open')) host.showPopover(); } catch (_) { }
             }
@@ -160,6 +185,7 @@
             };
         }
 
+        /* Getter NULL_OBJECT: retorna o valor atual de null object */
         static get NULL_OBJECT() {
             return Object.freeze({
                 criarHostTopLayer: () => null,
@@ -172,7 +198,7 @@
     return JusGovLibUiComponentes;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

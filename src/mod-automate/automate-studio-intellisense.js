@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação Web (IntelliSense Orientado a Esquema, Tab-Stops, Signature Help & Wizard 90 Cats)
 - Origem: src/mod-automate/automate-studio-intellisense.js
-- Hash: 119edb600d7c42196660d845ff4ff045
-- Sign: 8ac88fc72a339e77a677f25544f961168752b36cbe146a6744670f51675869e3
+- Hash: ffaefe1d4b2cb1690c42ddc365967445
+- Sign: 754b58e5a590e3a2af5e73667f1914d7d175fc4fd24f9b7ac1d407a9c797aeb0
 - ============================================================================ */
 
 /*
@@ -51,7 +51,7 @@
     }
 
     /* ADR-117: Leitura dinâmica das permissões do manifest.json (desabilita/reabilita funções automaticamente) */
-    const PERMISSOES_FALLBACK_MANIFEST = Object.freeze(["alarms", "browsingData", "clipboardWrite", "contextMenus", "cookies", "idle", "offscreen", "scripting", "sidePanel", "storage", "tabGroups", "tabs", "webNavigation", "webRequest"]);
+    const PERMISSOES_FALLBACK_MANIFEST = Object.freeze(["alarms", "browsingData", "clipboardWrite", "contextMenus", "cookies", "downloads", "idle", "offscreen", "scripting", "sidePanel", "storage", "tabGroups", "tabs", "webNavigation", "webRequest"]);
     let _cacheCapsManifest = null;
 
     function obterCapacidadesManifest() {
@@ -148,7 +148,7 @@
             try {
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                     const rIpc = await new Promise((res) => {
-                        chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'catalogo-funcoes-pipe.json' }, (r) => {
+                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', { acao: 'OBTER_JSON_ESTATICO', arquivo: 'catalogo-funcoes-pipe.json' }, (r) => {
                             if (chrome.runtime) void chrome.runtime.lastError;
                             res(r);
                         });
@@ -241,14 +241,22 @@
                 pilha.pop();
             }
         }
+        /* ADR-229 / ADR-230: Detecta acesso hierárquico por ponto (<alvo>.<membroParcial>) inclusive dentro de chamadas Marca (`STATUS(text.`, `IF (@_Obj.`) */
+        const mMem = !q ? antes.match(/((?:\$\$_?|\$__?|&_?|@@_?|@_?|##_?|#_?|%_?)?[A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ0-9_-]*)\.([A-Za-zÀ-ÿ0-9_-]*)$/) : null;
+        if (mMem) {
+            const alvoMem = mMem[1], filtroMem = mMem[2] || '';
+            return { modo: 'membro', alvo: alvoMem, termo: filtroMem, tokenIni: posCursor - filtroMem.length, alvoIni: posCursor - mMem[0].length, emAspas: false };
+        }
         const chamadaAtiva = pilha.length > 0 ? pilha[pilha.length - 1] : null;
         if (chamadaAtiva && chamadaAtiva.fnNome) {
             const fnReg = buscarFuncao(chamadaAtiva.fnNome);
-            const argTexto = antes.slice(chamadaAtiva.argStartPos).trim();
-            return { modo: 'arg', fnReg, fnNome: chamadaAtiva.fnNome, argIdx: chamadaAtiva.argIdx, argTexto, argStartPos: chamadaAtiva.argStartPos, emAspas: Boolean(q) };
+            if (fnReg) {
+                const argTexto = antes.slice(chamadaAtiva.argStartPos).trim();
+                return { modo: 'arg', fnReg, fnNome: chamadaAtiva.fnNome, argIdx: chamadaAtiva.argIdx, argTexto, argStartPos: chamadaAtiva.argStartPos, emAspas: Boolean(q) };
+            }
         }
         /* Fora de parênteses: extrai o token parcial sendo digitado no estágio atual */
-        const mTok = antes.match(/(?:^|[|\n>]\s*|,\s*)([+-]?[A-Za-zÀ-ÿ_$@&][A-Za-zÀ-ÿ0-9_$.]*)$/);
+        const mTok = antes.match(/(?:^|[|\n>\s,;=(])([+-]?(?:\/\/|#|REM\b|[A-Za-zÀ-ÿ_$@&%][A-Za-zÀ-ÿ0-9_$.#-]*))$/i);
         const termo = mTok ? mTok[1] : '';
         const tokenIni = mTok ? (posCursor - termo.length) : posCursor;
         return { modo: 'fn', termo, tokenIni, emAspas: Boolean(q) };
@@ -348,7 +356,7 @@
             /* ADR-117: Bloqueio dinâmico se a função exigir permissão ausente no manifest.json */
             const permCheck = verificarPermissaoFuncaoManifest(reg);
             if (!permCheck.habilitada) {
-                erros.push(`Função "${nome}" desabilitada pelo manifest.json: requer permissão "${permCheck.faltantes.join(', ')}".`);
+                erros.push(`Função "${nome}" indisponível com as permissões atuais da extensão: requer "${permCheck.faltantes.join(', ')}".`);
                 continue;
             }
 
@@ -422,6 +430,248 @@
         texto += ')';
         stops.push({ ini: texto.length, fim: texto.length, final: true });
         return { texto, stops };
+    }
+
+    /* ADR-229: Converte máscaras de uso com placeholders `${1:nome}` em texto + Tab-Stops navegáveis */
+    function construirSnippetDeMascara(mascaraRaw) {
+        const src = String(mascaraRaw || '');
+        if (!src) return { texto: '', stops: [{ ini: 0, fim: 0, final: true }] };
+        let texto = '';
+        const stopsOrd = [];
+        const rxPh = /\$\{(\d+)(?::([^}]*))?\}/g;
+        let last = 0, m;
+        while ((m = rxPh.exec(src)) !== null) {
+            texto += src.slice(last, m.index);
+            const ordem = Number(m[1]) || 1;
+            const ph = m[2] !== undefined ? m[2] : '';
+            const ini = texto.length;
+            texto += ph;
+            stopsOrd.push({ ordem, ini, fim: texto.length, arg: { nome: ph, nomePt: ph, tipo: 'any' } });
+            last = m.index + m[0].length;
+        }
+        texto += src.slice(last);
+        stopsOrd.sort((a, b) => a.ordem - b.ordem || a.ini - b.ini);
+        const stops = stopsOrd.map(({ ini, fim, arg }) => ({ ini, fim, arg }));
+        stops.push({ ini: texto.length, fim: texto.length, final: true });
+        return { texto, stops };
+    }
+
+    /* ADR-229: Extrai hierarquia de classes (`CLASS Filha EXTENDS Pai`) declaradas no código do editor */
+    function extrairClassesDoCodigo(codigoFonte) {
+        const mapa = new Map();
+        const txt = String(codigoFonte || '');
+        const rxCls = /(?:^|\n)\s*CLASS\s+([A-Za-z_][A-Za-z0-9_]*)(?:\s+EXTENDS\s+([A-Za-z_][A-Za-z0-9_]*))?([\s\S]*?)(?=(?:\n\s*CLASS\s+|$))/gi;
+        let m;
+        while ((m = rxCls.exec(txt)) !== null) {
+            const nm = m[1], pai = m[2] || '', corpo = m[3] || '';
+            const attrs = new Set(), methods = [];
+            const rxAttr = /this\.([A-Za-z_][A-Za-z0-9_]*)\s*=/g;
+            let ma;
+            while ((ma = rxAttr.exec(corpo)) !== null) attrs.add(ma[1]);
+            const rxMet = /(?:^|\n)\s*(?:(STATIC|ASYNC|GET|SET)\s+)*(?:FUNCTION\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*\(([^)]*)\)/gi;
+            let mm;
+            while ((mm = rxMet.exec(corpo)) !== null) {
+                const mod = String(mm[1] || '').toLowerCase(), nmM = mm[2], ps = String(mm[3] || '').trim();
+                if (/^(?:if|for|while|until|switch|match|catch|retry|parallel|with|return)$/i.test(nmM)) continue;
+                const pLista = ps ? ps.split(',').map((x) => x.trim().split(/[:=]/)[0].trim()).filter(Boolean) : [];
+                const phs = pLista.map((p, idx) => '${' + (idx + 1) + ':' + p + '}').join(', ');
+                methods.push({
+                    nome: nmM,
+                    kind: mod === 'get' ? 'getter' : (mod === 'set' ? 'setter' : 'funcao'),
+                    estatico: mod === 'static',
+                    assinatura: mod === 'get' ? nmM : `${nmM}(${pLista.join(', ')})`,
+                    mascara: mod === 'get' ? nmM : (mod === 'set' ? `${nmM} = \${1:valor}` : `${nmM}(${phs})`)
+                });
+            }
+            mapa.set(nm.toLowerCase(), { nome: nm, pai, attrs: Array.from(attrs), methods });
+        }
+        return mapa;
+    }
+
+    /* ADR-229: Lista atributos e funções de um objeto, de seus PAIS (herança/subtela pai) e de seus FILHOS com máscaras de uso obrigatórias */
+    function listarMembrosHierarquicos(alvoRaw, ctxStudio = null, codigoFonte = '') {
+        const alvo = String(alvoRaw || '').trim().replace(/\.$/, '');
+        if (!alvo) return { alvo: '', tipo: '', itens: [] };
+        const Std = (root && root.JusGovMarcaStdlibCryptoAmbiente) || null;
+        const itens = [];
+        const addItem = (origem, grupoRotulo, tipoMembro, nome, assinatura, mascara, retorno, resumo, detalhe = '', exemplo = '') => {
+            itens.push({
+                origem,
+                grupoRotulo,
+                tipoMembro,
+                nome,
+                assinatura: assinatura || nome,
+                mascara: mascara || assinatura || nome,
+                retorno: retorno || 'any',
+                resumo: resumo || `${tipoMembro} de ${alvo}`,
+                detalhe: detalhe || resumo || '',
+                exemplo: exemplo || `${alvo}.${String(mascara || nome).replace(/\$\{\d+:([^}]*)\}/g, '$1')}`
+            });
+        };
+
+        if (alvo.startsWith('@')) {
+            const uidObj = alvo.replace(/^@_?/, '');
+            const inspDom = (Std && typeof Std.inspecionarObjeto === 'function') ? Std.inspecionarObjeto('@_objeto') : { attrs: ['exists', 'visible', 'text', 'value', 'count'], methods: ['click', 'smartClick', 'fill', 'read', 'wait', 'parent', 'children', 'inspect'] };
+            inspDom.attrs.forEach((a) => addItem('self', '🔹 Próprio (Atributos)', 'atributo', a, `${alvo}.${a}`, a, a === 'exists' || a === 'visible' || a === 'checked' || a === 'disabled' ? 'boolean' : (a === 'count' ? 'number' : 'string'), `Atributo nativo "${a}" do objeto DOM ${alvo}`));
+            inspDom.methods.forEach((m) => {
+                const mascM = m === 'fill' || m === 'smartFill' ? `${m}(\${1:$_Valor})`
+                    : (m === 'wait' || m === 'waitGone' ? `${m}(\${1:5s})`
+                    : (m === 'hasClass' || m === 'notHasClass' ? `${m}("\${1:classe}")`
+                    : (m === 'hasId' || m === 'notHasId' ? `${m}("\${1:id}")`
+                    : (m === 'hasAttr' || m === 'notHasAttr' ? `${m}("\${1:atributo}", "\${2:valor}")`
+                    : (['hasText', 'notHasText', 'has', 'notHas', 'contains', 'notContains'].includes(m) ? `${m}("\${1:trecho}")`
+                    : `${m}()`)))));
+                addItem('self', '🔹 Próprio (Funções)', 'funcao', m, `${alvo}.${m}()`, mascM, m === 'read' ? 'string' : 'boolean', `Função nativa "${m}" sobre ${alvo}`);
+            });
+            if (ctxStudio && typeof ctxStudio === 'object') {
+                const repo = ctxStudio.repositorioObjetos || ctxStudio.objetos || {};
+                const defObj = repo[uidObj] || Object.values(repo).find((o) => o && String(o.id || '').toLowerCase() === uidObj.toLowerCase()) || null;
+                if (defObj && defObj.subtelaId) {
+                    const subs = Array.isArray(ctxStudio.subtelas) ? ctxStudio.subtelas : [];
+                    let curSub = subs.find((s) => s && (s.id === defObj.subtelaId || s.nome === defObj.subtelaId));
+                    let nvP = 1;
+                    while (curSub && nvP <= 5) {
+                        addItem('parent', `⬆ Pai #${nvP}: #_${curSub.id || curSub.nome}`, 'pai', curSub.id || curSub.nome, `tab.verify(#_${curSub.id || curSub.nome}, ${alvo})`, `tab.verify(#_${curSub.id || curSub.nome}, ${alvo}, expected = \${1:$_Esperado})`, 'record', `Subtela ancestral (${curSub.tipo || 'janela'}): ${curSub.nome || curSub.id}`);
+                        curSub = curSub.paiSubtelaId ? subs.find((s) => s && s.id === curSub.paiSubtelaId) : null;
+                        nvP++;
+                    }
+                }
+            }
+            return { alvo, tipo: 'objeto_dom', itens };
+        }
+
+        if (alvo.startsWith('#') && !alvo.startsWith('##')) {
+            const uidSub = alvo.replace(/^#_?/, '');
+            const inspJan = (Std && typeof Std.inspecionarObjeto === 'function') ? Std.inspecionarObjeto('#_janela') : { attrs: ['url', 'title'], methods: ['verify', 'waitLoaded', 'focus', 'close'] };
+            inspJan.attrs.forEach((a) => addItem('self', '🔹 Próprio (Atributos)', 'atributo', a, `${alvo}.${a}`, a, 'string', `Atributo "${a}" da subtela/guia ${alvo}`));
+            inspJan.methods.forEach((m) => {
+                const mascM = m === 'verify' ? `verify(\${1:@_Objeto}, expected = \${2:$_Valor}, waitMs = \${3:8s})` : (m === 'waitLoaded' ? `waitLoaded(\${1:10s})` : `${m}()`);
+                addItem('self', '🔹 Próprio (Funções)', 'funcao', m, `tab.${m}(${alvo})`, mascM, 'record', `Operação de guia "${m}" sobre ${alvo}`);
+            });
+            if (ctxStudio && typeof ctxStudio === 'object') {
+                const subs = Array.isArray(ctxStudio.subtelas) ? ctxStudio.subtelas : [];
+                const atualSub = subs.find((s) => s && (s.id === uidSub || s.nome === uidSub));
+                if (atualSub) {
+                    let curP = atualSub.paiSubtelaId ? subs.find((s) => s && s.id === atualSub.paiSubtelaId) : null;
+                    let nvS = 1;
+                    while (curP && nvS <= 5) {
+                        addItem('parent', `⬆ Pai #${nvS}: #_${curP.id}`, 'pai', curP.id, `#_${curP.id}`, `#_${curP.id}`, 'tabRef', `Subtela pai (${curP.tipo || 'janela'}): ${curP.nome || curP.id}`);
+                        curP = curP.paiSubtelaId ? subs.find((s) => s && s.id === curP.paiSubtelaId) : null;
+                        nvS++;
+                    }
+                    subs.filter((s) => s && s.paiSubtelaId === atualSub.id).forEach((sf) => {
+                        addItem('child', '⬇ Filhos (Subtelas)', 'filho', `#_${sf.id}`, `#_${sf.id}`, `#_${sf.id}`, 'tabRef', `Subtela filha (${sf.tipo || 'iframe'}): ${sf.nome || sf.id}`);
+                    });
+                    const repo = ctxStudio.repositorioObjetos || ctxStudio.objetos || {};
+                    Object.keys(repo).forEach((kO) => {
+                        const ob = repo[kO];
+                        if (ob && ob.subtelaId === atualSub.id) {
+                            addItem('child', '⬇ Filhos (Objetos DOM)', 'filho', `@_${kO}`, `@_${kO}`, `@_${kO}`, 'object', `Objeto DOM filho em ${alvo}: ${ob.descricao || kO}`);
+                        }
+                    });
+                    (Array.isArray(atualSub.estados) ? atualSub.estados : []).forEach((es) => {
+                        if (es && es.id) addItem('child', '⬇ Filhos (Estados)', 'atributo', es.id, `${alvo}.${es.id}`, es.id, 'string', `Estado declarativo vinculado a $_${es.variavel || es.id}`);
+                    });
+                }
+            }
+            return { alvo, tipo: 'subtela', itens };
+        }
+
+        if (alvo.startsWith('##')) {
+            const inspTab = (Std && typeof Std.inspecionarObjeto === 'function') ? Std.inspecionarObjeto('##_tabela') : { attrs: ['rows', 'cols', 'count'], methods: ['lookup', 'find', 'filter'] };
+            inspTab.attrs.forEach((a) => addItem('self', '🔹 Próprio (Atributos)', 'atributo', a, `${alvo}.${a}`, a, 'any', `Atributo "${a}" da tabela ${alvo}`));
+            inspTab.methods.forEach((m) => {
+                const mascT = m === 'lookup' ? `lookup("\${1:Coluna}", \${2:$__chave}, operator = "\${3:contains}", map = "\${4:ColunaDestino}")` : `${m}(\${1:criterio})`;
+                addItem('self', '🔹 Próprio (Funções)', 'funcao', m, `${alvo}.${m}(...)`, mascT, 'any', `Método "${m}" de consulta sobre ${alvo}`);
+            });
+            return { alvo, tipo: 'tabela', itens };
+        }
+        if (alvo.startsWith('@@')) {
+            addItem('self', '🔹 Próprio (Funções)', 'funcao', 'form', `DIALOG form(${alvo}) -> $__Resp`, `DIALOG form(${alvo}) -> \${1:$__Resp}`, 'record', `Abre diálogo compacto ${alvo}`);
+            const uidDlg = alvo.replace(/^@@_?/, '');
+            const dlgDef = ctxStudio && ctxStudio.telasDialogo && ctxStudio.telasDialogo[uidDlg];
+            if (dlgDef && Array.isArray(dlgDef.campos)) {
+                dlgDef.campos.forEach((cp) => {
+                    if (cp && cp.variavel) addItem('child', '⬇ Filhos (Campos)', 'atributo', cp.variavel, `${alvo}.${cp.variavel}`, cp.variavel, cp.tipo || 'string', `Campo do diálogo: ${cp.rotulo || cp.variavel}`);
+                });
+            }
+            return { alvo, tipo: 'dialogo', itens };
+        }
+
+        const classesCod = extrairClassesDoCodigo(codigoFonte);
+        const clsAlvo = classesCod.get(alvo.toLowerCase());
+        if (clsAlvo) {
+            clsAlvo.attrs.forEach((a) => addItem('self', `🔹 Próprio (${clsAlvo.nome})`, 'atributo', a, `${clsAlvo.nome}.${a}`, a, 'any', `Atributo próprio de ${clsAlvo.nome}`));
+            clsAlvo.methods.forEach((m) => addItem('self', `🔹 Próprio (${clsAlvo.nome})`, m.kind, m.nome, `${clsAlvo.nome}.${m.assinatura}`, m.mascara, 'any', `${m.estatico ? 'Estático' : 'Método'} próprio de ${clsAlvo.nome}`));
+            let paiNm = clsAlvo.pai, nvC = 1;
+            while (paiNm && nvC <= 6) {
+                const clsPai = classesCod.get(paiNm.toLowerCase());
+                if (!clsPai) break;
+                clsPai.attrs.forEach((a) => addItem('parent', `⬆ Pai #${nvC} (${clsPai.nome})`, 'atributo', a, `${clsPai.nome}.${a}`, a, 'any', `Atributo herdado da classe pai ${clsPai.nome}`));
+                clsPai.methods.forEach((m) => addItem('parent', `⬆ Pai #${nvC} (${clsPai.nome})`, m.kind, m.nome, `${clsPai.nome}.${m.assinatura}`, m.mascara, 'any', `Função herdada da classe pai ${clsPai.nome}`));
+                paiNm = clsPai.pai; nvC++;
+            }
+            classesCod.forEach((subC) => {
+                if (subC.pai && subC.pai.toLowerCase() === clsAlvo.nome.toLowerCase()) {
+                    addItem('child', `⬇ Filha (${subC.nome})`, 'filho', subC.nome, `new ${subC.nome}()`, `new ${subC.nome}(\${1:args})`, 'record', `Subclasse filha que herda de ${clsAlvo.nome}`);
+                }
+            });
+            return { alvo: clsAlvo.nome, tipo: 'class', itens };
+        }
+
+        if (Std && typeof Std.inspecionarObjeto === 'function') {
+            const inspD = Std.inspecionarObjeto(alvo);
+            if (inspD && inspD.tipo === 'dominio') {
+                inspD.attrs.forEach((a) => addItem('self', `🔹 ${alvo} (Atributos)`, 'atributo', a, `${alvo}.${a}`, a, 'any', `Atributo nativo de ${alvo}`));
+                inspD.methods.forEach((m) => {
+                    const mascFn = (alvo.toLowerCase() === 'obj' || alvo.toLowerCase() === 'reflect') && ['attrs', 'methods', 'members', 'inspect'].includes(m)
+                        ? `${m}(\${1:$__alvo}, "\${2:all}")`
+                        : `${m}(\${1:valor})`;
+                    addItem('self', `🔹 ${alvo} (Funções)`, 'funcao', m, `${alvo}.${m}(...)`, mascFn, 'any', `Função nativa ${alvo}.${m}()`);
+                });
+                (inspD.parents || []).forEach((p) => {
+                    (p.attrs || []).forEach((a) => addItem('parent', `⬆ Pai: ${p.nome}`, 'atributo', a, `${p.nome}.${a}`, a, 'any', `Atributo do domínio pai ${p.nome}`));
+                    (p.methods || []).forEach((m) => addItem('parent', `⬆ Pai: ${p.nome}`, 'funcao', m, `${p.nome}.${m}(...)`, `${m}(\${1:args})`, 'any', `Função herdada do domínio pai ${p.nome}`));
+                });
+                (inspD.children || []).forEach((c) => {
+                    addItem('child', `⬇ Filhos (${c.nome})`, 'filho', c.nome, `${c.nome}.*`, `${c.nome}.\${1:metodo}()`, 'object', `Subdomínio filho de ${alvo} (${(c.methods || []).length} funções)`);
+                });
+                return { alvo, tipo: 'dominio', itens };
+            }
+        }
+
+        if (alvo.startsWith('$') || alvo.startsWith('&')) {
+            [
+                ['length', 'atributo', 'length', 'number', 'Tamanho de texto ou lista'],
+                ['has', 'funcao', `${alvo}.has("\${1:termo}")`, 'boolean', 'Verifica se texto, lista ou objeto contém o termo/item/chave'],
+                ['notHas', 'funcao', `${alvo}.notHas("\${1:termo}")`, 'boolean', 'Negação de .has(): retorna TRUE se NÃO contiver'],
+                ['contains', 'funcao', `${alvo}.contains("\${1:termo}")`, 'boolean', 'Alias de .has() para substring ou item em lista'],
+                ['notContains', 'funcao', `${alvo}.notContains("\${1:termo}")`, 'boolean', 'Retorna TRUE se NÃO contiver o termo ou item'],
+                ['startsWith', 'funcao', `${alvo}.startsWith("\${1:prefixo}")`, 'boolean', 'Verifica se o texto inicia com o prefixo'],
+                ['notStartsWith', 'funcao', `${alvo}.notStartsWith("\${1:prefixo}")`, 'boolean', 'Verifica se o texto NÃO inicia com o prefixo'],
+                ['endsWith', 'funcao', `${alvo}.endsWith("\${1:sufixo}")`, 'boolean', 'Verifica se o texto termina com o sufixo'],
+                ['notEndsWith', 'funcao', `${alvo}.notEndsWith("\${1:sufixo}")`, 'boolean', 'Verifica se o texto NÃO termina com o sufixo'],
+                ['equals', 'funcao', `${alvo}.equals(\${1:$_Outro})`, 'boolean', 'Comparação exata de igualdade'],
+                ['notEquals', 'funcao', `${alvo}.notEquals(\${1:$_Outro})`, 'boolean', 'Comparação exata de diferença'],
+                ['equalsIgnoreCase', 'funcao', `${alvo}.equalsIgnoreCase("\${1:texto}")`, 'boolean', 'Igualdade textual ignorando maiúsculas/minúsculas'],
+                ['notEqualsIgnoreCase', 'funcao', `${alvo}.notEqualsIgnoreCase("\${1:texto}")`, 'boolean', 'Diferença textual ignorando maiúsculas/minúsculas'],
+                ['matches', 'funcao', `${alvo}.matches("\${1:^\\\\d+$}")`, 'boolean', 'Verifica se o texto casa com a expressão regular'],
+                ['notMatches', 'funcao', `${alvo}.notMatches("\${1:erro}")`, 'boolean', 'Verifica se o texto NÃO casa com a expressão regular'],
+                ['isEmpty', 'funcao', `${alvo}.isEmpty()`, 'boolean', 'Retorna TRUE se vazio, nulo ou sem itens'],
+                ['notEmpty', 'funcao', `${alvo}.notEmpty()`, 'boolean', 'Retorna TRUE se possuir conteúdo ou itens'],
+                ['hasKey', 'funcao', `${alvo}.hasKey("\${1:chave}")`, 'boolean', 'Verifica se o objeto possui a chave informada'],
+                ['notHasKey', 'funcao', `${alvo}.notHasKey("\${1:chave}")`, 'boolean', 'Verifica se o objeto NÃO possui a chave informada'],
+                ['hasValue', 'funcao', `${alvo}.hasValue(\${1:valor})`, 'boolean', 'Verifica se o objeto ou lista contém o valor'],
+                ['notHasValue', 'funcao', `${alvo}.notHasValue(\${1:valor})`, 'boolean', 'Verifica se o objeto ou lista NÃO contém o valor'],
+                ['attrs', 'funcao', `obj.attrs(${alvo}, "\${1:all}")`, 'list', 'Listar atributos próprios, dos pais ou dos filhos'],
+                ['methods', 'funcao', `obj.methods(${alvo}, "\${1:all}")`, 'list', 'Listar funções/métodos próprios, dos pais ou dos filhos'],
+                ['parents', 'funcao', `obj.parents(${alvo})`, 'list', 'Listar cadeia de pais/ancestrais'],
+                ['children', 'funcao', `obj.children(${alvo}, \${1:2})`, 'list', 'Listar filhos diretos/aninhados'],
+                ['inspect', 'funcao', `obj.inspect(${alvo}, "\${1:all}")`, 'record', 'Inspeção hierárquica completa do objeto']
+            ].forEach(([nm, tp, ms, rt, rs]) => addItem('self', `🔹 Membros & Introspecção (${alvo})`, tp, nm, ms, ms, rt, rs));
+            return { alvo, tipo: 'variavel', itens };
+        }
+        return { alvo, tipo: 'desconhecido', itens: [] };
     }
 
 
@@ -561,7 +811,8 @@
             return { ok: erros.length === 0, erros, avisos, tipo };
         }
         if (tipo === 'url_padrao') {
-            const itens = s.split('|').map((x) => x.trim()).filter(Boolean);
+            /* UX-119 / ADR-180: Aceita multiplas URLs/dominios separados por quebra de linha, virgula, ponto-e-virgula ou pipe */
+            const itens = s.split(/[|,;\n]+/).map((x) => x.trim()).filter(Boolean);
             itens.forEach((u) => {
                 if (/\s/.test(u)) erros.push(`URL/rota não pode conter espaços: "${u}".`);
                 if (/^(?:javascript|vbscript|data):/i.test(u)) erros.push(`Esquema não permitido em rota: "${u}".`);
@@ -574,8 +825,9 @@
             return { ok: erros.length === 0, erros, avisos, tipo };
         }
         if (tipo === 'sigilo_var') {
+            /* ADR-178 / ROOT-38: Permite hifen e simbolos internos em nomes de variaveis (ex.: $_Selecionado-Processo, Listagem-Tarefa), proibindo apenas espacos */
             if (/\s/.test(s)) erros.push('Nome de variável não pode conter espaços.');
-            else if (!/^(?:\$\$_?|\$__?|\$_?|&_)?[A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ0-9_.]*$/.test(s)) erros.push(`Identificador de variável inválido: "${s}".`);
+            else if (!/^(?:\$\$_?|\$__?|\$_?|&_)?[A-Za-zÀ-ÿ_][A-Za-zÀ-ÿ0-9_./-]*$/.test(s)) erros.push(`Identificador de variável inválido: "${s}".`);
             return { ok: erros.length === 0, erros, avisos, tipo };
         }
         if (tipo === 'sigilo_obj') {
@@ -686,15 +938,15 @@
         const codigo = String(opcoes.codigo || (ehErro ? 'CONTRATO_ERRO' : 'CONTRATO_AVISO'));
         const origem = String(opcoes.origem || 'studio_contrato');
 
-        /* 1) Publicação centralizada no Monitor Global (com anti-spam 500ms) */
+        /* 1) Publicação centralizada no Monitor Global (com anti-spam 500ms) - BUG-213: renomeado chaveDedupMon (evita SyntaxError) */
         const agora = Date.now();
-        const chaveDedup = `${codigo}|${msgLimpa}`;
-        if ((ehErro || ehAlerta) && opcoes.publicarMonitor !== false && (agora - _ultimoDiagMonitorTs > 500 || chaveDedup !== _ultimoDiagMonitorChave)) {
+        const chaveDedupMon = `${codigo}|${msgLimpa}`;
+        if ((ehErro || ehAlerta) && opcoes.publicarMonitor !== false && (agora - _ultimoDiagMonitorTs > 500 || chaveDedupMon !== _ultimoDiagMonitorChave)) {
             _ultimoDiagMonitorTs = agora;
-            _ultimoDiagMonitorChave = chaveDedup;
+            _ultimoDiagMonitorChave = chaveDedupMon;
             try {
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', {
                         acao: 'AUTOMATE_MONITOR_PUBLICAR_DIAGNOSTICO',
                         diagnostico: {
                             origem,
@@ -711,6 +963,13 @@
             } catch (_) { }
         }
 
+        /* 1.5) ENG-17 / ADR-128: Canal Unificado de Interface (`JusGovInterfaceUsuario`) quando fora do toast interno do Studio */
+        if (opcoes.apenasMonitor !== true && typeof window !== 'undefined' && window.JusGovInterfaceUsuario && typeof window.JusGovInterfaceUsuario.obterCliente === 'function' && !window.__JUSGOV_STUDIO_ATUAL__) {
+            try {
+                const cliIntUi = window.JusGovInterfaceUsuario.obterCliente('studio');
+                cliIntUi.notificar({ tipo: ehErro ? 'erro' : (ehAlerta ? 'aviso' : 'info'), mensagem: msgLimpa, codigo });
+            } catch (_) { }
+        }
         /* 2) Canal Studio (Toast UX-15 com fechamento por timeout 4,5s/8s, clique, tecla e blur) */
         const ide = opcoes.ide || (typeof window !== 'undefined' ? window.__JUSGOV_STUDIO_ATUAL__ : null);
         if (ide && opcoes.apenasMonitor !== true) {
@@ -742,7 +1001,7 @@
             }
             if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 try {
-                    chrome.runtime.sendMessage({
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('automate', {
                         acao: 'EXIBIR_MENSAGEM_NA_TELA',
                         payload: { idHost: 'jusgov-automate-central-msg', mensagem: textoFinal, corBorda, duracaoMs, posicao: 'topo_centro' }
                     }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
@@ -826,10 +1085,12 @@
         checar('variavel', passo.variavel, 'sigilo_var');
         checar('transformacoes', passo.transformacoes, 'expressao_pipe');
 
-        /* Recursão em ramos estruturados (IF, LOOP, TRY_CATCH, GROUP, PARALLEL) */
-        ['passos', 'entao', 'senao', 'tentar', 'capturar', 'finais', 'ramos'].forEach((propRamo) => {
+        ['passos', 'entao', 'senao', 'tentar', 'capturar', 'finalmente', 'finais', 'ramos'].forEach((propRamo) => {
             if (Array.isArray(passo[propRamo])) {
-                passo[propRamo].forEach((sub, idxSub) => auditarContratoPasso(sub, `${localPrefixo}.${propRamo}[${idxSub + 1}]`, rotinaId, erros, avisos, contRef));
+                passo[propRamo].forEach((sub, idxSub) => {
+                    if (Array.isArray(sub)) sub.forEach((subIt, idxIt) => auditarContratoPasso(subIt, `${localPrefixo}.${propRamo}[${idxSub + 1}][${idxIt + 1}]`, rotinaId, erros, avisos, contRef));
+                    else auditarContratoPasso(sub, `${localPrefixo}.${propRamo}[${idxSub + 1}]`, rotinaId, erros, avisos, contRef);
+                });
             }
         });
     }
@@ -930,7 +1191,7 @@
         });
     }
 
-    function auditarComando(cmd) {
+    function auditarComando(cmd, ctx = null) {
         const erros = [], avisos = [];
         const contRef = { n: 0 };
         if (!cmd || typeof cmd !== 'object') return { ok: true, totalVerificados: 0, erros, avisos };
@@ -946,7 +1207,7 @@
             contRef.n++;
             aplicarClausulasDeclarativasComando(cmd, cmd.contrato, 'erro', erros, avisos);
         }
-        const permissoesNecessarias = auditarCamadasAvancadasV3(ctx, erros, avisos, contRef);
+        const permissoesNecessarias = ctx ? auditarCamadasAvancadasV3(ctx, erros, avisos, contRef) : [];
         return { ok: erros.length === 0, totalVerificados: contRef.n, erros, avisos, permissoesNecessarias };
     }
 
@@ -1042,7 +1303,7 @@
         Array.from(permissoesNecessarias).forEach((perm) => {
             if (!capsAtivas.has(perm)) {
                 contRef.n++;
-                erros.push({ local: 'Manifest MV3', campo: 'permissions', mensagem: `Função utilizada exige permissão "${perm}", ausente no manifest.json atual (desabilitada dinamicamente).` });
+                erros.push({ local: 'Permissões da Extensão', campo: 'permissões', mensagem: `Função utilizada exige a permissão "${perm}", não habilitada na configuração atual da extensão.` });
             }
         });
         return Array.from(permissoesNecessarias);
@@ -1066,7 +1327,7 @@
             const locS = `Subtela #${s.id || s.nome || '?'}`;
             contRef.n++;
             if (s.seletorFrame) validarValorPorContrato(s.seletorFrame, 'seletor_css_xpath').erros.forEach((m) => erros.push({ local: locS, campo: 'seletorFrame', mensagem: m }));
-            if (s.rotas) validarValorPorContrato(s.rotas, 'url_padrao').erros.forEach((m) => erros.push({ local: locS, campo: 'rotas', mensagem: m }));
+            if (Array.isArray(s.rotas)) { s.rotas.forEach((rtItem, idxRt) => { if (rtItem) validarValorPorContrato(rtItem, 'url_padrao').erros.forEach((m) => erros.push({ local: `${locS}.rotas[${idxRt + 1}]`, campo: 'rotas', mensagem: m })); }); } else if (s.rotas) { validarValorPorContrato(s.rotas, 'url_padrao').erros.forEach((m) => erros.push({ local: locS, campo: 'rotas', mensagem: m })); }
             (Array.isArray(s.regioes) ? s.regioes : []).forEach((rg) => {
                 if (rg && rg.seletor) {
                     contRef.n++;
@@ -1168,6 +1429,8 @@
         static carregarCatalogo() { return carregarCatalogoSSOT(); }
         static obterIndiceFuncoes() { return _indiceFuncoes; }
         static buscarFuncao(nome) { return buscarFuncao(nome); }
+        static construirSnippetDeMascara(mascara) { return construirSnippetDeMascara(mascara); }
+        static listarMembrosHierarquicos(alvo, ctxStudio, codigoFonte) { return listarMembrosHierarquicos(alvo, ctxStudio, codigoFonte); }
         static validarExpressaoEstrita(expr, tipoIni) { return validarExpressaoEstrita(expr, tipoIni); }
         static inferirTipoFluxo(expr, pos, tipoIni) { return inferirTipoFluxoAteCursor(expr, pos, tipoIni); }
         static inferirContratoPorRotulo(rotulo) { return inferirContratoPorRotulo(rotulo); }
@@ -1192,6 +1455,7 @@
             if (hostWrap && getComputedStyle(hostWrap).position === 'static') hostWrap.style.position = 'relative';
             const obterIdioma = () => (typeof opcoes.obterIdioma === 'function' ? opcoes.obterIdioma() : (opcoes.idioma || 'pt_BR'));
             const obterVars = () => (typeof opcoes.obterVariaveis === 'function' ? (opcoes.obterVariaveis() || []) : []);
+            const obterCtx = () => (typeof opcoes.obterContexto === 'function' ? opcoes.obterContexto() : (opcoes.contexto || null));
             const tipoInicial = opcoes.tipoInicial || 'string';
             const modoCodigoMultilinha = Boolean(opcoes.multilinha || inputEl.tagName === 'TEXTAREA');
             const helpTarget = opcoes.helpBar || null;
@@ -1254,9 +1518,9 @@
                     helpTarget.appendChild(criarEl('span', { color: '#f8fafc', fontWeight: '700' }, ')'));
                     const argAt = reg.args[ctxC.argIdx];
                     if (argAt && argAt.dicaPt) {
-                        helpTarget.appendChild(criarEl('span', { color: '#e2e8f0', fontFamily: 'system-ui, sans-serif' }, ` — ${argAt.dicaPt}`));
+                        helpTarget.appendChild(criarEl('span', { color: '#e2e8f0', fontFamily: 'system-ui, sans-serif' }, ` - ${argAt.dicaPt}`));
                     } else {
-                        helpTarget.appendChild(criarEl('span', { color: '#e2e8f0', fontFamily: 'system-ui, sans-serif' }, ` — ${reg.descricaoRapida}`));
+                        helpTarget.appendChild(criarEl('span', { color: '#e2e8f0', fontFamily: 'system-ui, sans-serif' }, ` - ${reg.descricaoRapida}`));
                     }
                     if (tabStops) {
                         helpTarget.appendChild(criarEl('span', { color: '#38bdf8', fontSize: '10px' }, ' [Tab: próximo parâmetro · Esc: sair]'));
@@ -1274,7 +1538,7 @@
 
             const aplicarItemSelecionado = (item) => {
                 if (!item) return;
-                if (item.desabilitada) { notificarCentralMensagens({ nivel: 'warning', codigo: 'PERMISSAO_MANIFEST', origem: 'intellisense', mensagem: `Função desabilitada: ${item.motivoDesab || 'sem permissão no manifest.json'}.` }); fecharMenu(); return; }
+                if (item.desabilitada) { notificarCentralMensagens({ nivel: 'warning', codigo: 'PERMISSAO_MANIFEST', origem: 'intellisense', mensagem: `Função indisponível: ${item.motivoDesab || 'permissão não habilitada na extensão'}.` }); fecharMenu(); return; }
                 const val = inputEl.value;
                 const pos = inputEl.selectionStart ?? val.length;
                 const end = inputEl.selectionEnd ?? pos;
@@ -1308,8 +1572,27 @@
                     return;
                 }
 
-                /* Inserção de fórmula com Tab-Stops! */
+                /* ADR-229: Inserção com Máscara de Uso obrigatória + Tab-Stops para comandos básicos Marca v2.5 e membros hierárquicos */
                 const ctxC = analisarContextoCursor(val, pos);
+                if (item.tipoItem === 'marca_basico' || item.tipoItem === 'membro_obj') {
+                    const iniM = (item.substituirAlvo && ctxC.alvoIni !== undefined) ? ctxC.alvoIni : (ctxC.tokenIni ?? pos);
+                    const snipM = construirSnippetDeMascara(item.mascara || item.inserir || item.titulo);
+                    const novoValM = val.slice(0, iniM) + snipM.texto + val.slice(end);
+                    inputEl.value = novoValM;
+                    fecharMenu();
+                    if (typeof opcoes.aoAlterar === 'function') opcoes.aoAlterar(inputEl.value);
+                    if (snipM.stops.length > 1) {
+                        tabStops = { stops: snipM.stops.map((s) => ({ ini: iniM + s.ini, fim: iniM + s.fim, arg: s.arg || null, final: Boolean(s.final) })), atual: 0, ultimoLen: novoValM.length };
+                        selecionarStopAtual();
+                    } else {
+                        const npM = iniM + snipM.texto.length;
+                        inputEl.focus(); inputEl.setSelectionRange(npM, npM);
+                        atualizarSignatureHelp();
+                        if (snipM.texto.endsWith('.')) abrirSugestoes(true);
+                    }
+                    return;
+                }
+                /* Inserção de fórmula Pipe com Tab-Stops! */
                 const ini = ctxC.modo === 'fn' ? (ctxC.tokenIni ?? pos) : pos;
                 const snip = construirSnippetComStops(item.fnReg, idioma);
                 const novoVal = val.slice(0, ini) + snip.texto + val.slice(end);
@@ -1338,7 +1621,24 @@
                 const tipoFluxo = inferirTipoFluxoAteCursor(inputEl.value, pos, tipoInicial);
                 let lista = [];
 
-                if (ctxC.modo === 'arg' && ctxC.fnReg) {
+                if (ctxC.modo === 'membro' && ctxC.alvo) {
+                    const resH = listarMembrosHierarquicos(ctxC.alvo, obterCtx(), inputEl.value);
+                    const qMem = String(ctxC.termo || '').toLowerCase();
+                    const filtradosM = (resH.itens || []).filter((it) => !qMem || it.nome.toLowerCase().includes(qMem) || it.resumo.toLowerCase().includes(qMem));
+                    const corOrig = { self: '#38bdf8', parent: '#fbbf24', child: '#34d399' };
+                    const bdgOrig = { self: 'PRÓPRIO', parent: 'PAI', child: 'FILHO' };
+                    lista = filtradosM.slice(0, 40).map((m) => ({
+                        tipoItem: 'membro_obj',
+                        membroReg: m,
+                        substituirAlvo: Boolean(m.mascara && (m.mascara.startsWith('obj.') || m.mascara.startsWith('tab.') || m.mascara.startsWith('DIALOG ') || m.mascara.startsWith('new ') || m.mascara.startsWith('@_') || m.mascara.startsWith('#_') || (m.tipoMembro === 'filho' && m.mascara.includes('.')))),
+                        titulo: `${m.tipoMembro === 'atributo' ? '◆' : (m.tipoMembro === 'filho' ? '↳' : (m.tipoMembro === 'pai' ? '⬆' : 'ƒ'))} ${m.nome}`,
+                        mascara: m.mascara,
+                        sub: `[${m.grupoRotulo}] ${m.resumo} · Máscara: ${m.mascara.replace(/\$\{\d+:([^}]*)\}/g, '$1')}`,
+                        cor: corOrig[m.origem] || '#7dd3fc',
+                        badge: `${bdgOrig[m.origem] || 'MEM'} · ${m.retorno}`,
+                        tip: `[${m.grupoRotulo}] ${m.assinatura}\nMáscara: ${m.mascara}\n${m.detalhe}\nEx.: ${m.exemplo}`
+                    }));
+                } else if (ctxC.modo === 'arg' && ctxC.fnReg) {
                     const argSpec = ctxC.fnReg.args[ctxC.argIdx];
                     const filtA = String(ctxC.argTexto || '').replace(/^["']|["']$/g, '').toLowerCase();
                     if (argSpec && argSpec.opcoes && argSpec.opcoes.length > 0) {
@@ -1361,6 +1661,49 @@
                         lista = obterVars().filter((v) => v.toLowerCase().includes(termo)).slice(0, 25)
                             .map((v) => ({ tipoItem: 'var_val', titulo: v, sub: 'Variável / Objeto do contexto', inserir: v, cor: '#34d399', badge: 'CTX' }));
                     } else {
+                        /* ADR-229: Em editor de código Marca, incluir 100% do básico + máscaras obrigatórias + domínios raiz no autocompletar hierarquizado */
+                        const listaBasicos = [];
+                        if (modoCodigoMultilinha) {
+                            const StdAj = (root && root.JusGovMarcaStdlibCryptoAmbiente) || null;
+                            const catBas = (StdAj && typeof StdAj.obterCatalogoAjudaLinguagem === 'function') ? StdAj.obterCatalogoAjudaLinguagem() : [];
+                            for (let b = 0; b < catBas.length; b++) {
+                                const itB = catBas[b];
+                                if (!itB) continue;
+                                const hayB = `${itB.rotulo} ${itB.assinatura} ${itB.mascara} ${itB.resumo} ${itB.categoria}`.toLowerCase();
+                                if (termo && !hayB.includes(termo)) continue;
+                                const scB = !termo ? 120 : (String(itB.rotulo || '').toLowerCase().startsWith(termo) || String(itB.mascara || '').toLowerCase().startsWith(termo) ? 260 : 150);
+                                listaBasicos.push({
+                                    sc: scB,
+                                    item: {
+                                        tipoItem: 'marca_basico',
+                                        basicoReg: itB,
+                                        titulo: itB.rotulo,
+                                        mascara: itB.mascara || itB.snippet || itB.assinatura,
+                                        sub: `[${itB.hierarquia || itB.categoria}] ${itB.resumo}`,
+                                        cor: '#c4b5fd',
+                                        badge: `MARCA · ${itB.retorno || 'any'}`,
+                                        tip: `[${itB.hierarquia || itB.categoria}] ${itB.assinatura}\nMáscara: ${itB.mascara || ''}\n${itB.detalhe || ''}\nEx.: ${itB.exemplo || ''}`
+                                    }
+                                });
+                            }
+                            ['text', 'regex', 'math', 'type', 'logic', 'list', 'obj', 'reflect', 'flow', 'web', 'dom', 'ui', 'tab', 'date', 'calendar', 'db', 'prefs', 'file', 'dialog', 'trigger', 'crypto', 'mask'].forEach((domNm) => {
+                                if (!termo || domNm.startsWith(termo)) {
+                                    listaBasicos.push({
+                                        sc: termo && domNm.startsWith(termo) ? 230 : 95,
+                                        item: {
+                                            tipoItem: 'marca_basico',
+                                            titulo: `${domNm}.`,
+                                            mascara: `${domNm}.`,
+                                            sub: `Domínio raiz ${domNm}.* (digite "." para listar atributos, funções, pais e filhos)`,
+                                            cor: '#38bdf8',
+                                            badge: 'DOMÍNIO',
+                                            tip: `Objeto raiz ${domNm}.* - digite "." após "${domNm}" para expandir membros hierarquicamente.`
+                                        }
+                                    });
+                                }
+                            });
+                            listaBasicos.sort((a, b) => b.sc - a.sc);
+                        }
                         const ranqueados = [];
                         for (let i = 0; i < _indiceFuncoes.length; i++) {
                             const f = _indiceFuncoes[i];
@@ -1385,7 +1728,7 @@
                             ranqueados.push({ f, score });
                         }
                         ranqueados.sort((a, b) => b.score - a.score || a.f.catNum - b.f.catNum);
-                        lista = ranqueados.slice(0, 32).map(({ f }) => {
+                        const pipesMap = ranqueados.slice(0, modoCodigoMultilinha ? 20 : 32).map(({ f }) => {
                             const pChkM = verificarPermissaoFuncaoManifest(f);
                             const stIco = pChkM.habilitada ? f.status.split(' ')[0] : '🔒';
                             const altNm = String(idioma).toLowerCase().startsWith('en') ? f.ptId : f.enId;
@@ -1394,13 +1737,14 @@
                                 fnReg: f,
                                 titulo: formatarAssinatura(f, idioma),
                                 desabilitada: !pChkM.habilitada,
-                                motivoDesab: !pChkM.habilitada ? `Requer permissão "${pChkM.faltantes.join(', ')}" no manifest.json` : '',
-                                sub: !pChkM.habilitada ? `🔒 Desabilitada (requer ${pChkM.faltantes.join(', ')} no manifest.json)` : f.descricaoRapida,
+                                motivoDesab: !pChkM.habilitada ? `Requer permissão "${pChkM.faltantes.join(', ')}" habilitada na extensão` : '',
+                                sub: !pChkM.habilitada ? `🔒 Indisponível (requer permissão ${pChkM.faltantes.join(', ')})` : f.descricaoRapida,
                                 cor: f.cor,
                                 badge: `${stIco} ${f.inType}→${f.outType}`,
                                 tip: `[${f.catNum}. ${f.catTitulo}] ${formatarAssinatura(f, idioma)} (alias: ${altNm})\n${f.descricao}\nEx.: ${f.exemplo}\nStatus: ${f.status}`
                             };
                         });
+                        lista = listaBasicos.slice(0, 18).map((x) => x.item).concat(pipesMap);
                     }
                 }
 
@@ -1408,11 +1752,13 @@
                 fecharMenu();
                 itensVisiveis = lista; idxSel = 0;
 
+                /* UX-112: Autocomplete ocupa o espaco disponivel de forma compacta sem ocultar palavras das explicacoes */
                 const menu = criarEl('div', {
-                    position: 'absolute', top: '100%', left: '0', right: '0', marginTop: '2px',
-                    maxHeight: '280px', overflowY: 'auto', zIndex: '10050',
+                    position: 'absolute', top: '100%', left: '0', marginTop: '2px',
+                    width: 'max-content', minWidth: '100%', maxWidth: 'min(92vw, 980px)',
+                    maxHeight: '340px', overflowY: 'auto', overflowX: 'hidden', zIndex: '10050',
                     background: 'var(--st-surface, #0f172a)', border: '1px solid var(--st-border, #475569)',
-                    borderRadius: '6px', boxShadow: '0 12px 28px rgba(0,0,0,0.55)', padding: '4px'
+                    borderRadius: '6px', boxShadow: '0 12px 28px rgba(0,0,0,0.55)', padding: '4px', boxSizing: 'border-box'
                 });
                 const hdr = criarEl('div', {
                     display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '3px 6px',
@@ -1431,21 +1777,28 @@
                         const f = itAt.fnReg;
                         while (helpTarget.firstChild) helpTarget.removeChild(helpTarget.firstChild);
                         helpTarget.appendChild(criarEl('strong', { color: f.cor }, `[${f.catNum}. ${f.catTitulo.split(' (')[0]}] ${itAt.titulo}`));
-                        helpTarget.appendChild(criarEl('span', { color: '#e2e8f0', fontFamily: 'system-ui, sans-serif' }, ` — ${f.descricaoRapida}`));
+                        helpTarget.appendChild(criarEl('span', { color: '#e2e8f0', fontFamily: 'system-ui, sans-serif' }, ` - ${f.descricaoRapida}`));
                         helpTarget.appendChild(criarEl('span', { color: '#fde68a' }, ` Ex.: ${f.exemplo.replace(/`/g, '')}`));
+                    } else if (itAt && helpTarget && (itAt.basicoReg || itAt.membroReg)) {
+                        const bR = itAt.basicoReg || itAt.membroReg;
+                        while (helpTarget.firstChild) helpTarget.removeChild(helpTarget.firstChild);
+                        helpTarget.appendChild(criarEl('strong', { color: itAt.cor || '#c4b5fd' }, `[${bR.hierarquia || bR.grupoRotulo || bR.categoria || 'Marca'}] ${bR.assinatura || itAt.titulo}`));
+                        helpTarget.appendChild(criarEl('span', { color: '#7dd3fc' }, ` · Máscara: ${String(bR.mascara || '').replace(/\n/g, ' ⏎ ')}`));
+                        helpTarget.appendChild(criarEl('span', { color: '#e2e8f0', fontFamily: 'system-ui, sans-serif' }, ` - ${bR.resumo || ''}`));
+                        if (bR.exemplo) helpTarget.appendChild(criarEl('span', { color: '#fde68a' }, ` Ex.: ${String(bR.exemplo).split('\n')[0]}`));
                     }
                 };
 
                 lista.forEach((it, idx) => {
                     const row = criarEl('div', {
-                        padding: '4px 7px', cursor: 'pointer', borderRadius: '4px',
-                        display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px',
+                        padding: '3px 7px', cursor: 'pointer', borderRadius: '4px',
+                        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px',
                         fontSize: '11px', fontFamily: 'Consolas, monospace', color: '#f8fafc'
                     });
                     if (it.tip) row.title = it.tip;
-                    const esq = criarEl('div', { display: 'flex', alignItems: 'center', gap: '6px', minWidth: '0', flex: '1' });
-                    esq.appendChild(criarEl('strong', { color: it.cor, flexShrink: '0' }, it.titulo));
-                    esq.appendChild(criarEl('span', { fontSize: '10px', fontFamily: 'system-ui, sans-serif', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }, it.sub));
+                    const esq = criarEl('div', { display: 'flex', alignItems: 'baseline', gap: '8px', minWidth: '0', flex: '1', flexWrap: 'wrap' });
+                    esq.appendChild(criarEl('strong', { color: it.cor, flexShrink: '0', whiteSpace: 'nowrap' }, it.titulo));
+                    esq.appendChild(criarEl('span', { fontSize: '10.5px', fontFamily: 'system-ui, sans-serif', color: '#cbd5e1', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: '1.3', flex: '1 1 260px' }, it.sub));
                     row.appendChild(esq);
                     row.appendChild(criarEl('span', { fontSize: '9.5px', color: '#cbd5e1', background: '#1e293b', padding: '1px 5px', borderRadius: '3px', flexShrink: '0' }, it.badge));
                     row.addEventListener('mouseenter', () => { idxSel = idx; pintarSelecao(); });
@@ -1456,6 +1809,16 @@
 
                 popEl = menu;
                 hostWrap.appendChild(menu);
+                /* UX-112: Ajusta deslocamento horizontal caso o menu expandido ultrapasse a borda direita da viewport */
+                try {
+                    const rMenu = menu.getBoundingClientRect();
+                    const vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1280;
+                    if (rMenu && rMenu.right > vw - 12) {
+                        const desvio = Math.min(rMenu.left - 12, rMenu.right - (vw - 12));
+                        if (desvio > 0) menu.style.left = `-${Math.round(desvio)}px`;
+                    }
+                } catch (_) { }
+                abrirSugestoes._repintar = pintarSelecao;
                 pintarSelecao();
             };
 
@@ -1585,11 +1948,25 @@
 
             /* Cabeçalho do Wizard */
             const topo = criarEl('div', { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', borderBottom: '1px solid #1e293b', background: '#020617' });
-            topo.appendChild(criarEl('strong', { color: '#38bdf8', fontSize: '13px' }, `🪄 Wizard de Fórmulas Pipe — 90 Categorias (${_indiceFuncoes.length} Funções · Help em pt_BR)`));
+            topo.appendChild(criarEl('strong', { color: '#38bdf8', fontSize: '13px' }, `🪄 Wizard de Fórmulas Pipe - 90 Categorias (${_indiceFuncoes.length} Funções · Help em pt_BR)`));
             const ctrlsTopo = criarEl('div', { display: 'flex', gap: '6px', alignItems: 'center' });
             const btnLang = criarEl('button', { background: '#1e293b', color: '#38bdf8', border: '1px solid #334155', borderRadius: '5px', padding: '4px 8px', cursor: 'pointer', fontSize: '11px' }, idioma === 'en_US' ? '🇺🇸 en_US ⇄ pt_BR' : '🇧🇷 pt_BR ⇄ en_US');
-            const btnFechar = criarEl('button', { background: '#334155', color: '#f8fafc', border: 'none', borderRadius: '5px', padding: '4px 9px', cursor: 'pointer', fontSize: '11px' }, '✕ Fechar');
-            btnFechar.onclick = () => overlay.remove();
+            /* UX-108: Botao × pequeno padrao no canto superior direito */
+            const btnFechar = criarEl('button', { width: '22px', height: '22px', minWidth: '22px', padding: '0', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: 'transparent', color: '#94a3b8', border: 'none', borderRadius: '4px', cursor: 'pointer', fontSize: '14px', lineHeight: '1' }, '×');
+            btnFechar.type = 'button'; btnFechar.title = 'Fechar (Esc)'; btnFechar.setAttribute('aria-label', 'Fechar');
+            /* UI-19: Fechamento limpo via botao, backdrop ou tecla Escape */
+            const onEscModalInt = (evEsc) => {
+                if (evEsc && evEsc.key === 'Escape') {
+                    evEsc.preventDefault();
+                    evEsc.stopPropagation();
+                    fecharModalInt();
+                }
+            };
+            const fecharModalInt = () => {
+                document.removeEventListener('keydown', onEscModalInt, true);
+                if (overlay.parentNode) overlay.remove();
+            };
+            btnFechar.onclick = fecharModalInt;
             ctrlsTopo.appendChild(btnLang); ctrlsTopo.appendChild(btnFechar);
             topo.appendChild(ctrlsTopo);
             card.appendChild(topo);
@@ -1647,7 +2024,7 @@
 
                 (f.args || []).forEach((a, idx) => {
                     const grp = criarEl('div', { display: 'flex', flexDirection: 'column', gap: '3px' });
-                    grp.appendChild(criarEl('label', { fontSize: '11px', color: '#e2e8f0', fontWeight: '600' }, `${a.nomePt || a.nome} (${a.tipo}${a.obrigatorio ? ' · obrigatório' : ' · opcional'}) — ${a.dicaPt}`));
+                    grp.appendChild(criarEl('label', { fontSize: '11px', color: '#e2e8f0', fontWeight: '600' }, `${a.nomePt || a.nome} (${a.tipo}${a.obrigatorio ? ' · obrigatório' : ' · opcional'}) - ${a.dicaPt}`));
                     let ctrl;
                     if (a.opcoes && a.opcoes.length > 0) {
                         ctrl = criarEl('select', { background: '#1e293b', color: '#f8fafc', border: '1px solid #334155', borderRadius: '4px', padding: '5px 7px', fontSize: '12px' });
@@ -1682,7 +2059,7 @@
 
                 const permWz = verificarPermissaoFuncaoManifest(f);
                 if (!permWz.habilitada) {
-                    colForm.appendChild(criarEl('div', { fontSize: '11px', color: '#fca5a5', background: 'rgba(127,29,29,0.35)', border: '1px solid #ef4444', padding: '6px 8px', borderRadius: '5px' }, `🔒 Função desabilitada dinamicamente: a permissão "${permWz.faltantes.join(', ')}" não está declarada no manifest.json atual. Adicione-a ao manifest.json para reabilitar automaticamente.`));
+                    colForm.appendChild(criarEl('div', { fontSize: '11px', color: '#fca5a5', background: 'rgba(127,29,29,0.35)', border: '1px solid #ef4444', padding: '6px 8px', borderRadius: '5px' }, `🔒 Função indisponível dinamicamente: a permissão "${permWz.faltantes.join(', ')}" não está habilitada na extensão atual.`));
                 }
                 const btnIns = criarEl('button', {
                     background: '#0284c7', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 14px',
@@ -1692,11 +2069,11 @@
                     btnIns.disabled = true;
                     btnIns.style.opacity = '0.45';
                     btnIns.style.cursor = 'not-allowed';
-                    btnIns.textContent = '🔒 Sem Permissão no manifest.json';
+                    btnIns.textContent = '🔒 Permissão Não Habilitada';
                 } else {
                     btnIns.onclick = () => {
                         if (typeof opcoes.onInserir === 'function') opcoes.onInserir(montarFormula());
-                        overlay.remove();
+                        fecharModalInt();
                     };
                 }
                 colForm.appendChild(btnIns);
@@ -1739,21 +2116,29 @@
             };
             selMacro.onchange = () => { macroSel = selMacro.value; renderLista(); };
             inpBusca.oninput = () => { busca = inpBusca.value; renderLista(); };
-            overlay.onclick = (ev) => { if (ev.target === overlay) overlay.remove(); };
+            overlay.onclick = (ev) => { if (ev.target === overlay) fecharModalInt(); };
+            document.addEventListener('keydown', onEscModalInt, true);
 
             card.appendChild(corpo);
             overlay.appendChild(card);
-            document.body.appendChild(overlay);
+            /* UI-19: Montagem do modal IntelliSense na raiz HTML (documentElement) */
+            (document.documentElement || document.body).appendChild(overlay);
             renderLista(); renderForm();
             inpBusca.focus();
             return overlay;
         }
     }
 
+    /* ADR-214: Encapsula METODOS_CANONICOS_OBJETO_GUIA dentro da classe sem vazamento de const global */
+    JusGovAutomateStudioIntellisense.METODOS_CANONICOS_OBJETO_GUIA = Object.freeze({
+        objeto: Object.freeze(['state', 'estado', 'isLoading', 'hasTheme', 'matchesCss', 'matchesXpath', 'on', 'bind', 'bindEvent', 'onAppear', 'onDisappear', 'watch', 'waitAndSync']),
+        guia: Object.freeze(['title', 'titulo', 'url', 'status', 'searchText', 'buscarTexto', 'readObject', 'lerObjeto', 'waitChanged', 'aguardarMudanca', 'watch', 'observar', 'on', 'bind', 'bindEvent'])
+    });
+
     return JusGovAutomateStudioIntellisense;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
@@ -1871,8 +2256,3 @@
     } catch (_) { }
 }(typeof self !== 'undefined' ? self : this));
 
-/* === METODOS CANONICOS @_Objeto e #_Guia (ROOT-28 / v26.1214.17) === */
-const METODOS_CANONICOS_OBJETO_GUIA = {
-    objeto: ['state', 'estado', 'isLoading', 'hasTheme', 'matchesCss', 'matchesXpath', 'on', 'bind', 'bindEvent', 'onAppear', 'onDisappear', 'watch', 'waitAndSync'],
-    guia: ['title', 'titulo', 'url', 'status', 'searchText', 'buscarTexto', 'readObject', 'lerObjeto', 'waitChanged', 'aguardarMudanca', 'watch', 'observar', 'on', 'bind', 'bindEvent']
-};

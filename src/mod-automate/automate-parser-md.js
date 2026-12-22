@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-parser-md.js
-- Hash: 0ad1fbabf9ebbf7be3c0ab166fdae621
-- Sign: bc67a063acb1ca74dfed2d1675fc823807a00759a9d58d56f977f25d533a7ed9
+- Hash: 7219ebea9bf04eb131bade1e4f0e8e3c
+- Sign: 3beb9c6fcb603f7b1b90d8d5279bd2a253e00268301cbba21ffccb1057c81f67
 - ============================================================================ */
 
 /*
@@ -39,6 +39,7 @@
             destruir() { return true; }
         };
 
+    /* Rotina auxiliar: dividir linha tabela md */
     function dividirLinhaTabelaMd(linha) {
         const limpo = String(linha || '').trim().replace(/^\|/, '').replace(/\|$/, '');
         const cols = [];
@@ -59,15 +60,18 @@
         return cols;
     }
 
+    /* Rotina auxiliar: escapar celula md */
     function escaparCelulaMd(val) {
         if (val === undefined || val === null) return '';
         return String(val).replace(/\r?\n/g, '\\n').replace(/\|/g, '\\|');
     }
 
+    /* Rotina auxiliar: desescapar celula md */
     function desescaparCelulaMd(txt) {
         return String(txt || '').replace(/\\n/g, '\n');
     }
 
+    /* Rotina auxiliar: converter valor tipado */
     function converterValorTipado(str, tipoForcado = '') {
         const t = String(tipoForcado || '').toLowerCase();
         const s = desescaparCelulaMd(str);
@@ -81,6 +85,7 @@
         return s;
     }
 
+    /* Rotina auxiliar: dividir args chamada */
     function dividirArgsChamada(str) {
         const partes = [];
         let atual = '';
@@ -128,6 +133,7 @@
         });
     }
 
+    /* Executa rotina operacional: remover chaves sigilos marca */
     function removerChavesSigilosMarca(texto) {
         const s = String(texto ?? '');
         if (!s || (s.indexOf('${') === -1 && s.indexOf('@{') === -1 && s.indexOf('#{') === -1 && s.indexOf('%{') === -1 && s.indexOf('&{') === -1)) {
@@ -136,6 +142,7 @@
         return s.replace(/([$@#%&])\{\s*\1?_?([A-Za-z_][A-Za-z0-9_.\-ºª]*)\s*\}/g, '$1_$2');
     }
 
+    /* Executa rotina operacional: limpar literal ou ref */
     function limparLiteralOuRef(tok) {
         const s = removerChavesSigilosMarca(String(tok || '').trim());
         if (!s) return '';
@@ -175,6 +182,7 @@
         return converterValorTipado(s);
     }
 
+    /* Rotina auxiliar: parsear chamada jg */
     function parsearChamadaJg(textoArgs) {
         const partes = dividirArgsChamada(textoArgs);
         const pos = [];
@@ -187,6 +195,7 @@
         return { pos, kw, brutos: partes };
     }
 
+    /* Rotina auxiliar: parsear argumentos linha rpa */
     function parsearArgumentosLinhaRpa(resto) {
         const args = {};
         const posicionais = [];
@@ -199,8 +208,11 @@
             let chave = '';
             const inicio = i;
             while (i < txt.length && /[A-Za-z0-9_.]/.test(txt[i])) { chave += txt[i]; i++; }
-            if (chave && txt[i] === '=') {
-                i++;
+            let kEq = i;
+            while (kEq < txt.length && /\s/.test(txt[kEq])) kEq++;
+            if (chave && txt[kEq] === '=') {
+                i = kEq + 1;
+                while (i < txt.length && /\s/.test(txt[i])) i++;
                 let val = '';
                 if (txt.slice(i, i + 3) === 'fx"' || txt.slice(i, i + 3) === "fx'") {
                     const q = txt[i + 2];
@@ -244,6 +256,7 @@
         return { args, posicionais };
     }
 
+    /* Rotina auxiliar: formatar str jg */
     function formatarStrJg(v) {
         if (v === null) return 'null';
         if (typeof v === 'boolean' || typeof v === 'number') return String(v);
@@ -260,7 +273,9 @@
         return '"' + s + '"';
     }
 
+    /* Classe JusGovAutomateParserMd: encapsula a logica e o estado de jus gov automate parser md */
     class JusGovAutomateParserMd extends Base {
+        /* Getter NULL_OBJECT: retorna o valor atual de null object */
         static get NULL_OBJECT() {
             return Object.freeze({
                 compilarMarkdownParaDados: () => null,
@@ -456,7 +471,12 @@
                     if (exprId.includes('[') || exprId.includes('.')) {
                         return this._resolverCaminhoMultidimensional(exprId, lerVar);
                     }
-                    return lerVar(exprId);
+                    const vPrim = lerVar(exprId);
+                    if (vPrim !== undefined) return vPrim;
+                    if (tk.v !== exprId) { const vOrig = lerVar(tk.v); if (vOrig !== undefined) return vOrig; }
+                    const idLimpoSig = tk.v.replace(/^(?:\$\$__?|\$__?|\$|&_)/, '');
+                    if (idLimpoSig !== exprId) { const vLimpo = lerVar(idLimpoSig); if (vLimpo !== undefined) return vLimpo; }
+                    return vPrim;
                 }
                 return null;
             };
@@ -468,6 +488,7 @@
             }
         }
 
+        /* Rotina auxiliar: parsear data jg */
         _parsearDataJg(val) {
             if (val instanceof Date && !Number.isNaN(val.getTime())) return val;
             if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
@@ -497,6 +518,7 @@
             return null;
         }
 
+        /* Executa rotina operacional: executar funcao fx */
         _executarFuncaoFx(nomeUpper, args) {
             const a0 = args[0];
             const a1 = args[1];
@@ -629,6 +651,21 @@
                     const p2 = (x) => String(x).padStart(2, '0');
                     return /^\d{1,2}:\d{2}/.test(String(a0 || '').trim()) ? `${p2(nd.getHours())}:${p2(nd.getMinutes())}` : `${p2(nd.getDate())}/${p2(nd.getMonth() + 1)}/${nd.getFullYear()} ${p2(nd.getHours())}:${p2(nd.getMinutes())}:${p2(nd.getSeconds())}`;
                 }
+                case 'MATH.ADD': case 'ADD': return args.flatMap((x) => Array.isArray(x) ? x : [x]).reduce((acc, v) => acc + (Number(String(v ?? 0).replace(',', '.')) || 0), 0);
+                case 'MATH.SUB': case 'SUB': { const ns = args.flatMap((x) => Array.isArray(x) ? x : [x]).map((v) => Number(String(v ?? 0).replace(',', '.')) || 0); return ns.length ? ns.slice(1).reduce((a, b) => a - b, ns[0]) : 0; }
+                case 'MATH.MUL': case 'MUL': { const ns = args.flatMap((x) => Array.isArray(x) ? x : [x]).map((v) => Number(String(v ?? 0).replace(',', '.')) || 0); return ns.length ? ns.reduce((a, b) => a * b, 1) : 0; }
+                case 'MATH.DIV': case 'DIV': { const ns = args.flatMap((x) => Array.isArray(x) ? x : [x]).map((v) => Number(String(v ?? 0).replace(',', '.')) || 0); return ns.length ? ns.slice(1).reduce((a, b) => (b === 0 ? 0 : a / b), ns[0]) : 0; }
+                case 'TEXT.CONCAT': case 'STR.CONCAT': return args.flatMap((x) => Array.isArray(x) ? x : [x]).map((x) => (x === null || x === undefined ? '' : String(x))).join('');
+                case 'TYPE.ISBLANK': case 'TEXT.ISBLANK': return args.length ? args.every((v) => v === null || v === undefined || String(v).trim() === '') : true;
+                case 'TYPE.ISEMPTY': case 'TEXT.ISEMPTY': return args.length ? args.every((v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)) : true;
+                case 'TYPE.TOSTRING': return String(a0 ?? '');
+                case 'TYPE.TONUMBER': return Number(String(a0 ?? 0).replace(',', '.')) || 0;
+                case 'TYPE.TOINT': return parseInt(String(a0 ?? 0), Number(a1) || 10) || 0;
+                case 'TYPE.TOBOOLEAN': return typeof a0 === 'boolean' ? a0 : /^(?:true|1|sim|yes|on)$/i.test(String(a0 ?? '').trim());
+                case 'LOGIC.COALESCE': return args.find((x) => x !== null && x !== undefined && String(x).trim() !== '') ?? '';
+                case 'LOGIC.ALL': return args.every(Boolean);
+                case 'LOGIC.ANY': return args.some(Boolean);
+                case 'LOGIC.BETWEEN': return Number(a0) >= Number(a1) && Number(a0) <= Number(args[2]);
                 case 'FLOOR': return Math.floor(Number(a0) || 0);
                 case 'CEIL': return Math.ceil(Number(a0) || 0);
                 case 'AVG': return args.length ? (args.reduce((acc, v) => acc + (Number(v) || 0), 0) / args.length) : 0;
@@ -661,6 +698,7 @@
             }
         }
 
+        /* Resolver Caminho Multidimensional no escopo do modulo */
         _resolverCaminhoMultidimensional(exprId, lerVar) {
             const tokens = [];
             let cur = '';
@@ -713,6 +751,7 @@
             return atual;
         }
 
+        /* Rotina auxiliar: tokenizar expressao */
         _tokenizarExpressao(expr) {
             const out = [];
             let i = 0;
@@ -734,7 +773,8 @@
                             else if (nx === '0') { s += '\0'; i += 2; }
                             else if (nx === 'x' && /^[0-9a-fA-F]{2}$/.test(expr.slice(i + 2, i + 4))) { s += String.fromCharCode(parseInt(expr.slice(i + 2, i + 4), 16)); i += 4; }
                             else if (nx === 'u' && /^[0-9a-fA-F]{4}$/.test(expr.slice(i + 2, i + 6))) { s += String.fromCharCode(parseInt(expr.slice(i + 2, i + 6), 16)); i += 6; }
-                            else { s += nx; i += 2; }
+                            else if (nx === '\\' || nx === '"' || nx === "'") { s += nx; i += 2; }
+                            else { s += '\\' + nx; i += 2; }
                         } else { s += expr[i]; i++; }
                     }
                     i++;
@@ -825,6 +865,82 @@
         // =====================================================================
         // 2. COMPILADOR MARKDOWN (.md) -> AST JSON COMPLETA
         // =====================================================================
+        /* FEAT-155: Divide e tipa declaracoes de variaveisLocais respeitando colchetes/chaves/aspas (suporta list, matrix, table, record e escalares) */
+        _parsearListaVariaveisLocais(vlrBruto) {
+            const txt = String(vlrBruto || '').trim();
+            if (!txt) return [];
+            const normalizarItem = (rawObj) => {
+                if (!rawObj || !rawObj.nome) return null;
+                const nome = String(rawObj.nome).trim().replace(/^(?:\$__?|this\.)/, '');
+                if (!nome) return null;
+                let tp = String(rawObj.tipo || 'string').trim().toLowerCase();
+                if (tp === 'array' || tp === 'lista') tp = 'list';
+                else if (tp === 'matriz') tp = 'matrix';
+                else if (tp === 'tabela') tp = 'table';
+                else if (tp === 'object' || tp === 'objeto' || tp === 'json') tp = 'record';
+                let vl = rawObj.valor !== undefined ? rawObj.valor : '';
+                if (typeof vl === 'string') {
+                    const tr = vl.trim();
+                    if (tr && (tr.startsWith('"') || tr.startsWith('[') || tr.startsWith('{') || tr === 'true' || tr === 'false' || tr === 'null')) {
+                        try { vl = JSON.parse(tr); } catch (_) { }
+                    }
+                }
+                if (tp === 'number') vl = Number(vl) || 0;
+                else if (tp === 'boolean') vl = (vl === true || vl === 'true' || vl === '1');
+                else if (tp === 'list' || tp === 'matrix' || tp === 'table') {
+                    if (!Array.isArray(vl)) vl = [];
+                } else if (tp === 'record') {
+                    if (!vl || typeof vl !== 'object' || Array.isArray(vl)) vl = {};
+                }
+                const out = { nome, tipo: tp, valor: vl };
+                if (rawObj.descricao) out.descricao = String(rawObj.descricao).trim();
+                if (rawObj.desabilitado) out.desabilitado = true;
+                if (Array.isArray(rawObj.colunas) && rawObj.colunas.length > 0) out.colunas = rawObj.colunas.slice();
+                return out;
+            };
+            try {
+                if (txt.startsWith('[')) {
+                    const arr = JSON.parse(txt);
+                    return Array.isArray(arr) ? arr.map(normalizarItem).filter(Boolean) : [];
+                }
+                const itens = [];
+                let buf = '';
+                let dCol = 0, dChv = 0, dPar = 0, aspa = '', esc = false;
+                for (let i = 0; i < txt.length; i++) {
+                    const ch = txt[i];
+                    if (aspa) {
+                        buf += ch;
+                        if (esc) { esc = false; continue; }
+                        if (ch === '\\') { esc = true; continue; }
+                        if (ch === aspa) aspa = '';
+                        continue;
+                    }
+                    if (ch === '"' || ch === "'") { aspa = ch; buf += ch; continue; }
+                    if (ch === '[') dCol++;
+                    else if (ch === ']') dCol = Math.max(0, dCol - 1);
+                    else if (ch === '{') dChv++;
+                    else if (ch === '}') dChv = Math.max(0, dChv - 1);
+                    else if (ch === '(') dPar++;
+                    else if (ch === ')') dPar = Math.max(0, dPar - 1);
+                    else if (ch === ',' && dCol === 0 && dChv === 0 && dPar === 0) {
+                        if (buf.trim()) itens.push(buf.trim());
+                        buf = '';
+                        continue;
+                    }
+                    buf += ch;
+                }
+                if (buf.trim()) itens.push(buf.trim());
+                return itens.map((it) => {
+                    const m = it.match(/^([A-Za-z0-9_$-]+)(?::([A-Za-z0-9_]+))?(?:\s*=\s*([\s\S]*))?$/);
+                    if (!m) return null;
+                    return normalizarItem({ nome: m[1], tipo: m[2] || 'string', valor: m[3] !== undefined ? m[3].trim() : '' });
+                }).filter(Boolean);
+            } catch (_) {
+                return [];
+            }
+        }
+
+        /* Rotina auxiliar: compilar markdown para dados */
         compilarMarkdownParaDados(textoMd) {
             const textoSemCabMd = String(textoMd || '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').replace(/^\s*(?:<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)\s*/g, '');
             const linhas = textoSemCabMd.split('\n');
@@ -853,6 +969,8 @@
                 if (bufferTabela.length < 2) { bufferTabela = []; return; }
                 const cabecalho = dividirLinhaTabelaMd(bufferTabela[0]);
                 const cabLower = cabecalho.map((h) => h.toLowerCase());
+                const idxColAtivo = cabLower.findIndex((h) => h === 'ativo' || h === 'habilitado' || h === 'status');
+                const ehInativoCel = (cRow) => idxColAtivo >= 0 && /^(?:false|inativo|desabilitado|nao|não|off|0)$/i.test(String(cRow[idxColAtivo] || '').trim());
                 const linhasDados = bufferTabela.slice(2).filter((l) => l.trim().startsWith('|'));
                 bufferTabela = [];
                 if (!ctxAtual && !secaoH2.includes('globais')) return;
@@ -879,7 +997,26 @@
                         if (!nmC) return;
                         const tpC = String(c[1] || 'string').trim().toLowerCase();
                         const vlC = c[2] === '-' ? '' : converterValorTipado(removerChavesSigilosMarca(desescaparCelulaMd(c[2] || '')), tpC);
-                        ctxAtual.constantesContexto[nmC] = { nome: nmC, tipo: tpC, valor: vlC, descricao: desescaparCelulaMd(c[3] || '') };
+                        const regC = { nome: nmC, tipo: tpC, valor: vlC, descricao: desescaparCelulaMd(c[3] || '') };
+                        if (ehInativoCel(c)) regC.desabilitado = true;
+                        ctxAtual.constantesContexto[nmC] = regC;
+                    });
+                    return;
+                }
+                /* AUD-27 / FEAT-156: Parseia tabela declarativa ## Variaveis Funcao (expressoes avaliadas online) */
+                if (ctxAtual && (secaoH2 === 'variaveis funcao' || secaoH2.includes('variaveis funcao') || secaoH2.includes('variáveis função'))) {
+                    if (!Array.isArray(ctxAtual.variaveisFuncao)) ctxAtual.variaveisFuncao = [];
+                    linhasDados.forEach((lnF) => {
+                        const c = dividirLinhaTabelaMd(lnF);
+                        const nmF = removerChavesSigilosMarca(c[0] || '').replace(/^(?:\$\$_?|\$__?|&_)/, '').trim();
+                        const exprF = desescaparCelulaMd(c[1] || '').trim();
+                        if (!nmF || !exprF || exprF === '-') return;
+                        const descF = desescaparCelulaMd(c[2] || '').trim();
+                        const idxEx = ctxAtual.variaveisFuncao.findIndex((x) => x && String(x.nome || '').toLowerCase() === nmF.toLowerCase());
+                        const regF = { nome: nmF, expressao: exprF, descricao: descF };
+                        if (ehInativoCel(c)) regF.desabilitado = true;
+                        if (idxEx >= 0) ctxAtual.variaveisFuncao[idxEx] = regF;
+                        else ctxAtual.variaveisFuncao.push(regF);
                     });
                     return;
                 }
@@ -887,11 +1024,13 @@
                     linhasDados.forEach((ln) => {
                         const c = dividirLinhaTabelaMd(ln);
                         if (!c[0]) return;
-                        dados.variaveisGlobaisPreDefinidas.push({
+                        const regG = {
                             nome: c[0], tipo: c[1] || 'string', valorPadrao: converterValorTipado(c[2], c[1]),
                             descricao: c[5] || '',
                             semaforo: { ativo: true, modo: c[3] || 'rwlock', maxPermissoes: Math.max(1, Number(c[4]) || 1), tempoBloqueioSeg: 15, esperaSeg: -1 }
-                        });
+                        };
+                        if (ehInativoCel(c)) regG.desabilitado = true;
+                        dados.variaveisGlobaisPreDefinidas.push(regG);
                     });
                     return;
                 }
@@ -936,12 +1075,29 @@
                 if (secaoH2.includes('parametros de inicializa') || secaoH2.includes('parâmetros de inicializa')) {
                     if (!ctxAtual.parametrosInicializacao) ctxAtual.parametrosInicializacao = { dialogoInicialId: '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} };
                     if (!ctxAtual.parametrosInicializacao.variaveisIniciais) ctxAtual.parametrosInicializacao.variaveisIniciais = {};
+                    const iValInit = cabLower.findIndex((h) => h.includes('valor'));
                     linhasDados.forEach((ln) => {
                         const c = dividirLinhaTabelaMd(ln);
                         if (!c[0]) return;
                         const kVar = c[0].replace(/^this\./, '').trim();
-                        const valBruto = c.length >= 3 ? c[2] : (c[1] !== undefined ? c[1] : '');
+                        const idxV = iValInit >= 0 ? iValInit : ((idxColAtivo < 0 && c.length >= 3) ? 2 : 1);
+                        const valBruto = c[idxV] !== undefined ? c[idxV] : '';
                         ctxAtual.parametrosInicializacao.variaveisIniciais[kVar] = valBruto === '-' ? '' : removerChavesSigilosMarca(desescaparCelulaMd(valBruto));
+                        if (ehInativoCel(c)) {
+                            if (!Array.isArray(ctxAtual.parametrosInicializacao.variaveisIniciaisDesabilitadas)) ctxAtual.parametrosInicializacao.variaveisIniciaisDesabilitadas = [];
+                            if (!ctxAtual.parametrosInicializacao.variaveisIniciaisDesabilitadas.includes(kVar)) ctxAtual.parametrosInicializacao.variaveisIniciaisDesabilitadas.push(kVar);
+                        }
+                    });
+                } else if (secaoH2.includes('preferencia') || secaoH2.includes('preferência')) {
+                    if (!ctxAtual.preferenciasDeclaradas) ctxAtual.preferenciasDeclaradas = {};
+                    linhasDados.forEach((ln) => {
+                        const c = dividirLinhaTabelaMd(ln);
+                        if (!c[0]) return;
+                        ctxAtual.preferenciasDeclaradas[c[0]] = {
+                            tipo: (c[1] || 'string').toLowerCase(),
+                            valorPadrao: converterValorTipado(c[2], c[1]),
+                            descricao: c[3] || ''
+                        };
                     });
                 } else if (secaoH2.includes('estado inicial') || secaoH2.includes('variaveis padrao') || secaoH2.includes('propriedades')) {
                     linhasDados.forEach((ln) => {
@@ -950,6 +1106,10 @@
                         const val = converterValorTipado(c[2], c[1]);
                         dados.variaveisPadrao[c[0]] = val;
                         ctxAtual.estadoInicial.variaveis[c[0]] = val;
+                        if (ehInativoCel(c)) {
+                            if (!Array.isArray(ctxAtual.variaveisDesabilitadas)) ctxAtual.variaveisDesabilitadas = [];
+                            if (!ctxAtual.variaveisDesabilitadas.includes(c[0])) ctxAtual.variaveisDesabilitadas.push(c[0]);
+                        }
                     });
                 } else if (secaoH2.includes('variaveis internas') || secaoH2.includes('semaforo')) {
                     linhasDados.forEach((ln) => {
@@ -972,14 +1132,16 @@
                     linhasDados.forEach((ln) => {
                         const c = dividirLinhaTabelaMd(ln);
                         if (!c[0]) return;
-                        ctxAtual.subtelas.push({
+                        const regSt = {
                             id: c[0], tipoContainer: c[1] || 'janela',
                             paiSubtelaId: (c[2] && c[2] !== '-') ? c[2] : undefined,
                             nome: c[3] || c[0],
                             rotas: (c[4] || '').split(',').map((s) => s.trim()).filter((s) => s && s !== '-'),
                             excluirRotas: (c[5] && c[5] !== '-') ? c[5].split(',').map((s) => s.trim()).filter(Boolean) : undefined,
                             estadosSubtela: [], subframesRegioes: []
-                        });
+                        };
+                        if (ehInativoCel(c)) regSt.desabilitado = true;
+                        ctxAtual.subtelas.push(regSt);
                     });
                 } else if (secaoH3.includes('estados declarativos')) {
                     linhasDados.forEach((ln) => {
@@ -1001,18 +1163,85 @@
                         }
                     });
                 } else if (secaoH2.includes('vinculos de variaveis') || secaoH2.includes('variaveis vinculadas')) {
+                    const iEsp = cabLower.findIndex((h) => h === 'espera' || h === 'modoespera' || h === 'politica');
+                    const iToV = cabLower.findIndex((h) => h === 'timeoutms' || h === 'timeout');
                     linhasDados.forEach((ln) => {
                         const c = dividirLinhaTabelaMd(ln);
                         if (!c[0] || !c[1]) return;
-                        ctxAtual.variaveisVinculadasDom.push({
+                        const espRaw = (iEsp >= 0 && c[iEsp] && c[iEsp] !== '-') ? String(c[iEsp]).trim().toLowerCase() : 'aguardar';
+                        const modoEspera = /^(?:aguardar|aguardar_ultimo|ultimo_valido|vazio)$/.test(espRaw) ? espRaw : 'aguardar';
+                        const toNum = (iToV >= 0 && c[iToV] && c[iToV] !== '-') ? Number(c[iToV]) : 5000;
+                        const regVinc = {
                             variavel: c[0],
                             objeto: c[1],
                             indice: (c[2] && c[2] !== '-') ? c[2] : '',
                             propriedade: c[3] || 'text',
                             eventos: c[4] || 'auto',
                             aoMudarRotina: (c[5] && c[5] !== '-') ? c[5] : '',
-                            regex: (c[6] && c[6] !== '-') ? desescaparCelulaMd(c[6]) : ''
-                        });
+                            regex: (c[6] && c[6] !== '-') ? desescaparCelulaMd(c[6]) : '',
+                            modoEspera,
+                            timeoutEsperaMs: Number.isFinite(toNum) && toNum >= 0 ? toNum : 5000
+                        };
+                        if (ehInativoCel(c)) regVinc.desabilitado = true;
+                        ctxAtual.variaveisVinculadasDom.push(regVinc);
+                    });
+                } else if (secaoH2 === 'sub-automacoes' || secaoH2 === 'sub-automações' || secaoH2 === 'layers' || secaoH2.includes('sub-automac') || secaoH2.includes('sub-automaç')) {
+                    /* Tabela de Layers / Sub-Automacoes autocontidas (suporta colunas nomeadas: ModoPartida, Escopo, Ciclo, Concorrente, Eventos, Comandos, Subtelas, Ativo) */
+                    if (!Array.isArray(ctxAtual.subAutomacoes)) ctxAtual.subAutomacoes = [];
+                    const parseListaN = (val) => {
+                        const s = String(val || '').trim();
+                        if (!s || s === '-') return [];
+                        if (s === '*') return ['*'];
+                        return s.split(',').map((x) => x.trim()).filter(Boolean);
+                    };
+                    const idxCol = (nomes, fallbackIdx = -1) => {
+                        for (let k = 0; k < nomes.length; k++) {
+                            const f = cabLower.findIndex((h) => h === nomes[k] || h.includes(nomes[k]));
+                            if (f >= 0) return f;
+                        }
+                        return fallbackIdx;
+                    };
+                    const iId = idxCol(['id'], 0);
+                    const iNm = idxCol(['nome'], 1);
+                    const iGrp = idxCol(['grupo'], 2);
+                    const iMain = idxCol(['main'], 3);
+                    const iDlg = idxCol(['dialogo', 'diálogo'], 4);
+                    const iPart = idxCol(['modopartida', 'partida', 'autoiniciar'], -1);
+                    const iEsc = idxCol(['escopo'], -1);
+                    const iCic = idxCol(['ciclo'], -1);
+                    const iConc = idxCol(['concorrente', 'concorrencia', 'concorrência', 'paralelo'], -1);
+                    const iEvs = idxCol(['evento'], iPart >= 0 ? 9 : 5);
+                    const iCmds = idxCol(['comando'], iPart >= 0 ? 10 : 6);
+                    const iSubs = idxCol(['subtela', 'janela'], iPart >= 0 ? 11 : 7);
+                    const iAtv = idxCol(['ativo', 'habilitado'], iPart >= 0 ? 12 : 8);
+
+                    linhasDados.forEach((ln) => {
+                        const c = dividirLinhaTabelaMd(ln);
+                        if (!c[iId]) return;
+                        const lerC = (ix) => (ix >= 0 && c[ix] !== undefined) ? String(c[ix]).trim() : '';
+                        const vPart = lerC(iPart);
+                        const vEsc = lerC(iEsc);
+                        const vCic = lerC(iCic);
+                        const vConc = lerC(iConc).toLowerCase();
+                        const vAtv = lerC(iAtv).toLowerCase();
+                        const subObj = {
+                            id: lerC(iId),
+                            nome: (lerC(iNm) && lerC(iNm) !== '-') ? desescaparCelulaMd(lerC(iNm)) : lerC(iId),
+                            grupo: (lerC(iGrp) && lerC(iGrp) !== '-') ? desescaparCelulaMd(lerC(iGrp)) : '',
+                            main: (lerC(iMain) && lerC(iMain) !== '-') ? lerC(iMain) : '',
+                            dialogoInicialId: (lerC(iDlg) && lerC(iDlg) !== '-') ? lerC(iDlg) : '',
+                            modoPartida: (vPart && vPart !== '-') ? vPart : (ctxAtual.modoPartida || 'manual_guia'),
+                            escopoExecucao: (vEsc && vEsc !== '-') ? vEsc : (ctxAtual.escopoExecucao || 'guia_mestre'),
+                            cicloMain: (vCic && vCic !== '-') ? vCic : (ctxAtual.cicloMain || 'loop_reativo'),
+                            permitirConcorrencia: vConc === 'true' || vConc === 'sim' || vConc === '1',
+                            eventos: parseListaN(lerC(iEvs)),
+                            comandos: parseListaN(lerC(iCmds)),
+                            subtelas: parseListaN(lerC(iSubs)),
+                            ativo: vAtv !== '' ? (vAtv !== 'false' && vAtv !== '0' && vAtv !== 'nao') : true
+                        };
+                        const ixSub = ctxAtual.subAutomacoes.findIndex((s) => s && s.id === subObj.id);
+                        if (ixSub >= 0) ctxAtual.subAutomacoes[ixSub] = subObj;
+                        else ctxAtual.subAutomacoes.push(subObj);
                     });
                 } else if (secaoH2 === 'eventos' || secaoH2.includes('eventos de janelas') || secaoH2.includes('eventos reativos')) {
                     if (!Array.isArray(ctxAtual.eventos)) ctxAtual.eventos = [];
@@ -1045,8 +1274,8 @@
                     const iTip = temPrioridade ? 3 : 2;
                     const iSel = temPrioridade ? 4 : 3;
                     const iDesc = temPrioridade ? 5 : 4;
-                    const iCard = temPrioridade ? 6 : 5;
-                    const iIdx = temPrioridade ? 7 : 6;
+                    const iCard = cabLower.findIndex((hd) => hd.startsWith('card'));
+                    const iIdx = cabLower.findIndex((hd) => hd.startsWith('ind') || hd.startsWith('índ'));
                     linhasDados.forEach((ln) => {
                         const c = dividirLinhaTabelaMd(ln);
                         if (!c[0]) return;
@@ -1058,17 +1287,41 @@
                             ctxAtual.repositorioObjetos[idObj] = {
                                 contextoId: ctxAtual.id, subtelaId: (c[iSub] && c[iSub] !== '-') ? c[iSub] : '',
                                 descricao: (c[iDesc] && c[iDesc] !== '-') ? c[iDesc] : idObj,
-                                cardinalidade: (c[iCard] && c[iCard] !== '-') ? c[iCard] : 'unico',
-                                indicePadrao: (c[iIdx] && c[iIdx] !== '-') ? c[iIdx] : '',
+                                cardinalidade: (iCard >= 0 && c[iCard] && c[iCard] !== '-') ? c[iCard] : 'unico',
+                                indicePadrao: (iIdx >= 0 && c[iIdx] && c[iIdx] !== '-') ? c[iIdx] : '',
                                 seletores: []
                             };
                         }
+                        if (ehInativoCel(c)) ctxAtual.repositorioObjetos[idObj].desabilitado = true;
                         if (c[iSel]) {
                             const exprLimpa = desescaparCelulaMd(c[iSel]);
                             const selsArr = ctxAtual.repositorioObjetos[idObj].seletores;
                             if (!selsArr.some((s) => s.tipo === tipo && s.expressao === exprLimpa)) {
                                 const descSel = { tipo, expressao: exprLimpa };
                                 if (prio !== undefined) descSel.prioridade = prio;
+                                /* AUD-30 / FEAT-158: Parseia coluna opcional Filtros (ownText=..., title=..., attr=nome:valor) */
+                                const iFilt = cabLower.findIndex((hd) => hd === 'filtros' || hd === 'filtro');
+                                if (iFilt >= 0 && c[iFilt] && c[iFilt] !== '-') {
+                                    const txtFilt = desescaparCelulaMd(c[iFilt]);
+                                    txtFilt.split(';').map((s) => s.trim()).filter(Boolean).forEach((segF) => {
+                                        const mF = segF.match(/^([A-Za-z0-9_]+)\s*(=|==)\s*(.*)$/);
+                                        if (!mF) return;
+                                        const kF = mF[1].toLowerCase();
+                                        const exatoF = mF[2] === '==';
+                                        const vF = mF[3].trim();
+                                        if (kF === 'owntext') { descSel.filtroOwnText = vF; if (exatoF) descSel.filtroOwnTextExato = true; }
+                                        else if (kF === 'title') { descSel.filtroTitle = vF; if (exatoF) descSel.filtroTitleExato = true; }
+                                        else if (kF === 'attr' || kF === 'atributo') {
+                                            const idxSep = vF.indexOf(':');
+                                            if (idxSep > 0) {
+                                                const nmAt = vF.slice(0, idxSep).trim();
+                                                const vlAt = vF.slice(idxSep + 1).trim();
+                                                /* AUD-33: Emite formato canonico de lib-seletor ({ nome, exato: string } ou { nome, contem: string }) */
+                                                descSel.filtroAtributo = exatoF ? { nome: nmAt, exato: vlAt } : { nome: nmAt, contem: vlAt };
+                                            }
+                                        }
+                                    });
+                                }
                                 selsArr.push(descSel);
                             }
                         }
@@ -1085,11 +1338,30 @@
                         const antesFence = trim.startsWith('```') ? '' : trim.slice(0, trim.lastIndexOf('```')).trim();
                         if (antesFence) linhasCodigo.push(antesFence);
                         emBlocoCodigo = false;
-                        if (cmdAtual) {
+                        /* Parte 2.1 (ARQ-142 / ADR-181): Captura blocos ```css declarativos no contexto (injetados via insertCSS origin:'USER') */
+                        if (linguagemBloco === 'css' && ctxAtual) {
+                            const cssTxt = linhasCodigo.join('\n').trim();
+                            if (cssTxt) {
+                                if (!Array.isArray(ctxAtual.estilosCss)) ctxAtual.estilosCss = [];
+                                const idCss = `css_${ctxAtual.estilosCss.length + 1}`;
+                                ctxAtual.estilosCss.push({ id: idCss, escopo: secaoH3 || secaoH2 || 'global', css: cssTxt });
+                            }
+                        } else if (cmdAtual) {
                             try {
-                                cmdAtual.passos = linguagemBloco === 'rpa'
-                                    ? this.compilarBlocoRpaParaPassos(linhasCodigo)
-                                    : this.compilarBlocoJgParaPassos(linhasCodigo, linguagemBloco);
+                                const resComp = this.compilarCodigoMarcaComAst(linhasCodigo, linguagemBloco, { arquivo: (cmdAtual.id || 'rotina') + '.marca' });
+                                cmdAtual.codigoFonteMarca = resComp.codigoFonteMarca;
+                                cmdAtual.ast = resComp.ast;
+                                cmdAtual._errosAst = resComp.errosAst;
+                                cmdAtual.passos = resComp.passos;
+                                if (resComp.errosSeg.length > 0) {
+                                    errosMdGlobal.push(...resComp.errosSeg);
+                                    if (ctxAtual) {
+                                        if (!ctxAtual.diagnosticoParser) ctxAtual.diagnosticoParser = { ok: true, totalErros: 0, erros: [] };
+                                        ctxAtual.diagnosticoParser.erros.push(...resComp.errosSeg);
+                                        ctxAtual.diagnosticoParser.totalErros = ctxAtual.diagnosticoParser.erros.length;
+                                        ctxAtual.diagnosticoParser.ok = false;
+                                    }
+                                }
                                 if (Array.isArray(cmdAtual.passos && cmdAtual.passos.__errosParser) && cmdAtual.passos.__errosParser.length > 0) {
                                     cmdAtual._errosParser = cmdAtual.passos.__errosParser.map((ep) => Object.assign({
                                         contextoId: (ctxAtual && ctxAtual.id) || '',
@@ -1137,7 +1409,7 @@
                     processarTabelaPendente();
                 }
 
-                const mFenceAbrir = trim.match(/^```(javascript|js|typescript|ts|code|python|py|java|csharp|cs|c#|marca|jg|rpa|pascal|pas|cpp|c\+\+|vbscript|vbs)?\s*$/i);
+                const mFenceAbrir = trim.match(/^```(css|javascript|js|typescript|ts|code|python|py|java|csharp|cs|c#|marca|jg|rpa|pascal|pas|cpp|c\+\+|vbscript|vbs)?\s*$/i);
                 if (mFenceAbrir && (mFenceAbrir[1] || (cmdAtual && trim === '```'))) {
                     emBlocoCodigo = true;
                     linguagemBloco = String(mFenceAbrir[1] || 'javascript').toLowerCase();
@@ -1157,8 +1429,9 @@
                         parametrosInicializacao: { dialogoInicialId: '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} },
                         variaveisInternasSemaforo: [], variaveisGlobaisAssociadas: [],
                         telasDialogo: {},
-                        matrizes: {}, variaveisVinculadasDom: [],
-                        subtelas: [], repositorioObjetos: {}, matrizes: {}, comandosInternos: [], eventos: []
+                        cicloMain: 'loop_reativo', escopoExecucao: 'guia_mestre', modoPartida: 'auto_url', modoMotorVm: 'modo1_interpretado', idiomaCodigo: 'pt_BR', autoCuraAtiva: true,
+                        matrizes: {}, tabelasPersistentes: [], preferenciasDeclaradas: {}, variaveisVinculadasDom: [], estilosCss: [],
+                        subtelas: [], repositorioObjetos: {}, comandosInternos: [], eventos: [], subAutomacoes: []
                     };
                     dados.contextos.push(ctxAtual);
                     cmdAtual = null; secaoH2 = ''; secaoH3 = ''; tabelaIdAtual = ''; telaIdAtual = '';
@@ -1230,6 +1503,8 @@
                         if (chv === 'titulo') tl.titulo = vlr;
                         else if (chv === 'compacta') tl.compacta = (vlr !== 'false');
                         else if (chv === 'botoes') tl.botoes = vlr.split('|').map((s) => s.trim()).filter(Boolean);
+                        else if (chv === 'ativo' || chv === 'habilitado') { if (vlr.toLowerCase() === 'false') tl.desabilitado = true; else delete tl.desabilitado; }
+                        else if (chv === 'desabilitado') { if (vlr.toLowerCase() === 'true') tl.desabilitado = true; else delete tl.desabilitado; }
                     } else if (cmdAtual) {
                         if (chv === 'subtela') cmdAtual.subtelaId = vlr;
                         else if (chv === 'gatilho') cmdAtual.gatilho = vlr;
@@ -1252,24 +1527,16 @@
                         else if (chv === 'retornoSaida' || chv === 'saida') cmdAtual.retornoSaida = vlr;
                         else if (chv === 'contrato' || chv === 'clausulaContrato') cmdAtual.contrato = vlr;
                         else if (chv === 'variaveisLocais' || chv === 'locais') {
-                            try {
-                                if (vlr.trim().startsWith('[')) {
-                                    cmdAtual.variaveisLocais = JSON.parse(vlr);
-                                } else {
-                                    cmdAtual.variaveisLocais = vlr.split(',').map((it) => {
-                                        const m = it.trim().match(/^([A-Za-z0-9_$-]+)(?::([A-Za-z]+))?(?:\s*=\s*(.*))?$/);
-                                        if (!m) return null;
-                                        const tp = (m[2] || 'string').toLowerCase();
-                                        let vl = m[3] !== undefined ? m[3].trim() : '';
-                                        try { if (vl.startsWith('"') || vl.startsWith('[') || vl.startsWith('{') || vl === 'true' || vl === 'false') vl = JSON.parse(vl); } catch (_) { }
-                                        if (tp === 'number') vl = Number(vl) || 0;
-                                        else if (tp === 'boolean') vl = (vl === true || vl === 'true' || vl === '1');
-                                        return { nome: m[1], tipo: tp, valor: vl };
-                                    }).filter(Boolean);
-                                }
-                            } catch (_) { cmdAtual.variaveisLocais = []; }
+                            /* FEAT-155: Parser balanceado para variaveis locais de todos os tipos (escalares, list, matrix, table, record, date, tabRef) */
+                            cmdAtual.variaveisLocais = this._parsearListaVariaveisLocais(vlr);
                         }
                         else if (chv === 'tipoRotina') cmdAtual.tipoRotina = vlr;
+                        else if (chv === 'externa' || chv === 'exibirMinipopup') cmdAtual.externa = (vlr.trim().toLowerCase() === 'true');
+                    } else if (ctxAtual && tabelaIdAtual) {
+                        if ((chv === 'persistente' || chv === 'persistent') && vlr.trim().toLowerCase() === 'true') {
+                            if (!Array.isArray(ctxAtual.tabelasPersistentes)) ctxAtual.tabelasPersistentes = [];
+                            if (!ctxAtual.tabelasPersistentes.includes(tabelaIdAtual)) ctxAtual.tabelasPersistentes.push(tabelaIdAtual);
+                        }
                     } else if (ctxAtual && (secaoH2.includes('parametros de inicializa') || secaoH2.includes('parâmetros de inicializa'))) {
                         if (!ctxAtual.parametrosInicializacao) ctxAtual.parametrosInicializacao = { dialogoInicialId: '', modoPadrao: 'Perguntar', minimizarAoIniciar: true, variaveisIniciais: {} };
                         if (chv === 'dialogoInicialId') ctxAtual.parametrosInicializacao.dialogoInicialId = (vlr === '-' ? '' : vlr);
@@ -1281,12 +1548,44 @@
                         else if (chv === 'configuracaoInicial') ctxAtual.configuracaoInicial = vlr;
                         else if (chv === 'urlsBase') ctxAtual.urlsBase = vlr.split('|').map((x) => x.trim()).filter(Boolean);
                         else if (chv === 'dominiosAutoAtivacao') ctxAtual.dominiosAutoAtivacao = vlr.split('|').map((x) => x.trim()).filter(Boolean);
+                        else if (chv === 'herda' || chv === 'herdaContextos' || chv === 'contextoBase' || chv === 'estende') {
+                            const brutosHerda = vlr.split(/[|,]/).map((x) => x.trim()).filter((x) => x && x !== '-');
+                            ctxAtual.herdaContextos = [];
+                            brutosHerda.forEach((hItem) => {
+                                if (/^(?:https?:|\/\/|data:|blob:|ftp:)/i.test(hItem)) {
+                                    const errRem = {
+                                        severidade: 'erro',
+                                        fase: 'seguranca',
+                                        codigo: 'SEC_HERANCA_REMOTA_PROIBIDA',
+                                        contextoId: ctxAtual.id || '',
+                                        alvoTipo: 'contexto',
+                                        alvoId: ctxAtual.id || '',
+                                        linha: idx + 1,
+                                        mensagem: `Herança remota bloqueada (ROOT-00 CWS MV3): "${hItem}". Use apenas contextos locais.`
+                                    };
+                                    errosMdGlobal.push(errRem);
+                                    if (!ctxAtual.diagnosticoParser) ctxAtual.diagnosticoParser = { ok: true, totalErros: 0, erros: [] };
+                                    ctxAtual.diagnosticoParser.erros.push(errRem);
+                                    ctxAtual.diagnosticoParser.totalErros = ctxAtual.diagnosticoParser.erros.length;
+                                    ctxAtual.diagnosticoParser.ok = false;
+                                } else {
+                                    ctxAtual.herdaContextos.push(hItem);
+                                }
+                            });
+                        }
+                        else if (chv === 'somenteBase' || chv === 'ehBase') ctxAtual.somenteBase = (vlr.trim().toLowerCase() === 'true');
+                        else if (chv === 'tipoContexto' && vlr.trim().toLowerCase() === 'base') ctxAtual.somenteBase = true;
                         else if (chv === 'data' || chv === 'dataModificacao') ctxAtual.dataModificacao = vlr.trim();
                         else if (chv === 'linguagemPadrao' || chv === 'linguagem') ctxAtual.linguagemPadrao = vlr.trim();
-                        else if (chv === 'escopoExecucao' || chv === 'escopo') ctxAtual.escopoExecucao = (vlr.trim() === 'guia_mestre' || vlr.trim().toLowerCase() === 'local') ? 'guia_mestre' : 'global_browser';
+                        else if (chv === 'escopoExecucao' || chv === 'escopo') { const vEsc = vlr.trim().toLowerCase(); ctxAtual.escopoExecucao = (vEsc === 'global_browser' || vEsc === 'global') ? 'global_browser' : ((vEsc === 'apenas_principal' || vEsc === 'principal') ? 'apenas_principal' : 'guia_mestre'); }
+                        else if (chv === 'cicloMain' || chv === 'loopMain') { const vCm = vlr.trim().toLowerCase(); ctxAtual.cicloMain = (vCm === 'unica_vez' || vCm === 'once' || vCm === 'false') ? 'unica_vez' : 'loop_reativo'; }
                         else if (chv === 'permitirExecucoesParalelas') ctxAtual.permitirExecucoesParalelas = (vlr.trim() === 'true');
                         else if (chv === 'sempreAtivo') ctxAtual.sempreAtivo = (vlr.trim() === 'true');
-                        else if (chv === 'modoPartida' || chv === 'partida') ctxAtual.modoPartida = (vlr.trim() === 'auto_url' || vlr.trim().toLowerCase() === 'auto') ? 'auto_url' : 'manual_guia';
+                        else if (chv === 'modoPartida' || chv === 'partida') ctxAtual.modoPartida = (vlr.trim() === 'manual_guia' || vlr.trim().toLowerCase() === 'manual') ? 'manual_guia' : 'auto_url';
+                        else if (chv === 'instrucoes') ctxAtual.instrucoes = String(vlr || '').replace(/\\n/g, '\n');
+                        else if (chv === 'modoMotorVm' || chv === 'motorExecucao') { const vmM = vlr.trim().toLowerCase(); ctxAtual.modoMotorVm = (vmM === 'declarativo') ? 'declarativo' : 'modo1_interpretado'; }
+                        else if (chv === 'idiomaCodigo' || chv === 'idiomaComandos') ctxAtual.idiomaCodigo = (vlr.trim() === 'en_US') ? 'en_US' : 'pt_BR';
+                        else if (chv === 'autoCuraAtiva' || chv === 'autoCura') ctxAtual.autoCuraAtiva = (vlr.trim().toLowerCase() !== 'false');
                     }
                 }
             }
@@ -1300,6 +1599,14 @@
                     }
                 });
             });
+            if (emBlocoCodigo && !cmdAtual && linguagemBloco === 'css' && ctxAtual) {
+                const errCss = { severidade: 'erro', fase: 'parser', codigo: 'BLOCO_CODIGO_NAO_FECHADO', contextoId: ctxAtual.id || '', alvoTipo: 'estilo_css', alvoId: 'estilosCss', alvoNome: 'Estilos CSS', linha: linhas.length, mensagem: 'Bloco de estilo CSS não foi fechado.' };
+                errosMdGlobal.push(errCss);
+                if (!ctxAtual.diagnosticoParser) ctxAtual.diagnosticoParser = { ok: true, totalErros: 0, erros: [] };
+                ctxAtual.diagnosticoParser.erros.push(errCss);
+                ctxAtual.diagnosticoParser.totalErros = ctxAtual.diagnosticoParser.erros.length;
+                ctxAtual.diagnosticoParser.ok = false;
+            }
             if (emBlocoCodigo && cmdAtual) {
                 const errFence = {
                     severidade: 'erro', fase: 'parser', codigo: 'BLOCO_CODIGO_NAO_FECHADO',
@@ -1351,7 +1658,7 @@
                         if (ch === emAspas) emAspas = null;
                         continue;
                     }
-                    if (ch === '"' || ch === "'") { emAspas = ch; continue; }
+                    if (ch === '"' || ch === "'" || ch === '`') { emAspas = ch; continue; }
                     if (ch === '/' && txtLinha[k + 1] === '/') {
                         if (k > 0 && txtLinha[k - 1] === ':') continue;
                         return { codigo: txtLinha.slice(0, k).trim(), comentario: txtLinha.slice(k + 2).trim() };
@@ -1388,8 +1695,11 @@
                     continue;
                 }
 
-                if (raw.startsWith('//') || raw.startsWith('#')) {
-                    listaAtual().push({ acao: 'COMMENT', modo: 'linha', texto: raw.replace(/^(\/\/|#)\s*/, '') });
+                /* ADR-228: Comentários de início de linha // ..., # ..., REM ... (espaço obrigatório após // e #; protege #_ / ##_ / #{) */
+                if (/^\/\/(?:[ \t]|$)/.test(raw) || /^#(?:[ \t]|$)/.test(raw) || /^REM(?:[ \t]|$)/i.test(raw)) {
+                    const estiloC = raw.startsWith('//') ? '//' : (raw.startsWith('#') ? '#' : 'REM');
+                    const txtC = estiloC === '//' ? raw.slice(2).trim() : (estiloC === '#' ? raw.slice(1).trim() : raw.slice(3).trim());
+                    listaAtual().push({ acao: 'COMMENT', modo: 'linha', estilo: estiloC, texto: txtC });
                     continue;
                 }
                 const { codigo: rawSemComent, comentario: comentarioInline } = extrairComentarioInline(raw);
@@ -1402,8 +1712,34 @@
                         const ult = _listaAntesPasso[_listaAntesPasso.length - 1];
                         if (ult && typeof ult === 'object' && ult.acao !== 'COMMENT' && !ult.comentario) ult.comentario = comentarioInline;
                     }
+                    if (_listaAntesPasso.length > _lenAntesPasso && typeof _fecharSinglesTopo === 'function') _fecharSinglesTopo();
                 };
-                if (/^begin;?$/i.test(raw)) continue;
+                /* Helper: verifica se a próxima linha significativa inicia bloco (BEGIN ou {) */
+                const _proxLinhaSig = () => {
+                    for (let kSig = i + 1; kSig < linhas.length; kSig++) {
+                        const tSig = String(linhas[kSig] || '').trim();
+                        if (!tSig || tSig.startsWith('//') || tSig.startsWith('/*')) continue;
+                        return tSig;
+                    }
+                    return '';
+                };
+                const _fecharSinglesTopo = () => {
+                    const proxS = _proxLinhaSig();
+                    while (pilha.length > 1 && pilha[pilha.length - 1].single) {
+                        const topoS = pilha[pilha.length - 1];
+                        if (topoS.tipo === 'IF' && /^(?:else\b|elif\b|sen[aã]o\b)/i.test(proxS)) break;
+                        if (topoS.tipo === 'TRY' && /^(?:catch\b|finally\b)/i.test(proxS)) break;
+                        pilha.pop();
+                    }
+                };
+                if (/^begin;?$/i.test(raw)) {
+                    const topoB = pilha[pilha.length - 1];
+                    if (topoB && topoB.beginPending) {
+                        topoB.beginPending = false;
+                        topoB.single = false;
+                    }
+                    continue;
+                }
 
                 // Fechamento Pascal OO / Estruturado: END, END IF, END WHILE, END CASE, END;
                 if (/^end(?:\s+(?:if|while|case|switch|for|try|region|block|group))?;?$/i.test(raw)) {
@@ -1473,6 +1809,19 @@
                             continue;
                         }
                     }
+                    const mRepEnd = restoFecha.match(/^until\s*(?:\((.+)\)|(.+?))(?:\s+max\s*=\s*(\d+))?;?$/i);
+                    if (mRepEnd) {
+                        const topoRepF = pilha[pilha.length - 1];
+                        if (topoRepF && topoRepF.tipo === 'REPEAT_UNTIL' && topoRepF.noDo) {
+                            const cPar = String(mRepEnd[1] || mRepEnd[2] || 'true').trim();
+                            const cCont = `!(${cPar})`;
+                            topoRepF.noDo.fx = cCont;
+                            topoRepF.noDo.condicao = { fx: cCont };
+                            if (mRepEnd[3]) topoRepF.noDo.maxIteracoes = Number(mRepEnd[3]);
+                            pilha.pop();
+                            continue;
+                        }
+                    }
                     if (/^(?:else\s+if|sen[aã]o\s+se)\s*\((.+)\)\s*(?:ent[aã]o\s*)?\{?$/i.test(restoFecha)) {
                         const mElif = restoFecha.match(/^(?:else\s+if|sen[aã]o\s+se)\s*\((.+)\)\s*(?:ent[aã]o\s*)?\{?$/i);
                         const topo = pilha[pilha.length - 1];
@@ -1498,6 +1847,14 @@
                         }
                         continue;
                     }
+                    if (/^finally\s*\{?$/i.test(restoFecha)) {
+                        const topo = pilha[pilha.length - 1];
+                        if (topo && topo.noTry) {
+                            if (!Array.isArray(topo.noTry.finalmente)) topo.noTry.finalmente = [];
+                            topo.lista = topo.noTry.finalmente;
+                        }
+                        continue;
+                    }
                     if (pilha.length <= 1) {
                         registrarErroParser('CHAVE_FECHAMENTO_ORFA', i + 1, 'Chave "}" inesperada sem bloco aberto correspondente.', raw);
                         continue;
@@ -1519,6 +1876,17 @@
                     raw = raw.replace(/^(?:off|disable)\s+/i, '').trim();
                 }
 
+                const mBrInline = raw.match(/^branch\s*\{\s*(.+?)\s*\}$/i);
+                if (mBrInline) {
+                    const topoPar = pilha[pilha.length - 1];
+                    if (topoPar && topoPar.noPar && Array.isArray(topoPar.noPar.ramos)) {
+                        const ramoUni = [];
+                        topoPar.noPar.ramos.push(ramoUni);
+                        const pBr = this._compilarInstrucaoLinhaJg(mBrInline[1].trim());
+                        if (pBr) ramoUni.push(pBr);
+                        continue;
+                    }
+                }
                 // Blocos estruturados
                 const mRegion = raw.match(/^region\s+["']([^"']+)["']\s*\{?$/i);
                 if (mRegion) {
@@ -1562,7 +1930,11 @@
                     if (mWebObj) no = { acao: 'IF_CONDITION', condicao: { operador: mWebObj[1] ? 'naoExisteElemento' : 'existeElemento', objeto: mWebObj[2] || mWebObj[3] }, entao: [], senao: [] };
                     else no = { acao: 'IF_CONDITION', fx: condTxt, condicao: { fx: condTxt }, entao: [], senao: [] };
                     if (desabilitado) no.desabilitado = true;
-                    listaAtual().push(no);                    pilha.push({ tipo: 'IF', lista: no.entao, noIf: no });
+                    listaAtual().push(no);
+                    const _ifTemAbertura = /(?:\{|begin)\s*$/i.test(raw);
+                    const _ifProxSig = _ifTemAbertura ? '' : _proxLinhaSig();
+                    const _ifProxBegin = /^begin;?$/i.test(_ifProxSig);
+                    pilha.push({ tipo: 'IF', lista: no.entao, noIf: no, single: !_ifTemAbertura && !_ifProxBegin, beginPending: !_ifTemAbertura && _ifProxBegin });
                     continue;
                 }
 
@@ -1646,7 +2018,44 @@
                     }
                 }
 
-                if (/^do\s*\{$/i.test(raw)) {
+                /* UX-57: Suporte a `do {`, `do begin`, `repeat {`, `repeat` (fechado por `until (cond)`) e bloco `begin` ... `end` */
+                if (/^begin$/i.test(raw)) {
+                    const noBeg = { acao: 'REGION', nome: 'Bloco', passos: [] };
+                    if (desabilitado) noBeg.desabilitado = true;
+                    if (comentarioInline) noBeg.comentario = comentarioInline;
+                    listaAtual().push(noBeg);
+                    pilha.push({ tipo: 'REGION', lista: noBeg.passos });
+                    continue;
+                }
+                if (/^repeat\s*\{?$/i.test(raw)) {
+                    const noRep = { acao: 'LOOP_DO_WHILE', estiloBloco: 'repeat_until', fx: 'false', condicao: { fx: 'false' }, maxIteracoes: 100, passos: [] };
+                    if (desabilitado) noRep.desabilitado = true;
+                    if (comentarioInline) noRep.comentario = comentarioInline;
+                    listaAtual().push(noRep);
+                    pilha.push({ tipo: 'REPEAT_UNTIL', lista: noRep.passos, noDo: noRep });
+                    continue;
+                }
+                const mUntilSolto = raw.match(/^\}?\s*until\s*(?:\((.+)\)|(.+?))(?:\s+max\s*=\s*(\d+))?;?$/i);
+                if (mUntilSolto) {
+                    const topoRep = pilha[pilha.length - 1];
+                    if (topoRep && topoRep.tipo === 'REPEAT_UNTIL' && topoRep.noDo) {
+                        const condParada = String(mUntilSolto[1] || mUntilSolto[2] || 'true').trim();
+                        const condCont = `!(${condParada})`;
+                        topoRep.noDo.fx = condCont;
+                        topoRep.noDo.condicao = { fx: condCont };
+                        if (mUntilSolto[3]) topoRep.noDo.maxIteracoes = Number(mUntilSolto[3]);
+                        pilha.pop();
+                        continue;
+                    }
+                }
+                if (/^end\s*;?$/i.test(raw) && pilha.length > 1) {
+                    const fechadoEnd = pilha.pop();
+                    if (fechadoEnd && fechadoEnd.tipo === 'LOCK_SCOPE' && fechadoEnd.releasePasso) {
+                        listaAtual().push(fechadoEnd.releasePasso);
+                    }
+                    continue;
+                }
+                if (/^do\s*(?:\{|begin)$/i.test(raw)) {
                     const noDo = { acao: 'LOOP_DO_WHILE', fx: 'false', condicao: { fx: 'false' }, maxIteracoes: 100, passos: [] };
                     if (desabilitado) noDo.desabilitado = true;
                     if (comentarioInline) noDo.comentario = comentarioInline;
@@ -1795,6 +2204,7 @@
             return raizLista;
         }
 
+        /* Rotina auxiliar: dividir clausulas fallback fora strings */
         _dividirClausulasFallbackForaStrings(linha) {
             const s = String(linha || '');
             const partes = [];
@@ -1833,6 +2243,7 @@
             return partes;
         }
 
+        /* Rotina auxiliar: compilar clausula fallback spec */
         _compilarClausulaFallbackSpec(txtRaw) {
             const t = String(txtRaw || '').replace(/;\s*$/, '').replace(/^await\s+/i, '').trim();
             if (!t) return { tipo: 'valor', valor: null };
@@ -1853,6 +2264,10 @@
             if (/^(?:\$\$_?|\$_?|&_)[A-Za-z_][A-Za-z0-9_-]*$/.test(t) || /^[A-Za-z_][A-Za-z0-9_]*$/.test(t)) {
                 return { tipo: 'expressao', expressao: t };
             }
+            /* Objeto literal JSON/JS `{ chave: valor }` em fallback */
+            if (t.startsWith('{') && t.endsWith('}') && !t.includes(';') && /^\{\s*["']?[A-Za-z_$][A-Za-z0-9_$-]*["']?\s*:/.test(t)) {
+                return { tipo: 'expressao', expressao: t };
+            }
             /* Bloco inline `{ cmd1; cmd2; }` */
             if (t.startsWith('{') && t.endsWith('}')) {
                 const corpo = t.slice(1, -1).trim();
@@ -1868,6 +2283,7 @@
             return { tipo: 'expressao', expressao: t };
         }
 
+        /* Rotina auxiliar: compilar instrucao linha jg */
         _compilarInstrucaoLinhaJg(raw) {
             /* ADR-024: Suporte universal a cláusulas inline encadeadas `instrucao fallback ramo1 fallback ramo2` (aceita fallback e failback) */
             const partesFb = this._dividirClausulasFallbackForaStrings(raw);
@@ -1883,12 +2299,12 @@
             /* ADR-019: Linguagem 100% case-insensitive e flexível (com ou sem parênteses, espaços opcionais antes de (), CALL func / CALL Func ()) */
             if (/^break(?:\s+[A-Za-z0-9_]+)?;?$/i.test(raw)) return { acao: 'BREAK' };
             if (/^continue(?:\s+[A-Za-z0-9_]+)?;?$/i.test(raw)) return { acao: 'CONTINUE' };
-            if (/^(?:this\.)?checkStop(?:\s*\(\s*\))?;?$/i.test(raw)) return { acao: 'IF_STOP_REQUESTED' };
+            if (/^(?:this\.|flow\.)?checkStop(?:\s*\(\s*\))?;?$/i.test(raw)) return { acao: 'IF_STOP_REQUESTED' };
             const mThrow = raw.match(/^throw\s+(.+?);?$/i);
             if (mThrow) return { acao: 'THROW_ERROR', mensagem: limparLiteralOuRef(mThrow[1].trim()) };
             const mRet = raw.match(/^return(?:\s+(.+))?;?$/i);
             if (mRet) return { acao: 'RETURN', valor: mRet[1] ? limparLiteralOuRef(mRet[1]) : undefined };
-            const mStop = raw.match(/^(?:this\.)?(?:stop|exit)(?:\s*\((.*)\)|\s+(.+))?;?$/i);
+            const mStop = raw.match(/^(?:this\.|flow\.)?(?:stop|exit)(?:\s*\((.*)\)|\s+(.+))?;?$/i);
             if (mStop) {
                 const argStop = mStop[1] !== undefined ? mStop[1] : (mStop[2] || '');
                 const p = argStop ? parsearChamadaJg(argStop) : { pos: [], kw: {} };
@@ -1934,13 +2350,13 @@
                 const passoD = mIncDecFn[3] ? mIncDecFn[3].trim() : '1';
                 return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `${nmV} ${opS} (${passoD})` };
             }
-            const mCompAtrib = exprDir.match(/^(?:\$\$_?|\$_?|(?:this\.))?([A-Za-z_][A-Za-z0-9_-]*)\s*([+\-*/])=\s*(.+)$/i);
+            const mCompAtrib = exprDir.match(/^(?:\$\$_?|\$_?|(?:this\.))?([A-Za-z_][A-Za-z0-9_.-]*)\s*([+\-*/])=\s*(.+)$/i);
             if (mCompAtrib) {
                 const nmV = mCompAtrib[1];
                 return { acao: 'EVAL_EXPRESSION', variavel: nmV, expressao: `${nmV} ${mCompAtrib[2]} (${mCompAtrib[3].trim()})` };
             }
             // Captura opcional de destino: let x = chamada(...) ou this.x = chamada(...)
-            const mAtrib = exprDir.match(/^(?:(?:let|const|set|var)\s+)?(?:\$\$_?|\$_?|&_?|(?:this\.))?((?:(?:global|ctx|contexto|local)\.)?[A-Za-z0-9_-]+)\s*:?=(?!=)\s*(.+)$/i);
+            const mAtrib = exprDir.match(/^(?:(?:let|const|set|var)\s+)?(?:\$\$_?|\$_?|&_?|(?:this\.))?((?:(?:global|ctx|contexto|local)\.)?[A-Za-z0-9_.-]+)\s*:?=(?!=)\s*(.+)$/i);
             if (mAtrib) {
                 varDest = mAtrib[1];
                 exprDir = mAtrib[2].trim();
@@ -2197,7 +2613,7 @@
                     if (kw.fallback !== undefined || kw.failback !== undefined) pInFr.fallback = this._compilarClausulaFallbackSpec(kw.fallback !== undefined ? kw.fallback : kw.failback);
                     return pInFr;
                 }
-                /* ADR-024: tab.read — lê texto/valor de objeto em aba externa diretamente para variável */
+                /* ADR-024: tab.read - lê texto/valor de objeto em aba externa diretamente para variável */
                 if (fnLow === 'tab.read') {
                     const pTabR = {
                         acao: 'TAB_READ',
@@ -2216,6 +2632,40 @@
                 }
                 if (fnLow === 'web.dispatch') {
                     return { acao: 'WEB_DISPATCH', objeto: String(pos[0] || kw.objeto || '').replace(/^obj\./i, ''), tipoEvento: pos[1] || kw.tipo || 'input', opcoes: pos[2] || kw.opcoes || '{}', variavelDestino: varDest || '' };
+                }
+                /* HAL-BUG-04 / ADR-175: Parse declarativo das 33 chamadas BrowserHAL (dom.* / tab.*) para os 10 passos canonicos */
+                if (fnLow === 'dom.acquire' || fnLow === 'dom.release' || fnLow === 'dom.resetuniverse' || fnLow === 'dom.focused' || fnLow === 'dom.count' || fnLow === 'dom.testselector') {
+                    const opH = fnLow === 'dom.resetuniverse' ? 'reset' : (fnLow === 'dom.testselector' ? 'test' : fnLow.slice(4));
+                    return { acao: 'DOM_ACQUIRE', operacao: opH, objeto: String(pos[0] || kw.objeto || kw.seletor || '').replace(/^obj\./i, ''), variavelDestino: varDest || '' };
+                }
+                if (['dom.parent', 'dom.children', 'dom.haschildren', 'dom.nextsibling', 'dom.prevsibling', 'dom.ancestors', 'dom.isdescendant', 'dom.index'].includes(fnLow)) {
+                    return { acao: 'DOM_TREE_NAV', operacao: fnLow.slice(4), objeto: String(pos[0] || kw.objeto || '').replace(/^obj\./i, ''), alvoSecundario: pos[1] !== undefined ? String(pos[1]) : undefined, variavelDestino: varDest || '' };
+                }
+                if (fnLow === 'dom.rectglobal' || fnLow === 'dom.frompoint' || fnLow === 'dom.ensurevisible') {
+                    return { acao: 'DOM_RECT_GLOBAL', operacao: fnLow.slice(4), objeto: fnLow === 'dom.frompoint' ? '' : String(pos[0] || kw.objeto || '').replace(/^obj\./i, ''), x: fnLow === 'dom.frompoint' ? (pos[0] ?? kw.x ?? 0) : undefined, y: fnLow === 'dom.frompoint' ? (pos[1] ?? kw.y ?? 0) : undefined, variavelDestino: varDest || '' };
+                }
+                if (['dom.options', 'dom.getattr', 'dom.getattrall', 'dom.setattrall', 'dom.getprop', 'dom.setprop'].includes(fnLow)) {
+                    return { acao: 'DOM_SET_ATTR_ALL', operacao: fnLow.slice(4), objeto: String(pos[0] || kw.objeto || '').replace(/^obj\./i, ''), nome: pos[1] ?? kw.nome, caminho: pos[1] ?? kw.caminho, atributos: pos[1] ?? kw.atributos, valor: pos[2] ?? kw.valor, variavelDestino: varDest || '' };
+                }
+                if (fnLow === 'dom.watchchanges' || fnLow === 'dom.didchange' || fnLow === 'dom.unwatchchanges') {
+                    const opW = fnLow === 'dom.watchchanges' ? 'watch' : (fnLow === 'dom.unwatchchanges' ? 'unwatch' : 'didchange');
+                    return { acao: 'DOM_WATCH_CHANGES', operacao: opW, chave: String(pos[0] || kw.chave || 'padrao'), objeto: String(pos[1] || kw.objeto || kw.seletor || '').replace(/^obj\./i, ''), resetar: kw.resetar !== 'false', variavelDestino: varDest || '' };
+                }
+                if (fnLow === 'dom.smartsearch' || fnLow === 'dom.baseuri') {
+                    return { acao: 'DOM_SMART_SEARCH', operacao: fnLow === 'dom.baseuri' ? 'baseuri' : 'search', texto: String(pos[0] || kw.texto || ''), opcoes: pos[1] ?? kw.opcoes, variavelDestino: varDest || '' };
+                }
+                if (fnLow === 'dom.extracttable') {
+                    return { acao: 'DOM_EXTRACT_TABLE', objeto: String(pos[0] || kw.objeto || kw.seletor || 'table').replace(/^obj\./i, ''), opcoes: pos[1] ?? kw.opcoes, variavelDestino: varDest || '' };
+                }
+                if (fnLow === 'dom.extractlist') {
+                    return { acao: 'DOM_EXTRACT_LIST', seletor: String(pos[0] || kw.seletor || kw.objeto || ''), mapaCampos: pos[1] ?? kw.mapaCampos, opcoes: pos[2] ?? kw.opcoes, variavelDestino: varDest || '' };
+                }
+                if (fnLow === 'tab.getzoom' || fnLow === 'tab.setzoom') {
+                    const ehSet = fnLow === 'tab.setzoom';
+                    return { acao: 'TAB_ZOOM', operacao: ehSet ? 'set' : 'get', fator: ehSet ? (pos[0] ?? kw.fator ?? 1) : undefined, alvo: String((ehSet ? pos[1] : pos[0]) || kw.alvo || ''), variavelDestino: varDest || '' };
+                }
+                if (fnLow === 'tab.reload') {
+                    return { acao: 'TAB_RELOAD', alvo: String(pos[0] || kw.alvo || ''), bypassCache: String(pos[1] || kw.bypassCache || 'false').toLowerCase() === 'true', variavelDestino: varDest || '' };
                 }
                 if (fnLow === 'web.rect' || fnLow === 'web.isvisible' || fnLow === 'web.isobscured') {
                     return { acao: 'WEB_RECT', modo: fnLow === 'web.isvisible' ? 'visivel' : (fnLow === 'web.isobscured' ? 'sobreposto' : 'rect'), objeto: String(pos[0] || kw.objeto || '').replace(/^obj\./i, ''), variavelDestino: varDest || '' };
@@ -2247,7 +2697,12 @@
                 if (fnLow === 'fn.filter' || fnLow === 'fn.map' || fnLow === 'fn.reduce' || fnLow === 'fn.unique' || fnLow === 'fn.sortby' || fnLow === 'fn.freeze') {
                     return { acao: 'FN_TRANSFORM', operacao: fnLow.slice(3), entrada: pos[0] || kw.lista || '', argumento: pos[1] ?? kw.criterio ?? kw.chave ?? '', extra: pos[2] ?? kw.inicial ?? '', variavelDestino: varDest || '' };
                 }
-                if (fnLow === 'waitforelements' || fnLow === 'aguardarelementos' || fnLow === 'wait.elements') {
+                if (fnLow === 'flow.status') return { acao: 'SET_STATUS', substatus: pos.join(' ') || kw.message || kw.mensagem || '' };
+                if (fnLow === 'flow.wait') { const nMsF = Number(pos[0] ?? kw.ms); return { acao: 'WAIT_MS', ms: Number.isFinite(nMsF) ? nMsF : (pos[0] || 250) }; }
+                if (fnLow === 'flow.checkstop') return { acao: 'IF_STOP_REQUESTED' };
+                if (fnLow === 'flow.stop') return { acao: 'STOP_FLOW', mensagem: pos[0] || kw.reason || kw.mensagem || 'Fluxo encerrado' };
+                if (fnLow === 'dialog.msgbox') return { acao: 'MSGBOX', mensagem: pos[0] || kw.message || kw.mensagem || '', titulo: pos[1] || kw.title || '', variavelDestino: varDest || '' };
+                if (fnLow === 'web.waitforelements' || fnLow === 'waitforelements' || fnLow === 'aguardarelementos' || fnLow === 'wait.elements') {
                     return {
                         acao: 'AGUARDAR_ELEMENTOS',
                         alvo: String(pos[0] || kw.elementos || kw.seletor || kw.objeto || '').replace(/^@_?|^obj\./i, ''),
@@ -2258,7 +2713,7 @@
                         variavelDestino: varDest || kw.dest || ''
                     };
                 }
-                if (fnLow === 'waitforwindow' || fnLow === 'aguardaraberturajanela' || fnLow === 'wait.window') {
+                if (fnLow === 'window.waitforopen' || fnLow === 'waitforwindow' || fnLow === 'aguardaraberturajanela' || fnLow === 'wait.window') {
                     return {
                         acao: 'AGUARDAR_ABERTURA_JANELA',
                         filtro: pos[0] || kw.filter || kw.filtro || kw.url || kw.title || kw.titulo || '',
@@ -2266,7 +2721,7 @@
                         variavelDestino: varDest || kw.dest || ''
                     };
                 }
-                if (fnLow === 'waitforpageload' || fnLow === 'aguardarcarregamentopagina' || fnLow === 'wait.pageload') {
+                if (fnLow === 'web.waitforpageload' || fnLow === 'waitforpageload' || fnLow === 'aguardarcarregamentopagina' || fnLow === 'wait.pageload') {
                     return {
                         acao: 'AGUARDAR_CARREGAMENTO_PAGINA',
                         janela: pos[0] || kw.janela || kw.window || 'atual',
@@ -2429,7 +2884,7 @@
 
                 /* ADR-025 / ADR-042: TODAS as funções puras (str.*, math.*, date.*, regex.match/escape e aliases sem prefixo) -> EVAL_EXPRESSION */
                 if (
-                    /^(?:str|math|date)\./i.test(fnLow) ||
+                    /^(?:text|str|math|date|type|logic|currency|number|calendar)\./i.test(fnLow) ||
                     fnLow === 'regex.match' || fnLow === 'regex.matchall' || fnLow === 'regex.escape' ||
                     ['concat', 'concatenar', 'removertexto', 'remover', 'trim', 'upper', 'lower', 'coalesce', 'isblank', 'isblankorerror', 'isempty', 'tostring', 'tonumber', 'toint', 'toboolean', 'contains', 'startswith', 'endswith', 'indexof', 'slice', 'split', 'join', 'replace', 'left', 'right', 'regexescape'].includes(fnLow)
                 ) {
@@ -2662,16 +3117,177 @@
         // =====================================================================
         // 4. SERIALIZADOR AST JSON -> MARKDOWN ESTRUTURADO OO (```jg)
         // =====================================================================
-        serializarDadosParaMarkdown(dados) {
+        /* FEAT-167: Normaliza seleção de Exportação/Clonagem Seletiva por Estrutura Base (desmarcados na exportação, marcados na clonagem) */
+        /* ROOT-40 / ADR-201: Tradutor ativo de chamadas legadas sem objeto pai para forma canônica objeto.metodo(...) (lexer-aware, preserva strings/comentários) */
+        static get MAPA_TRADUCAO_OBJETO_MARCA() {
+            return Object.freeze({
+                concat: 'text.concat', concatenar: 'text.concat',
+                trim: 'text.trim', upper: 'text.upper', lower: 'text.lower', len: 'text.len',
+                left: 'text.left', right: 'text.right', slice: 'text.slice', substr: 'text.substr',
+                replace: 'text.replace', split: 'text.split', join: 'text.join',
+                contains: 'text.contains', startswith: 'text.startsWith', endswith: 'text.endsWith',
+                indexof: 'text.indexOf', charat: 'text.charAt', titlecase: 'text.titleCase',
+                onlydigits: 'text.onlyDigits', normalizespaces: 'text.normalizeSpaces',
+                padleft: 'text.padLeft', padright: 'text.padRight', format: 'text.format',
+                isblank: 'type.isBlank', isblankorerror: 'type.isBlankOrError', isempty: 'type.isEmpty',
+                tostring: 'type.toString', tonumber: 'type.toNumber', toint: 'type.toInt',
+                toboolean: 'type.toBoolean', parseint: 'type.toInt', parsefloat: 'type.toNumber',
+                coalesce: 'logic.coalesce', between: 'logic.between',
+                add: 'math.add', sub: 'math.sub', mul: 'math.mul', div: 'math.div',
+                sum: 'math.sum', avg: 'math.avg', min: 'math.min', max: 'math.max',
+                abs: 'math.abs', floor: 'math.floor', ceil: 'math.ceil', round: 'math.round',
+                pow: 'math.pow', sqrt: 'math.sqrt', mod: 'math.mod', clamp: 'math.clamp',
+                tofixed: 'math.toFixed', random: 'math.random',
+                wait: 'flow.wait', sleep: 'flow.wait', waitms: 'flow.wait',
+                status: 'flow.status', stop: 'flow.stop', exit: 'flow.stop', checkstop: 'flow.checkStop',
+                waitforelements: 'web.waitForElements', aguardarelementos: 'web.waitForElements',
+                waitforpageload: 'web.waitForPageLoad', aguardarcarregamentopagina: 'web.waitForPageLoad',
+                waitforwindow: 'window.waitForOpen', aguardaraberturajanela: 'window.waitForOpen',
+                msgbox: 'dialog.msgbox',
+                md5: 'crypto.md5', sha1: 'crypto.sha1', sha256: 'crypto.sha256', sha512: 'crypto.sha512', uuid: 'crypto.uuid',
+                unset: 'var.destroy', destroy: 'var.destroy'
+            });
+        }
+
+        static normalizarChamadasParaFormaObjeto(codigo) {
+            const src = String(codigo ?? '');
+            if (!src.trim()) return src;
+            const mapa = JusGovAutomateParserMd.MAPA_TRADUCAO_OBJETO_MARCA;
+            let out = '', i = 0, n = src.length;
+            const ehIdChar = (c) => /[A-Za-z0-9_$]/.test(c);
+            while (i < n) {
+                const ch = src[i];
+                if (ch === '/' && src[i + 1] === '/') {
+                    const nl = src.indexOf('\n', i);
+                    const fim = nl < 0 ? n : nl;
+                    out += src.slice(i, fim); i = fim; continue;
+                }
+                if (ch === '/' && src[i + 1] === '*') {
+                    const fimC = src.indexOf('*/', i + 2);
+                    const fim = fimC < 0 ? n : fimC + 2;
+                    out += src.slice(i, fim); i = fim; continue;
+                }
+                if (ch === '"' || ch === "'" || ch === '`') {
+                    const q = ch; let j = i + 1;
+                    while (j < n && src[j] !== q) { if (src[j] === '\\') j += 2; else j++; }
+                    out += src.slice(i, Math.min(n, j + 1)); i = Math.min(n, j + 1); continue;
+                }
+                if (/[A-Za-z_]/.test(ch)) {
+                    let j = i + 1;
+                    while (j < n && ehIdChar(src[j])) j++;
+                    const ident = src.slice(i, j);
+                    let k = j;
+                    while (k < n && (src[k] === ' ' || src[k] === '\t')) k++;
+                    const canon = (src[k] === '(') ? mapa[ident.toLowerCase()] : null;
+                    if (canon) {
+                        const prevTrim = out.replace(/[ \t]+$/, '');
+                        const prevChar = prevTrim.slice(-1);
+                        const prevKw = (prevTrim.match(/([A-Za-z_][A-Za-z0-9_]*)$/) || [])[1] || '';
+                        const bloqueado = prevChar === '.' || /^(?:function|class|new|def|call)$/i.test(prevKw);
+                        out += bloqueado ? ident : canon;
+                    } else {
+                        out += ident;
+                    }
+                    i = j; continue;
+                }
+                out += ch; i++;
+            }
+            return out;
+        }
+
+        static normalizarSelecaoEstruturaBase(selecao = null, modo = 'exportar') {
+            const padrao = String(modo || 'exportar').toLowerCase() === 'clonar';
+            const s = (selecao && typeof selecao === 'object') ? selecao : {};
+            return {
+                estruturaBase: true,
+                dialogos: typeof s.dialogos === 'boolean' ? s.dialogos : padrao,
+                eventos: typeof s.eventos === 'boolean' ? s.eventos : padrao,
+                comandos: typeof s.comandos === 'boolean' ? s.comandos : padrao,
+                outrasVariaveis: typeof s.outrasVariaveis === 'boolean' ? s.outrasVariaveis : padrao,
+                configuracoes: typeof s.configuracoes === 'boolean' ? s.configuracoes : padrao
+            };
+        }
+
+        /* FEAT-167: Filtra um contexto preservando Estrutura Base (janelas, objetos e variáveis vinculadas a objetos) + categorias opcionais 1 a 1 */
+        static filtrarContextoEstruturaBase(ctx, selecao = null, modo = 'exportar') {
+            if (!ctx || typeof ctx !== 'object') return ctx;
+            const sel = JusGovAutomateParserMd.normalizarSelecaoEstruturaBase(selecao, modo);
+            let cp;
+            try { cp = structuredClone(ctx); } catch (_) { cp = JSON.parse(JSON.stringify(ctx)); }
+            if (!sel.dialogos) {
+                cp.telasDialogo = {};
+                delete cp.configuracaoInicial;
+                if (cp.parametrosInicializacao && typeof cp.parametrosInicializacao === 'object') {
+                    cp.parametrosInicializacao.dialogoInicialId = '';
+                }
+            }
+            if (!sel.eventos) {
+                cp.eventos = [];
+            }
+            if (!sel.comandos) {
+                cp.comandosInternos = [];
+                if (Array.isArray(cp.variaveisVinculadasDom)) {
+                    cp.variaveisVinculadasDom = cp.variaveisVinculadasDom.map((b) => (b && b.aoMudarRotina) ? Object.assign({}, b, { aoMudarRotina: '' }) : b);
+                }
+            }
+            if (!sel.outrasVariaveis) {
+                const matsAnt = (cp.matrizes && typeof cp.matrizes === 'object') ? Object.keys(cp.matrizes) : [];
+                matsAnt.forEach((idM) => { if (idM in cp && Array.isArray(cp[idM])) delete cp[idM]; });
+                cp.estadoInicial = Object.assign({}, cp.estadoInicial || {}, { variaveis: {} });
+                cp.variaveisPadrao = {};
+                cp.constantesContexto = {};
+                cp.variaveisFuncao = [];
+                cp.variaveisInternasSemaforo = [];
+                cp.variaveisGlobaisAssociadas = [];
+                cp.matrizes = {};
+                cp.tabelasPersistentes = [];
+                cp.variaveisDesabilitadas = [];
+                delete cp._variaveisHerdadas;
+                delete cp._matrizesHerdadas;
+            }
+            if (!sel.configuracoes) {
+                cp.parametrosInicializacao = null;
+                cp.contratosParametros = [];
+                cp.preferenciasDeclaradas = {};
+                cp.estilosCss = [];
+                delete cp.configuracaoInicial;
+                cp.escopoExecucao = 'guia_mestre';
+                cp.cicloMain = 'loop_reativo';
+                cp.permitirExecucoesParalelas = false;
+                delete cp.sempreAtivo;
+                cp.modoPartida = 'auto_url';
+                cp.modoMotorVm = 'modo1_interpretado';
+                cp.idiomaCodigo = 'pt_BR';
+                cp.autoCuraAtiva = true;
+            }
+            return cp;
+        }
+
+        filtrarContextoEstruturaBase(ctx, selecao = null, modo = 'exportar') {
+            return JusGovAutomateParserMd.filtrarContextoEstruturaBase(ctx, selecao, modo);
+        }
+
+        serializarDadosParaMarkdown(dadosBrutos, opcoes = null) {
+            let dados = dadosBrutos;
+            if (opcoes && opcoes.selecaoSeletiva && dadosBrutos && typeof dadosBrutos === 'object') {
+                const sel = JusGovAutomateParserMd.normalizarSelecaoEstruturaBase(opcoes.selecaoSeletiva, opcoes.modo || 'exportar');
+                dados = Object.assign({}, dadosBrutos, {
+                    variaveisGlobaisPreDefinidas: sel.outrasVariaveis ? (dadosBrutos.variaveisGlobaisPreDefinidas || []) : [],
+                    variaveisPadrao: sel.outrasVariaveis ? (dadosBrutos.variaveisPadrao || {}) : {},
+                    contextos: (Array.isArray(dadosBrutos.contextos) ? dadosBrutos.contextos : []).map((c) => JusGovAutomateParserMd.filtrarContextoEstruturaBase(c, sel, opcoes.modo || 'exportar'))
+                });
+            }
             const out = [];
             const globais = Array.isArray(dados && dados.variaveisGlobaisPreDefinidas) ? dados.variaveisGlobaisPreDefinidas : [];
             if (globais.length > 0) {
+                const temGlbDesab = globais.some((g) => g && g.desabilitado === true);
                 out.push('## Globais Compartilhadas');
-                out.push('| Nome | Tipo | Valor Inicial | Semaforo | Permissoes | Descricao |');
-                out.push('| :--- | :--- | :--- | :--- | :--- | :--- |');
+                out.push(temGlbDesab ? '| Nome | Tipo | Valor Inicial | Semaforo | Permissoes | Descricao | Ativo |' : '| Nome | Tipo | Valor Inicial | Semaforo | Permissoes | Descricao |');
+                out.push(temGlbDesab ? '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |' : '| :--- | :--- | :--- | :--- | :--- | :--- |');
                 globais.forEach((g) => {
                     const s = g.semaforo || {};
-                    out.push(`| ${escaparCelulaMd(g.nome)} | ${escaparCelulaMd(g.tipo || 'string')} | ${escaparCelulaMd(g.valorPadrao ?? '-')} | ${escaparCelulaMd(s.modo || 'rwlock')} | ${s.maxPermissoes || 1} | ${escaparCelulaMd(g.descricao || '')} |`);
+                    const sufAt = temGlbDesab ? ` ${!g.desabilitado} |` : '';
+                    out.push(`| ${escaparCelulaMd(g.nome)} | ${escaparCelulaMd(g.tipo || 'string')} | ${escaparCelulaMd((g.valorPadrao === '' || g.valorPadrao === undefined || g.valorPadrao === null) ? '-' : g.valorPadrao)} | ${escaparCelulaMd(s.modo || 'rwlock')} | ${s.maxPermissoes || 1} | ${escaparCelulaMd(g.descricao || '')} |${sufAt}`);
                 });
                 out.push('');
             }
@@ -2681,32 +3297,43 @@
                 out.push(`# Contexto: ${ctx.id} - ${ctx.nome || ctx.id}`);
                 out.push('');
                 if (ctx.dataModificacao) out.push(`- data: ${ctx.dataModificacao}`);
-                out.push(`- linguagemPadrao: ${ctx.linguagemPadrao || 'marca'}`);
+                out.push('- linguagemPadrao: marca');
                 out.push(`- canal: ${ctx.canal || 'beta'}`);
                 out.push(`- habilitado: ${ctx.habilitado !== false}`);
+                if (ctx.somenteBase === true) out.push('- somenteBase: true');
+                if (Array.isArray(ctx.herdaContextos) && ctx.herdaContextos.length > 0) out.push(`- herda: ${ctx.herdaContextos.join(' | ')}`);
                 out.push(`- urlsBase: ${(ctx.urlsBase || []).join(' | ')}`);
-                out.push(`- escopoExecucao: ${ctx.escopoExecucao === 'guia_mestre' ? 'guia_mestre' : 'global_browser'}`);
+                out.push(`- escopoExecucao: ${ctx.escopoExecucao === 'global_browser' ? 'global_browser' : (ctx.escopoExecucao === 'apenas_principal' ? 'apenas_principal' : 'guia_mestre')}`);
+                out.push(`- cicloMain: ${ctx.cicloMain === 'unica_vez' ? 'unica_vez' : 'loop_reativo'}`);
                 out.push(`- permitirExecucoesParalelas: ${ctx.permitirExecucoesParalelas === true}`);
                 if (ctx.sempreAtivo !== undefined) out.push(`- sempreAtivo: ${ctx.sempreAtivo === true}`);
-                out.push(`- modoPartida: ${ctx.modoPartida === 'auto_url' ? 'auto_url' : 'manual_guia'}`);
+                out.push(`- modoPartida: ${ctx.modoPartida === 'manual_guia' ? 'manual_guia' : 'auto_url'}`);
+                if (ctx.instrucoes && String(ctx.instrucoes).trim()) out.push(`- instrucoes: ${String(ctx.instrucoes).replace(/\r?\n/g, '\\n')}`);
+                if (ctx.modoMotorVm && ctx.modoMotorVm !== 'modo1_interpretado') out.push(`- modoMotorVm: ${ctx.modoMotorVm}`);
+                /* ADR-216: Idioma de exibição (PT-BR/EN-US) é preferência exclusiva de visualização na UI; .md exportado é sempre en_US */
+                if (ctx.autoCuraAtiva === false) out.push('- autoCuraAtiva: false');
                 out.push(`- dominiosAutoAtivacao: ${(ctx.dominiosAutoAtivacao || []).join(' | ')}`);
                 out.push('');
 
                 const pInit = ctx.parametrosInicializacao && typeof ctx.parametrosInicializacao === 'object' ? ctx.parametrosInicializacao : null;
                 const varsInitObj = (pInit && pInit.variaveisIniciais && typeof pInit.variaveisIniciais === 'object') ? pInit.variaveisIniciais : {};
-                const chavesInit = Object.keys(varsInitObj);
+                const _initHerdSet = new Set(Array.isArray(ctx._variaveisIniciaisHerdadas) ? ctx._variaveisIniciaisHerdadas : []);
+                const chavesInit = Object.keys(varsInitObj).filter((kI) => !_initHerdSet.has(kI));
                 if (pInit && (pInit.dialogoInicialId || pInit.modoPadrao || chavesInit.length > 0)) {
                     out.push('## Parametros de Inicializacao');
                     if (pInit.dialogoInicialId) out.push(`- dialogoInicialId: ${pInit.dialogoInicialId}`);
                     out.push(`- modoPadrao: ${pInit.modoPadrao || 'Perguntar'}`);
                     out.push(`- minimizarAoIniciar: ${pInit.minimizarAoIniciar !== false}`);
                     if (chavesInit.length > 0) {
+                        const desabInitSet = new Set(Array.isArray(pInit.variaveisIniciaisDesabilitadas) ? pInit.variaveisIniciaisDesabilitadas : []);
+                        const temInitDesab = chavesInit.some((kI) => desabInitSet.has(kI));
                         out.push('');
-                        out.push('| Variavel | Valor Inicial |');
-                        out.push('| :--- | :--- |');
+                        out.push(temInitDesab ? '| Variavel | Valor Inicial | Ativo |' : '| Variavel | Valor Inicial |');
+                        out.push(temInitDesab ? '| :--- | :--- | :--- |' : '| :--- | :--- |');
                         chavesInit.forEach((kI) => {
                             const vI = varsInitObj[kI];
-                            out.push(`| ${escaparCelulaMd(kI)} | ${escaparCelulaMd(vI === '' ? '-' : String(vI ?? '-'))} |`);
+                            const sufAt = temInitDesab ? ` ${!desabInitSet.has(kI)} |` : '';
+                            out.push(`| ${escaparCelulaMd(kI)} | ${escaparCelulaMd(vI === '' ? '-' : String(vI ?? '-'))} |${sufAt}`);
                         });
                     }
                     out.push('');
@@ -2723,35 +3350,54 @@
                     out.push('');
                 }
 
-                const constsCtx = (ctx.constantesContexto && typeof ctx.constantesContexto === 'object') ? Object.values(ctx.constantesContexto) : [];
+                const constsCtx = (ctx.constantesContexto && typeof ctx.constantesContexto === 'object') ? Object.values(ctx.constantesContexto).filter((ct) => ct && !ct._herdadoDe) : [];
                 if (constsCtx.length > 0) {
+                    const temCstDesab = constsCtx.some((ct) => ct && ct.desabilitado === true);
                     out.push('## Constantes Imutaveis');
-                    out.push('| Nome | Tipo | Valor | Descricao |');
-                    out.push('| :--- | :--- | :--- | :--- |');
+                    out.push(temCstDesab ? '| Nome | Tipo | Valor | Descricao | Ativo |' : '| Nome | Tipo | Valor | Descricao |');
+                    out.push(temCstDesab ? '| :--- | :--- | :--- | :--- | :--- |' : '| :--- | :--- | :--- | :--- |');
                     constsCtx.forEach((ct) => {
                         if (!ct || !ct.nome) return;
                         const vOut = (ct.valor === '' || ct.valor === undefined || ct.valor === null) ? '-' : (typeof ct.valor === 'object' ? JSON.stringify(ct.valor) : String(ct.valor));
-                        out.push(`| ${escaparCelulaMd(ct.nome)} | ${escaparCelulaMd(ct.tipo || typeof ct.valor)} | ${escaparCelulaMd(vOut)} | ${escaparCelulaMd(ct.descricao || '')} |`);
+                        const sufAt = temCstDesab ? ` ${!ct.desabilitado} |` : '';
+                        out.push(`| ${escaparCelulaMd(ct.nome)} | ${escaparCelulaMd(ct.tipo || typeof ct.valor)} | ${escaparCelulaMd(vOut)} | ${escaparCelulaMd(ct.descricao || '')} |${sufAt}`);
+                    });
+                    out.push('');
+                }
+
+                /* AUD-27 / FEAT-156: Serializa tabela ## Variaveis Funcao quando houver funcoes declaradas no contexto */
+                const varsFnCtx = Array.isArray(ctx.variaveisFuncao) ? ctx.variaveisFuncao.filter((vf) => vf && vf.nome && vf.expressao && !vf._herdadoDe) : [];
+                if (varsFnCtx.length > 0) {
+                    const temFnDesab = varsFnCtx.some((vf) => vf && vf.desabilitado === true);
+                    out.push('## Variaveis Funcao');
+                    out.push(temFnDesab ? '| Nome | Expressao | Descricao | Ativo |' : '| Nome | Expressao | Descricao |');
+                    out.push(temFnDesab ? '| :--- | :--- | :--- | :--- |' : '| :--- | :--- | :--- |');
+                    varsFnCtx.forEach((vf) => {
+                        const sufAt = temFnDesab ? ` ${!vf.desabilitado} |` : '';
+                        out.push(`| ${escaparCelulaMd(vf.nome)} | ${escaparCelulaMd(vf.expressao)} | ${escaparCelulaMd(vf.descricao || '')} |${sufAt}`);
                     });
                     out.push('');
                 }
 
                 const varsPad = Object.assign({}, dados.variaveisPadrao || {}, (ctx.estadoInicial && ctx.estadoInicial.variaveis) || {});
-                const chavesVar = Object.keys(varsPad);
+                const _varsHerdSet = new Set(Array.isArray(ctx._variaveisHerdadas) ? ctx._variaveisHerdadas : []); const chavesVar = Object.keys(varsPad).filter((k) => !_varsHerdSet.has(k));
                 if (chavesVar.length > 0) {
+                    const desabVarSet = new Set(Array.isArray(ctx.variaveisDesabilitadas) ? ctx.variaveisDesabilitadas : []);
+                    const temVarDesab = chavesVar.some((k) => desabVarSet.has(k));
                     out.push('## Propriedades e Estado Inicial');
-                    out.push('| Variavel | Tipo | Valor Inicial |');
-                    out.push('| :--- | :--- | :--- |');
+                    out.push(temVarDesab ? '| Variavel | Tipo | Valor Inicial | Ativo |' : '| Variavel | Tipo | Valor Inicial |');
+                    out.push(temVarDesab ? '| :--- | :--- | :--- | :--- |' : '| :--- | :--- | :--- |');
                     chavesVar.forEach((k) => {
                         const v = varsPad[k];
                         const tp = typeof v === 'boolean' ? 'boolean' : (typeof v === 'number' ? 'number' : (typeof v === 'object' && v !== null ? 'json' : 'string'));
                         const vStr = tp === 'json' ? JSON.stringify(v) : (v === '' ? '-' : String(v ?? '-'));
-                        out.push(`| ${escaparCelulaMd(k)} | ${tp} | ${escaparCelulaMd(vStr)} |`);
+                        const sufAt = temVarDesab ? ` ${!desabVarSet.has(k)} |` : '';
+                        out.push(`| ${escaparCelulaMd(k)} | ${tp} | ${escaparCelulaMd(vStr)} |${sufAt}`);
                     });
                     out.push('');
                 }
 
-                const intSem = Array.isArray(ctx.variaveisInternasSemaforo) ? ctx.variaveisInternasSemaforo : [];
+                const intSem = Array.isArray(ctx.variaveisInternasSemaforo) ? ctx.variaveisInternasSemaforo.filter((v) => v && !v._herdadoDe) : [];
                 if (intSem.length > 0) {
                     out.push('## Variaveis Internas com Semaforo');
                     out.push('| Nome | Tipo | Semaforo | Permissoes | EsperaSeg | Descricao |');
@@ -2763,12 +3409,33 @@
                     out.push('');
                 }
 
-                const bindsDom = Array.isArray(ctx.variaveisVinculadasDom) ? ctx.variaveisVinculadasDom : [];
+                const bindsDom = Array.isArray(ctx.variaveisVinculadasDom) ? ctx.variaveisVinculadasDom.filter((b) => b && !b._herdadoDe) : [];
                 if (bindsDom.length > 0) {
+                    /* Serializa politica de espera (aguardar | aguardar_ultimo | ultimo_valido | vazio) e timeout customizado */
+                    const temVincDesab = bindsDom.some((b) => b && b.desabilitado === true);
+                    const temTimeoutCust = bindsDom.some((b) => b && Number(b.timeoutEsperaMs) > 0 && Number(b.timeoutEsperaMs) !== 5000);
+                    const hdrCols = ['Variavel', 'Objeto', 'Indice', 'Propriedade', 'Eventos', 'AoMudarRotina', 'Regex', 'Espera'];
+                    if (temTimeoutCust) hdrCols.push('TimeoutMs');
+                    if (temVincDesab) hdrCols.push('Ativo');
                     out.push('## Vinculos de Variaveis DOM');
-                    out.push('| Variavel | Objeto | Indice | Propriedade | Eventos | AoMudarRotina | Regex |');
-                    out.push('| :--- | :--- | :--- | :--- | :--- | :--- | :--- |');
-                    bindsDom.forEach((b) => out.push(`| ${escaparCelulaMd(b.variavel)} | ${escaparCelulaMd(b.objeto)} | ${escaparCelulaMd(b.indice || '-')} | ${escaparCelulaMd(b.propriedade || 'text')} | ${escaparCelulaMd(b.eventos || 'auto')} | ${escaparCelulaMd(b.aoMudarRotina || '-')} | ${escaparCelulaMd(b.regex || '-')} |`));
+                    out.push('| ' + hdrCols.join(' | ') + ' |');
+                    out.push('| ' + hdrCols.map(() => ':---').join(' | ') + ' |');
+                    bindsDom.forEach((b) => {
+                        const modoEsp = b.modoEspera || (b.aoFalhar === 'manter_anterior' ? 'ultimo_valido' : 'aguardar');
+                        const cels = [
+                            escaparCelulaMd(b.variavel),
+                            escaparCelulaMd(b.objeto),
+                            escaparCelulaMd(b.indice || '-'),
+                            escaparCelulaMd(b.propriedade || 'text'),
+                            escaparCelulaMd(b.eventos || 'auto'),
+                            escaparCelulaMd(b.aoMudarRotina || '-'),
+                            escaparCelulaMd(b.regex || '-'),
+                            escaparCelulaMd(modoEsp)
+                        ];
+                        if (temTimeoutCust) cels.push(String(Number(b.timeoutEsperaMs) > 0 ? Math.round(Number(b.timeoutEsperaMs)) : 5000));
+                        if (temVincDesab) cels.push(String(!b.desabilitado));
+                        out.push('| ' + cels.join(' | ') + ' |');
+                    });
                     out.push('');
                 }
 
@@ -2781,12 +3448,13 @@
                     out.push('');
                 }
 
-                const telas = ctx.telasDialogo && typeof ctx.telasDialogo === 'object' ? Object.values(ctx.telasDialogo) : [];
+                const telas = ctx.telasDialogo && typeof ctx.telasDialogo === 'object' ? Object.values(ctx.telasDialogo).filter((tl) => tl && !tl._herdadoDe) : [];
                 if (telas.length > 0) {
                     out.push('## Telas e Dialogos Compactos');
                     out.push('');
                     telas.forEach((tl) => {
                         out.push(`### Tela: ${tl.id} - ${tl.titulo || tl.id}`);
+                        if (tl.desabilitado) out.push('- ativo: false');
                         out.push(`- compacta: ${tl.compacta !== false}`);
                         out.push(`- botoes: ${(tl.botoes || ['OK', 'Cancel']).join(' | ')}`);
                         out.push('| Variavel | Tipo | Rotulo | Opcoes | Grupo |');
@@ -2798,13 +3466,15 @@
                     });
                 }
 
-                const subtelas = Array.isArray(ctx.subtelas) ? ctx.subtelas : [];
+                const subtelas = Array.isArray(ctx.subtelas) ? ctx.subtelas.filter((st) => st && !st._herdadoDe) : [];
                 if (subtelas.length > 0) {
+                    const temSubDesab = subtelas.some((st) => st && st.desabilitado === true);
                     out.push('## Subtelas, Subframes & Estados');
-                    out.push('| ID | Tipo | Pai | Nome | Rotas | Excluir Rotas |');
-                    out.push('| :--- | :--- | :--- | :--- | :--- | :--- |');
+                    out.push(temSubDesab ? '| ID | Tipo | Pai | Nome | Rotas | Excluir Rotas | Ativo |' : '| ID | Tipo | Pai | Nome | Rotas | Excluir Rotas |');
+                    out.push(temSubDesab ? '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |' : '| :--- | :--- | :--- | :--- | :--- | :--- |');
                     subtelas.forEach((st) => {
-                        out.push(`| ${st.id} | ${st.tipoContainer || 'janela'} | ${st.paiSubtelaId || '-'} | ${escaparCelulaMd(st.nome || st.id)} | ${escaparCelulaMd((st.rotas || []).join(', '))} | ${escaparCelulaMd((st.excluirRotas || []).join(', ') || '-')} |`);
+                        const sufAt = temSubDesab ? ` ${!st.desabilitado} |` : '';
+                        out.push(`| ${st.id} | ${st.tipoContainer || 'janela'} | ${st.paiSubtelaId || '-'} | ${escaparCelulaMd(st.nome || st.id)} | ${escaparCelulaMd((st.rotas || []).join(', '))} | ${escaparCelulaMd((st.excluirRotas || []).join(', ') || '-')} |${sufAt}`);
                     });
                     out.push('');
 
@@ -2831,17 +3501,40 @@
                 }
 
                 const objs = ctx.repositorioObjetos || {};
-                const objIds = Object.keys(objs);
+                const objIds = Object.keys(objs).filter((id) => objs[id] && !objs[id]._herdadoDe);
                 if (objIds.length > 0) {
+                    /* AUD-30 / FEAT-158: Emite coluna Filtros somente se algum seletor declarar ownText/title/atributo (100% retrocompativel) */
+                    const temFiltrosObj = objIds.some((id) => {
+                        const o = objs[id] || {};
+                        return Array.isArray(o.seletores) && o.seletores.some((s) => s && (s.filtroOwnText || s.filtroTitle || (s.filtroAtributo && s.filtroAtributo.nome)));
+                    });
+                    const temDesabObj = objIds.some((id) => objs[id] && objs[id].desabilitado === true);
+                    const colsObjHdr = ['ID', 'Subtela', 'Tipo', 'Seletor', 'Descricao'];
+                    if (temFiltrosObj) colsObjHdr.push('Filtros');
+                    if (temDesabObj) colsObjHdr.push('Ativo');
                     out.push('## Objetos DOM');
-                    out.push('| ID | Subtela | Tipo | Seletor | Descricao |');
-                    out.push('| :--- | :--- | :--- | :--- | :--- |');
+                    out.push('| ' + colsObjHdr.join(' | ') + ' |');
+                    out.push('| ' + colsObjHdr.map(() => ':---').join(' | ') + ' |');
                     objIds.forEach((id) => {
                         const o = objs[id] || {};
                         const sels = Array.isArray(o.seletores) && o.seletores.length > 0 ? o.seletores : [];
                         sels.forEach((s) => {
                             const tpU = String(s.tipo || 'CSS').toUpperCase(); const tp = tpU.includes('XPATH') ? 'XPATH' : (tpU.includes('TEXT') ? 'TEXT' : 'CSS');
-                            out.push(`| ${id} | ${o.subtelaId || 'tela_principal'} | ${tp} | ${escaparCelulaMd(s.expressao || '')} | ${escaparCelulaMd(o.descricao || id)} |`);
+                            const cels = [id, o.subtelaId || 'tela_principal', tp, escaparCelulaMd(s.expressao || ''), escaparCelulaMd(s.descricao || o.descricao || id)];
+                            if (temFiltrosObj) {
+                                const partesF = [];
+                                if (s.filtroOwnText) partesF.push(`ownText${s.filtroOwnTextExato ? '==' : '='}${s.filtroOwnText}`);
+                                if (s.filtroTitle) partesF.push(`title${s.filtroTitleExato ? '==' : '='}${s.filtroTitle}`);
+                                if (s.filtroAtributo && s.filtroAtributo.nome) {
+                                    const fa = s.filtroAtributo;
+                                    const ehExAt = typeof fa.exato === 'string' || fa.exato === true;
+                                    const vlSerAt = typeof fa.exato === 'string' ? fa.exato : (typeof fa.contem === 'string' ? fa.contem : (fa.valor ?? ''));
+                                    partesF.push(`attr${ehExAt ? '==' : '='}${fa.nome}:${vlSerAt}`);
+                                }
+                                cels.push(escaparCelulaMd(partesF.join('; ') || '-'));
+                            }
+                            if (temDesabObj) cels.push(String(!o.desabilitado));
+                            out.push('| ' + cels.join(' | ') + ' |');
                         });
                     });
                     out.push('');
@@ -2849,12 +3542,13 @@
 
                 const todasMatrizes = Object.assign({}, (ctx.matrizes && typeof ctx.matrizes === 'object') ? ctx.matrizes : {});
 
-                Object.keys(todasMatrizes).forEach((idMat) => {
+                const _matsHerdSet = new Set(Array.isArray(ctx._matrizesHerdadas) ? ctx._matrizesHerdadas : []); Object.keys(todasMatrizes).filter((idMat) => !_matsHerdSet.has(idMat)).forEach((idMat) => {
                     const linhasMat = Array.isArray(todasMatrizes[idMat]) ? todasMatrizes[idMat] : [];
                     if (linhasMat.length === 0) return;
                     const colsMat = Object.keys(linhasMat[0]);
                     if (colsMat.length === 0) return;
                     out.push(`## Tabela: ${idMat}`);
+                    if (Array.isArray(ctx.tabelasPersistentes) && ctx.tabelasPersistentes.includes(idMat)) out.push('- persistente: true');
                     out.push('| ' + colsMat.map((c) => escaparCelulaMd(c)).join(' | ') + ' |');
                     out.push('| ' + colsMat.map(() => ':---').join(' | ') + ' |');
                     linhasMat.forEach((r) => {
@@ -2863,6 +3557,33 @@
                     out.push('');
                 });
 
+                const prefsDeclOut = (ctx.preferenciasDeclaradas && typeof ctx.preferenciasDeclaradas === 'object') ? ctx.preferenciasDeclaradas : {};
+                const chavesPrefsOut = Object.keys(prefsDeclOut).filter((k) => prefsDeclOut[k] && !prefsDeclOut[k]._herdadoDe);
+                if (chavesPrefsOut.length > 0) {
+                    out.push('## Preferencias');
+                    out.push('| Chave | Tipo | Valor Padrao | Descricao |');
+                    out.push('| :--- | :--- | :--- | :--- |');
+                    chavesPrefsOut.forEach((kp) => {
+                        const pr = prefsDeclOut[kp];
+                        const vPr = pr && typeof pr === 'object' ? pr.valorPadrao : pr;
+                        const tpPr = (pr && pr.tipo) || (typeof vPr === 'boolean' ? 'boolean' : (typeof vPr === 'number' ? 'number' : 'string'));
+                        out.push(`| ${escaparCelulaMd(kp)} | ${tpPr} | ${escaparCelulaMd(vPr === '' ? '-' : String(vPr ?? '-'))} | ${escaparCelulaMd((pr && pr.descricao) || '')} |`);
+                    });
+                    out.push('');
+                }
+
+                const subAutos = Array.isArray(ctx.subAutomacoes) ? ctx.subAutomacoes.filter((s) => s && s.id) : [];
+                if (subAutos.length > 0) {
+                    const fmtListaN = (arr, pad = '-') => (Array.isArray(arr) && arr.length > 0) ? arr.join(', ') : pad;
+                    out.push('## Sub-Automacoes');
+                    out.push('');
+                    out.push('| ID | Nome | Grupo | Main | DialogoInicial | ModoPartida | Escopo | Ciclo | Concorrente | Eventos | Comandos | Subtelas | Ativo |');
+                    out.push('| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |');
+                    subAutos.forEach((sa) => {
+                        out.push(`| ${escaparCelulaMd(sa.id)} | ${escaparCelulaMd(sa.nome || sa.id)} | ${escaparCelulaMd(sa.grupo || '-')} | ${escaparCelulaMd(sa.main || '-')} | ${escaparCelulaMd(sa.dialogoInicialId || '-')} | ${escaparCelulaMd(sa.modoPartida || ctx.modoPartida || 'manual_guia')} | ${escaparCelulaMd(sa.escopoExecucao || ctx.escopoExecucao || 'guia_mestre')} | ${escaparCelulaMd(sa.cicloMain || ctx.cicloMain || 'loop_reativo')} | ${sa.permitirConcorrencia === true ? 'true' : 'false'} | ${escaparCelulaMd(fmtListaN(sa.eventos, '-'))} | ${escaparCelulaMd(fmtListaN(sa.comandos, '-'))} | ${escaparCelulaMd(fmtListaN(sa.subtelas, '-'))} | ${sa.ativo !== false ? 'true' : 'false'} |`);
+                    });
+                    out.push('');
+                }
                 const evsCtx = Array.isArray(ctx.eventos) ? ctx.eventos : [];
                 if (evsCtx.length > 0) {
                     out.push('## Eventos');
@@ -2878,9 +3599,23 @@
                     out.push('');
                 }
 
+                /* Parte 2.1 (ARQ-142 / ADR-181): Serializa blocos CSS proprios do contexto (omite herdados) */
+                const estilosProp = Array.isArray(ctx.estilosCss) ? ctx.estilosCss.filter((e) => e && e.css && !e._herdadoDe) : [];
+                if (estilosProp.length > 0) {
+                    out.push('## Estilos CSS');
+                    out.push('');
+                    const cercaCss = String.fromCharCode(96, 96, 96);
+                    estilosProp.forEach((est) => {
+                        out.push(cercaCss + 'css');
+                        out.push(String(est.css).trim());
+                        out.push(cercaCss);
+                        out.push('');
+                    });
+                }
+
                 const cmdsRaw = Array.isArray(ctx.comandosInternos) ? ctx.comandosInternos : [];
                 const cmdsMap = new Map();
-                cmdsRaw.forEach((cm) => { if (cm && cm.id) cmdsMap.set(cm.id, cm); });
+                cmdsRaw.forEach((cm) => { if (cm && cm.id && !cm._herdadoDe) cmdsMap.set(cm.id, cm); });
                 const cmds = Array.from(cmdsMap.values());
                 cmds.forEach((cmd) => {
                     const ehInt = cmd.tipoRotina === 'interna';
@@ -2901,17 +3636,25 @@
                     if (cmd.quandoFrame) out.push(`- quandoFrame: ${cmd.quandoFrame}`);
                     if (cmd.quandoObjetoEvento) out.push(`- quandoObjetoEvento: ${cmd.quandoObjetoEvento}`);
                     if (cmd.executarUmaVezPor) out.push(`- executarUmaVezPor: ${cmd.executarUmaVezPor}`);
+                    if (cmd.externa === true) out.push(`- externa: true`);
                     if (cmd.parametrosEntrada) out.push(`- parametrosEntrada: ${cmd.parametrosEntrada}`);
                     if (cmd.retornoSaida) out.push(`- retornoSaida: ${cmd.retornoSaida}`);
                     if (cmd.contrato) out.push(`- contrato: ${cmd.contrato}`);
                     if (Array.isArray(cmd.variaveisLocais) && cmd.variaveisLocais.length > 0) {
-                        const locTxt = cmd.variaveisLocais.filter((v) => v && v.nome).map((v) => `${v.nome}:${v.tipo || 'string'}=${JSON.stringify(v.valor ?? '')}`).join(', ');
-                        if (locTxt) out.push(`- variaveisLocais: ${locTxt}`);
+                        const validLoc = cmd.variaveisLocais.filter((v) => v && v.nome);
+                        const temMetaRica = validLoc.some((v) => Boolean(v.descricao || v.desabilitado || Array.isArray(v.colunas)));
+                        if (temMetaRica) {
+                            out.push(`- variaveisLocais: ${JSON.stringify(validLoc)}`);
+                        } else {
+                            const locTxt = validLoc.map((v) => `${v.nome}:${v.tipo || 'string'}=${v.valor === null ? 'null' : JSON.stringify(v.valor ?? '')}`).join(', ');
+                            if (locTxt) out.push(`- variaveisLocais: ${locTxt}`);
+                        }
                     }
                     if (cmd.descricao && cmd.descricao !== cmd.nome) out.push(`- descricao: ${cmd.descricao}`);
                     out.push('');
                     out.push('```marca');
-                    out.push(...this.serializarPassosParaMarca(cmd.passos || [], 0, cmd));
+                    if (typeof cmd.codigoFonteMarca === 'string' && cmd.codigoFonteMarca.trim()) out.push(...JusGovAutomateParserMd.normalizarChamadasParaFormaObjeto(cmd.codigoFonteMarca).replace(/\r\n/g, '\n').split('\n'));
+                    else out.push(...this.serializarPassosParaMarca(cmd.passos || [], 0, cmd));
                     out.push('```');
                     out.push('');
                 });
@@ -2919,10 +3662,54 @@
             return out.join('\n');
         }
 
+        compilarCodigoMarcaComAst(codigoOuLinhas, linguagem = 'marca', opcoes = {}) {
+            const linhas = Array.isArray(codigoOuLinhas) ? codigoOuLinhas : String(codigoOuLinhas || '').split(/\r?\n/);
+            const codigoBruto = linhas.join('\n'), lang = String(linguagem || 'marca').trim().toLowerCase();
+            if (lang === 'rpa') return { ast: null, passos: this.compilarBlocoRpaParaPassos(linhas), codigoFonteMarca: codigoBruto, errosAst: [], errosSeg: [] };
+            const gRef = (typeof self !== 'undefined' ? self : (typeof window !== 'undefined' ? window : null));
+            let codigoNorm = codigoBruto;
+            const NormCls = gRef && gRef.JusGovMarcaNormalizadorSintaxe;
+            if (NormCls && lang && lang !== 'marca' && lang !== 'jg') {
+                try {
+                    const normInst = typeof NormCls === 'function' ? new NormCls() : NormCls;
+                    if (normInst && typeof normInst.normalizarLinhasParaCompilador === 'function') {
+                        const resN = normInst.normalizarLinhasParaCompilador(linhas, lang);
+                        if (Array.isArray(resN) && resN.length > 0) codigoNorm = resN.join('\n');
+                        else if (resN && Array.isArray(resN.linhas) && resN.linhas.length > 0) codigoNorm = resN.linhas.join('\n');
+                    }
+                } catch (_) { }
+            }
+            codigoNorm = JusGovAutomateParserMd.normalizarChamadasParaFormaObjeto(codigoNorm);
+            let ast = null, errosAst = [], errosSeg = [];
+            const ClsParserAst = gRef && typeof gRef.JusGovMarcaParser === 'function' ? gRef.JusGovMarcaParser : null;
+            if (ClsParserAst) {
+                try {
+                    const resAst = new ClsParserAst().analisarCodigo(codigoNorm, { arquivo: String((opcoes && opcoes.arquivo) || 'rotina.marca') });
+                    ast = resAst.ast || null; errosAst = Array.isArray(resAst.erros) ? resAst.erros : [];
+                    errosSeg = errosAst.filter((ea) => ea && ea.codigo === 'SEC_IMPORT_REMOTO_PROIBIDO');
+                } catch (_) { ast = null; }
+            }
+            const errosSintAst = errosAst.filter((e) => e && e.severidade === 'erro' && e.codigo !== 'SEC_IMPORT_REMOTO_PROIBIDO');
+            const ClsAdaptVis = gRef && typeof gRef.JusGovAstVisualAdapter === 'function' ? gRef.JusGovAstVisualAdapter : null;
+            let passos = null;
+            /* ADR-224 / ADR-234: Construtos modernos Marca v2.5 vão direto para o adaptador visual do AST sem cair no parser legado */
+            const usaConstrutoV25 = /^\s*(?:SIGNAL|EFFECT|IMPORT|EXPORT|GUARD|UNLESS|UNTIL|MATCH|DEFER|SWAP|UNSET|DELETE|FUNCTION|CLASS|INC|DEC|PUSH|POP|SHIFT|UNSHIFT|CLAMP|DEFAULT|REQUIRE|SILENT|TIMES|EVERY|MEASURE|COALESCE|CONCAT|JOIN)\b(?!\s*\.)|\bREPEAT\s+.+?\s+TIMES\b|\bFOR\s*\([^)]*;[^)]*;[^)]*\)|\|>|=>|\$\{|\$["']|\b(?:DIV|MOD)\b|\b(?:obj|reflect)\.(?:attrs|methods|members|parents|children|inspect)\b/im.test(codigoNorm);
+            if (ast && ClsAdaptVis && errosSintAst.length === 0 && usaConstrutoV25) {
+                passos = ClsAdaptVis.astParaPassosVisuais(ast);
+            } else {
+                passos = this.compilarBlocoJgParaPassos(codigoNorm.split(/\r?\n/), lang);
+                const temErroLegado = Boolean(passos && Array.isArray(passos.__errosParser) && passos.__errosParser.length > 0);
+                if (ast && ClsAdaptVis && errosSintAst.length === 0 && (!Array.isArray(passos) || passos.length === 0 || temErroLegado)) passos = ClsAdaptVis.astParaPassosVisuais(ast);
+            }
+            return { ast, passos: Array.isArray(passos) ? passos : [], codigoFonteMarca: codigoNorm, errosAst, errosSeg };
+        }
+
+        /* Rotina auxiliar: serializar passos para rpa */
         serializarPassosParaRpa(passos, nivel = 0) {
             return this.serializarPassosParaJg(passos, nivel);
         }
 
+        /* Rotina auxiliar: serializar passos para jg */
         serializarPassosParaJg(passos, nivel = 0) {
             const pad = '  '.repeat(nivel);
             const linhas = [];
@@ -2952,11 +3739,19 @@
                             }
                         }
                     } else {
-                        linhas.push(`${pad}// ${txtC}`);
+                        const estC = (p.estilo === '#' || p.estilo === 'REM') ? p.estilo : '//';
+                        linhas.push(txtC ? `${pad}${estC} ${txtC}` : `${pad}${estC}`);
                     }
                     return;
                 }
                 if (ac === 'GROUP') {
+                    /* ADR-243: Preserva ComLock no round-trip como with lock(...) { ... } sem degradar em block { */
+                    if (p.tipoNoAst === 'ComLock' && p.argumentosTexto) {
+                        linhas.push(`${pad}${pref}with lock(${p.argumentosTexto}) {`);
+                        linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
+                        linhas.push(`${pad}}`);
+                        return;
+                    }
                     const nomeG = String(p.nome || '').trim();
                     linhas.push(`${pad}${pref}block${nomeG ? ' ' + formatarStrJg(nomeG) : ''} {`);
                     linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
@@ -2971,7 +3766,7 @@
                 }
                 if (ac === 'IF_CONDITION') {
                     const cIf = p.condicao || {};
-                    const fx = p.fx || cIf.fx;
+                    const fx = p.fx || (typeof p.condicao === 'string' ? p.condicao : cIf.fx);
                     let condStr = fx;
                     if (!condStr) {
                         const opIf = String(cIf.operador || 'igual');
@@ -3012,10 +3807,19 @@
                     linhas.push(`${pad}}`);
                     return;
                 }
+                /* AUD-15 / UX-57: Preserva blocos repeat..until no round-trip alem de do..while */
                 if (ac === 'LOOP_DO_WHILE') {
-                    linhas.push(`${pad}${pref}do {`);
-                    linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
-                    linhas.push(`${pad}} while (${p.fx || 'false'})${p.maxIteracoes && Number(p.maxIteracoes) !== 100 ? ' max=' + p.maxIteracoes : ''}`);
+                    if (p.estiloBloco === 'repeat_until') {
+                        const rawFx = String(p.fx || 'false').trim();
+                        const condParada = rawFx.startsWith('!(') && rawFx.endsWith(')') ? rawFx.slice(2, -1).trim() : `!(${rawFx})`;
+                        linhas.push(`${pad}${pref}repeat {`);
+                        linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
+                        linhas.push(`${pad}} until (${condParada})${p.maxIteracoes && Number(p.maxIteracoes) !== 100 ? ' max = ' + p.maxIteracoes : ''}`);
+                    } else {
+                        linhas.push(`${pad}${pref}do {`);
+                        linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
+                        linhas.push(`${pad}} while (${p.fx || 'false'})${p.maxIteracoes && Number(p.maxIteracoes) !== 100 ? ' max = ' + p.maxIteracoes : ''}`);
+                    }
                     return;
                 }
                 if (ac === 'CODE_BLOCK') {
@@ -3025,7 +3829,7 @@
                     return;
                 }
                 if (ac === 'LOOP_WHILE') {
-                    linhas.push(`${pad}${pref}while (${p.fx || 'true'}) max=${p.maxIteracoes || 100} {`);
+                    linhas.push(`${pad}${pref}while (${p.fx || 'true'}) max = ${p.maxIteracoes || 100} {`);
                     linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
                     linhas.push(`${pad}}`);
                     return;
@@ -3044,7 +3848,7 @@
                     return;
                 }
                 if (ac === 'TRY_CATCH' || ac === 'ERROR_BLOCK') {
-                    linhas.push(`${pad}${pref}try ${formatarStrJg(p.nome || 'Bloco')} onError=${formatarStrJg(p.modoErro || 'continue')} {`);
+                    linhas.push(`${pad}${pref}try ${formatarStrJg(p.nome || 'Bloco')} onError = ${formatarStrJg(p.modoErro || 'continue')} {`);
                     linhas.push(...this.serializarPassosParaJg(p.tentar || [], nivel + 1));
                     if (Array.isArray(p.capturar) && p.capturar.length > 0) {
                         linhas.push(`${pad}} catch ($${String(p.variavelErro || 'v_LastError').replace(/^\$/, '')}) {`);
@@ -3054,7 +3858,7 @@
                     return;
                 }
                 if (ac === 'RETRY_BLOCK') {
-                    linhas.push(`${pad}${pref}retry(times=${p.vezes || 3}, waitMs=${p.esperaMs || 1000}, backoff=${formatarStrJg(p.backoff || 'linear')}, maxWaitMs=${p.maxEsperaMs || 5000}) {`);
+                    linhas.push(`${pad}${pref}retry(times = ${p.vezes || 3}, waitMs = ${p.esperaMs || 1000}, backoff = ${formatarStrJg(p.backoff || 'linear')}, maxWaitMs = ${p.maxEsperaMs || 5000}) {`);
                     linhas.push(...this.serializarPassosParaJg(p.passos || [], nivel + 1));
                     linhas.push(`${pad}}`);
                     return;
@@ -3073,13 +3877,13 @@
                 }
                 if (ac === 'IF_WEB_CONTAINS') {
                     const dpWc = p.variavelDestino ? `$${String(p.variavelDestino).replace(/^\$/, '')} = ` : '';
-                    const tgtWc = p.objeto ? `, target=${fmtAlvoObj(p.objeto)}` : '';
-                    const rxWc = p.regex ? `, regex=${formatarStrJg(p.regex)}` : '';
+                    const tgtWc = p.objeto ? `, target = ${fmtAlvoObj(p.objeto)}` : '';
+                    const rxWc = p.regex ? `, regex = ${formatarStrJg(p.regex)}` : '';
                     linhas.push(`${pad}${pref}${dpWc}web.contains(${formatarStrJg(p.texto || '')}${tgtWc}${rxWc})`);
                     return;
                 }
                 if (ac === 'PARALLEL') {
-                    linhas.push(`${pad}${pref}parallel(mode=${formatarStrJg(p.modo || 'allSettled')}) {`);
+                    linhas.push(`${pad}${pref}parallel(mode = ${formatarStrJg(p.modo || 'allSettled')}) {`);
                     (p.ramos || []).forEach((rm) => {
                         linhas.push(`${pad}  branch {`);
                         linhas.push(...this.serializarPassosParaJg(Array.isArray(rm) ? rm : (rm.passos || []), nivel + 2));
@@ -3101,7 +3905,7 @@
                 const enAcaoTab = (a) => ({ clicar_e_fechar: 'clickAndClose', preencher: 'fill', fechar: 'close' }[a] || a || 'clickAndClose');
                 const enOpTab = (o) => ({ contem: 'contains', igual: 'equal', comecacom: 'startsWith' }[o] || o || 'equal');
                 const enOpGlob = (o) => ({ se_diferente: 'ifDifferent', definir: 'set' }[o] || o || 'set');
-                if (ac === 'SET_VAR') { linhas.push(`${pad}${pref}${fmtVarSig(p.variavel)} = ${formatarStrJg(p.valor)}`); return; }
+                if (ac === 'SET_VAR') { if (p.tipoNoAst === 'Atribuicao' || p.tipoNoAst === 'DeclaracaoVar') { const lhsA = p.tipoNoAst === 'DeclaracaoVar' ? fmtVarSig(p.variavel) : String(p.variavel || '').trim(); linhas.push(`${pad}${pref}${lhsA} ${p.operador || '='} ${p.valor !== undefined && p.valor !== '' ? p.valor : 'null'}`); return; } linhas.push(`${pad}${pref}${fmtVarSig(p.variavel)} = ${formatarStrJg(p.valor)}`); return; }
                 if (ac === 'EVAL_EXPRESSION') { linhas.push(`${pad}${pref}${p.variavel ? fmtVarSig(p.variavel) + ' = ' : ''}${p.expressao || ''}`); return; }
                 if (ac === 'VAR_INC') { linhas.push(`${pad}${pref}${fmtVarSig(p.variavel)} += ${p.valor ?? 1}`); return; }
                 if (ac === 'VAR_DEC') { linhas.push(`${pad}${pref}${fmtVarSig(p.variavel)} -= ${p.valor ?? 1}`); return; }
@@ -3112,27 +3916,27 @@
                 }
                 if (ac === 'CALL_SUBFLOW') { const argsSub = (p.argumentos && Array.isArray(p.argumentos.__argsPosicionais)) ? p.argumentos.__argsPosicionais.map((a) => formatarStrJg(a)).join(', ') : ''; linhas.push(`${pad}${pref}${p.variavelDestino ? `${fmtVarSig(p.variavelDestino)} = ` : ''}${p.subfluxo}(${argsSub})`); return; }
                 if (ac === 'CALL_EVENT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `${p.variavelDestino} = ` : ''}event.trigger(${formatarStrJg(p.evento || '')})`); return; }
-                if (ac === 'SET_STATUS') { linhas.push(`${pad}${pref}status(${formatarStrJg(p.substatus || p.status || '')})`); return; }
-                if (ac === 'WAIT_MS') { linhas.push(`${pad}${pref}wait(${p.ms || 250})`); return; }
+                if (ac === 'SET_STATUS') { linhas.push(`${pad}${pref}flow.status(${formatarStrJg(p.substatus || p.status || '')})`); return; }
+                if (ac === 'WAIT_MS') { linhas.push(`${pad}${pref}flow.wait(${p.ms || 250})`); return; }
 
-                if (ac === 'BIND_VAR_DOM') { linhas.push(`${pad}${pref}bind(${p.variavel}, ${p.objeto === '__page__' ? '"__page__"' : fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.propriedade || 'Text')}, event=${formatarStrJg(p.eventos || 'auto')}${p.aoMudarSubfluxo ? `, routine=${formatarStrJg(p.aoMudarSubfluxo)}` : ''}${p.regex ? `, regex=${formatarStrJg(p.regex)}` : ''})`); return; }
+                if (ac === 'BIND_VAR_DOM') { linhas.push(`${pad}${pref}bind(${p.variavel}, ${p.objeto === '__page__' ? '"__page__"' : fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.propriedade || 'Text')}, event = ${formatarStrJg(p.eventos || 'auto')}${p.aoMudarSubfluxo ? `, routine = ${formatarStrJg(p.aoMudarSubfluxo)}` : ''}${p.regex ? `, regex = ${formatarStrJg(p.regex)}` : ''})`); return; }
                 if (ac === 'CLICK') { linhas.push(`${pad}${pref}${p.variavelResultado ? `${fmtVarSig(p.variavelResultado)} = ` : ''}web.click(${fmtAlvoObj(p.objeto)})`); return; }
                 if (ac === 'CLICK_IF_UNCHECKED') { linhas.push(`${pad}${pref}${p.variavelResultado ? `${fmtVarSig(p.variavelResultado)} = ` : ''}web.check(${fmtAlvoObj(p.objeto)})`); return; }
                 if (ac === 'POPULATE_TEXT') { linhas.push(`${pad}${pref}web.fill(${fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.texto ?? '')})`); return; }
                 if (ac === 'GET_ELEMENT_DETAIL') { linhas.push(`${pad}${pref}${destPref}web.read(${fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.atributo || 'Own Text')})`); return; }
                 if (ac === 'WEB_READ_ALL') { linhas.push(`${pad}${pref}${destPref}web.readAll(${fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.atributo || 'Own Text')})`); return; }
-                if (ac === 'WEB_CLICK_MATCHING') { linhas.push(`${pad}${pref}${destPref}web.clickMatching(${fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.regex || '')}, attr=${formatarStrJg(p.atributo || 'title')}${p.excluirRegex ? `, excludeRegex=${formatarStrJg(p.excluirRegex)}` : ''}${p.delayMs !== undefined && Number(p.delayMs) !== 120 ? `, delayMs=${Number(p.delayMs)}` : ''}${typeof p.limite === 'number' ? `, limit=${p.limite}` : ''}${p.ignoreCase === false ? ', ignoreCase=false' : ''})`); return; }
+                if (ac === 'WEB_CLICK_MATCHING') { linhas.push(`${pad}${pref}${destPref}web.clickMatching(${fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.regex || '')}, attr = ${formatarStrJg(p.atributo || 'title')}${p.excluirRegex ? `, excludeRegex = ${formatarStrJg(p.excluirRegex)}` : ''}${p.delayMs !== undefined && Number(p.delayMs) !== 120 ? `, delayMs = ${Number(p.delayMs)}` : ''}${typeof p.limite === 'number' ? `, limit = ${p.limite}` : ''}${p.ignoreCase === false ? ', ignoreCase = false' : ''})`); return; }
                 if (ac === 'WAIT_ELEMENT') { linhas.push(`${pad}${pref}web.wait(${fmtAlvoObj(p.objeto)}, ${p.timeoutMs || 10000})`); return; }
                 if (ac === 'WAIT_NOT_ELEMENT') { linhas.push(`${pad}${pref}web.waitGone(${fmtAlvoObj(p.objeto)}, ${p.timeoutMs || 12000})`); return; }
-                if (ac === 'DOM_WAIT_CHANGE') { linhas.push(`${pad}${pref}${destPref}web.waitChange(${fmtAlvoObj(p.objeto)}, ${p.timeoutMs || 10000}${p.atributo && p.atributo !== 'Own Text' ? `, attr=${formatarStrJg(p.atributo)}` : ''})`); return; }
+                if (ac === 'DOM_WAIT_CHANGE') { linhas.push(`${pad}${pref}${destPref}web.waitChange(${fmtAlvoObj(p.objeto)}, ${p.timeoutMs || 10000}${p.atributo && p.atributo !== 'Own Text' ? `, attr = ${formatarStrJg(p.atributo)}` : ''})`); return; }
                 if (ac === 'UI_ENSURE_OPEN') { linhas.push(`${pad}${pref}${destPref}web.ensureOpen(${fmtAlvoObj(p.objeto)}, ${fmtAlvoObj(p.indicador || '')}, ${p.timeoutMs || 5000})`); return; }
                 if (ac === 'UI_ENSURE_CLOSED') { linhas.push(`${pad}${pref}${destPref}web.ensureClosed(${fmtAlvoObj(p.objeto)}, ${fmtAlvoObj(p.indicador || '')}, ${p.timeoutMs || 5000})`); return; }
-                if (ac === 'CLICK_LINK') { linhas.push(`${pad}${pref}web.clickText(${fmtAlvoObj(p.objetoMenu)}, ${formatarStrJg(p.texto || '')}${p.modo && p.modo !== 'cascata' ? `, mode=${formatarStrJg(p.modo)}` : ''})`); return; }
+                if (ac === 'CLICK_LINK') { linhas.push(`${pad}${pref}web.clickText(${fmtAlvoObj(p.objetoMenu)}, ${formatarStrJg(p.texto || '')}${p.modo && p.modo !== 'cascata' ? `, mode = ${formatarStrJg(p.modo)}` : ''})`); return; }
                 if (ac === 'READ_SUBTELA_STATES') { linhas.push(`${pad}${pref}subscreen.read(${formatarStrJg(p.subtelaId || '')})`); return; }
-                if (ac === 'TABLE_LOOKUP') { linhas.push(`${pad}${pref}${p.destinoEncontrada ? `${fmtVarSig(p.destinoEncontrada)} = ` : ''}table.${p.tabela || 'tabelaDados'}.lookup(${formatarStrJg(p.colunaBusca || '')}, ${formatarStrJg(p.valorBusca || '')}, operator=${formatarStrJg(enOpTab(p.operador))}, map=${formatarStrJg(p.mapearColunas || '')})`); return; }
+                if (ac === 'TABLE_LOOKUP') { linhas.push(`${pad}${pref}${p.destinoEncontrada ? `${fmtVarSig(p.destinoEncontrada)} = ` : ''}table.${p.tabela || 'tabelaDados'}.lookup(${formatarStrJg(p.colunaBusca || '')}, ${formatarStrJg(p.valorBusca || '')}, operator = ${formatarStrJg(enOpTab(p.operador))}, map = ${formatarStrJg(p.mapearColunas || '')})`); return; }
                 if (ac === 'REGEX_PARSE') { linhas.push(`${pad}${pref}${destPref}regex.parse(${fmtVarSig(p.variavelFonte)}, ${formatarStrJg(p.padrao || '')}, ${p.grupo ?? 1})`); return; }
                 if (ac === 'REGEX_REPLACE') { linhas.push(`${pad}${pref}${destPref}regex.replace(${fmtVarSig(p.variavelFonte)}, ${formatarStrJg(p.padrao || '')}, ${formatarStrJg(p.substituto ?? '')})`); return; }
-                if (ac === 'DOM_WATCH_OBJECT') { linhas.push(`${pad}${pref}${destPref}dom.watchObject(${fmtAlvoObj(p.objeto)}, var=${p.variavel ? fmtVarSig(p.variavel) : '""'}, prop=${formatarStrJg(p.propriedade || 'Text')}${p.regex ? `, regex=${formatarStrJg(p.regex)}` : ''}${p.onRefresh ? `, onRefresh=${formatarStrJg(p.onRefresh)}` : ''}${p.once ? ', once=true' : ''})`); return; }
+                if (ac === 'DOM_WATCH_OBJECT') { linhas.push(`${pad}${pref}${destPref}dom.watchObject(${fmtAlvoObj(p.objeto)}, var = ${p.variavel ? fmtVarSig(p.variavel) : '""'}, prop = ${formatarStrJg(p.propriedade || 'Text')}${p.regex ? `, regex = ${formatarStrJg(p.regex)}` : ''}${p.onRefresh ? `, onRefresh = ${formatarStrJg(p.onRefresh)}` : ''}${p.once ? ', once = true' : ''})`); return; }
                 if (ac === 'DOM_WAIT_AND_SYNC') { linhas.push(`${pad}${pref}${destPref}dom.waitAndSync(${fmtAlvoObj(p.objeto)}, ${p.variavel ? fmtVarSig(p.variavel) : '""'}, ${formatarStrJg(p.propriedade || 'Text')}, ${Number(p.timeoutMs || 15000)})`); return; }
                 if (ac === 'DOM_REFRESH_BINDINGS') { linhas.push(`${pad}${pref}${destPref}dom.refreshBindings(${p.objeto ? fmtAlvoObj(p.objeto) : ''})`); return; }
                 if (ac === 'DOM_UNWATCH_OBJECT') { linhas.push(`${pad}${pref}${p.todos ? 'dom.unwatchAll()' : `dom.unwatchObject(${formatarStrJg(p.obsId || '')})`}`); return; }
@@ -3140,19 +3944,73 @@
                 if (ac === 'WEB_IN_FRAME') { linhas.push(`${pad}${pref}${destPref}web.inFrame(${formatarStrJg(p.iframe || '')}, ${formatarStrJg(p.seletor || '')}${p.acaoFrame && p.acaoFrame !== 'query' ? `, ${formatarStrJg(p.acaoFrame)}` : ''})`); return; }
                 if (ac === 'WEB_POINTER_CLICK') { linhas.push(`${pad}${pref}${destPref}web.pointerClick(${fmtAlvoObj(p.objeto)})`); return; }
                 if (ac === 'WEB_DISPATCH') { linhas.push(`${pad}${pref}${destPref}web.dispatch(${fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.tipoEvento || 'input')}, ${typeof p.opcoes === 'string' ? p.opcoes : JSON.stringify(p.opcoes || {})})`); return; }
+                /* HAL-BUG-04 / ADR-175: Serializacao canonica dos 10 blocos BrowserHAL para Marca */
+                if (ac === 'DOM_ACQUIRE') {
+                    const opH = String(p.operacao || 'acquire').toLowerCase();
+                    const fnH = opH === 'release' ? 'dom.release' : (opH === 'reset' ? 'dom.resetUniverse' : (opH === 'focused' ? 'dom.focused' : (opH === 'count' ? 'dom.count' : (opH === 'test' ? 'dom.testSelector' : 'dom.acquire'))));
+                    linhas.push(`${pad}${pref}${destPref}${fnH}(${(opH === 'reset' || opH === 'focused') ? '' : fmtAlvoObj(p.objeto || p.seletor || '')})`);
+                    return;
+                }
+                if (ac === 'DOM_TREE_NAV') {
+                    const mapaT = { parent: 'parent', children: 'children', haschildren: 'hasChildren', nextsibling: 'nextSibling', prevsibling: 'prevSibling', ancestors: 'ancestors', isdescendant: 'isDescendant', index: 'index' };
+                    const fnT = mapaT[String(p.operacao || 'parent').toLowerCase()] || 'parent';
+                    linhas.push(`${pad}${pref}${destPref}dom.${fnT}(${fmtAlvoObj(p.objeto || '')}${p.alvoSecundario !== undefined ? ', ' + formatarStrJg(p.alvoSecundario) : ''})`);
+                    return;
+                }
+                if (ac === 'DOM_RECT_GLOBAL') {
+                    const opG = String(p.operacao || 'rectglobal').toLowerCase();
+                    if (opG === 'frompoint') linhas.push(`${pad}${pref}${destPref}dom.fromPoint(${Number(p.x || 0)}, ${Number(p.y || 0)})`);
+                    else linhas.push(`${pad}${pref}${destPref}dom.${opG === 'ensurevisible' ? 'ensureVisible' : 'rectGlobal'}(${fmtAlvoObj(p.objeto || '')})`);
+                    return;
+                }
+                if (ac === 'DOM_SET_ATTR_ALL') {
+                    const opA = String(p.operacao || 'setattrall').toLowerCase();
+                    const mapaA = { options: 'options', getattr: 'getAttr', getattrall: 'getAttrAll', setattrall: 'setAttrAll', getprop: 'getProp', setprop: 'setProp' };
+                    const fnA = mapaA[opA] || 'setAttrAll';
+                    const arg2 = (opA === 'options') ? '' : (opA === 'setattrall' ? `, ${typeof p.atributos === 'string' ? p.atributos : JSON.stringify(p.atributos || {})}` : `, ${formatarStrJg(p.nome || p.caminho || '')}${opA === 'setprop' ? ', ' + formatarStrJg(p.valor ?? '') : ''}`);
+                    linhas.push(`${pad}${pref}${destPref}dom.${fnA}(${fmtAlvoObj(p.objeto || '')}${arg2})`);
+                    return;
+                }
+                if (ac === 'DOM_WATCH_CHANGES') {
+                    const opW = String(p.operacao || 'watch').toLowerCase();
+                    if (opW === 'didchange') linhas.push(`${pad}${pref}${destPref}dom.didChange(${formatarStrJg(p.chave || 'padrao')})`);
+                    else if (opW === 'unwatch') linhas.push(`${pad}${pref}${destPref}dom.unwatchChanges(${formatarStrJg(p.chave || 'padrao')})`);
+                    else linhas.push(`${pad}${pref}${destPref}dom.watchChanges(${formatarStrJg(p.chave || 'padrao')}${p.objeto ? ', ' + fmtAlvoObj(p.objeto) : ''})`);
+                    return;
+                }
+                if (ac === 'DOM_SMART_SEARCH') {
+                    if (String(p.operacao || '').toLowerCase() === 'baseuri') linhas.push(`${pad}${pref}${destPref}dom.baseUri()`);
+                    else linhas.push(`${pad}${pref}${destPref}dom.smartSearch(${formatarStrJg(p.texto || '')}${p.opcoes ? ', ' + (typeof p.opcoes === 'string' ? p.opcoes : JSON.stringify(p.opcoes)) : ''})`);
+                    return;
+                }
+                if (ac === 'DOM_EXTRACT_TABLE') { linhas.push(`${pad}${pref}${destPref}dom.extractTable(${fmtAlvoObj(p.objeto || 'table')}${p.opcoes ? ', ' + (typeof p.opcoes === 'string' ? p.opcoes : JSON.stringify(p.opcoes)) : ''})`); return; }
+                if (ac === 'DOM_EXTRACT_LIST') {
+                    const selBruto = String(p.seletor || '').trim();
+                    const selArg = /^[A-Za-z0-9_-]+$/.test(selBruto) ? fmtAlvoObj(selBruto) : formatarStrJg(selBruto);
+                    const mapaArg = p.mapaCampos ? ', ' + (typeof p.mapaCampos === 'string' ? p.mapaCampos : JSON.stringify(p.mapaCampos)) : '';
+                    const opcArg = p.opcoes ? (mapaArg ? '' : ', {}') + ', ' + (typeof p.opcoes === 'string' ? p.opcoes : JSON.stringify(p.opcoes)) : '';
+                    linhas.push(`${pad}${pref}${destPref}dom.extractList(${selArg}${mapaArg}${opcArg})`);
+                    return;
+                }
+                if (ac === 'TAB_ZOOM') {
+                    if (String(p.operacao || '').toLowerCase() === 'set') linhas.push(`${pad}${pref}${destPref}tab.setZoom(${Number(p.fator ?? 1)}${p.alvo ? ', ' + formatarStrJg(p.alvo) : ''})`);
+                    else linhas.push(`${pad}${pref}${destPref}tab.getZoom(${p.alvo ? formatarStrJg(p.alvo) : ''})`);
+                    return;
+                }
+                if (ac === 'TAB_RELOAD') { linhas.push(`${pad}${pref}${destPref}tab.reload(${p.alvo ? formatarStrJg(p.alvo) : ''}${p.bypassCache ? ', true' : ''})`); return; }
                 if (ac === 'WEB_RECT') { const fnR = p.modo === 'visivel' ? 'web.isVisible' : (p.modo === 'sobreposto' ? 'web.isObscured' : 'web.rect'); linhas.push(`${pad}${pref}${destPref}${fnR}(${fmtAlvoObj(p.objeto)})`); return; }
                 if (ac === 'WEB_DATASET') { linhas.push(`${pad}${pref}${destPref}${p.escrita ? `web.setDataset(${fmtAlvoObj(p.objeto)}, ${formatarStrJg(p.chave || '')}, ${formatarStrJg(p.valor ?? '')})` : `web.dataset(${fmtAlvoObj(p.objeto)}${p.chave ? ', ' + formatarStrJg(p.chave) : ''})`}`); return; }
                 if (ac === 'DOM_WEAK_META') { const opW = p.operacao || 'isseen'; const mapaW = { metaset: 'metaSet', metaget: 'metaGet', markseen: 'markSeen', isseen: 'isSeen' }; linhas.push(`${pad}${pref}${destPref}dom.${mapaW[opW] || opW}(${fmtAlvoObj(p.objeto)}${p.chave ? ', ' + formatarStrJg(p.chave) : ''}${opW === 'metaset' ? ', ' + formatarStrJg(p.valor ?? '') : ''})`); return; }
-                if (ac === 'FSM_DEFINE') { linhas.push(`${pad}${pref}${destPref}fsm.define(${formatarStrJg(p.maquinaId || 'padrao')}, ${p.definicao || '{}'})`); return; }
+                if (ac === 'FSM_DEFINE') { const defFsm = (p.definicao && typeof p.definicao === 'object') ? JSON.stringify(p.definicao) : (p.definicao || '{}'); linhas.push(`${pad}${pref}${destPref}fsm.define(${formatarStrJg(p.maquinaId || 'padrao')}, ${defFsm})`); return; }
                 if (ac === 'FSM_TRANSITION') { linhas.push(`${pad}${pref}${destPref}fsm.transition(${formatarStrJg(p.maquinaId || 'padrao')}, ${formatarStrJg(p.evento || '')})`); return; }
                 if (ac === 'FSM_STATE') { linhas.push(`${pad}${pref}${destPref}fsm.state(${formatarStrJg(p.maquinaId || 'padrao')})`); return; }
                 if (ac === 'SIGNAL_SET') { linhas.push(`${pad}${pref}${destPref}${p.apenasCriar ? 'signal.create' : 'signal.set'}(${formatarStrJg(p.nome || '')}, ${formatarStrJg(p.valor ?? '')})`); return; }
                 if (ac === 'SIGNAL_GET') { linhas.push(`${pad}${pref}${destPref}signal.get(${formatarStrJg(p.nome || '')})`); return; }
-                if (ac === 'SCHEMA_VALIDATE') { linhas.push(`${pad}${pref}${destPref}schema.validate(${p.dados || '{}'}, ${p.esquema || '{}'})`); return; }
+                if (ac === 'SCHEMA_VALIDATE') { const dSch = (p.dados && typeof p.dados === 'object') ? JSON.stringify(p.dados) : (p.dados || '{}'); const eSch = (p.esquema && typeof p.esquema === 'object') ? JSON.stringify(p.esquema) : (p.esquema || '{}'); linhas.push(`${pad}${pref}${destPref}schema.validate(${dSch}, ${eSch})`); return; }
                 if (ac === 'FN_TRANSFORM') { linhas.push(`${pad}${pref}${destPref}fn.${p.operacao || 'filter'}(${p.entrada || '[]'}, ${formatarStrJg(p.argumento ?? '')})`); return; }
-                if (ac === 'AGUARDAR_ELEMENTOS') { linhas.push(`${pad}${pref}${destPref}waitForElements(${fmtAlvoObj(p.alvo || '')}, stabilizeMs=${Number(p.estabilizacaoMs ?? 250)}, visibleOnly=${Boolean(p.apenasVisiveis)})`); return; }
-                if (ac === 'AGUARDAR_ABERTURA_JANELA') { linhas.push(`${pad}${pref}${destPref}waitForWindow(${formatarStrJg(p.filtro || '')}, timeoutMs=${Number(p.timeoutMs ?? 15000)})`); return; }
-                if (ac === 'AGUARDAR_CARREGAMENTO_PAGINA') { linhas.push(`${pad}${pref}${destPref}waitForPageLoad(stabilizeMs=${Number(p.estabilizacaoMs ?? 200)})`); return; }
+                if (ac === 'AGUARDAR_ELEMENTOS') { linhas.push(`${pad}${pref}${destPref}web.waitForElements(${fmtAlvoObj(p.alvo || '')}, stabilizeMs = ${Number(p.estabilizacaoMs ?? 250)}, visibleOnly = ${Boolean(p.apenasVisiveis)})`); return; }
+                if (ac === 'AGUARDAR_ABERTURA_JANELA') { linhas.push(`${pad}${pref}${destPref}window.waitForOpen(${formatarStrJg(p.filtro || '')}, timeoutMs = ${Number(p.timeoutMs ?? 15000)})`); return; }
+                if (ac === 'AGUARDAR_CARREGAMENTO_PAGINA') { linhas.push(`${pad}${pref}${destPref}web.waitForPageLoad(stabilizeMs = ${Number(p.estabilizacaoMs ?? 200)})`); return; }
                 if (ac === 'FALLBACK_CHAIN') {
                     const rms = Array.isArray(p.ramos) ? p.ramos : [];
                     rms.forEach((rm, idxR) => {
@@ -3163,7 +4021,7 @@
                     return;
                 }
                 if (ac === 'TAB_READ') {
-                    linhas.push(`${pad}${pref}${destPref}tab.read(${formatarStrJg(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}${p.regexExtrair ? `, regex=${formatarStrJg(p.regexExtrair)}` : ''}${(p.aguardarCargaMs !== undefined && p.aguardarCargaMs !== '' && String(p.aguardarCargaMs) !== '0') ? `, waitMs=${Number.isFinite(Number(p.aguardarCargaMs)) ? Number(p.aguardarCargaMs) : formatarStrJg(p.aguardarCargaMs)}` : ''}${p.apenasFilhas ? ', onlyChildren=true' : ''})`);
+                    linhas.push(`${pad}${pref}${destPref}tab.read(${formatarStrJg(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}${p.regexExtrair ? `, regex = ${formatarStrJg(p.regexExtrair)}` : ''}${(p.aguardarCargaMs !== undefined && p.aguardarCargaMs !== '' && String(p.aguardarCargaMs) !== '0') ? `, waitMs = ${Number.isFinite(Number(p.aguardarCargaMs)) ? Number(p.aguardarCargaMs) : formatarStrJg(p.aguardarCargaMs)}` : ''}${p.apenasFilhas ? ', onlyChildren = true' : ''})`);
                     return;
                 }
                 if (ac === 'TAB_EXISTS') { linhas.push(`${pad}${pref}${destPref}tab.exists(${formatarStrJg(p.padraoUrl || '')})`); return; }
@@ -3180,49 +4038,49 @@
                 if (ac === 'SYNC_LATCH') { const fnL = p.subOp === 'init' ? 'latch' : (p.subOp === 'countdown' ? 'countDown' : 'awaitLatch'); linhas.push(`${pad}${pref}${destPref}sync.${fnL}(${formatarStrJg(p.nome || '')}${p.subOp === 'init' ? ', ' + Number(p.count ?? 1) : (p.subOp === 'await' ? ', ' + Number(p.timeoutMs ?? 15000) : '')})`); return; }
                 if (ac === 'SYNC_QUEUE') { const fnQ = p.subOp === 'push' ? 'queuePush' : (p.subOp === 'pop' ? 'queuePop' : 'queueSize'); linhas.push(`${pad}${pref}${destPref}sync.${fnQ}(${formatarStrJg(p.nome || '')}${p.subOp === 'push' ? ', ' + formatarStrJg(p.item ?? '') : (p.subOp === 'pop' ? ', ' + Number(p.timeoutMs ?? 15000) : '')})`); return; }
                 if (ac === 'SYNC_WAIT_STATE') { linhas.push(`${pad}${pref}${destPref}sync.${p.subOp === 'set' ? 'setState' : 'waitState'}(${formatarStrJg(p.chave || '')}, ${formatarStrJg(p.valor ?? '')}${p.subOp !== 'set' ? ', ' + Number(p.timeoutMs ?? 15000) : ''})`); return; }
-                if (ac === 'TAB_CHECK_MATCH') { linhas.push(`${pad}${pref}${destPref}tab.check(${formatarStrJg(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}, regex=${formatarStrJg(p.regexExtrair || '')}, expected=${formatarStrJg(p.textoEsperado || '')}, mode=${formatarStrJg(enModoTab(p.modoMatch || 'igual'))}${(p.aguardarCargaMs !== undefined && p.aguardarCargaMs !== '' && String(p.aguardarCargaMs) !== '0') ? `, waitMs=${Number.isFinite(Number(p.aguardarCargaMs)) ? Number(p.aguardarCargaMs) : formatarStrJg(p.aguardarCargaMs)}` : ''}${p.variavelTexto ? `, saveTo=${fmtVarSig(p.variavelTexto)}` : ''}${p.apenasFilhas ? ', onlyChildren=true' : ''})`); return; }
-                if (ac === 'TAB_READ_ALL') { linhas.push(`${pad}${pref}${destPref}tab.readAll(${formatarStrJg(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}${p.regexExtrair ? `, regex=${formatarStrJg(p.regexExtrair)}` : ''}${Number(p.aguardarCargaMs) > 0 ? `, waitMs=${Number(p.aguardarCargaMs)}` : ''})`); return; }
+                if (ac === 'TAB_CHECK_MATCH') { linhas.push(`${pad}${pref}${destPref}tab.check(${formatarStrJg(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}, regex = ${formatarStrJg(p.regexExtrair || '')}, expected = ${formatarStrJg(p.textoEsperado || '')}, mode = ${formatarStrJg(enModoTab(p.modoMatch || 'igual'))}${(p.aguardarCargaMs !== undefined && p.aguardarCargaMs !== '' && String(p.aguardarCargaMs) !== '0') ? `, waitMs = ${Number.isFinite(Number(p.aguardarCargaMs)) ? Number(p.aguardarCargaMs) : formatarStrJg(p.aguardarCargaMs)}` : ''}${p.variavelTexto ? `, saveTo = ${fmtVarSig(p.variavelTexto)}` : ''}${p.apenasFilhas ? ', onlyChildren = true' : ''})`); return; }
+                if (ac === 'TAB_READ_ALL') { linhas.push(`${pad}${pref}${destPref}tab.readAll(${formatarStrJg(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}${p.regexExtrair ? `, regex = ${formatarStrJg(p.regexExtrair)}` : ''}${Number(p.aguardarCargaMs) > 0 ? `, waitMs = ${Number(p.aguardarCargaMs)}` : ''})`); return; }
                 const fmtAlvoGuia = (u) => {
                     const sU = String(u || '').trim();
                     if (/^#_?[A-Za-z_][A-Za-z0-9_-]*$/.test(sU)) return '#_' + sU.replace(/^#_?/, '');
                     return formatarStrJg(sU);
                 };
-                const frArg = p.frameSeletor ? `, frame=${formatarStrJg(p.frameSeletor)}` : '';
-                if (ac === 'TAB_STATE') { linhas.push(`${pad}${pref}${destPref}tab.state(${fmtAlvoGuia(p.padraoUrl || '')}${p.objetoVerificar ? ', ' + fmtAlvoObj(p.objetoVerificar) : ''}${p.regexExtrair ? ', regex=' + formatarStrJg(p.regexExtrair) : ''}${frArg}${p.apenasFilhas === false ? ', onlyChildren=false' : ''})`); return; }
-                if (ac === 'TAB_WAIT_LOADED') { linhas.push(`${pad}${pref}${destPref}tab.waitLoaded(${fmtAlvoGuia(p.padraoUrl || '')}, ${typeof p.timeoutMs === 'string' && /^(?:\$|&_)/.test(p.timeoutMs) ? p.timeoutMs : Number(p.timeoutMs ?? 12000)}${p.exigirNaoBranco === false ? ', requireNonBlank=false' : ''}${frArg}${p.apenasFilhas === false ? ', onlyChildren=false' : ''})`); return; }
-                if (ac === 'TAB_IS_BLANK') { linhas.push(`${pad}${pref}${destPref}tab.isBlank(${fmtAlvoGuia(p.padraoUrl || '')}${frArg}${p.apenasFilhas === false ? ', onlyChildren=false' : ''})`); return; }
-                if (ac === 'TAB_HAS_OBJECT') { linhas.push(`${pad}${pref}${destPref}tab.hasObject(${fmtAlvoGuia(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}${frArg}${p.apenasFilhas === false ? ', onlyChildren=false' : ''})`); return; }
-                if (ac === 'TAB_WAIT_OBJECT') { linhas.push(`${pad}${pref}${destPref}tab.waitObject(${fmtAlvoGuia(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}, ${typeof p.timeoutMs === 'string' && /^(?:\$|&_)/.test(p.timeoutMs) ? p.timeoutMs : Number(p.timeoutMs ?? 10000)}${frArg}${p.apenasFilhas === false ? ', onlyChildren=false' : ''})`); return; }
-                if (ac === 'TAB_VERIFY') { linhas.push(`${pad}${pref}${destPref}tab.verify(${fmtAlvoGuia(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}, expected=${formatarStrJg(p.textoEsperado ?? '')}${p.regexExtrair ? ', regex=' + formatarStrJg(p.regexExtrair) : ''}${frArg}, waitMs=${typeof p.aguardarCargaMs === 'string' && /^(?:\$|&_)/.test(p.aguardarCargaMs) ? p.aguardarCargaMs : Number(p.aguardarCargaMs ?? 8000)}${p.apenasFilhas === false ? ', onlyChildren=false' : ', onlyChildren=true'})`); return; }
-                if (ac === 'TAB_CLOSE') { linhas.push(`${pad}${pref}${destPref}tab.close(${fmtAlvoGuia(p.padraoUrl || '')}${p.apenasFilhas === false ? ', onlyChildren=false' : ', onlyChildren=true'})`); return; }
-                if (ac === 'TAB_OPEN') { linhas.push(`${pad}${pref}${destPref}tab.open(${formatarStrJg(p.url || '')}, active=${Boolean(p.ativa)}${Number(p.aguardarCargaMs) > 0 ? `, waitMs=${Number(p.aguardarCargaMs)}` : ''})`); return; }
+                const frArg = p.frameSeletor ? `, frame = ${formatarStrJg(p.frameSeletor)}` : '';
+                if (ac === 'TAB_STATE') { linhas.push(`${pad}${pref}${destPref}tab.state(${fmtAlvoGuia(p.padraoUrl || '')}${p.objetoVerificar ? ', ' + fmtAlvoObj(p.objetoVerificar) : ''}${p.regexExtrair ? ', regex = ' + formatarStrJg(p.regexExtrair) : ''}${frArg}${p.apenasFilhas === false ? ', onlyChildren = false' : ''})`); return; }
+                if (ac === 'TAB_WAIT_LOADED') { linhas.push(`${pad}${pref}${destPref}tab.waitLoaded(${fmtAlvoGuia(p.padraoUrl || '')}, ${typeof p.timeoutMs === 'string' && /^(?:\$|&_)/.test(p.timeoutMs) ? p.timeoutMs : Number(p.timeoutMs ?? 12000)}${p.exigirNaoBranco === false ? ', requireNonBlank = false' : ''}${frArg}${p.apenasFilhas === false ? ', onlyChildren = false' : ''})`); return; }
+                if (ac === 'TAB_IS_BLANK') { linhas.push(`${pad}${pref}${destPref}tab.isBlank(${fmtAlvoGuia(p.padraoUrl || '')}${frArg}${p.apenasFilhas === false ? ', onlyChildren = false' : ''})`); return; }
+                if (ac === 'TAB_HAS_OBJECT') { linhas.push(`${pad}${pref}${destPref}tab.hasObject(${fmtAlvoGuia(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}${frArg}${p.apenasFilhas === false ? ', onlyChildren = false' : ''})`); return; }
+                if (ac === 'TAB_WAIT_OBJECT') { linhas.push(`${pad}${pref}${destPref}tab.waitObject(${fmtAlvoGuia(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}, ${typeof p.timeoutMs === 'string' && /^(?:\$|&_)/.test(p.timeoutMs) ? p.timeoutMs : Number(p.timeoutMs ?? 10000)}${frArg}${p.apenasFilhas === false ? ', onlyChildren = false' : ''})`); return; }
+                if (ac === 'TAB_VERIFY') { linhas.push(`${pad}${pref}${destPref}tab.verify(${fmtAlvoGuia(p.padraoUrl || '')}, ${fmtAlvoObj(p.objetoVerificar || '')}, expected = ${formatarStrJg(p.textoEsperado ?? '')}${p.regexExtrair ? ', regex = ' + formatarStrJg(p.regexExtrair) : ''}${frArg}, waitMs = ${typeof p.aguardarCargaMs === 'string' && /^(?:\$|&_)/.test(p.aguardarCargaMs) ? p.aguardarCargaMs : Number(p.aguardarCargaMs ?? 8000)}${p.apenasFilhas === false ? ', onlyChildren = false' : ', onlyChildren = true'})`); return; }
+                if (ac === 'TAB_CLOSE') { linhas.push(`${pad}${pref}${destPref}tab.close(${fmtAlvoGuia(p.padraoUrl || '')}${p.apenasFilhas === false ? ', onlyChildren = false' : ', onlyChildren = true'})`); return; }
+                if (ac === 'TAB_OPEN') { linhas.push(`${pad}${pref}${destPref}tab.open(${formatarStrJg(p.url || '')}, active = ${Boolean(p.ativa)}${Number(p.aguardarCargaMs) > 0 ? `, waitMs = ${Number(p.aguardarCargaMs)}` : ''})`); return; }
                 if (ac === 'TAB_WAIT_CLOSE') { linhas.push(`${pad}${pref}${destPref}tab.waitClose(${formatarStrJg(p.padraoUrl || '')}, ${Number(p.timeoutMs || 30000)})`); return; }
                 if (ac === 'TAB_FOCUS') { linhas.push(`${pad}${pref}${destPref}${p.modo === 'anterior' ? 'tab.switchPrevious()' : `tab.focus(${formatarStrJg(p.padraoUrl || '')})`}`); return; }
                 if (ac === 'TAB_WAIT_FOCUS') { linhas.push(`${pad}${pref}${destPref}tab.waitFocus(${Number(p.timeoutMs || 60000)})`); return; }
                 if (ac === 'WEB_CLICK_FIRST_VISIBLE') { linhas.push(`${pad}${pref}${destPref}web.clickFirstVisible(${fmtAlvoObj(p.objeto || '')})`); return; }
                 if (ac === 'WEB_READ_FIRST_VISIBLE') { linhas.push(`${pad}${pref}${destPref}web.readFirstVisible(${fmtAlvoObj(p.objeto || '')}, ${formatarStrJg(p.atributo || 'Text')})`); return; }
                 if (ac === 'TABLE_ADD') {
-                    const regK = p.registro && typeof p.registro === 'object' ? Object.keys(p.registro).map((k) => `${k}=${formatarStrJg(p.registro[k])}`).join(', ') : '';
+                    const regK = p.registro && typeof p.registro === 'object' ? Object.keys(p.registro).map((k) => `${k} = ${formatarStrJg(p.registro[k])}`).join(', ') : '';
                     linhas.push(`${pad}${pref}table.${p.tabela || 'tabela'}.add(${regK || formatarStrJg(p.dadosJson || '{}')})`);
                     return;
                 }
-                if (ac === 'TAB_ACTION_MATCH') { linhas.push(`${pad}${pref}tab.action(${formatarStrJg(p.padraoUrl || '')}, target=${p.objetoVerificar ? fmtAlvoObj(p.objetoVerificar) : '""'}, regex=${formatarStrJg(p.regexExtrair || '')}, expected=${formatarStrJg(p.textoEsperado || '')}, mode=${formatarStrJg(enModoTab(p.modoMatch || 'diferente'))}, action=${formatarStrJg(enAcaoTab(p.acaoNaAba || 'clicar_e_fechar'))}, actionTarget=${p.objetoAcao ? fmtAlvoObj(p.objetoAcao) : '""'}, ifVar=${p.variavelExecutarAcao ? fmtVarSig(p.variavelExecutarAcao) : '""'}, text=${formatarStrJg(p.textoPreencher || '')}${p.apenasFilhas ? ', onlyChildren=true' : ''})`); return; }
+                if (ac === 'TAB_ACTION_MATCH') { linhas.push(`${pad}${pref}tab.action(${formatarStrJg(p.padraoUrl || '')}, target = ${p.objetoVerificar ? fmtAlvoObj(p.objetoVerificar) : '""'}, regex = ${formatarStrJg(p.regexExtrair || '')}, expected = ${formatarStrJg(p.textoEsperado || '')}, mode = ${formatarStrJg(enModoTab(p.modoMatch || 'diferente'))}, action = ${formatarStrJg(enAcaoTab(p.acaoNaAba || 'clicar_e_fechar'))}, actionTarget = ${p.objetoAcao ? fmtAlvoObj(p.objetoAcao) : '""'}, ifVar = ${p.variavelExecutarAcao ? fmtVarSig(p.variavelExecutarAcao) : '""'}, text = ${formatarStrJg(p.textoPreencher || '')}${p.apenasFilhas ? ', onlyChildren = true' : ''})`); return; }
                 if (ac === 'DIALOG_FORM') { linhas.push(`${pad}${pref}${p.botaoDestino ? `${fmtVarSig(p.botaoDestino)} = ` : ''}dialog.form(${formatarStrJg(p.telaId || '')})`); return; }
-                if (ac === 'DIALOG_SELECT_LIST') { linhas.push(`${pad}${pref}${p.itemDestino ? `${fmtVarSig(p.itemDestino)} = ` : ''}dialog.select(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, items=${p.itensVar ? fmtVarSig(p.itensVar) : '""'}, fixed=${formatarStrJg(p.opcoesFixas || '')}${p.botoes ? ', buttons=' + formatarStrJg(p.botoes) : ''}${p.acaoFechar ? ', onClose=' + formatarStrJg(p.acaoFechar) : ''}, button=${p.botaoDestino ? fmtVarSig(p.botaoDestino) : '""'})`); return; }
-                if (ac === 'DIALOG_MESSAGE') { linhas.push(`${pad}${pref}${p.botaoDestino ? `${fmtVarSig(p.botaoDestino)} = ` : ''}dialog.message(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, buttons=${formatarStrJg(p.botoes || 'OK')}, timeout=${p.timeoutSeg || 30})`); return; }
-                if (ac === 'DIALOG_INPUT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `${fmtVarSig(p.variavelDestino)} = ` : ''}dialog.input(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, default=${formatarStrJg(p.valorPadrao || '')}, button=${p.botaoDestino ? fmtVarSig(p.botaoDestino) : '""'})`); return; }
+                if (ac === 'DIALOG_SELECT_LIST') { linhas.push(`${pad}${pref}${p.itemDestino ? `${fmtVarSig(p.itemDestino)} = ` : ''}dialog.select(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, items = ${p.itensVar ? fmtVarSig(p.itensVar) : '""'}, fixed = ${formatarStrJg(p.opcoesFixas || '')}${p.botoes ? ', buttons = ' + formatarStrJg(p.botoes) : ''}${p.acaoFechar ? ', onClose = ' + formatarStrJg(p.acaoFechar) : ''}, button = ${p.botaoDestino ? fmtVarSig(p.botaoDestino) : '""'})`); return; }
+                if (ac === 'DIALOG_MESSAGE') { linhas.push(`${pad}${pref}${p.botaoDestino ? `${fmtVarSig(p.botaoDestino)} = ` : ''}dialog.message(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, buttons = ${formatarStrJg(p.botoes || 'OK')}, timeout = ${p.timeoutSeg || 30})`); return; }
+                if (ac === 'DIALOG_INPUT') { linhas.push(`${pad}${pref}${p.variavelDestino ? `${fmtVarSig(p.variavelDestino)} = ` : ''}dialog.input(${formatarStrJg(p.titulo || '')}, ${formatarStrJg(p.mensagem || '')}, default = ${formatarStrJg(p.valorPadrao || '')}, button = ${p.botaoDestino ? fmtVarSig(p.botaoDestino) : '""'})`); return; }
                 if (ac === 'CLIPBOARD_GET') { linhas.push(`${pad}${pref}${destPref}clipboard.get()`); return; }
                 if (ac === 'CLIPBOARD_SET') { linhas.push(`${pad}${pref}clipboard.set(${formatarStrJg(p.texto || '')})`); return; }
                 if (ac === 'CLIPBOARD_CLEAR') { linhas.push(`${pad}${pref}clipboard.clear()`); return; }
-                if (ac === 'GLOBAL_SET') { linhas.push(`${pad}${pref}global.set(${p.variavel ? fmtVarSig(p.variavel) : '""'}, ${formatarStrJg(p.valor ?? '')}, op=${formatarStrJg(enOpGlob(p.operacaoEscrita || 'definir'))})`); return; }
+                if (ac === 'GLOBAL_SET') { linhas.push(`${pad}${pref}global.set(${p.variavel ? fmtVarSig(p.variavel) : '""'}, ${formatarStrJg(p.valor ?? '')}, op = ${formatarStrJg(enOpGlob(p.operacaoEscrita || 'definir'))})`); return; }
                 if (ac === 'GLOBAL_GET') { linhas.push(`${pad}${pref}${destPref}global.get(${p.variavel ? fmtVarSig(p.variavel) : '""'})`); return; }
-                if (ac === 'RETURN') { linhas.push(`${pad}${pref}return${p.valor !== undefined ? ' ' + formatarStrJg(p.valor) : ''}`); return; }
+                if (ac === 'RETURN') { if (p.tipoNoAst === 'Retorno') { linhas.push(`${pad}${pref}return${p.valor ? ' ' + p.valor : ''}`); return; } linhas.push(`${pad}${pref}return${p.valor !== undefined ? ' ' + formatarStrJg(p.valor) : ''}`); return; }
                 if (ac === 'BREAK') { linhas.push(`${pad}${pref}break`); return; }
                 if (ac === 'CONTINUE') { linhas.push(`${pad}${pref}continue`); return; }
-                if (ac === 'IF_STOP_REQUESTED') { linhas.push(`${pad}${pref}checkStop()`); return; }
-                if (ac === 'STOP_FLOW') { linhas.push(`${pad}${pref}stop(${formatarStrJg(p.mensagem || '')})`); return; }
+                if (ac === 'IF_STOP_REQUESTED') { linhas.push(`${pad}${pref}flow.checkStop()`); return; }
+                if (ac === 'STOP_FLOW') { linhas.push(`${pad}${pref}flow.stop(${formatarStrJg(p.mensagem || '')})`); return; }
                 if (ac === 'THROW_ERROR') { linhas.push(`${pad}${pref}throw ${formatarStrJg(p.mensagem || 'Erro')}`); return; }
-                if (ac === 'MSGBOX') { linhas.push(`${pad}${pref}${destPref}msgbox(${formatarStrJg(p.mensagem || p.texto || '')})`); return; }
+                if (ac === 'MSGBOX') { linhas.push(`${pad}${pref}${destPref}dialog.msgbox(${formatarStrJg(p.mensagem || p.texto || '')})`); return; }
                 if (ac === 'SEMAPHORE_ACQUIRE') { linhas.push(`${pad}${pref}lock.acquire(${formatarStrJg(p.variavel || '')}, ${formatarStrJg(p.tipoAcesso || 'exclusive')})`); return; }
                 if (ac === 'SEMAPHORE_RELEASE') { linhas.push(`${pad}${pref}lock.release(${formatarStrJg(p.variavel || '')})`); return; }
                 if (ac === 'SEMAPHORE_DELEGATE') { linhas.push(`${pad}${pref}lock.delegate(${formatarStrJg(p.variavel || '')}, ${formatarStrJg(p.destinatario || '')})`); return; }
@@ -3241,11 +4099,11 @@
                 if (ac === 'LIST_SUBTRACT') { linhas.push(`${pad}${pref}${destPref}list.subtract(${fmtVarSig(p.listaA || '')}, ${fmtVarSig(p.listaB || '')})`); return; }
                 if (ac === 'CONST_SET') { linhas.push(`${pad}${pref}const.set(${formatarStrJg(p.variavel || p.nome || '')}, ${formatarStrJg(p.valor ?? '')})`); return; }
                 if (ac === 'VAR_DESTROY') { linhas.push(`${pad}${pref}${destPref}var.destroy(${formatarStrJg(p.variavel || p.nome || '')})`); return; }
-                if (ac === 'WEB_SMART_CLICK') { linhas.push(`${pad}${pref}${destPref}web.smartClick(${formatarStrJg(p.objeto || '')}${p.withinFrame ? ', frame=' + formatarStrJg(p.withinFrame) : ''}${p.strictUnique ? ', strictUnique=true' : ''}${p.busySelectors ? ', busySelectors=' + formatarStrJg(p.busySelectors) : ''})`); return; }
-                if (ac === 'WEB_SMART_FILL') { linhas.push(`${pad}${pref}${destPref}web.smartFill(${formatarStrJg(p.objeto || '')}, ${formatarStrJg(p.texto ?? '')}${p.withinFrame ? ', frame=' + formatarStrJg(p.withinFrame) : ''}${p.busySelectors ? ', busySelectors=' + formatarStrJg(p.busySelectors) : ''})`); return; }
-                if (ac === 'WEB_SMART_SELECT') { linhas.push(`${pad}${pref}${destPref}web.smartSelect(${formatarStrJg(p.objeto || '')}, ${formatarStrJg(p.opcao || '')}${p.withinFrame ? ', frame=' + formatarStrJg(p.withinFrame) : ''}${p.busySelectors ? ', busySelectors=' + formatarStrJg(p.busySelectors) : ''})`); return; }
-                if (ac === 'WEB_LOCATE') { linhas.push(`${pad}${pref}${destPref}web.locate(${formatarStrJg(p.objeto || '')}${p.withinFrame ? ', frame=' + formatarStrJg(p.withinFrame) : ''}${p.busySelectors ? ', busySelectors=' + formatarStrJg(p.busySelectors) : ''})`); return; }
-                if (ac === 'WEB_WAIT_READY') { linhas.push(`${pad}${pref}${destPref}web.waitReady(${typeof p.timeoutMs === 'string' && /^(?:\$|&_)/.test(p.timeoutMs) ? p.timeoutMs : Number(p.timeoutMs ?? 20000)}${p.busySelectors ? ', busySelectors=' + formatarStrJg(p.busySelectors) : ''})`); return; }
+                if (ac === 'WEB_SMART_CLICK') { linhas.push(`${pad}${pref}${destPref}web.smartClick(${formatarStrJg(p.objeto || '')}${p.withinFrame ? ', frame = ' + formatarStrJg(p.withinFrame) : ''}${p.strictUnique ? ', strictUnique = true' : ''}${p.busySelectors ? ', busySelectors = ' + formatarStrJg(p.busySelectors) : ''})`); return; }
+                if (ac === 'WEB_SMART_FILL') { linhas.push(`${pad}${pref}${destPref}web.smartFill(${formatarStrJg(p.objeto || '')}, ${formatarStrJg(p.texto ?? '')}${p.withinFrame ? ', frame = ' + formatarStrJg(p.withinFrame) : ''}${p.busySelectors ? ', busySelectors = ' + formatarStrJg(p.busySelectors) : ''})`); return; }
+                if (ac === 'WEB_SMART_SELECT') { linhas.push(`${pad}${pref}${destPref}web.smartSelect(${formatarStrJg(p.objeto || '')}, ${formatarStrJg(p.opcao || '')}${p.withinFrame ? ', frame = ' + formatarStrJg(p.withinFrame) : ''}${p.busySelectors ? ', busySelectors = ' + formatarStrJg(p.busySelectors) : ''})`); return; }
+                if (ac === 'WEB_LOCATE') { linhas.push(`${pad}${pref}${destPref}web.locate(${formatarStrJg(p.objeto || '')}${p.withinFrame ? ', frame = ' + formatarStrJg(p.withinFrame) : ''}${p.busySelectors ? ', busySelectors = ' + formatarStrJg(p.busySelectors) : ''})`); return; }
+                if (ac === 'WEB_WAIT_READY') { linhas.push(`${pad}${pref}${destPref}web.waitReady(${typeof p.timeoutMs === 'string' && /^(?:\$|&_)/.test(p.timeoutMs) ? p.timeoutMs : Number(p.timeoutMs ?? 20000)}${p.busySelectors ? ', busySelectors = ' + formatarStrJg(p.busySelectors) : ''})`); return; }
                 if (ac === 'EVENT_EMIT') { linhas.push(`${pad}${pref}event.emit(${formatarStrJg(p.evento || '')}${p.payload !== undefined ? ', ' + formatarStrJg(p.payload) : ''})`); return; }
                 if (ac === 'EVENT_WAIT') { linhas.push(`${pad}${pref}${destPref}event.wait(${formatarStrJg(p.evento || '')}, ${Number(p.timeoutMs || 15000)})`); return; }
                 if (ac === 'SCOPE_CANCEL') { linhas.push(`${pad}${pref}scope.cancel(${formatarStrJg(p.padrao || '*')})`); return; }
@@ -3256,14 +4114,16 @@
                 if (ac === 'JSON_PARSE') { linhas.push(`${pad}${pref}${destPref}json.parse(${formatarStrJg(p.texto ?? '')})`); return; }
                 if (ac === 'JSON_STRINGIFY') { linhas.push(`${pad}${pref}${destPref}json.stringify(${fmtVarSig(p.variavel || '')})`); return; }
                 if (ac === 'COMPUTE_DATE_OFFSET') { linhas.push(`${pad}${pref}${destPref}date.offset(${formatarStrJg(p.dataBase || '')}, ${Number(p.dias ?? 0)})`); return; }
-                if (ac === 'DIALOG_DATE') { linhas.push(`${pad}${pref}${destPref}dialog.date(${formatarStrJg(p.titulo || 'Data')}, ${formatarStrJg(p.mensagem || '')}, default=${formatarStrJg(p.valorPadrao || '')})`); return; }
-                if (ac === 'WAIT_WEB_CONTENT') { linhas.push(`${pad}${pref}web.waitContent(${formatarStrJg(p.texto || '')}${p.objeto ? `, target=${fmtAlvoObj(p.objeto)}` : ''}, timeoutMs=${typeof p.timeoutMs === 'string' && /^(?:\$|&_)/.test(p.timeoutMs) ? p.timeoutMs : Number(p.timeoutMs ?? 10000)})`); return; }
-                if (ac === 'SEND_KEYS') { linhas.push(`${pad}${pref}web.sendKeys(${formatarStrJg(p.tecla || 'Enter')}${p.objeto ? `, target=${fmtAlvoObj(p.objeto)}` : ''})`); return; }
+                if (ac === 'DIALOG_DATE') { linhas.push(`${pad}${pref}${destPref}dialog.date(${formatarStrJg(p.titulo || 'Data')}, ${formatarStrJg(p.mensagem || '')}, default = ${formatarStrJg(p.valorPadrao || '')})`); return; }
+                if (ac === 'WAIT_WEB_CONTENT') { linhas.push(`${pad}${pref}web.waitContent(${formatarStrJg(p.texto || '')}${p.objeto ? `, target = ${fmtAlvoObj(p.objeto)}` : ''}, timeoutMs = ${typeof p.timeoutMs === 'string' && /^(?:\$|&_)/.test(p.timeoutMs) ? p.timeoutMs : Number(p.timeoutMs ?? 10000)})`); return; }
+                if (ac === 'SEND_KEYS') { linhas.push(`${pad}${pref}web.sendKeys(${formatarStrJg(p.tecla || 'Enter')}${p.objeto ? `, target = ${fmtAlvoObj(p.objeto)}` : ''})`); return; }
                 if (ac === 'HOVER_ELEMENT') { linhas.push(`${pad}${pref}web.hover(${fmtAlvoObj(p.objeto || '')})`); return; }
                 if (ac === 'NAVIGATE_URL') { linhas.push(`${pad}${pref}web.navigate(${formatarStrJg(p.url || '')})`); return; }
                 if (ac === 'BROWSER_ACTION') { linhas.push(`${pad}${pref}${destPref}browser.${p.metodo || 'focus'}(${p.alvo !== undefined ? formatarStrJg(p.alvo) : ''}${p.valor !== undefined && p.valor !== '' ? ', ' + formatarStrJg(p.valor) : ''})`); return; }
                 if (ac === 'MATRIX_OP') { linhas.push(`${pad}${pref}${destPref}matrix.${p.op || 'get'}(${formatarStrJg(p.nome || 'matrix')})`); return; }
                 if (ac === 'DISPATCH_ACTION') { linhas.push(`${pad}${pref}web.dispatch(${fmtAlvoObj(p.objeto || '')}, ${formatarStrJg(p.tipoEvento || 'input')})`); return; }
+                if (ac === 'CHAMADA_AST' && p.expressao) { linhas.push(`${pad}${pref}${destPref}${String(p.expressao).trim()}`); return; }
+                if (ac === 'NO_AST' && p.resumo) { linhas.push(`${pad}${pref}${String(p.resumo).trim()}`); return; }
                 linhas.push(`${pad}${pref}// ${ac}`);
                 };
                 _emitir();
@@ -3272,7 +4132,7 @@
                 if (fbSpec && typeof fbSpec === 'object' && linhas.length > _idxIni && !['FALLBACK_CHAIN', 'COMMENT', 'PARSER_ERROR'].includes(String(p.acao || '').toUpperCase())) {
                     const fmtFbItem = (it) => {
                         if (!it || typeof it !== 'object') return '';
-                        if (it.tipo === 'valor') return formatarStrJg(it.valor);
+                        if (it.tipo === 'valor') return (Array.isArray(it.valor) || (it.valor && typeof it.valor === 'object')) ? JSON.stringify(it.valor) : formatarStrJg(it.valor);
                         if (it.tipo === 'expressao') return String(it.expressao || 'null');
                         if (it.tipo === 'passo' && it.passo) {
                             const sP = this.serializarPassosParaJg([it.passo], 0);
@@ -3316,13 +4176,29 @@
                 cmdMeta.variaveisLocais.forEach((v) => { if (v && v.nome) locais.add(v.nome); });
             }
             const fnFmt = typeof NormCls.formatarBlocoParaMarca === 'function' ? NormCls.formatarBlocoParaMarca.bind(NormCls) : NormCls.formatarBlocoParaJavaScriptOO.bind(NormCls);
-            return fnFmt(linhasBase.join('\n'), { variaveisLocais: locais }).split('\n');
+            const fmtBruto = fnFmt(linhasBase.join('\n'), { variaveisLocais: locais });
+            const fmtV2 = (typeof NormCls.converterParaMarcaCondensada === 'function') ? NormCls.converterParaMarcaCondensada(fmtBruto) : fmtBruto;
+            const linhasFinais = fmtV2.split('\n');
+            /* FEAT-175: Emite desalocacao manual (UNSET) ao final de scripts gerados para variaveis locais */
+            if (nivel === 0 && locais.size > 0) {
+                const varsLimpar = Array.from(locais).map((nm) => {
+                    const s = String(nm || '').trim();
+                    return s.startsWith('$__') ? s : '$__' + s.replace(/^(?:\$__?|_)/, '');
+                }).filter(Boolean);
+                const jaTemUnset = linhasFinais.some((ln) => /^\s*UNSET\b/i.test(ln));
+                if (varsLimpar.length > 0 && !jaTemUnset) {
+                    linhasFinais.push('UNSET ' + varsLimpar.join(', '));
+                }
+            }
+            return linhasFinais;
         }
 
+        /* Rotina auxiliar: serializar passos para java script oo */
         serializarPassosParaJavaScriptOO(passos, nivel = 0, cmdMeta = null) {
             return this.serializarPassosParaMarca(passos, nivel, cmdMeta);
         }
 
+        /* Extrair Cabecalho Data EEscopo no escopo do modulo */
         extrairCabecalhoDataEEscopo(textoMd) {
             const txt = String(textoMd || '');
             const mData = txt.match(/^\s*(?:-\s*)?data\s*:\s*(\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}:\d{2})/im);
@@ -3335,7 +4211,7 @@
 
         /**
          * Frente 7: Validador detalhado de sintaxe Marca (.md/.marca) para acionamento na importacao, compilacao e salvamento.
-         * Verifica comandos legados (FX), balanceamento de chaves/parenteses, formato de data e blocos obrigatorios.
+         * Verifica chamadas descontinuadas, balanceamento de chaves/parenteses, formato de data e blocos obrigatorios.
          * @param {string} textoMd
          * @returns {{ valido: boolean, erros: Array<Object>, avisos: Array<Object>, metadados: Object }}
          */
@@ -3362,20 +4238,42 @@
             if (!meta.dataModificacao) {
                 avisos.push({ fase: 'semantico', linha: 1, coluna: 1, codigo: 'DATA_AUSENTE', mensagem: 'Cabeçalho sem "data: DD/MM/AAAA HH:MM:SS"; controle automático de atualização por data ficará inativo.' });
             }
-            let saldoChaves = 0;
+            const temCercasMd = /^\s*```/m.test(txt);
+            let dentroCercaMarca = !temCercasMd;
+            let saldoChaves = 0, saldoBeginEnd = 0;
             linhas.forEach((linha, idx) => {
                 const n = idx + 1;
                 const trim = linha.trim();
-                if (!trim || trim.startsWith('//') || trim.startsWith('#')) return;
-                if (/\bFX\s*\(/i.test(trim) || /^FX\b/.test(trim)) {
-                    erros.push({ fase: 'semantico', linha: n, coluna: 1, codigo: 'FX_DESCONTINUADO', mensagem: 'Uso legado de FX detectado; substitua por funções nativas e esperas orientadas a eventos (aguardarElementos/aguardarCarregamentoPagina).' });
+                if (temCercasMd && trim.startsWith('```')) {
+                    if (!dentroCercaMarca) {
+                        const langF = trim.slice(3).trim().toLowerCase();
+                        if (!langF || ['marca', 'jg', 'rpa', 'js', 'javascript', 'ts', 'typescript', 'code'].includes(langF)) dentroCercaMarca = true;
+                    } else {
+                        dentroCercaMarca = false;
+                    }
+                    return;
                 }
-                const abre = (trim.match(/\{/g) || []).length;
-                const fecha = (trim.match(/\}/g) || []).length;
+                if (!dentroCercaMarca) return;
+                if (!trim || /^\/\/(?:[ \t]|$)/.test(trim) || /^#(?:[ \t]|$)/.test(trim) || /^REM(?:[ \t]|$)/i.test(trim)) return;
+                if (/^\/\/[^ \t]/.test(trim) || /^#(?!#?_|\{)[^ \t]/.test(trim)) {
+                    erros.push({ fase: 'lexico', linha: n, coluna: 1, codigo: 'LEX_COMENTARIO_SEM_ESPACO', mensagem: 'Comentário "//" ou "#" exige espaço após o marcador.' });
+                    return;
+                }
+                if (/\bFX\s*\(/i.test(trim) || /^FX\b/.test(trim)) {
+                    erros.push({ fase: 'semantico', linha: n, coluna: 1, codigo: 'FX_DESCONTINUADO', mensagem: 'Uso legado de FX detectado; substitua por funções nativas e esperas orientadas a eventos.' });
+                }
+                const semStrF = trim.replace(/\$?"(?:\\.|[^"\\])*"|\$?'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/g, '""');
+                const abre = (semStrF.match(/\{/g) || []).length;
+                const fecha = (semStrF.match(/\}/g) || []).length;
                 saldoChaves += (abre - fecha);
                 if (saldoChaves < 0) {
                     erros.push({ fase: 'sintatico', linha: n, coluna: 1, codigo: 'CHAVE_DESBALANCEADA', mensagem: 'Chave de fechamento "}" inesperada sem abertura correspondente.' });
                     saldoChaves = 0;
+                }
+                if (/\bBEGIN\b/i.test(semStrF)) saldoBeginEnd++;
+                if (/^END\b/i.test(semStrF)) {
+                    saldoBeginEnd--;
+                    if (saldoBeginEnd < 0) { erros.push({ fase: 'sintatico', linha: n, coluna: 1, codigo: 'END_SEM_BEGIN', mensagem: 'END sem BEGIN correspondente.' }); saldoBeginEnd = 0; }
                 }
                 if (/\bsleep\s*\(\s*\d{4,}/i.test(trim)) {
                     avisos.push({ fase: 'semantico', linha: n, coluna: 1, codigo: 'ESPERA_CEGA', mensagem: 'Espera fixa longa detectada; prefira aguardarElementos(), aguardarAberturaJanela() ou aguardarCarregamentoPagina().' });
@@ -3383,6 +4281,9 @@
             });
             if (saldoChaves > 0) {
                 erros.push({ fase: 'sintatico', linha: linhas.length, coluna: 1, codigo: 'BLOCO_ABERTO', mensagem: `Existem ${saldoChaves} bloco(s) "{" não fechados ao final do script.` });
+            }
+            if (saldoBeginEnd > 0) {
+                erros.push({ fase: 'sintatico', linha: linhas.length, coluna: 1, codigo: 'BEGIN_NAO_FECHADO', mensagem: `Existem ${saldoBeginEnd} bloco(s) BEGIN sem END.` });
             }
             return { valido: erros.length === 0, camada: 'Fallback', erros, avisos, metadados: meta };
         }
@@ -3392,7 +4293,7 @@
     return JusGovAutomateParserMd;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

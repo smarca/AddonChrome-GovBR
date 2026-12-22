@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Inspetor XPath e Estilos
 - Origem: src/mod-XPath/options-mapeamento.js
-- Hash: 394977d39b90dad4f176132c1f27a0ef
-- Sign: 0906d9b4be900e7420466169511bf28de0a052f7b51e0924ad7afeda623183fd
+- Hash: 35a2aab3d24b9a19066294890fc024b3
+- Sign: 6986da4bfd350aaa132bc9c46ea5e70ea6473aaeddf621e8bb8c279544bdcf70
 - ============================================================================ */
 
 /*
@@ -510,7 +510,7 @@
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
                 chrome.storage.sync.set({ regrasMapeamentoElementos: this.#regras }, () => {
                     if (typeof chrome.runtime !== 'undefined' && chrome.runtime.sendMessage) {
-                        chrome.runtime.sendMessage({
+                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('xpath', {
                             acao: 'regrasMapeamentoAtualizadas',
                             regrasMapeamentoElementos: this.#regras
                         }).catch(() => { });
@@ -522,7 +522,8 @@
         #registrarEventos() {
             const on = this.#deps.adicionarOuvinteSeguro;
 
-            if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+            if (!this._ouvinteRegrasMapeamentoReg && typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+                this._ouvinteRegrasMapeamentoReg = true;
                 chrome.runtime.onMessage.addListener((msg) => {
                     if (msg && msg.acao === 'regrasMapeamentoAtualizadas' && Array.isArray(msg.regrasMapeamentoElementos)) {
                         this.renderizarLista(msg.regrasMapeamentoElementos);
@@ -609,15 +610,25 @@
                         return;
                     }
                     const alvo = abas.find(a => !a.active) || abas[0];
-                    await chrome.tabs.update(alvo.id, { active: true });
-                    if (alvo.windowId && chrome.windows) chrome.windows.update(alvo.windowId, { focused: true }).catch(() => { });
                     const abaOrigMap = (chrome.tabs && typeof chrome.tabs.getCurrent === 'function') ? await new Promise((rC) => chrome.tabs.getCurrent((t) => rC(t || null))) : null;
-                    chrome.tabs.sendMessage(alvo.id, { acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO', modoDestino: 'mapeamento', abaOrigemId: abaOrigMap ? abaOrigMap.id : 0, janelaOrigemId: abaOrigMap ? abaOrigMap.windowId : 0 }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    /* Roteia pelo Service Worker para garantir injecao de captura em todos os frames da guia alvo */
+                    const _sendRtMap = (typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a);
+                    _sendRtMap('xpath', {
+                        acao: 'JUSGOV_TROCAR_GUIA_SELETOR',
+                        tabId: alvo.id,
+                        windowId: alvo.windowId || 0,
+                        iniciarCapturaPayload: {
+                            acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO',
+                            modoDestino: 'mapeamento',
+                            abaOrigemId: abaOrigMap ? abaOrigMap.id : 0,
+                            janelaOrigemId: abaOrigMap ? abaOrigMap.windowId : 0
+                        }
+                    }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                 });
 
                 on(this.#btnAdicionar, 'click', () => {
                     this.#regras.push({
-                        id: 'regra_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+                        id: 'regra_' + Date.now() + '_' + ((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36))),
                         tipoSeletor: 'CSS',
                         expressao: '',
                         tipo: 'interface',
@@ -669,16 +680,16 @@
                             const url = URL.createObjectURL(blob);
                             const a = document.createElement('a');
                             a.href = url; a.download = 'jusgovbr-regras-mapeamento.json';
-                            document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                            URL.revokeObjectURL(url);
+                            (document.documentElement || document.body).appendChild(a); a.click(); a.remove();
+                            setTimeout(() => URL.revokeObjectURL(url), 1000);
                         }
                     } else {
                         const blob = new Blob([txtJson], { type: 'application/json' });
                         const url = URL.createObjectURL(blob);
                         const a = document.createElement('a');
                         a.href = url; a.download = 'jusgovbr-regras-mapeamento.json';
-                        document.body.appendChild(a); a.click(); document.body.removeChild(a);
-                        URL.revokeObjectURL(url);
+                        (document.documentElement || document.body).appendChild(a); a.click(); a.remove();
+                        setTimeout(() => URL.revokeObjectURL(url), 1000);
                     }
                     this.#deps.exibirToast(`Regras de mapeamento exportadas em .${extSalva}!`);
                 });
@@ -727,7 +738,7 @@
     return Object.freeze(OptionsMapeamento);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

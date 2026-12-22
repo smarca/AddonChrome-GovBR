@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca de Seletores DOM/XPath
 - Origem: src/lib-seletor/lib-seletor-dialogo.js
-- Hash: 9b18ad731e749bb84c61587c1faef0f8
-- Sign: 506c9badaf5ca4fb53fe786edbce0642e515a2235118c4699c9232fcad4ddcec
+- Hash: b0c1bc5034f30d55fa24964cd63cbe43
+- Sign: 941021a536b9f787e9ef07665831103d91cf927875c55f8b69cc1ed5fb200952
 - ============================================================================ */
 
 /*
@@ -44,13 +44,14 @@
             while (w && w !== w.top) {
                 try {
                     const p = w.parent;
-                    if (!p || !p.document || !p.document.body) break;
+                    if (!p || !p.document || !(p.document.documentElement || p.document.body)) break;
                     w = p;
                 } catch (_) {
                     break;
                 }
             }
-            return (w && w.document && w.document.body) ? w.document : docLocal;
+            /* UI-15: Prioriza documentElement na raiz HTML sem exigir body */
+            return (w && w.document && (w.document.documentElement || w.document.body)) ? w.document : docLocal;
         }
 
         _criarFolhaEstiloIsolada(docTarget = null) {
@@ -451,9 +452,11 @@
             const btnFechar = criarEl('button');
             btnFechar.type = 'button';
             btnFechar.className = 'jusgov-dmg-btn jusgov-dmg-btn-close';
-            btnFechar.textContent = '✕';
+            /* UX-108: Padrao unico × pequeno no canto superior direito */
+            btnFechar.textContent = '×';
+            btnFechar.title = 'Fechar (Esc)';
             btnFechar.setAttribute('aria-label', 'Fechar');
-            btnFechar.style.cssText = 'background: transparent; border: none; color: #94a3b8; font-size: 18px; cursor: pointer; padding: 2px 6px; line-height: 1; border-radius: 4px;';
+            btnFechar.style.cssText = 'width:22px;height:22px;min-width:22px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:4px;color:#94a3b8;font-size:14px;line-height:1;cursor:pointer;flex-shrink:0;';
             btnFechar.addEventListener('click', () => { this.fecharModal(); if (typeof safeDeps.aoCancelar === 'function') safeDeps.aoCancelar(); });
 
             const selGuiaDlg = criarEl('select');
@@ -461,7 +464,7 @@
             selGuiaDlg.title = 'Mudar de guia aberta para inspecionar/capturar em outra aba';
             try {
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'JUSGOV_LISTAR_GUIAS_SELETOR' }, (resp) => {
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('xpath', { acao: 'JUSGOV_LISTAR_GUIAS_SELETOR' }, (resp) => {
                         if (chrome.runtime && chrome.runtime.lastError) return;
                         if (!resp || !resp.ok || !Array.isArray(resp.guias) || resp.guias.length <= 1) return;
                         const op0 = criarEl('option');
@@ -475,13 +478,29 @@
                             selGuiaDlg.appendChild(op);
                         });
                         selGuiaDlg.style.display = 'inline-block';
-                        selGuiaDlg.addEventListener('change', () => {
+                        selGuiaDlg.addEventListener('mousedown', (ev) => { ev.stopPropagation(); });
+                        selGuiaDlg.addEventListener('click', (ev) => { ev.stopPropagation(); });
+                        selGuiaDlg.addEventListener('change', (ev) => {
+                            if (ev) ev.stopPropagation();
                             const val = selGuiaDlg.value;
                             if (!val) return;
                             const [tIdStr, wIdStr] = val.split('::');
                             selGuiaDlg.value = '';
+                            const payloadCap = {
+                                acao: 'JUSGOV_INICIAR_CAPTURA_OBJETO',
+                                modoDestino: safeDeps.modoDestino || 'mapeamento',
+                                contextoId: safeDeps.contextoId || '',
+                                objetoId: safeDeps.objetoId || '',
+                                abaOrigemId: safeDeps.abaOrigemId || 0,
+                                janelaOrigemId: safeDeps.janelaOrigemId || 0
+                            };
                             this.fecharModal();
-                            chrome.runtime.sendMessage({ acao: 'JUSGOV_TROCAR_GUIA_SELETOR', tabId: Number(tIdStr), windowId: Number(wIdStr) }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('xpath', {
+                                acao: 'JUSGOV_TROCAR_GUIA_SELETOR',
+                                tabId: Number(tIdStr),
+                                windowId: Number(wIdStr),
+                                iniciarCapturaPayload: payloadCap
+                            }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                         });
                     });
                 }
@@ -1374,7 +1393,7 @@
                     const urlsModalArr = String((inputUrlModal && inputUrlModal.value) || '*').split(',').map((u) => u.trim()).filter(Boolean);
                     const sisNomeFinal = String((inputSistemaModal && inputSistemaModal.value) || sisDetectado.nome || 'Global').trim();
                     const novasRegras = selecionados.map(s => ({
-                        id: 'regra_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+                        id: 'regra_' + Date.now() + '_' + ((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36))),
                         tipoSeletor: s.item.tipoSeletor.toLowerCase().includes('xpath') ? 'XPATH' : 'CSS',
                         expressao: normalizar(s.item.valor, s.item.tipoSeletor),
                         tipo: selectModo.value,
@@ -1514,7 +1533,8 @@
                 try { d.addEventListener('keydown', ouvinteEsc); } catch (_) { }
             });
 
-            docUi.body.appendChild(overlay);
+            /* UI-15: Injecao obrigatoria na raiz HTML (documentElement) */
+            (docUi.documentElement || docUi.body).appendChild(overlay);
             if (typeof overlay.showPopover === 'function') {
                 try {
                     if (overlay.matches && overlay.matches(':popover-open')) {
@@ -1603,7 +1623,7 @@
     return Object.freeze(DialogoMapeamentoRegra);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

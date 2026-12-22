@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-acumulador.js
-- Hash: 5b51d0cf9a0e3377f47e41f2b15738cf
-- Sign: d2bbf4a5545324eaa8755374929f1a29973192126af6b91ae11b229786f2bae3
+- Hash: c92a58fb9c31cdd12a9b5aed9d62fb87
+- Sign: b648e0c411d6121cccc3a8cd6d31281f78b59908cdbe1ea519f9c715d4e7ab83
 - ============================================================================ */
 
 /*
@@ -232,26 +232,27 @@
          * regra pseudo-elemento ::highlight(jusgov-acumulador).
          */
         garantirEstiloHighlightCSS() {
-            /* Passo 2.3: Abortar se ja injetado, se head indisponivel ou se navegador nao suportar CSS.highlights */
-            if (this.estiloHighlightInjetado || !document.head) return;
+            /* COP-09: Aplica ::highlight via BaseModulo.aplicarCssNativo (Constructable Stylesheets + fallback raiz HTML) */
+            if (this.estiloHighlightInjetado) return;
             if (typeof CSS === 'undefined' || !CSS.highlights) return;
-
+            const cssHl = '::highlight(jusgov-acumulador) { background-color: rgba(251, 188, 4, 0.28); text-decoration: underline dashed #d97706; }';
+            if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.aplicarCssNativo === 'function') {
+                if (JusGovBaseModulo.aplicarCssNativo(document, cssHl, CONFIG_ACUMULADOR.ID_ESTILO_HIGHLIGHT)) {
+                    this.estiloHighlightInjetado = true;
+                    return;
+                }
+            }
+            const alvoCss = document.head || document.documentElement;
+            if (!alvoCss) return;
             if (document.getElementById(CONFIG_ACUMULADOR.ID_ESTILO_HIGHLIGHT)) {
                 this.estiloHighlightInjetado = true;
                 return;
             }
-
-            /* Passo 2.4: Criar tag <style> com destaque ambar suave e sublinhado tracejado */
             const style = document.createElement('style');
             style.id = CONFIG_ACUMULADOR.ID_ESTILO_HIGHLIGHT;
             style.setAttribute('data-jusgov-ignore', 'true');
-            style.textContent = `
-                ::highlight(jusgov-acumulador) {
-                    background-color: rgba(251, 188, 4, 0.28);
-                    text-decoration: underline dashed #d97706;
-                }
-            `;
-            document.head.appendChild(style);
+            style.textContent = cssHl;
+            alvoCss.appendChild(style);
             this.estiloHighlightInjetado = true;
         }
 
@@ -268,11 +269,15 @@
             }
 
             try {
-                if (this.rangesDestacados.length === 0) {
+                /* COP-09: Filtra apenas Ranges conectados ao DOM para evitar que re-renders SPA derrubem todo o Highlight */
+                const rangesConectados = (this.rangesDestacados || []).filter((r) =>
+                    r && r.startContainer && r.endContainer && r.startContainer.isConnected && r.endContainer.isConnected
+                );
+                if (rangesConectados.length === 0) {
                     CSS.highlights.delete(this.NOME_HIGHLIGHT);
                 } else {
                     this.garantirEstiloHighlightCSS();
-                    const instanciaHighlight = new Highlight(...this.rangesDestacados);
+                    const instanciaHighlight = new Highlight(...rangesConectados);
                     CSS.highlights.set(this.NOME_HIGHLIGHT, instanciaHighlight);
                 }
             } catch (_) {}
@@ -546,7 +551,7 @@
     window.JusGovCopiaAcumulador = window.JusGovAcumulador;
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

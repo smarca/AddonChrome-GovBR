@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Estilos e Temas
 - Origem: src/mod/mod-estilos-temas.js
-- Hash: a56d90e0471dfc53123c8993f672fb4e
-- Sign: 231dbbe1b779117f1bdcb430197154388a6d84c75402a2f05cf6526a362869d1
+- Hash: 1e3159b0e8ddf6aa0e6220423b885fa3
+- Sign: 061e70f16cb844e14b0651dffaf40402cec62573460b3edb1e7e9b104b22c44a
 - ============================================================================ */
 
 /*
@@ -40,6 +40,7 @@
         : class BaseFallback {
             constructor(nome) { this._nome = nome || 'ModEstilosTemas'; }
             inicializar() { return true; }
+        /* Executa rotina operacional: destruir */
         destruir() { return true; }
         };
 
@@ -48,7 +49,9 @@
     const ATTR_XPATH_INLINE = 'data-jusgov-estilo-tema-prev';
 
     const NULL_ESTILOS_TEMAS = Object.freeze({
+        /* Getter ativo: retorna o valor atual de ativo */
         get ativo() { return false; },
+        /* Setter ativo: atualiza o estado de ativo */
         set ativo(_) { },
         inicializar: () => false,
         destruir: () => false,
@@ -70,14 +73,16 @@
     let _cacheEstadoUsuario = null;
     let _cacheRegrasMapeamento = [];
 
+    /* Rotina auxiliar: clonar profundo */
     function clonarProfundo(obj) {
         try {
-            return obj ? JSON.parse(JSON.stringify(obj)) : null;
+            return obj ? ((typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.clonarSeguro) ? JusGovBaseModulo.clonarSeguro : structuredClone)(obj) : null;
         } catch (_) {
             return null;
         }
     }
 
+    /* Obter Preload Catalogo no escopo do modulo */
     function obterPreloadCatalogo() {
         try {
             const g = (typeof globalThis !== 'undefined') ? globalThis : raiz;
@@ -88,12 +93,16 @@
         return null;
     }
 
+    /* Classe ModEstilosTemas: encapsula a logica e o estado de mod estilos temas */
     class ModEstilosTemas extends Base {
         #ativo = true;
         #inicializado = false;
         #documentoAssociado = null;
         #listenersRegistrados = false;
         #observadorHead = null;
+        #limparOuvintesSpa = null;
+        /* AUD-20: Mapa fraco de CSSStyleSheet por Document (suporte seguro a multiplos documentos/iframes) */
+        #folhasAdotadasPorDoc = new WeakMap();
         #ultimoCssAplicado = '';
         #possuiEstiloNaUrlAtual = false;
 
@@ -104,10 +113,12 @@
             }
         }
 
+        /* Getter NULL_OBJECTS: retorna o valor atual de null objects */
         static get NULL_OBJECTS() {
             return Object.freeze({ NULL_ESTILOS_TEMAS });
         }
 
+        /* Obter Lista Estilos Sincrono no escopo do modulo */
         static obterListaEstilosSincrono() {
             const cat = _cacheCatalogoJson || obterPreloadCatalogo();
             const base = (cat && Array.isArray(cat.estilosPadrao)) ? cat.estilosPadrao : [];
@@ -124,10 +135,12 @@
             return lista;
         }
 
+        /* Getter ativo: retorna o valor atual de ativo */
         get ativo() {
             return this.#ativo;
         }
 
+        /* Setter ativo: atualiza o estado de ativo */
         set ativo(v) {
             this.#ativo = Boolean(v);
             if (!this.#ativo && this.#documentoAssociado) {
@@ -135,6 +148,7 @@
             }
         }
 
+        /* Rotina auxiliar: normalizar padrao url */
         normalizarPadraoUrl(padraoBruto) {
             const p = String(padraoBruto || '').trim();
             if (!p || p === '*' || p === '<all_urls>' || p === '*://*/*') return '*';
@@ -145,6 +159,7 @@
             return '//' + p;
         }
 
+        /* Rotina auxiliar: url corresponde padroes */
         urlCorrespondePadroes(urlAtual, listaPadroes) {
             if (!Array.isArray(listaPadroes) || listaPadroes.length === 0) return true;
             const urlBruta = String(urlAtual || '').trim();
@@ -180,6 +195,7 @@
             return false;
         }
 
+        /* Rotina auxiliar: carregar catalogo json */
         async carregarCatalogoJson() {
             if (_cacheCatalogoJson) return _cacheCatalogoJson;
             const preload = obterPreloadCatalogo();
@@ -193,7 +209,7 @@
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                     try {
                         const viaIpc = await new Promise((resolve) => {
-                            chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'estilos-temas.json' }, (r) => {
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('estilos', { acao: 'OBTER_JSON_ESTATICO', arquivo: 'estilos-temas.json' }, (r) => {
                                 if (chrome.runtime && chrome.runtime.lastError) { resolve(null); return; }
                                 resolve(r && r.ok ? r.dados : null);
                             });
@@ -229,6 +245,7 @@
             }
         }
 
+        /* Rotina auxiliar: carregar estado completo */
         async carregarEstadoCompleto() {
             const cat = await this.carregarCatalogoJson();
             if (typeof chrome !== 'undefined' && chrome.storage) {
@@ -261,6 +278,7 @@
             return this.obterEstadoConsolidadoSincrono(cat);
         }
 
+        /* Obter Estado Consolidado Sincrono no escopo do modulo */
         obterEstadoConsolidadoSincrono(catOpcional = null) {
             const cat = catOpcional || _cacheCatalogoJson || obterPreloadCatalogo() || { estilosPadrao: [], temasPadrao: [], seletoresProtecaoLote: [] };
             const estilosPadrao = Array.isArray(cat.estilosPadrao) ? clonarProfundo(cat.estilosPadrao) : [];
@@ -291,6 +309,7 @@
             };
         }
 
+        /* Salvar Estado Usuario mantendo consistencia do estado */
         async salvarEstadoUsuario(novoEstado = {}) {
             const cat = await this.carregarCatalogoJson();
             const idsPadrao = new Set((Array.isArray(cat.estilosPadrao) ? cat.estilosPadrao : []).map((e) => e.id));
@@ -329,7 +348,7 @@
                 await new Promise((resolve) => {
                     chrome.storage.local.set({ [CHAVE_STORAGE_LOCAL]: payload }, () => {
                         if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                            chrome.runtime.sendMessage({ acao: 'estilosTemasAtualizados' }).catch(() => { });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('estilos', { acao: 'estilosTemasAtualizados' }).catch(() => { });
                         }
                         resolve();
                     });
@@ -341,13 +360,14 @@
             return true;
         }
 
+        /* Rotina auxiliar: restaurar padroes fabrica */
         async restaurarPadroesFabrica() {
             _cacheEstadoUsuario = null;
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
                 await new Promise((resolve) => {
                     chrome.storage.local.remove([CHAVE_STORAGE_LOCAL], () => {
                         if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                            chrome.runtime.sendMessage({ acao: 'estilosTemasAtualizados' }).catch(() => { });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('estilos', { acao: 'estilosTemasAtualizados' }).catch(() => { });
                         }
                         resolve();
                     });
@@ -359,6 +379,7 @@
             return true;
         }
 
+        /* Obter Temas Aplicaveis Para Url no escopo do modulo */
         obterTemasAplicaveisParaUrl(urlAtual) {
             const est = this.obterEstadoConsolidadoSincrono();
             const achatarTemas = (lista, urlsPai = null) => {
@@ -384,6 +405,7 @@
             };
         }
 
+        /* Verifica condicao ou integridade: eh documento editor isolado */
         #ehDocumentoEditorIsolado(doc) {
             try {
                 if (!doc) return false;
@@ -395,6 +417,7 @@
             return false;
         }
 
+        /* Verifica condicao ou integridade: possui operacao lote em andamento */
         possuiOperacaoLoteEmAndamento(doc) {
             if (!doc || typeof doc.querySelector !== 'function') return false;
             const est = this.obterEstadoConsolidadoSincrono();
@@ -406,6 +429,7 @@
             }
         }
 
+        /* Executa rotina operacional: remover estilos do documento */
         #removerEstilosDoDocumento(doc) {
             this.#ultimoCssAplicado = '';
             this.#possuiEstiloNaUrlAtual = false;
@@ -426,6 +450,7 @@
             } catch (_) { }
         }
 
+        /* Rotina auxiliar: inicializar */
         inicializar(doc) {
             const documento = doc || (typeof document !== 'undefined' ? document : null);
             if (!documento || this.#ehDocumentoEditorIsolado(documento)) return false;
@@ -434,12 +459,13 @@
             this.#garantirObservadorHead(documento);
             this.carregarEstadoCompleto().then(() => {
                 if (this.#ativo) this.aplicarNoDocumento(documento);
-                else this.#removerEstilosDoDocumento(documento);
+                else this.#removerAdoptedStyleSheet(documento); this.#removerEstilosDoDocumento(documento);
             }).catch(() => { });
             this.#inicializado = true;
             return true;
         }
 
+        /* Registrar Listeners Runtime mantendo consistencia do estado */
         #registrarListenersRuntime(documento) {
             if (this.#listenersRegistrados || typeof chrome === 'undefined') return;
             this.#listenersRegistrados = true;
@@ -450,7 +476,7 @@
                             (area === 'sync' && (changes.regrasMapeamentoElementos || changes.ativoAmpuletas))) {
                             this.carregarEstadoCompleto().then(() => {
                                 if (this.#ativo) this.aplicarNoDocumento(documento);
-                                else this.#removerEstilosDoDocumento(documento);
+                                else this.#removerAdoptedStyleSheet(documento); this.#removerEstilosDoDocumento(documento);
                             }).catch(() => { });
                         }
                     });
@@ -466,57 +492,136 @@
                     if (msg.acao === 'estilosTemasAtualizados' || msg.acao === 'regrasMapeamentoAtualizadas') {
                             this.carregarEstadoCompleto().then(() => {
                                 if (this.#ativo) this.aplicarNoDocumento(documento);
-                                else this.#removerEstilosDoDocumento(documento);
+                                else this.#removerAdoptedStyleSheet(documento); this.#removerEstilosDoDocumento(documento);
                             }).catch(() => { });
                         } else if (msg.acao === 'atualizarEstadoModulo' && msg.ativoAmpuletas !== undefined) {
                             this.definirAtivo(msg.ativoAmpuletas !== false, documento);
                         }
                     });
                 }
+                const winDoc = documento.defaultView || (typeof window !== 'undefined' ? window : null);
+                if (winDoc && typeof winDoc.addEventListener === 'function') {
+                    if (typeof this.#limparOuvintesSpa === 'function') {
+                        try { this.#limparOuvintesSpa(); } catch (_) { }
+                        this.#limparOuvintesSpa = null;
+                    }
+                    const aoNavegarSpa = () => {
+                        if (this.#ativo) this.aplicarNoDocumento(documento);
+                    };
+                    winDoc.addEventListener('hashchange', aoNavegarSpa, { passive: true });
+                    winDoc.addEventListener('popstate', aoNavegarSpa, { passive: true });
+                    const temNavApi = Boolean(winDoc.navigation && typeof winDoc.navigation.addEventListener === 'function');
+                    if (temNavApi) {
+                        winDoc.navigation.addEventListener('currententrychange', aoNavegarSpa, { passive: true });
+                    }
+                    this.#limparOuvintesSpa = () => {
+                        try { winDoc.removeEventListener('hashchange', aoNavegarSpa); } catch (_) { }
+                        try { winDoc.removeEventListener('popstate', aoNavegarSpa); } catch (_) { }
+                        if (temNavApi && winDoc.navigation && typeof winDoc.navigation.removeEventListener === 'function') {
+                            try { winDoc.navigation.removeEventListener('currententrychange', aoNavegarSpa); } catch (_) { }
+                        }
+                    };
+                }
             } catch (_) { }
         }
 
+        /* Rotina auxiliar: garantir observador head */
         #garantirObservadorHead(documento) {
             if (this.#observadorHead || typeof MutationObserver === 'undefined' || !documento) return;
             const alvo = documento.head || documento.documentElement;
             if (!alvo) return;
             try {
+                let timerReaplica = null;
                 this.#observadorHead = new MutationObserver(() => {
-                    if (!this.#ativo || !this.#possuiEstiloNaUrlAtual || documento.getElementById(ID_STYLE_DOM)) return;
-                    if (this.#ultimoCssAplicado) {
-                        const alvoHead = documento.head || documento.documentElement;
-                        if (alvoHead) {
-                            const st = documento.createElement('style');
-                            st.id = ID_STYLE_DOM;
-                            st.textContent = this.#ultimoCssAplicado;
-                            alvoHead.appendChild(st);
-                            return;
-                        }
+                    if (!this.#ativo || !this.#possuiEstiloNaUrlAtual) return;
+                    const folhaObs = this.#folhasAdotadasPorDoc.get(documento);
+                    if (folhaObs && Array.isArray(documento.adoptedStyleSheets) && documento.adoptedStyleSheets.includes(folhaObs)) {
+                        return;
                     }
-                    this.aplicarNoDocumento(documento);
+                    const stAtual = documento.getElementById(ID_STYLE_DOM);
+                    if (!stAtual) {
+                        if (this.#ultimoCssAplicado) {
+                            if (this.#aplicarViaAdoptedStyleSheet(documento, this.#ultimoCssAplicado)) return;
+                            const alvoHead = documento.head || documento.documentElement;
+                            if (alvoHead) {
+                                const st = documento.createElement('style');
+                                st.id = ID_STYLE_DOM;
+                                st.setAttribute('data-jusgov-ignore', 'true');
+                                st.textContent = this.#ultimoCssAplicado;
+                                alvoHead.appendChild(st);
+                                return;
+                            }
+                        }
+                        this.aplicarNoDocumento(documento);
+                        return;
+                    }
+                    if (this.#ultimoCssAplicado && stAtual.textContent !== this.#ultimoCssAplicado) {
+                        if (timerReaplica) clearTimeout(timerReaplica);
+                        timerReaplica = setTimeout(() => {
+                            timerReaplica = null;
+                            const stChk = documento.getElementById(ID_STYLE_DOM);
+                            if (this.#ativo && this.#possuiEstiloNaUrlAtual && this.#ultimoCssAplicado && (!stChk || stChk.textContent !== this.#ultimoCssAplicado)) {
+                                this.aplicarNoDocumento(documento);
+                            }
+                        }, 60);
+                    }
                 });
-                this.#observadorHead.observe(alvo, { childList: true });
+                this.#observadorHead.observe(alvo, { childList: true, subtree: true, characterData: true });
             } catch (_) { }
         }
 
+        /* Aplica estilos compilados via adoptedStyleSheets isolado por Document (WeakMap) */
+        #aplicarViaAdoptedStyleSheet(documento, cssTexto) {
+            try {
+                const CtorSheet = (documento && documento.defaultView && documento.defaultView.CSSStyleSheet) || (typeof CSSStyleSheet === 'function' ? CSSStyleSheet : null);
+                if (typeof CtorSheet === 'function' && documento && Array.isArray(documento.adoptedStyleSheets)) {
+                    let folhaDoc = this.#folhasAdotadasPorDoc.get(documento);
+                    if (!folhaDoc) {
+                        folhaDoc = new CtorSheet();
+                        this.#folhasAdotadasPorDoc.set(documento, folhaDoc);
+                    }
+                    folhaDoc.replaceSync(String(cssTexto || ''));
+                    if (!documento.adoptedStyleSheets.includes(folhaDoc)) {
+                        documento.adoptedStyleSheets = [...documento.adoptedStyleSheets, folhaDoc];
+                    }
+                    const tagAntiga = documento.getElementById(ID_STYLE_DOM);
+                    if (tagAntiga) tagAntiga.remove();
+                    return true;
+                }
+            } catch (_) { }
+            return false;
+        }
+
+        /* Remove a folha adoptedStyleSheets associada ao Document informado */
+        #removerAdoptedStyleSheet(documento) {
+            try {
+                const folhaRem = documento ? this.#folhasAdotadasPorDoc.get(documento) : null;
+                if (folhaRem && documento && Array.isArray(documento.adoptedStyleSheets)) {
+                    documento.adoptedStyleSheets = documento.adoptedStyleSheets.filter((s) => s !== folhaRem);
+                }
+            } catch (_) { }
+        }
+
+        /* Definir Ativo mantendo consistencia do estado */
         definirAtivo(ativo, doc) {
             this.#ativo = Boolean(ativo);
             const documento = doc || this.#documentoAssociado || (typeof document !== 'undefined' ? document : null);
             if (!documento) return false;
             if (!this.#ativo) {
-                this.#removerEstilosDoDocumento(documento);
+                this.#removerAdoptedStyleSheet(documento); this.#removerEstilosDoDocumento(documento);
                 return false;
             }
             return this.aplicarNoDocumento(documento);
         }
 
+        /* Aplicar No Documento mantendo consistencia do estado */
         aplicarNoDocumento(doc, urlOpcional = '') {
             const documento = doc || this.#documentoAssociado || (typeof document !== 'undefined' ? document : null);
             if (!documento || this.#ehDocumentoEditorIsolado(documento)) return false;
             this.#documentoAssociado = documento;
 
             if (!this.#ativo) {
-                this.#removerEstilosDoDocumento(documento);
+                this.#removerAdoptedStyleSheet(documento); this.#removerEstilosDoDocumento(documento);
                 return false;
             }
 
@@ -600,7 +705,7 @@
                     });
                 };
                 if (documento.readyState === 'complete') aplicarOcultacaoPosCarga();
-                else window.addEventListener('load', aplicarOcultacaoPosCarga, { once: true });
+                else ((documento && documento.defaultView) || window).addEventListener('load', aplicarOcultacaoPosCarga, { once: true });
             }
 
             (est.regrasMapeamento || []).forEach((rm) => {
@@ -613,20 +718,24 @@
             const alvoHead = documento.head || documento.documentElement;
             let tagStyle = documento.getElementById ? documento.getElementById(ID_STYLE_DOM) : null;
             if (blocosCss.length > 0 && alvoHead) {
-                if (!tagStyle) {
-                    tagStyle = documento.createElement('style');
-                    tagStyle.id = ID_STYLE_DOM;
-                    alvoHead.appendChild(tagStyle);
-                }
                 const novoCss = blocosCss.join('\n');
                 this.#ultimoCssAplicado = novoCss;
                 this.#possuiEstiloNaUrlAtual = true;
-                if (tagStyle.textContent !== novoCss) {
-                    tagStyle.textContent = novoCss;
+                if (!this.#aplicarViaAdoptedStyleSheet(documento, novoCss)) {
+                    if (!tagStyle) {
+                        tagStyle = documento.createElement('style');
+                        tagStyle.id = ID_STYLE_DOM;
+                        tagStyle.setAttribute('data-jusgov-ignore', 'true');
+                        alvoHead.appendChild(tagStyle);
+                    }
+                    if (tagStyle.textContent !== novoCss) {
+                        tagStyle.textContent = novoCss;
+                    }
                 }
             } else {
                 this.#ultimoCssAplicado = '';
                 this.#possuiEstiloNaUrlAtual = false;
+                this.#removerAdoptedStyleSheet(documento);
                 if (tagStyle) tagStyle.remove();
             }
 
@@ -659,6 +768,9 @@
                         });
                     } catch (_) { }
                 });
+            }
+            if (typeof this.registrarHistorico === 'function' && (blocosCss.length > 0 || regrasXpath.length > 0)) {
+                this.registrarHistorico('aplicar_temas', `CSS: ${blocosCss.length}, XPath: ${regrasXpath.length} em ${String(urlAtual || '').slice(0, 80)}`, { tipo: 'ok' });
             }
             return blocosCss.length > 0 || regrasXpath.length > 0;
         }
@@ -693,12 +805,18 @@
             return { classesModificadoras: classes, objetosAfetados: objetos };
         }
 
+        /* Executa rotina operacional: destruir */
         destruir() {
+            if (typeof this.#limparOuvintesSpa === 'function') {
+                try { this.#limparOuvintesSpa(); } catch (_) { }
+                this.#limparOuvintesSpa = null;
+            }
             if (this.#observadorHead) {
                 try { this.#observadorHead.disconnect(); } catch (_) { }
                 this.#observadorHead = null;
             }
             if (this.#documentoAssociado) {
+                this.#removerAdoptedStyleSheet(this.#documentoAssociado);
                 this.#removerEstilosDoDocumento(this.#documentoAssociado);
             }
             this.#documentoAssociado = null;
@@ -720,7 +838,7 @@
     return Object.freeze(ModEstilosTemas);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

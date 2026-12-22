@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio.html
-- Hash: 012978fe315d606924ce6cb070eec3b2
-- Sign: 0885f55d98fc7adf57cf49b4e1deafe11b4cccd2ecf9b204615f8d72fdfc0416
+- Hash: 9deda114673e4b4188562cbf6c0fbead
+- Sign: 47b0da9d0759a20b84d084a8d6b7ece0b0b8556ee284160877c5c85b4fd0a2a3
 - ============================================================================ -->
 
 <!--
@@ -40,20 +40,27 @@
     <main class="studio-palco-raiz">
         <div id="containerAutomateComandosObjetos"></div>
     </main>
+    <script src="../lib/lib-concorrencia-assincrona.js"></script>
     <script src="../lib/lib-base-modulo.js"></script>
+    <script src="../lib/lib-comunicador.js"></script>
+    <script src="../lib/lib-interface-usuario.js"></script>
     <script src="../lib/lib-registro-modulos.js"></script>
     <script src="../lib/lib-ui-tela.js"></script>
     <script src="../lib/lib-ui-tema.js"></script>
+    <script src="../lib/lib-ui-componentes.js"></script>
+    <script src="../lib/lib-calendario-feriados.js"></script>
+    <script src="../lib/lib-valor-extenso.js"></script>
     <script src="../lib/lib-ui-autoaprendizado.js"></script>
     <script src="../mod/mod-estilos-temas.js"></script>
     <script src="../lib-seletor/lib-seletor-extratores.js"></script>
     <script src="../lib-seletor/lib-seletor-dialogo.js"></script>
-    <script src="../lib-seletor/lib-seletor-pad.js"></script>
+    <script src="../lib-seletor/lib-seletor-composto.js"></script>
     <script src="../lib-seletor/lib-seletor.js"></script>
     <script src="runtime/nucleo-failback-ci.js"></script>
     <script src="compiler/avaliador-jsts.js"></script>
     <script src="compiler/diff-patcher.js"></script>
     <script src="compiler/normalizador-sintaxe.js"></script>
+  <script src="compiler/tradutor-importacao.js"></script>
     <script src="runtime/web-dom-moderno.js"></script>
     <script src="runtime/observador-objetos-reativo.js"></script>
     <script src="runtime/automatos-statechart.js"></script>
@@ -61,35 +68,55 @@
     <script src="runtime/paradigmas-reativo-funcional.js"></script>
     <script src="compiler/lexer.js"></script>
     <script src="compiler/ast.js"></script>
+    <script src="compiler/ast-visual-adapter.js"></script>
     <script src="compiler/parser.js"></script>
     <script src="compiler/semantico.js"></script>
     <script src="compiler/tipos.js"></script>
     <script src="compiler/ffi-bindings.js"></script>
     <script src="compiler/linker-loader.js"></script>
-    <script src="compiler/frontend-powerfx.js"></script>
     <script src="compiler/otimizador.js"></script>
-    <script src="compiler/parser-js-estree.js"></script>
-    <script src="compiler/parser-pascal-canonico.js"></script>
-    <script src="compiler/adaptador-estree.js"></script>
     <script src="compiler/ir-ast-normalizada.js"></script>
-    <script src="compiler/transpilador-ast-js.js"></script>
     <script src="runtime/observabilidade-otel.js"></script>
     <script src="runtime/replay-debugger.js"></script>
     <script src="runtime/self-healing-locators.js"></script>
+    <script src="runtime/stdlib-crypto-nativo.js"></script>
+    <script src="runtime/stdlib-matriz-engine.js"></script>
+    <script src="runtime/stdlib-ajuda-introspeccao.js"></script>
     <script src="runtime/stdlib-crypto-ambiente.js"></script>
     <script src="runtime/pipe-engine.js"></script>
     <script src="runtime/pipe-engine-async.js"></script>
-    <script src="runtime/web-resilient-engine.js"></script>
+    <script src="runtime/browser-hal-driver.js"></script>
+    <script src="runtime/browser-hal-acoes.js"></script>
+    <script src="runtime/ui-injector.js"></script>
+    <script src="runtime/storage-db-bridge.js"></script>
+    <script src="../mod-kernel/kernel-supervisor.js"></script>
+    <script src="../mod-kernel/kernel-supervisor-fachadas.js"></script>
+    <script src="../mod-kernel/kernel-memoria.js"></script>
+    <script src="../mod-kernel/kernel-diagnostico.js"></script>
+    <script src="../mod-kernel/kernel-ui-bridge.js"></script>
+    <script src="../mod-kernel/kernel-resiliencia-clone.js"></script>
+    <script src="../mod-kernel/kernel-event-bus.js"></script>
+    <script src="../mod-kernel/kernel-runtime-manager.js"></script>
+    <script src="../mod-kernel/mod-kernel.js"></script>
+    <script src="../mod-kernel/kernel-painel-trafego-ui.js"></script>
+    <script src="../mod-kernel/kernel-painel-triade-ui.js"></script>
     <script src="runtime/barramento-protocolo.js"></script>
     <script src="runtime/interpretador-ast.js"></script>
+    <script src="runtime/ponte-wit-contexto.js"></script>
     <script src="runtime/ponte-wit-webidl.js"></script>
-    <script src="runtime/coordenador-paralelo-mestre-escravo.js"></script>
-  <script src="runtime/sincronizacao-web.js"></script>
     <script src="compiler/auditor-parser-profundo.js"></script>
     <script src="compiler/analisador-cfg-ssa.js"></script>
-    <script src="runtime/orquestrador-isolates.js"></script>
     <script src="compiler/intermediador-linguagem.js"></script>
+    <script src="compiler/gerador-spec-ia.js"></script>
+  <script src="compiler/pipeline-automatos.js"></script>
+  <script src="compiler/pipeline-autotestes-lote1.js"></script>
+  <script src="compiler/pipeline-autotestes-lote2.js"></script>
+  <script src="compiler/pipeline-autotestes-lote3.js"></script>
+  <script src="compiler/pipeline-autotestes-lote4.js"></script>
+  <script src="compiler/pipeline-autotestes-lote5.js"></script>
+  <script src="compiler/pipeline-autotestes-lote6.js"></script>
   <script src="compiler/pipeline-linguagem.js"></script>
+    <script src="automate-contextos.js"></script>
     <script src="automate-parser-md.js"></script>
     <script src="automate-studio-visual.js"></script>
     <script src="automate-studio-modais.js"></script>
@@ -98,6 +125,7 @@
     <script src="automate-studio-arvore.js"></script>
     <script src="automate-studio-paineis.js"></script>
     <script src="automate-studio-intellisense.js"></script>
+    <script src="../lib/lib-ui-sync-cliente.js"></script>
     <script src="automate-studio.js"></script>
 </body>
 </html>

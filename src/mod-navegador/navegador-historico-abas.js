@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Gerenciador de Guias e Navegador
 - Origem: src/mod-navegador/navegador-historico-abas.js
-- Hash: b13d6415be2b6eb78f36c40c12da765d
-- Sign: 2824a81a278b44077d4a330df3063e44aed3b74f18a237ea1c3117186b3ef0d0
+- Hash: f687011722533aff61f9c2b8e39d3803
+- Sign: 3af2587e6330842650b35323209eb5da9ff45f1bba05cf910f46373fb44803fe
 - ============================================================================ */
 
 /*
@@ -131,9 +131,16 @@
             if (hist.currentTabId === tabId) hist.currentTabId = null;
             if (hist.previousTabId === tabId) hist.previousTabId = null;
             const winKey = removeInfo && removeInfo.windowId ? String(removeInfo.windowId) : null;
-            if (winKey && hist.porJanela[winKey]) {
-                if (hist.porJanela[winKey].currentTabId === tabId) hist.porJanela[winKey].currentTabId = null;
-                if (hist.porJanela[winKey].previousTabId === tabId) hist.porJanela[winKey].previousTabId = null;
+            /* NAV-04: Remove chave de janela fechada e limpa referencias orfas em todas as janelas */
+            if (winKey && removeInfo && removeInfo.isWindowClosing && hist.porJanela[winKey]) {
+                delete hist.porJanela[winKey];
+            }
+            for (const wk of Object.keys(hist.porJanela || {})) {
+                const slot = hist.porJanela[wk];
+                if (!slot) { delete hist.porJanela[wk]; continue; }
+                if (slot.currentTabId === tabId) slot.currentTabId = null;
+                if (slot.previousTabId === tabId) slot.previousTabId = null;
+                if (!slot.currentTabId && !slot.previousTabId) delete hist.porJanela[wk];
             }
             this._salvarHistoricoSession(chromeApi);
         }
@@ -153,6 +160,9 @@
                 const tab = await api.tabs.get(alvoTabId);
                 if (!tab) throw new Error('Tab ausente');
                 await api.tabs.update(alvoTabId, { active: true });
+                if (tab.windowId && api.windows && typeof api.windows.update === 'function') {
+                    await api.windows.update(tab.windowId, { focused: true }).catch(() => { });
+                }
                 return true;
             } catch (_) {
                 if (hist.previousTabId === alvoTabId) hist.previousTabId = null;
@@ -195,7 +205,7 @@
     return Object.freeze(NavegadorHistoricoAbas);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

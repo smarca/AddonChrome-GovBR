@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Modo Tela Cheia
 - Origem: src/mod-fullscreen/options-fullscreen.js
-- Hash: f5899baede8c4c993161a903d7f265e8
-- Sign: 500d4f736591b534bb6f5d40ec5532e189950cd5cdedad81551318cfa8911652
+- Hash: 9841c39349fc94cc71b7cb27a2b928ff
+- Sign: 9942db2c75ae6c6068d625433c411d700ae4188841b659adcabbc488dbe4d7d8
 - ============================================================================ */
 
 /*
@@ -64,10 +64,14 @@
                     const val = (st && st[c.chave] !== undefined) ? st[c.chave] : c.padrao;
                     if (c.tipo === 'chk') el.checked = Boolean(val);
                     else el.value = String(val);
+                    /* NAV-06: Guarda contra duplo binding + .catch() defensivo em storage.local.set */
+                    if (el.dataset && el.dataset.jgFsLigado === '1') return;
+                    if (el.dataset) el.dataset.jgFsLigado = '1';
                     el.addEventListener('change', () => {
                         const novo = c.tipo === 'chk' ? el.checked : el.value;
                         if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                            chrome.storage.local.set({ [c.chave]: novo });
+                            const promFs = chrome.storage.local.set({ [c.chave]: novo });
+                            if (promFs && typeof promFs.catch === 'function') promFs.catch(() => { });
                         }
                     });
                 });
@@ -94,7 +98,7 @@
     return JusGovOptionsFullscreen;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

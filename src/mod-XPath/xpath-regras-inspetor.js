@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Inspetor XPath e Estilos
 - Origem: src/mod-XPath/xpath-regras-inspetor.js
-- Hash: f93c32867345e71196b36e9b5bf8beba
-- Sign: 1c3a2abd9d23cd201cde13a753115f82cd2922974eb98cc347dcdcedc0771937
+- Hash: 0ca6dc1db73cfa54df73f656ff1dcb16
+- Sign: 82bb5d1d1c64a00e05ca17c1cd5f5a1bac28ca9e972e5f29463c744fe150f6b8
 - ============================================================================ */
 
 /*
@@ -71,7 +71,7 @@
         _p_cacheTs = 0;
         _p_cacheRes = null;
         _p_painelInspetorEl = null;
-        _p_idFrameInspetor = 'jusgov_insp_' + Math.random().toString(36).slice(2);
+        _p_idFrameInspetor = 'jusgov_insp_' + ((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)));
         _p_ehCampoEditavelFn = () => false;
 
         constructor(opcoes = {}) {
@@ -155,7 +155,7 @@
                             return;
                         }
                         try {
-                            chrome.runtime.sendMessage({ acao: 'OBTER_JSON_ESTATICO', arquivo: 'interface.json' }, (resp) => {
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('xpath', { acao: 'OBTER_JSON_ESTATICO', arquivo: 'interface.json' }, (resp) => {
                                 if (chrome.runtime && chrome.runtime.lastError) {
                                     if (typeof fallbackFn === 'function') fallbackFn();
                                     return;
@@ -564,7 +564,7 @@
     return RegrasEInspetorDOM;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

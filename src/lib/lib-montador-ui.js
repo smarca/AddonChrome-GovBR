@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-montador-ui.js
-- Hash: d6d221e1c64548a353ede229205ab0b5
-- Sign: 325160b48c5410b9ceb32df6e147f305289b0c2e11e3879ccb96f2e624d66da6
+- Hash: 11d2e8bbf182758ad0901a7b7b61753f
+- Sign: b8c34a76c55c3579dae93ca2b96606d8cf1e5c2fc93d2bc504f0b6db131bb734
 - ============================================================================ */
 
 /*
@@ -41,6 +41,7 @@
     const CHAVE_MODULOS_DESABILITADOS = 'modulosDesabilitados';
 
     const CATALOGO_MODULOS = Object.freeze([
+        Object.freeze({ id: 'mod-kernel', pasta: 'src/mod-kernel', nome: 'Núcleo do Sistema, Resiliência & Memória', icone: '🛡️', essencial: true, probe: 'src/mod-kernel/mod-kernel.js' }),
         Object.freeze({ id: 'mod-copia', pasta: 'src/mod-copia', nome: 'Seleção & Cópia Inteligente', icone: '⚡', essencial: false, probe: 'src/mod-copia/mod-copia.js' }),
         Object.freeze({ id: 'mod-colar', pasta: 'src/mod-colar', nome: 'Colagem & Formatação', icone: '📋', essencial: false, probe: 'src/mod-colar/mod-colar.js' }),
         Object.freeze({ id: 'mod-XPath', pasta: 'src/mod-XPath', nome: 'Mapeamento XPath / CSS & Inspetor', icone: '🧭', essencial: false, probe: 'src/mod-XPath/mod-xpath.js' }),
@@ -171,8 +172,9 @@
         }
 
         async definirModuloHabilitado(idModulo, habilitado) {
+            const defAlvo = CATALOGO_MODULOS.find((m) => m && m.id === idModulo);
             const atual = await this.obterModulosDesabilitados();
-            if (habilitado) {
+            if (habilitado || (defAlvo && defAlvo.essencial)) {
                 delete atual[idModulo];
             } else {
                 atual[idModulo] = true;
@@ -182,7 +184,7 @@
                 await new Promise((resolve) => {
                     chrome.storage.sync.set({ [CHAVE_MODULOS_DESABILITADOS]: atual }, () => {
                         if (chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                            chrome.runtime.sendMessage({ acao: 'modulosHabilitadosAtualizados', modulosDesabilitados: atual }).catch(() => { });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('interface_usuario', { acao: 'modulosHabilitadosAtualizados', modulosDesabilitados: atual }).catch(() => { });
                         }
                         resolve();
                     });
@@ -252,7 +254,7 @@
                     const defMod = CATALOGO_MODULOS.find((m) => m.id === idMod);
                     const pasta = defMod ? defMod.pasta : ('src/' + idMod);
 
-                    if (desabilitados[idMod] === true) {
+                    if (desabilitados[idMod] === true && !(defMod && defMod.essencial)) {
                         if (slot.parentNode) slot.parentNode.removeChild(slot);
                         return;
                     }
@@ -276,7 +278,9 @@
                 const tagPlaceholder = scriptsMod[i];
                 const idMod = String(tagPlaceholder.getAttribute('data-modulo-id') || '').trim();
                 const srcRel = String(tagPlaceholder.getAttribute('data-modulo-src') || '').trim();
-                if (!srcRel || desabilitados[idMod] === true || this._disponiveisDisco[idMod] === false) {
+                const defSc = CATALOGO_MODULOS.find((m) => m && m.id === idMod);
+                const desabEfet = desabilitados[idMod] === true && !(defSc && defSc.essencial);
+                if (!srcRel || desabEfet || this._disponiveisDisco[idMod] === false) {
                     if (tagPlaceholder.parentNode) tagPlaceholder.parentNode.removeChild(tagPlaceholder);
                     continue;
                 }
@@ -342,8 +346,9 @@
 
                 const chk = doc.createElement('input');
                 chk.type = 'checkbox';
-                chk.checked = hab;
-                chk.disabled = !noDisco;
+                chk.checked = m.essencial ? true : hab;
+                chk.disabled = !noDisco || Boolean(m.essencial);
+                if (m.essencial) txt.title = `${txt.title} (módulo essencial do núcleo)`;
                 chk.addEventListener('change', async () => {
                     await this.definirModuloHabilitado(m.id, chk.checked);
                     if (typeof window !== 'undefined' && window.location && typeof window.location.reload === 'function') {
@@ -383,7 +388,7 @@
     return Object.freeze(MontadorUI);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

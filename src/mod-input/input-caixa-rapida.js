@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Teclado e Mouse
 - Origem: src/mod-input/input-caixa-rapida.js
-- Hash: 6add3f4c70eea33721e376165f515b9e
-- Sign: daa116db560d28b84b2bada6897447f104732056391eac47a13238464386dc39
+- Hash: e91b7af67ece6991ee75019fe2608408
+- Sign: 01200e7055f62996684a8aa6d217f089bcdde7be607b1ec0b29ff3db7a7344ae
 - ============================================================================ */
 
 /*
@@ -102,7 +102,8 @@
                     break;
                 }
             }
-            const docUi = (w && w.document && w.document.body) ? w.document : docLocal;
+            /* UI-14: Aceita documentElement sem exigir body (consistente com injecao na raiz HTML) */
+            const docUi = (w && w.document && (w.document.documentElement || w.document.body)) ? w.document : docLocal;
             const winUi = w || winLocal;
             return { docUi, winUi, offsetX: ox, offsetY: oy };
         }
@@ -135,8 +136,7 @@
             const ehInsert = (
                 e.key === 'Insert' ||
                 e.code === 'Insert' ||
-                e.keyCode === 45 ||
-                (e.code === 'Numpad0' && (e.key === 'Insert' || e.key === 'Unidentified' || e.keyCode === 45))
+                (e.code === 'Numpad0' && (e.key === 'Insert' || e.key === 'Unidentified'))
             );
             if (!ehInsert) return false;
 
@@ -178,7 +178,7 @@
             if (!this.#ativo) return;
 
             const doc = typeof document !== 'undefined' ? document : null;
-            if (!doc || !doc.body) return;
+            if (!doc || !(doc.documentElement || doc.body)) return;
 
             const ctxUi = this.#obterContextoRaizUi();
             const docTop = ctxUi.docUi || doc;
@@ -218,6 +218,18 @@
             if (typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype) {
                 dialog.setAttribute('popover', 'manual');
             }
+            /* UI-14: Detecta tema escuro do navegador para evitar ofuscamento no modo escuro */
+            const ehEscuroDlg = Boolean(ctxUi.winUi && typeof ctxUi.winUi.matchMedia === 'function' && ctxUi.winUi.matchMedia('(prefers-color-scheme: dark)').matches);
+            const corBgDlg = ehEscuroDlg ? '#1e293b' : '#ffffff';
+            const corBordaDlg = ehEscuroDlg ? '#475569' : '#94a3b8';
+            const corTxtDica = ehEscuroDlg ? '#cbd5e1' : '#64748b';
+            const corInpBg = ehEscuroDlg ? '#0f172a' : '#f8fafc';
+            const corInpBgFocus = ehEscuroDlg ? '#020617' : '#ffffff';
+            const corInpFg = ehEscuroDlg ? '#f8fafc' : '#0f172a';
+            const corInpBorda = ehEscuroDlg ? '#475569' : '#cbd5e1';
+            const corValBg = ehEscuroDlg ? '#0f172a' : '#f8fafc';
+            const corValBorda = ehEscuroDlg ? '#334155' : '#e2e8f0';
+
             dialog.style.cssText = [
                 'position: fixed !important',
                 'right: auto !important',
@@ -230,10 +242,11 @@
                 'width: 390px !important',
                 'max-width: calc(100vw - 20px) !important',
                 'height: auto !important',
-                'background: #ffffff !important',
-                'border: 1px solid #94a3b8 !important',
+                'color-scheme: light dark !important',
+                `background: ${corBgDlg} !important`,
+                `border: 1px solid ${corBordaDlg} !important`,
                 'border-radius: 8px !important',
-                'box-shadow: 0 12px 32px rgba(15, 23, 42, 0.28) !important',
+                'box-shadow: 0 12px 32px rgba(15, 23, 42, 0.38) !important',
                 'font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important',
                 'box-sizing: border-box !important',
                 'user-select: none !important',
@@ -266,20 +279,11 @@
 
             const btnFechar = docTop.createElement('button');
             btnFechar.type = 'button';
+            /* UX-108: Botao × pequeno padrao no canto superior direito */
             btnFechar.textContent = '×';
             btnFechar.title = 'Fechar (Esc)';
-            btnFechar.style.cssText = [
-                'background: transparent',
-                'border: none',
-                'color: #94a3b8',
-                'font-size: 18px',
-                'font-weight: bold',
-                'cursor: pointer',
-                'padding: 0 4px',
-                'line-height: 1',
-                'outline: none',
-                'transition: color 0.15s ease'
-            ].join('; ');
+            btnFechar.setAttribute('aria-label', 'Fechar');
+            btnFechar.style.cssText = 'width:22px;height:22px;min-width:22px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:transparent;border:none;border-radius:4px;color:#94a3b8;font-size:14px;line-height:1;cursor:pointer;flex-shrink:0;outline:none;transition:color 0.15s ease;';
             btnFechar.onmouseover = () => { btnFechar.style.color = '#ef4444'; };
             btnFechar.onmouseout = () => { btnFechar.style.color = '#94a3b8'; };
             btnFechar.onclick = (ev) => {
@@ -292,11 +296,11 @@
 
             // 3. Corpo com Campo de Digitação
             const body = docTop.createElement('div');
-            body.style.cssText = 'padding: 12px; background: #ffffff; display: flex; flex-direction: column; gap: 8px;';
+            body.style.cssText = `padding: 12px; background: ${corBgDlg}; display: flex; flex-direction: column; gap: 8px;`;
 
             const labelDica = docTop.createElement('div');
             labelDica.textContent = 'Digite ou cole manualmente para enviar à Área de Transferência:';
-            labelDica.style.cssText = 'font-size: 11px; color: #64748b; line-height: 1.3; font-weight: 500;';
+            labelDica.style.cssText = `font-size: 11px; color: ${corTxtDica}; line-height: 1.3; font-weight: 500;`;
             body.appendChild(labelDica);
 
             const inputTexto = docTop.createElement('textarea');
@@ -314,21 +318,21 @@
                 'font-family: inherit',
                 'font-size: 14px',
                 'line-height: 1.35',
-                'color: #0f172a',
-                'background: #f8fafc',
-                'border: 1.5px solid #cbd5e1',
+                `color: ${corInpFg}`,
+                `background: ${corInpBg}`,
+                `border: 1.5px solid ${corInpBorda}`,
                 'border-radius: 6px',
                 'outline: none',
                 'user-select: text',
                 'transition: border-color 0.15s ease, background-color 0.15s ease'
             ].join('; ');
             inputTexto.onfocus = () => {
-                inputTexto.style.borderColor = '#2563eb';
-                inputTexto.style.backgroundColor = '#ffffff';
+                inputTexto.style.borderColor = '#38bdf8';
+                inputTexto.style.backgroundColor = corInpBgFocus;
             };
             inputTexto.onblur = () => {
-                inputTexto.style.borderColor = '#cbd5e1';
-                inputTexto.style.backgroundColor = '#f8fafc';
+                inputTexto.style.borderColor = corInpBorda;
+                inputTexto.style.backgroundColor = corInpBg;
             };
             body.appendChild(inputTexto);
 
@@ -341,8 +345,9 @@
                 'line-height: 1.4',
                 'padding: 7px 10px',
                 'border-radius: 6px',
-                'border: 1px solid #e2e8f0',
-                'background: #f8fafc',
+                `border: 1px solid ${corValBorda}`,
+                `background: ${corValBg}`,
+                `color: ${corInpFg}`,
                 'color: #334155',
                 'word-break: break-word'
             ].join('; ');
@@ -446,7 +451,8 @@
                 if (ev.key === 'Enter') {
                     if (ev.ctrlKey || ev.shiftKey) {
                         ev.stopPropagation();
-                        if (ev.ctrlKey && !ev.shiftKey && document.activeElement === inputTexto) {
+                        /* UI-14: Verifica activeElement em docTop tambem (dialogo montado no topo ao abrir de dentro de iframes PJe) */
+                        if (ev.ctrlKey && !ev.shiftKey && (docTop.activeElement === inputTexto || document.activeElement === inputTexto)) {
                             ev.preventDefault();
                             const ini = inputTexto.selectionStart ?? inputTexto.value.length;
                             const fim = inputTexto.selectionEnd ?? inputTexto.value.length;
@@ -563,14 +569,18 @@
                 const aoMover = (ev) => {
                     if (!this.#emArrasto) return;
                     ev.preventDefault();
+                    /* CI-04: Usa setProperty(..., 'important') para sobrescrever o posicionamento inicial e compensa coordenadas de iframe */
+                    const mesmoTop = (!ev.view || ev.view === winUi);
+                    const evX = ev.clientX + (mesmoTop ? 0 : ctxUi.offsetX);
+                    const evY = ev.clientY + (mesmoTop ? 0 : ctxUi.offsetY);
                     const vw = Math.max(winUi.innerWidth || 0, 400);
                     const vh = Math.max(winUi.innerHeight || 0, 300);
-                    const novaX = ev.clientX - this.#arrastoOffset.x;
-                    const novaY = ev.clientY - this.#arrastoOffset.y;
+                    const novaX = evX - this.#arrastoOffset.x;
+                    const novaY = evY - this.#arrastoOffset.y;
                     const clampX = Math.max(6, Math.min(novaX, vw - dialog.offsetWidth - 6));
                     const clampY = Math.max(6, Math.min(novaY, vh - dialog.offsetHeight - 6));
-                    dialog.style.left = `${Math.round(clampX)}px`;
-                    dialog.style.top = `${Math.round(clampY)}px`;
+                    dialog.style.setProperty('left', `${Math.round(clampX)}px`, 'important');
+                    dialog.style.setProperty('top', `${Math.round(clampY)}px`, 'important');
                 };
 
                 const aoSoltar = () => {
@@ -624,40 +634,42 @@
                     salvouInterno = false;
                 }
 
-                // 2. Gravar no Clipboard do sistema operacional (Clipboard API + fallback execCommand antes de fechar)
+                // 2. CI-04 / ADR-109: Grava sincrono via execCommand('copy') com bandeira cross-world (zero Permissions-Policy e zero eco MAIN), usando Clipboard API somente como fallback
                 if (salvouInterno) {
-                    const copiarFallbackDom = (docAlvo, txt) => {
-                        try {
-                            if (!docAlvo || !docAlvo.body) return false;
-                            const ta = docAlvo.createElement('textarea');
-                            ta.value = txt;
-                            ta.setAttribute('readonly', '');
-                            ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
-                            docAlvo.body.appendChild(ta);
-                            ta.focus();
-                            ta.select();
-                            const ok = typeof docAlvo.execCommand === 'function' ? docAlvo.execCommand('copy') : false;
-                            ta.remove();
-                            return Boolean(ok);
-                        } catch (_) { return false; }
-                    };
                     const docDlg = (this.#elementoDialogo && this.#elementoDialogo.ownerDocument) || (typeof document !== 'undefined' ? document : null);
                     const winDlg = (docDlg && docDlg.defaultView) || (typeof window !== 'undefined' ? window : null);
-                    let disparouAsync = false;
-                    try {
-                        const clipApi = (winDlg && winDlg.navigator && winDlg.navigator.clipboard) || (typeof navigator !== 'undefined' && navigator.clipboard);
-                        if (clipApi && typeof clipApi.writeText === 'function') {
-                            disparouAsync = true;
-                            clipApi.writeText(textoLimpo).catch(() => {
-                                copiarFallbackDom(docDlg, textoLimpo);
-                            });
+                    const copiarComBandeiraDom = (docAlvo, txt) => {
+                        const raizDocAlvo = docAlvo && (docAlvo.documentElement || docAlvo.body);
+                        if (!raizDocAlvo) return false;
+                        const ta = docAlvo.createElement('textarea');
+                        ta.value = txt;
+                        ta.setAttribute('readonly', '');
+                        ta.setAttribute('data-jusgov-ignore', 'true');
+                        ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
+                        if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = true;
+                        if (docAlvo.documentElement) docAlvo.documentElement.setAttribute('data-jusgov-copia-programatica', '1');
+                        try {
+                            raizDocAlvo.appendChild(ta);
+                            ta.focus();
+                            ta.select();
+                            return Boolean(typeof docAlvo.execCommand === 'function' && docAlvo.execCommand('copy'));
+                        } catch (_) {
+                            return false;
+                        } finally {
+                            if (ta.parentNode) ta.remove();
+                            if (typeof window !== 'undefined') window.__JUSGOV_COPIA_PROGRAMATICA_ATIVA__ = false;
+                            if (docAlvo.documentElement) docAlvo.documentElement.removeAttribute('data-jusgov-copia-programatica');
                         }
-                    } catch (_) { }
-                    if (!disparouAsync) {
-                        copiarFallbackDom(docDlg, textoLimpo);
+                    };
+                    const copiouSync = copiarComBandeiraDom(docDlg, textoLimpo);
+                    if (!copiouSync) {
+                        try {
+                            const clipApi = (winDlg && winDlg.navigator && winDlg.navigator.clipboard) || (typeof navigator !== 'undefined' && navigator.clipboard);
+                            if (clipApi && typeof clipApi.writeText === 'function') {
+                                clipApi.writeText(textoLimpo).catch(() => { });
+                            }
+                        } catch (_) { }
                     }
-                    // Garante cópia síncrona imediata enquanto o gesto do usuário (Enter/clique) está ativo
-                    copiarFallbackDom(docDlg, textoLimpo);
                 }
 
                 // 3. Disparar Mini-Tip visual de confirmação proxi-mouse
@@ -694,7 +706,7 @@
     return Object.freeze(CaixaEntradaRapida);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

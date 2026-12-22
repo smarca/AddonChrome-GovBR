@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Inspetor XPath e Estilos
 - Origem: src/mod-XPath/mod-xpath.js
-- Hash: f6eadbf7f119554d858bb317c3d08d07
-- Sign: 58b561031583ef0ac727e93deb693a966662037ac0a5658ff32d033d2ea78b01
+- Hash: e2887ceaa842624e247fef5a04fc1e81
+- Sign: c66fd017a1e9785f37ceb297977a67647e6f91622ec4594ae77a1a55797e48d2
 - ============================================================================ */
 
 /*
@@ -39,6 +39,10 @@
         module.exports = fabrica();
     } else {
         raiz.JusGovModuloXPath = fabrica();
+        /* Garante ouvinte ativo de captura em qualquer guia/iframe mesmo sem Copia Inteligente inicializada */
+        if (typeof window !== 'undefined' && typeof document !== 'undefined' && !window.__JUSGOV_MODULO_XPATH_INST__ && typeof raiz.JusGovModuloXPath === 'function') {
+            try { window.__JUSGOV_MODULO_XPATH_INST__ = new raiz.JusGovModuloXPath(); } catch (_) { }
+        }
     }
 }(typeof self !== 'undefined' ? self : this, function () {
     'use strict';
@@ -245,6 +249,7 @@
          * "Seletor de Objetos da Página (CSS / XPATH)" ao clicar no elemento desejado.
          */
         ativarModoCapturaObjeto(opcoes = {}, deps = {}) {
+            try { if (typeof JusGovBaseModulo !== 'undefined' && JusGovBaseModulo.registrarTrabalhoModulo) JusGovBaseModulo.registrarTrabalhoModulo('mod_xpath', 'captura_objeto'); } catch (_) { }
             if (typeof document === 'undefined' || !document.body) return false;
             const idEstiloCursor = 'jusgov-cursor-captura-style';
             let aoMoverCaptura = null;
@@ -262,10 +267,12 @@
                     if (document.documentElement) document.documentElement.style.cursor = '';
                     if (document.body) document.body.style.cursor = '';
                     if (propagarOutrosFrames && typeof window !== 'undefined') {
-                        try { window.top.postMessage({ __jusgov: true, tipo: 'JUSGOV_ENCERRAR_CAPTURA_OBJETO' }, '*'); } catch (_) { }
+                        const tokXp = (window.JusGovComunicador && typeof window.JusGovComunicador.derivarSubchaveModulo === 'function') ? window.JusGovComunicador.derivarSubchaveModulo('xpath') : '';
+                        const msgEncXp = { __jusgov: true, tipo: 'JUSGOV_ENCERRAR_CAPTURA_OBJETO', secToken: tokXp };
+                        try { window.top.postMessage(msgEncXp, '*'); } catch (_) { }
                         try {
                             Array.from(document.querySelectorAll('iframe, frame')).forEach((fr) => {
-                                try { if (fr.contentWindow) fr.contentWindow.postMessage({ __jusgov: true, tipo: 'JUSGOV_ENCERRAR_CAPTURA_OBJETO' }, '*'); } catch (_) { }
+                                try { if (fr.contentWindow) fr.contentWindow.postMessage(msgEncXp, '*'); } catch (_) { }
                             });
                         } catch (_) { }
                     }
@@ -275,7 +282,7 @@
                 const tabOrig = Number((opcoes && opcoes.abaOrigemId) || 0);
                 const winOrig = Number((opcoes && opcoes.janelaOrigemId) || 0);
                 if (tabOrig && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'JUSGOV_FOCAR_ABA_ORIGEM', tabId: tabOrig, windowId: winOrig }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('xpath', { acao: 'JUSGOV_FOCAR_ABA_ORIGEM', tabId: tabOrig, windowId: winOrig }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                 }
             };
             const aoTeclaCaptura = (ev) => {
@@ -315,8 +322,10 @@
                             deps.aoSalvarRegras(novasRegras);
                         } else if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync) {
                             chrome.storage.sync.get(['regrasMapeamentoElementos'], (r) => {
+                                if (chrome.runtime) void chrome.runtime.lastError;
                                 const atuais = Array.isArray(r && r.regrasMapeamentoElementos) ? r.regrasMapeamentoElementos : [];
-                                chrome.storage.sync.set({ regrasMapeamentoElementos: atuais.concat(novasRegras || []) });
+                                const pRegXp = chrome.storage.sync.set({ regrasMapeamentoElementos: atuais.concat(novasRegras || []) });
+                                if (pRegXp && typeof pRegXp.catch === 'function') pRegXp.catch(() => { });
                             });
                         }
                         voltarParaAbaOrigem();
@@ -332,10 +341,12 @@
                 window.__JUSGOV_CAPTURA_MSG_LISTENER__ = true;
                 window.addEventListener('message', (evMsg) => {
                     if (!evMsg || !evMsg.data || evMsg.data.__jusgov !== true || evMsg.data.tipo !== 'JUSGOV_ENCERRAR_CAPTURA_OBJETO') return;
+                    const tokXpEsp = (window.JusGovComunicador && typeof window.JusGovComunicador.derivarSubchaveModulo === 'function') ? window.JusGovComunicador.derivarSubchaveModulo('xpath') : '';
+                    if (tokXpEsp && evMsg.data.secToken !== tokXpEsp) return;
                     if (typeof this._fnLimparCapturaAtiva === 'function') this._fnLimparCapturaAtiva(false);
                     try {
                         Array.from(document.querySelectorAll('iframe, frame')).forEach((fr) => {
-                            try { if (fr.contentWindow) fr.contentWindow.postMessage({ __jusgov: true, tipo: 'JUSGOV_ENCERRAR_CAPTURA_OBJETO' }, '*'); } catch (_) { }
+                            try { if (fr.contentWindow) fr.contentWindow.postMessage({ __jusgov: true, tipo: 'JUSGOV_ENCERRAR_CAPTURA_OBJETO', secToken: tokXpEsp }, '*'); } catch (_) { }
                         });
                     } catch (_) { }
                 });
@@ -343,10 +354,30 @@
             if (!document.getElementById(idEstiloCursor)) {
                 const stCur = document.createElement('style');
                 stCur.id = idEstiloCursor;
+                stCur.setAttribute('data-jusgov-ignore', 'true');
                 stCur.textContent = '* { cursor: crosshair !important; }';
                 (document.head || document.documentElement).appendChild(stCur);
             }
             if (document.documentElement) document.documentElement.style.cursor = 'crosshair';
+            /* Banner discreto na raiz HTML (apenas frame topo) indicando que o Modo Captura esta ativo */
+            if (typeof window !== 'undefined' && window === window.top && document.documentElement && !document.getElementById('jusgov-banner-modo-captura')) {
+                try {
+                    const bnCap = document.createElement('div');
+                    bnCap.id = 'jusgov-banner-modo-captura';
+                    bnCap.setAttribute('data-jusgov-ignore', 'true');
+                    bnCap.style.cssText = 'position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483647;background:rgba(15,23,42,0.95);color:#f8fafc;border:1.5px solid #10b981;border-radius:999px;padding:7px 16px;font:600 12px/1.3 "Segoe UI",system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,0.45);display:flex;align-items:center;gap:10px;pointer-events:auto;';
+                    const txtBn = document.createElement('span');
+                    txtBn.textContent = '🎯 Modo Captura Ativo · Clique no elemento desejado (ESC para cancelar)';
+                    const btnCancBn = document.createElement('button');
+                    btnCancBn.type = 'button';
+                    btnCancBn.textContent = 'Cancelar';
+                    btnCancBn.style.cssText = 'background:#334155;color:#f8fafc;border:1px solid #475569;border-radius:999px;padding:2px 9px;font-size:11px;cursor:pointer;';
+                    btnCancBn.addEventListener('click', (evC) => { evC.preventDefault(); evC.stopPropagation(); limparCaptura(true); voltarParaAbaOrigem(); });
+                    bnCap.appendChild(txtBn);
+                    bnCap.appendChild(btnCancBn);
+                    document.documentElement.appendChild(bnCap);
+                } catch (_) { }
+            }
             if (document.body) document.body.style.cursor = 'crosshair';
             aoMoverCaptura = (ev) => {
                 if (!ev) return;
@@ -384,7 +415,9 @@
                             }
                         }
                         if (typeof sendResponse === 'function') sendResponse({ ok: true, indice: idx });
-                    } catch (_) { }
+                    } catch (_) {
+                        if (typeof sendResponse === 'function') sendResponse({ ok: false });
+                    }
                     return true;
                 }
                 if (msg && msg.acao === 'JUSGOV_INICIAR_CAPTURA_OBJETO') {
@@ -455,7 +488,7 @@
     return Object.freeze(ModuloXPath);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

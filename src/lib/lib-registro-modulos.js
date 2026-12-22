@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Núcleo Base (Safe-Delete / Cascata Hierárquica)
 - Origem: src/lib/lib-registro-modulos.js
-- Hash: e2a84bd0959d19c0186def8f3356e87f
-- Sign: f15382e4632f12b758b39090be8673ad8867e867c3b2e124c4daa2f8e3b2a8f4
+- Hash: 3b8417140cca20b272ec1ebd98264e0c
+- Sign: f8076089829c099363eeff51047ea95ac11c4b99853da017ee870d444f118725
 - ============================================================================ */
 
 /*
@@ -32,35 +32,53 @@
         // Camada 0: Base Estável
         'core.base': { camada: 0, global: 'JusGovBaseModulo', dependeDe: [], obrigatorio: true, degradacao: 'fallback_local' },
         // Camada 1: Bibliotecas Independentes
+        'core.kernel': { camada: 1, global: 'JusGovModuloKernel', globaisAlternativos: ['JusGovKernelSupervisor', 'JusGovAutomateSupervisor'], dependeDe: ['core.base'], obrigatorio: false, degradacao: 'fallback_local' },
+        'core.memoria': { camada: 1, global: 'JusGovKernelMemoria', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'noop_seguro' },
+        'core.storage_sync': { camada: 1, global: 'JusGovKernelStorageSync', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'fallback_chrome_storage' },
+        'core.contexto_abas': { camada: 1, global: 'JusGovKernelContextoAbas', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'fallback_chrome_tabs' },
+        'core.scheduler': { camada: 1, global: 'JusGovKernelScheduler', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'fallback_chrome_alarms' },
+        'core.permissoes': { camada: 1, global: 'JusGovKernelPermissoes', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'fallback_chrome_permissions' },
+        'core.diagnostico': { camada: 1, global: 'JusGovKernelDiagnostico', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'noop_seguro' },
+        'core.ui_bridge': { camada: 1, global: 'JusGovKernelUiBridgeHost', globaisAlternativos: ['JusGovKernelUiBridgeClient'], dependeDe: ['core.base'], obrigatorio: false, degradacao: 'fallback_pull' },
+        'core.resiliencia_clone': { camada: 1, global: 'JusGovKernelResilienciaClone', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'execucao_direta' },
+        'core.event_bus': { camada: 1, global: 'JusGovKernelEventBus', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'fallback_eventos_diretos' },
+        'core.runtime_manager': { camada: 1, global: 'JusGovKernelRuntimeManager', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'instanciamento_direto' },
+        'core.boot': { camada: 1, global: 'JusGovKernelBoot', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'import_scripts_direto' },
         'core.offscreen': { camada: 1, global: 'JusGovOffscreenManager', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_offscreen_sob_demanda' },
-        'lib.seletor': { camada: 1, global: 'JusGovSeletor', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'null_object' },
+        /* AUD-22: Nomes globais reais exportados por cada modulo para o grafo Safe-Delete (ROOT-22) */
+        'lib.seletor': { camada: 1, global: 'JusGovLibSeletor', globaisAlternativos: ['JusGovAutomateSeletores'], dependeDe: ['core.base'], obrigatorio: false, degradacao: 'null_object' },
         // Camada 2: Módulos de Produto Autônomos (deletáveis independentemente)
-        'mod.copia': { camada: 2, global: 'JusGovModCopia', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
-        'mod.colar': { camada: 2, global: 'JusGovModColar', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
-        'mod.input': { camada: 2, global: 'JusGovModInput', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
-        'mod.navegador': { camada: 2, global: 'JusGovModNavegador', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
-        'mod.produt': { camada: 2, global: 'JusGovModProdut', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
-        'mod.xpath': { camada: 2, global: 'JusGovModXPath', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
-        'mod.automate': { camada: 2, global: 'JusGovModAutomate', dependeDe: ['core.base', 'lib.seletor'], obrigatorio: false, degradacao: 'cascata_subarvore' },
+        'mod.copia': { camada: 2, global: 'JusGovModuloCopia', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
+        'mod.colar': { camada: 2, global: 'JusGovModuloColar', globaisAlternativos: ['JusGovModuloColagem'], dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
+        'mod.input': { camada: 2, global: 'JusGovModuloInput', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
+        'mod.navegador': { camada: 2, global: 'JusGovModuloNavegador', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
+        'mod.produt': { camada: 2, global: 'JusGovModuloProdutividade', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
+        'mod.xpath': { camada: 2, global: 'JusGovModuloXPath', dependeDe: ['core.base'], obrigatorio: false, degradacao: 'desabilitar_modulo' },
+        'mod.automate': { camada: 2, global: 'JusGovModuloAutomate', dependeDe: ['core.base', 'lib.seletor'], obrigatorio: false, degradacao: 'cascata_subarvore' },
         // Camada 3: Submódulos Plugáveis do Automate (Safe-Delete individual)
         'automate.parser_md': { camada: 3, global: 'JusGovAutomateParserMd', dependeDe: ['mod.automate'], obrigatorio: false, degradacao: 'cascata_subarvore' },
         'automate.lexer_parser': { camada: 3, global: 'JusGovMarcaParser', dependeDe: ['automate.parser_md'], obrigatorio: false, degradacao: 'fallback_declarativo' },
-        'automate.frontend_powerfx': { camada: 3, global: 'JusGovMarcaFrontendPowerFx', dependeDe: ['automate.lexer_parser'], obrigatorio: false, degradacao: 'desabilitar_dialeto' },
         'automate.ir_nivel2': { camada: 3, global: 'JusGovMarcaIrAstNormalizada', dependeDe: ['automate.lexer_parser'], obrigatorio: false, degradacao: 'fallback_ast_bruta' },
         'automate.otimizador': { camada: 3, global: 'JusGovMarcaOtimizador', dependeDe: ['automate.ir_nivel2'], obrigatorio: false, degradacao: 'sem_otimizacao_aot' },
         'automate.cfg_ssa_opcional': { camada: 3, global: 'JusGovMarcaAnalisadorCfgSsa', dependeDe: ['automate.ir_nivel2'], obrigatorio: false, degradacao: 'ocultar_aba_cfg' },
         'automate.ponte_wit': { camada: 3, global: 'JusGovMarcaPonteWitWebIdl', dependeDe: ['mod.automate'], obrigatorio: false, degradacao: 'fallback_declarativo' },
         'automate.modo1_ast': { camada: 3, global: 'JusGovMarcaInterpretadorAst', dependeDe: ['automate.ir_nivel2', 'automate.ponte_wit'], obrigatorio: false, degradacao: 'fallback_declarativo' },
-        'automate.modo2_transpiler_v8': { camada: 3, global: 'JusGovMarcaTranspiladorJs', dependeDe: ['automate.ir_nivel2', 'automate.ponte_wit'], obrigatorio: false, degradacao: 'fallback_modo1_ast' },
         'automate.signals_reativos': { camada: 3, global: 'JusGovMarcaSignalsReativos', dependeDe: ['mod.automate'], obrigatorio: false, degradacao: 'estado_simples_sem_fx' },
-        'automate.sync_web': { camada: 3, global: 'JusGovAutomateSincronizacao', dependeDe: ['mod.automate'], obrigatorio: false, degradacao: 'noop_seguro' },
         'automate.obs_main_world': { camada: 3, global: '__JUSGOV_AUTOMATE_OBS_MAIN_V1__', dependeDe: ['mod.automate'], obrigatorio: false, degradacao: 'fallback_performance_observer' },
-        'automate.isolates': { camada: 3, global: 'JusGovMarcaOrquestradorIsolates', dependeDe: ['automate.modo1_ast'], obrigatorio: false, degradacao: 'execucao_direta' },
         'automate.intermediador': { camada: 3, global: 'JusGovMarcaIntermediadorLinguagem', dependeDe: ['automate.lexer_parser'], obrigatorio: false, degradacao: 'passthrough_marca' },
         'automate.studio_pipeline': { camada: 3, global: 'JusGovStudioPipeline', dependeDe: ['automate.ir_nivel2'], obrigatorio: false, degradacao: 'ocultar_aba_pipeline' }
     });
 
+    /* Classe JusGovRegistroModulos: encapsula a logica e o estado de jus gov registro modulos */
+    const NULL_REGISTRO = Object.freeze({
+        obterMapaOficial: () => Object.freeze({}),
+        diagnosticarEstado: () => ({}),
+        estaAtivo: () => false
+    });
+
     class JusGovRegistroModulos {
+        static get NULL_OBJECT() { return NULL_REGISTRO; }
+        /* Obter Mapa Oficial no escopo do modulo */
         static obterMapaOficial() {
             return MAPA_MODULOS_OFICIAL;
         }
@@ -76,7 +94,8 @@
 
             ids.forEach((id) => {
                 const cfg = MAPA_MODULOS_OFICIAL[id];
-                const presente = Boolean(root && cfg.global && (typeof root[cfg.global] === 'function' || typeof root[cfg.global] === 'object'));
+                const listaGlb = [cfg.global].concat(Array.isArray(cfg.globaisAlternativos) ? cfg.globaisAlternativos : []).filter(Boolean);
+                const presente = Boolean(root && listaGlb.some((gNm) => typeof root[gNm] === 'function' || typeof root[gNm] === 'object'));
                 estado[id] = {
                     id,
                     camada: cfg.camada,
@@ -126,7 +145,7 @@
     return JusGovRegistroModulos;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-aviso-flutuante.js
-- Hash: 81e069a8fee777ac5cfc8a694f82ac62
-- Sign: 32fc984d07a242cce575bc5637eafbef111c043262e1d897207499b2b57dfacb
+- Hash: 7161369582742d9e08d683321cf30b8a
+- Sign: 8bad5a7ec501c160ab711958003e62c74a72a838e6acd09b8528ec1da28bc73f
 - ============================================================================ */
 
 /*
@@ -271,7 +271,7 @@
                 try {
                     const pDoc = w.parent && w.parent.document;
                     const fe = w.frameElement;
-                    if (!pDoc || !pDoc.body || !fe) break;
+                    if (!pDoc || !(pDoc.documentElement || pDoc.body) || !fe) break;
                     const r = fe.getBoundingClientRect();
                     ox += r.left;
                     oy += r.top;
@@ -280,7 +280,8 @@
                     break;
                 }
             }
-            const docUi = (w && w.document && w.document.body) ? w.document : docLocal;
+            /* COP-09: Prioriza documentElement na raiz HTML sem exigir body */
+            const docUi = (w && w.document && (w.document.documentElement || w.document.body)) ? w.document : docLocal;
             const winUi = w || winLocal;
             return { docUi, winUi, offsetX: ox, offsetY: oy };
         }
@@ -308,10 +309,9 @@
             }
             host.style.cssText = 'position:fixed !important;top:0 !important;left:0 !important;width:0;height:0;border:none;padding:0;margin:0;background:transparent;overflow:visible;pointer-events:none;z-index:2147483647 !important;';
 
-            /* Passo 6.3: Anexar arvore Shadow DOM fechada e injetar CSS encapsulado */
+            /* Passo 6.3: Anexar arvore Shadow DOM fechada e injetar CSS encapsulado via Constructable Stylesheets */
             const shadow = host.attachShadow({ mode: 'closed' });
-            const style = docUi.createElement('style');
-            style.textContent = `
+            const cssAvisoTxt = `
                 .cartao-aviso {
                     position: fixed;
                     z-index: 2147483647;
@@ -327,7 +327,7 @@
                     user-select: none;
                     white-space: normal;
                     line-height: 1.35;
-                    max-width: 380px;
+                    width: max-content; max-width: min(92vw, 900px);
                     min-width: 180px;
                     display: none;
                 }
@@ -378,11 +378,18 @@
             miniTip.className = 'minitip-global';
             miniTip.style.display = 'none';
 
-            shadow.appendChild(style);
+            /* ENG-00.1 / NAT-07: Delega CSS do Shadow DOM a BaseModulo.aplicarCssNativo e monta host na raiz HTML (documentElement) */
+            if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.aplicarCssNativo === 'function') {
+                JusGovBaseModulo.aplicarCssNativo(shadow, cssAvisoTxt, 'jusgov-aviso-shadow-css');
+            } else {
+                const style = docUi.createElement('style');
+                style.textContent = cssAvisoTxt;
+                shadow.appendChild(style);
+            }
             shadow.appendChild(destaque);
             shadow.appendChild(cartao);
             shadow.appendChild(miniTip);
-            docUi.body.appendChild(host);
+            (docUi.documentElement || docUi.body).appendChild(host);
 
             this.hospedeiroShadow = host;
             this.raizShadow = shadow;
@@ -509,7 +516,7 @@
                     return;
                 }
                 // Ignora a tecla Insert para não conflitar com o duplo clique do atalho Ins + Ins (Caixa Rápida - BUG-47)
-                if (tecla === 'insert' || e.keyCode === 45) {
+                if (tecla === 'insert' || e.code === 'Insert') {
                     return;
                 }
                 this.limparAlertaVisual();
@@ -619,7 +626,7 @@
     window.JusGovCopiaAvisoFlutuante = window.JusGovAvisoFlutuante;
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

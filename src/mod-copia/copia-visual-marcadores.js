@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-visual-marcadores.js
-- Hash: 2809a472a4eacfd1b775ed088a6d3e00
-- Sign: 6c57aa1de1053cba2116a1237566a5bab552ca0895c7eb31fe74669046eeceb9
+- Hash: 1ae323c98b907a1ca7f249a83bdd7f88
+- Sign: 93f1a035a5fc23430aa034b29485eff2fb5ca7ebabcfeaf4212bfc41234f8889
 - ============================================================================ */
 
 /*
@@ -181,7 +181,8 @@
                 aoMudarFn();
             };
 
-            const alvoDom = document.body || document.documentElement;
+            /* CI-09: Observa a raiz HTML (documentElement) */
+            const alvoDom = document.documentElement || document.body;
             if (typeof MutationObserver === 'function' && alvoDom) {
                 const mutObs = new MutationObserver((muts) => {
                     if (encerrado) return;
@@ -217,7 +218,7 @@
             if (this._p_ouvinteScrollMarcadoresAtivo) return;
             const agendar = () => this._p_agendarAtualizacaoMarcadores();
             const opts = { capture: true, passive: true };
-            window.addEventListener('scroll', agendar, opts);
+            /* CI-09: Listener unico de scroll em document (capture ja cobre viewport e sub-containers) */
             document.addEventListener('scroll', agendar, opts);
             window.addEventListener('resize', agendar, opts);
             window.addEventListener('hashchange', agendar, opts);
@@ -231,7 +232,6 @@
 
             this._p_ouvinteScrollMarcadoresAtivo = true;
             this._p_limparOuvinteScrollMarcadores = () => {
-                window.removeEventListener('scroll', agendar, opts);
                 document.removeEventListener('scroll', agendar, opts);
                 window.removeEventListener('resize', agendar, opts);
                 window.removeEventListener('hashchange', agendar, opts);
@@ -252,11 +252,17 @@
         _p_isElementoAlvoVisivel(el) {
             if (!el || !el.isConnected) return false;
             let cur = (el.nodeType === Node.TEXT_NODE) ? el.parentElement : el;
-            while (cur && cur.nodeType === Node.ELEMENT_NODE && cur !== document.documentElement) {
+            /* ENG-00.1 / NAT-06: Fast-path C++ checkVisibility antes de percorrer ancestrais */
+            if (cur && typeof cur.checkVisibility === 'function') {
+                try { if (!cur.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (_) { }
+            }
+            const docCur = (cur && cur.ownerDocument) || document;
+            const winCur = (docCur && docCur.defaultView) || (typeof window !== 'undefined' ? window : null);
+            while (cur && cur.nodeType === Node.ELEMENT_NODE && cur !== docCur.documentElement) {
                 if (cur.hasAttribute && cur.hasAttribute('hidden')) return false;
                 if (cur.getAttribute && cur.getAttribute('aria-hidden') === 'true') return false;
-                if (typeof window.getComputedStyle === 'function') {
-                    const st = window.getComputedStyle(cur);
+                if (winCur && typeof winCur.getComputedStyle === 'function') {
+                    const st = winCur.getComputedStyle(cur);
                     if (st.display === 'none' || st.visibility === 'hidden' || st.visibility === 'collapse') return false;
                     if (parseFloat(st.opacity) <= 0.02) return false;
                 }
@@ -273,9 +279,11 @@
             const vh = window.innerHeight || document.documentElement.clientHeight || 2000;
             let clip = { top: 0, left: 0, right: vw, bottom: vh };
             let cur = (el && el.nodeType === Node.TEXT_NODE) ? el.parentElement : el;
-            while (cur && cur.nodeType === Node.ELEMENT_NODE && cur !== document.documentElement) {
-                if (typeof window.getComputedStyle === 'function' && typeof cur.getBoundingClientRect === 'function') {
-                    const st = window.getComputedStyle(cur);
+            const docClip = (cur && cur.ownerDocument) || document;
+            const winClip = (docClip && docClip.defaultView) || (typeof window !== 'undefined' ? window : null);
+            while (cur && cur.nodeType === Node.ELEMENT_NODE && cur !== docClip.documentElement) {
+                if (winClip && typeof winClip.getComputedStyle === 'function' && typeof cur.getBoundingClientRect === 'function') {
+                    const st = winClip.getComputedStyle(cur);
                     const recortaX = ['auto', 'scroll', 'hidden', 'clip'].includes(st.overflowX);
                     const recortaY = ['auto', 'scroll', 'hidden', 'clip'].includes(st.overflowY);
                     if (recortaX || recortaY) {
@@ -356,7 +364,8 @@
                 container.setAttribute('data-jusgov-ignore', 'true');
                 container.setAttribute('data-jusgov-pasted-container', 'true');
                 container.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;pointer-events:none !important;z-index:2147483645;border:none;margin:0;padding:0;overflow:visible;';
-                (document.body || document.documentElement).appendChild(container);
+                /* COP-13: Injecao obrigatoria na raiz HTML (documentElement) */
+                (document.documentElement || document.body).appendChild(container);
             }
             while (container.firstChild) {
                 container.removeChild(container.firstChild);
@@ -604,7 +613,7 @@
     return Object.freeze(CopiaVisualMarcadores);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

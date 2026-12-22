@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-teclado.js
-- Hash: 22d6654faa4f9ead53986e5daa3d465f
-- Sign: 61457a1448fe819c39e8d91c639bed6f4ea57dcc22b1b843e49005dd93aab1b1
+- Hash: 90ec7ef50a6175320921d5f4b11f9597
+- Sign: 060d9c49264e59fbf3462cbb758c6289b440c4426ec84c1eb87a235221d14068
 - ============================================================================ */
 
 /*
@@ -89,16 +89,21 @@
                 } catch (_) { }
                 try {
                     if (doc.querySelectorAll) {
+                        /* COP-10: Isola try/catch por campo e filtra apenas inputs textuais com suporte a selectionStart */
                         const campos = doc.querySelectorAll('input, textarea');
+                        const tiposSelecionaveis = new Set(['', 'text', 'search', 'url', 'tel', 'password']);
                         for (let i = 0; i < campos.length; i++) {
-                            const c = campos[i];
-                            if (c && typeof c.selectionStart === 'number' && typeof c.selectionEnd === 'number' && c.selectionStart !== c.selectionEnd) {
-                                try {
+                            try {
+                                const c = campos[i];
+                                if (!c) continue;
+                                const ehTextarea = (c.tagName || '').toUpperCase() === 'TEXTAREA';
+                                if (!ehTextarea && !tiposSelecionaveis.has(String(c.type || '').toLowerCase())) continue;
+                                if (typeof c.selectionStart === 'number' && typeof c.selectionEnd === 'number' && c.selectionStart !== c.selectionEnd) {
                                     if (typeof c.setSelectionRange === 'function') {
                                         c.setSelectionRange(c.selectionEnd, c.selectionEnd);
                                     }
-                                } catch (_) { }
-                            }
+                                }
+                            } catch (_) { }
                         }
                     }
                 } catch (_) { }
@@ -161,7 +166,7 @@
             if (!origemRemota) {
                 try {
                     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-                        chrome.runtime.sendMessage({ acao: 'broadcastDeselecionarGeral' }, () => {
+                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('copia', { acao: 'broadcastDeselecionarGeral' }, () => {
                             if (chrome.runtime && chrome.runtime.lastError) { }
                         });
                     }
@@ -225,12 +230,27 @@
 
             if (e.key === 'Escape') {
                 if (e.repeat) return;
+                /* COP-02: Restaura atalho Duplo Esc (60ms a janelaDuploEscMs/420ms) para alternar Somente Texto <-> Manter Formatacao */
+                const agoraEsc = Date.now();
+                const janelaMaxEsc = Math.max(150, Number(estado.janelaDuploEscMs) || 420);
+                const deltaEsc = agoraEsc - this.#ultimoTimestampEsc;
+                const ehDuploEsc = Boolean(this.#ultimoTimestampEsc > 0 && deltaEsc >= 60 && deltaEsc <= janelaMaxEsc);
+                if (ehDuploEsc) {
+                    this.#ultimoTimestampEsc = 0;
+                    if (typeof d.limparCampoSimplesNoEsc === 'function') d.limparCampoSimplesNoEsc(e);
+                    this.executarDeselecaoUniversal(false, true);
+                    if (typeof d.alternarModoFormatacaoDuploEsc === 'function') {
+                        d.alternarModoFormatacaoDuploEsc();
+                    }
+                    return;
+                }
+                this.#ultimoTimestampEsc = agoraEsc;
                 if (typeof d.limparCampoSimplesNoEsc === 'function') d.limparCampoSimplesNoEsc(e);
                 this.executarDeselecaoUniversal(false);
                 return;
             }
 
-            if (e.key === 'Pause' || e.code === 'Pause' || e.keyCode === 19) {
+            if (e.key === 'Pause' || e.code === 'Pause') {
                 if (e.repeat) return;
                 e.preventDefault();
                 if (typeof d.alternarModoFormatacaoDuploEsc === 'function') {
@@ -276,7 +296,7 @@
     return Object.freeze(CopiaControladorTeclado);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

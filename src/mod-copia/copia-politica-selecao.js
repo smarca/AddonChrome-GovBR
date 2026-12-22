@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-politica-selecao.js
-- Hash: fb39dc1ffd40225d950c2f007ba376d3
-- Sign: 8687dc42b2dc5f9e7ac0806a52f22633bc7ae448429adecede8eec742e9b2ba0
+- Hash: 6591f4c25d2ce5cb15e223ea92bcebe2
+- Sign: 376c4d492f562677f9f2a9b50eb84e1fa9550d132d3e8a4667d1ca44e8898e73
 - ============================================================================ */
 
 /*
@@ -49,6 +49,8 @@
 
     class CopiaPoliticaSelecao extends BasePai {
         #deps = {};
+        #seqMutexGlobal = 0;
+        #timerResetMutexGlobal = 0;
 
         constructor(deps = {}) {
             super('CopiaPoliticaSelecao');
@@ -276,14 +278,23 @@
                     if (!d.verificarProtecaoTamanhoMinimoInterface(textoSel, range.commonAncestorContainer, false)) return;
                 }
 
+                /* COP-15: Cancela timer anterior e protege liberacao do mutex global com sequencia monotonica */
+                const seqMutexAtual = ++this.#seqMutexGlobal;
+                if (this.#timerResetMutexGlobal) {
+                    clearTimeout(this.#timerResetMutexGlobal);
+                    this.#timerResetMutexGlobal = 0;
+                }
                 topWin.__JUSGOV_MUTEX_SELECAO_GLOBAL__ = true;
                 d.setEstado({ selecaoSendoAplicadaPeloAddon: true });
                 try {
                     await d.aplicarSelecaoECopiar(rangeClone, false, null, { eraArrasto: false });
                 } finally {
-                    setTimeout(() => {
-                        d.setEstado({ selecaoSendoAplicadaPeloAddon: false });
-                        topWin.__JUSGOV_MUTEX_SELECAO_GLOBAL__ = false;
+                    this.#timerResetMutexGlobal = setTimeout(() => {
+                        this.#timerResetMutexGlobal = 0;
+                        if (seqMutexAtual === this.#seqMutexGlobal) {
+                            d.setEstado({ selecaoSendoAplicadaPeloAddon: false });
+                            topWin.__JUSGOV_MUTEX_SELECAO_GLOBAL__ = false;
+                        }
                     }, 300);
                 }
             }, 120);
@@ -295,7 +306,7 @@
     return Object.freeze(CopiaPoliticaSelecao);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

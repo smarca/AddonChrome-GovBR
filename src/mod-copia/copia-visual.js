@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-visual.js
-- Hash: ccd260f4795f45eeb31821f9beeeb71b
-- Sign: f1f114942e34d1b8e9db7e047c8fd69b224762dde52c55041d1221910bd2ae17
+- Hash: 996bfe915814f9e50136f409571d4b49
+- Sign: 6d31c725dd9d1f5746af8545116533186841c467d5843652a0b2c064bcbe50bb
 - ============================================================================ */
 
 /*
@@ -73,6 +73,7 @@
         _p_segmentosAtuaisFlash;
         _p_rangeAtivoFlash;
         _p_corAtivaFlash;
+        _p_tipoContornoAtivoFlash;
         _p_duracaoAtivaFlash;
         _p_rafScrollFlash;
         _p_copiasCandidatasMarcador;
@@ -95,6 +96,7 @@
             this._p_segmentosAtuaisFlash = [];
             this._p_rangeAtivoFlash = null;
             this._p_corAtivaFlash = '#0d9488';
+            this._p_tipoContornoAtivoFlash = 'solido';
             this._p_duracaoAtivaFlash = 0;
             this._p_rafScrollFlash = 0;
             this._p_copiasCandidatasMarcador = [];
@@ -216,6 +218,7 @@
             this._p_aguardandoDesselecaoFlash = false;
             this._p_segmentosAtuaisFlash = [];
             this._p_rangeAtivoFlash = null;
+            this._p_tipoContornoAtivoFlash = 'solido';
             this._p_duracaoAtivaFlash = 0;
 
             try {
@@ -284,6 +287,15 @@
         /**
          * Remove todos os marcadores permanentes de conteúdo colado e reinicia a contagem da guia.
          */
+        /* BUG-197: Reposiciona marcadores permanentes sob rolagem global (chamado por copia-selecionar.js) */
+        atualizarPosicaoMarcadoresPermanentes() {
+            if (typeof this._p_agendarAtualizacaoMarcadores === 'function') {
+                this._p_agendarAtualizacaoMarcadores();
+            } else if (typeof this._p_renderizarTodosMarcadoresPermanentesNoDom === 'function') {
+                this._p_renderizarTodosMarcadoresPermanentesNoDom();
+            }
+        }
+
         limparMarcadoresPermanentes() {
             this._p_marcadoresPermanentes = [];
             this._p_contadorMarcadoresGuia = 0;
@@ -416,7 +428,7 @@
     window.JusGovFeedbackVisual = Object.freeze(FeedbackVisual);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

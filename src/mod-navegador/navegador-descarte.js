@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Gerenciador de Guias e Navegador
 - Origem: src/mod-navegador/navegador-descarte.js
-- Hash: 9d2a763518dc37c666bbae3be78d9cf0
-- Sign: 3b9db97db3879b165b5436e6c477df776662c4e28a74c7fd6ba96c58a852aef9
+- Hash: 2cc419c5179a38d0facbe171495c5d49
+- Sign: 41f9b2e8deb3f8a86800e5dab08936ca86089e9a6b17b92a247c659e28ce3238
 - ============================================================================ */
 
 /*
@@ -65,6 +65,16 @@
         get ativo() { return this.#ativo; }
         set ativo(v) { this.#ativo = Boolean(v); }
 
+        /* NAV-05 / REV-05: Impede descarte de guias internas, da propria extensao (Options/Studio), autoDiscardable=false ou protegidas (exposto para auditoria) */
+        podeDescartarAba(t, abasProtegidas = null) {
+            if (!t || !t.id || t.active || t.pinned || t.audible || t.discarded) return false;
+            if (t.autoDiscardable === false) return false;
+            const u = String(t.url || t.pendingUrl || '').trim().toLowerCase();
+            if (!u || /^(?:chrome|edge|devtools|chrome-extension|about):/.test(u)) return false;
+            if (abasProtegidas && typeof abasProtegidas.has === 'function' && abasProtegidas.has(t.id)) return false;
+            return true;
+        }
+
         get tempoInatividadeMinutos() { return this.#tempoInatividadeMinutos; }
         set tempoInatividadeMinutos(v) {
             const num = Number(v);
@@ -87,7 +97,7 @@
 
                 let descartadas = 0;
                 for (const t of abas) {
-                    if (t.active || t.pinned || t.audible || t.discarded) continue;
+                    if (!this.podeDescartarAba(t)) continue;
                     try {
                         await chromeApi.tabs.discard(t.id);
                         descartadas++;
@@ -127,7 +137,7 @@
 
                 let descartadas = 0;
                 for (const t of abas) {
-                    if (t.active || t.pinned || t.audible || t.discarded) continue;
+                    if (!this.podeDescartarAba(t, config && config.abasProtegidas)) continue;
                     const ultimoAcesso = t.lastAccessed || 0;
                     if (ultimoAcesso > 0 && (agora - ultimoAcesso) > limiteTempoMs) {
                         try {
@@ -147,7 +157,7 @@
     return Object.freeze(GerenciadorDescarteGuias);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

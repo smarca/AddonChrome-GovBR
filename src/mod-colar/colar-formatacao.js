@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Colagem Inteligente
 - Origem: src/mod-colar/colar-formatacao.js
-- Hash: a4fa7302f64409d3c2dbbb1b09cc8f46
-- Sign: 3abc54ecc191567753adf4634dc1eb0376988c4ebcaa22ce9fac2273139d742d
+- Hash: a8a2a687133aeccee5358768c7c60cfa
+- Sign: 3818d7585b7ec76e6f45fb2ddc7ce0e61b5c251cb16d5cc6b437a6171d253366
 - ============================================================================ */
 
 /*
@@ -233,6 +233,17 @@
         emularTeclasColar(alvo, texto, html, opcoes = {}) {
             if (this._p_colagemEmAndamento) return false;
             this._p_colagemEmAndamento = true;
+            const docAlvo = (alvo && alvo.ownerDocument) || (typeof document !== 'undefined' ? document : null);
+            const winAlvo = (docAlvo && docAlvo.defaultView) || (typeof window !== 'undefined' ? window : null);
+            const prevIntWin = (typeof window !== 'undefined') ? Boolean(window.__JUSGOV_COLAGEM_INTERNA_ATIVA__) : false;
+            const prevIntSub = (winAlvo && winAlvo !== window) ? Boolean(winAlvo.__JUSGOV_COLAGEM_INTERNA_ATIVA__) : false;
+            /* CI-01: Sinaliza colagem interna cross-world (evita eco em aoPastePassivo e protecao MAIN) */
+            if (typeof window !== 'undefined') window.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = true;
+            if (typeof document !== 'undefined' && document.documentElement) document.documentElement.setAttribute('data-jusgov-colagem-interna', '1');
+            if (winAlvo && winAlvo !== window) {
+                try { winAlvo.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = true; } catch (_) { }
+                try { if (docAlvo && docAlvo.documentElement) docAlvo.documentElement.setAttribute('data-jusgov-colagem-interna', '1'); } catch (_) { }
+            }
             try {
                 if (!alvo) return false;
                 this.focarElementoSeguro(alvo);
@@ -247,12 +258,12 @@
                 const payload = this.obterNivelEFormatosParaColagem(itemSintetico, (opcoes && opcoes.modo) || 'normal', opcoes);
 
                 alvo.dispatchEvent(new KeyboardEvent('keydown', {
-                    key: 'v', code: 'KeyV', keyCode: 86, which: 86, ctrlKey: true,
+                    key: 'v', code: 'KeyV', ctrlKey: true,
                     bubbles: true, cancelable: true, composed: true
                 }));
 
                 let pasteTratadoPeloEditor = false;
-                const ehEditorRico = Boolean(alvo.isContentEditable || (alvo.closest && alvo.closest('[contenteditable]:not([contenteditable="false"])')) || (typeof document !== 'undefined' && document.designMode === 'on'));
+                const ehEditorRico = Boolean(alvo.isContentEditable || (alvo.closest && alvo.closest('[contenteditable]:not([contenteditable="false"])')) || (docAlvo && docAlvo.designMode === 'on'));
                 try {
                     if (typeof DataTransfer !== 'undefined') {
                         const dt = new DataTransfer();
@@ -266,9 +277,10 @@
 
                 if (!pasteTratadoPeloEditor) {
                     let colouExec = false;
-                    try { colouExec = document.execCommand('paste'); } catch (_) { }
+                    /* CI-01: Executa comandos no docAlvo (ownerDocument) para suportar iframes same-origin */
+                    try { colouExec = Boolean(docAlvo && typeof docAlvo.execCommand === 'function' && docAlvo.execCommand('paste')); } catch (_) { }
                     if (!colouExec && payload.formatado && payload.html && ehEditorRico) {
-                        try { colouExec = document.execCommand('insertHTML', false, payload.html); } catch (_) { }
+                        try { colouExec = Boolean(docAlvo && typeof docAlvo.execCommand === 'function' && docAlvo.execCommand('insertHTML', false, payload.html)); } catch (_) { }
                     }
                     if (!colouExec) {
                         const usarHtml = Boolean(ehEditorRico && payload.formatado && payload.html);
@@ -278,13 +290,19 @@
                 }
 
                 alvo.dispatchEvent(new KeyboardEvent('keyup', {
-                    key: 'v', code: 'KeyV', keyCode: 86, which: 86, ctrlKey: true,
+                    key: 'v', code: 'KeyV', ctrlKey: true,
                     bubbles: true, cancelable: true, composed: true
                 }));
                 return true;
             } catch (_) {
                 return false;
             } finally {
+                if (typeof window !== 'undefined') window.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = prevIntWin;
+                if (!prevIntWin && typeof document !== 'undefined' && document.documentElement) document.documentElement.removeAttribute('data-jusgov-colagem-interna');
+                if (winAlvo && winAlvo !== window) {
+                    try { winAlvo.__JUSGOV_COLAGEM_INTERNA_ATIVA__ = prevIntSub; } catch (_) { }
+                    try { if (!prevIntSub && docAlvo && docAlvo.documentElement) docAlvo.documentElement.removeAttribute('data-jusgov-colagem-interna'); } catch (_) { }
+                }
                 this._p_colagemEmAndamento = false;
             }
         }
@@ -321,16 +339,18 @@
                 const resMarcador = this._p_deps.confirmarVisualMarcador(txt);
                 if (!origemRemota && txt) {
                     const idInstancia = (typeof window !== 'undefined')
-                        ? (window.__JUSGOV_ID_INSTANCIA_FRAME__ || (window.__JUSGOV_ID_INSTANCIA_FRAME__ = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`))
+                        ? (window.__JUSGOV_ID_INSTANCIA_FRAME__ || (window.__JUSGOV_ID_INSTANCIA_FRAME__ = `${Date.now()}_${((typeof JusGovInfraNativa !== 'undefined' && JusGovInfraNativa.gerarUidSeguro) ? JusGovInfraNativa.gerarUidSeguro('id') : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, '').slice(0, 12) : Date.now().toString(36)))}`))
                         : 'frame';
                     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-                        chrome.storage.local.set({
+                        /* CI-01: Protege Promise de storage.local.set contra rejeicao nao tratada */
+                        const promCol = chrome.storage.local.set({
                             ultimaColagemConfirmadaGlobal: {
                                 idOrigem: idInstancia,
                                 texto: txt,
                                 timestamp: agoraConfirm
                             }
                         });
+                        if (promCol && typeof promCol.catch === 'function') promCol.catch(() => { });
                     }
                 }
                 return resMarcador;
@@ -344,7 +364,7 @@
     return Object.freeze(ColarFormatacao);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

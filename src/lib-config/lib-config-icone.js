@@ -68,6 +68,7 @@
             const apiChrome = (chromeApi && chromeApi.action) ? chromeApi : (typeof chrome !== 'undefined' ? chrome : null);
             if (!apiChrome || !apiChrome.action || !apiChrome.action.setPopup) return;
             try {
+                /* ADR-263: Destaque opera sem bordas dentro da página; ícone do addon mantém popup.html sempre operacional */
                 apiChrome.action.setPopup({ popup: 'src/cfg/popup.html' });
             } catch (_) { }
         }
@@ -474,7 +475,7 @@
     return Object.freeze(LibConfigIcone);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

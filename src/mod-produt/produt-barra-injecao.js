@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-barra-injecao.js
-- Hash: ca1697267182071ae95c08f97cd4f15a
-- Sign: 812511d9ebcc48692cdba0708b78ae8f93063ff42646f7403403b92cc3f0ed3e
+- Hash: a108911a9eac2ab376ddaf6cde29a117
+- Sign: 3ffb97a153643d9c4e81f0fc505d8d366580bea8460df514ece8467ab68df69b
 - ============================================================================ */
 
 /*
@@ -67,6 +67,7 @@
                                 if (document.getElementById(idBackdropStyle)) return;
                                 const st = document.createElement('style');
                                 st.id = idBackdropStyle;
+                                st.setAttribute('data-jusgov-ignore', 'true');
                                 st.textContent = [
                                     '@keyframes jusgov-descanso-fade-lento{0%,100%{opacity:0.22;backdrop-filter:blur(1px)}45%,55%{opacity:1;backdrop-filter:none}}',
                                     '@keyframes jusgov-retorno-blink-tela{0%,100%{opacity:0.18;background:rgba(22,163,74,0.10);box-shadow:inset 0 0 28px rgba(74,222,128,0.28)}50%{opacity:1;background:rgba(34,197,94,0.36);box-shadow:inset 0 0 115px rgba(74,222,128,0.85)}}',
@@ -108,7 +109,10 @@
 
                             const gerenciarModalDescanso = () => {
                                 const existente = document.getElementById(idModal);
-                                if (existente) existente.remove();
+                                if (existente) {
+                                    if (typeof existente.__jusgovFecharLocal === 'function') existente.__jusgovFecharLocal();
+                                    else existente.remove();
+                                }
                             };
 
                             const iniciouComChromeRuntime = Boolean(typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id);
@@ -371,7 +375,7 @@
                             const enviarEstadoGlobal = (patch) => {
                                 try {
                                     if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-                                        chrome.runtime.sendMessage({
+                                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('produtividade', {
                                             acao: 'ATUALIZAR_ESTADO_BARRA_POMODORO',
                                             ...patch
                                         }).catch(() => { });
@@ -379,16 +383,31 @@
                                 } catch (_) { }
                             };
 
+                            const promoverHostPomodoroTopLayer = (elHost) => {
+                                if (!elHost || !elHost.isConnected || typeof elHost.showPopover !== 'function') return;
+                                try {
+                                    if (!elHost.matches || !elHost.matches(':popover-open')) elHost.showPopover();
+                                } catch (_) { }
+                            };
                             if (!host) {
                                 host = document.createElement('div');
                                 host.id = idHost;
                                 host.setAttribute('data-jusgov-pomodoro-bar', 'true');
                                 host.setAttribute('data-jusgov-ignore', 'true');
-                                host.style.cssText = 'position:fixed !important;top:0px !important;bottom:auto !important;left:0px !important;right:auto !important;transform:none !important;margin:0 !important;padding:0 !important;border:0 !important;line-height:1 !important;width:auto !important;height:auto !important;z-index:2147483647 !important;pointer-events:none !important;font-family:"Segoe UI",system-ui,-apple-system,sans-serif !important;transition:none !important;';
+                                /* UI-21: Promove o host da barra Pomodoro a Top Layer nativa (popover="manual") com reset completo UA */
+                                if (typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype) {
+                                    host.setAttribute('popover', 'manual');
+                                }
+                                host.style.cssText = 'position:fixed !important;inset:auto !important;top:0px !important;bottom:auto !important;left:0px !important;right:auto !important;transform:none !important;margin:0 !important;padding:0 !important;border:0 !important;background:transparent !important;overflow:visible !important;line-height:1 !important;width:auto !important;height:auto !important;z-index:2147483647 !important;pointer-events:none !important;font-family:"Segoe UI",system-ui,-apple-system,sans-serif !important;transition:none !important;';
                                 const shadow = host.attachShadow({ mode: 'closed' });
-                                const styleAnim = document.createElement('style');
-                                styleAnim.textContent = '@keyframes jusgov-piscar-crono{0%,49%{opacity:1}50%,100%{opacity:0.22}}@keyframes jusgov-pill-alerta-30s{0%,49%{border-color:#eab308;box-shadow:0 0 12px rgba(250,204,21,0.75),0 4px 14px rgba(15,23,42,0.34)}50%,100%{border-color:#ca8a04;box-shadow:0 0 2px rgba(250,204,21,0.18),0 4px 14px rgba(15,23,42,0.34)}}@keyframes jusgov-piscar-icone{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.42;transform:scale(1.12)}}@keyframes jusgov-pill-retorno{0%,100%{background:#065f46;border-color:#4ade80;box-shadow:0 0 22px rgba(74,222,128,0.85),0 6px 18px rgba(0,0,0,0.45)}50%{background:#15803d;border-color:#fef08a;box-shadow:0 0 36px rgba(134,239,172,1),0 6px 22px rgba(0,0,0,0.5)}}.jg-piscar{animation:jusgov-piscar-icone 0.9s ease-in-out infinite;transform-origin:center;}';
-                                shadow.appendChild(styleAnim);
+                                const cssAnimPomodoro = '@keyframes jusgov-piscar-crono{0%,49%{opacity:1}50%,100%{opacity:0.22}}@keyframes jusgov-pill-alerta-30s{0%,49%{border-color:#eab308;box-shadow:0 0 12px rgba(250,204,21,0.75),0 4px 14px rgba(15,23,42,0.34)}50%,100%{border-color:#ca8a04;box-shadow:0 0 2px rgba(250,204,21,0.18),0 4px 14px rgba(15,23,42,0.34)}}@keyframes jusgov-piscar-icone{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.42;transform:scale(1.12)}}@keyframes jusgov-pill-retorno{0%,100%{background:#065f46;border-color:#4ade80;box-shadow:0 0 22px rgba(74,222,128,0.85),0 6px 18px rgba(0,0,0,0.45)}50%{background:#15803d;border-color:#fef08a;box-shadow:0 0 36px rgba(134,239,172,1),0 6px 22px rgba(0,0,0,0.5)}}.jg-piscar{animation:jusgov-piscar-icone 0.9s ease-in-out infinite;transform-origin:center;}';
+                                if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.aplicarCssNativo === 'function') {
+                                    JusGovBaseModulo.aplicarCssNativo(shadow, cssAnimPomodoro, 'jusgov-pomodoro-anim-css');
+                                } else {
+                                    const styleAnim = document.createElement('style');
+                                    styleAnim.textContent = cssAnimPomodoro;
+                                    shadow.appendChild(styleAnim);
+                                }
                                 const pill = document.createElement('div');
                                 pill.style.cssText = 'pointer-events:auto;display:inline-flex;flex-direction:column;align-items:center;gap:2px;padding:1px 6px;border-radius:7px;background:#0f172a;color:#f8fafc;font-size:11px;line-height:1.1;font-weight:600;box-shadow:0 4px 14px rgba(15,23,42,0.34);border:1px solid #0d9488;white-space:nowrap;cursor:grab;user-select:none;touch-action:none;margin:0;';
                                 const linhaPrincipal = document.createElement('div');
@@ -694,7 +713,9 @@
                                     }
                                     host.__jusgovPreviewPatrulhaSemBotoes = false;
                                     if (!host.isConnected && !host.__jusgovHostDestruido) {
-                                        (document.body || document.documentElement).appendChild(host);
+                                        /* UI-11 / UI-21: Injecao na raiz HTML (document.documentElement) + promocao a Top Layer */
+(document.documentElement || document.body).appendChild(host);
+promoverHostPomodoroTopLayer(host);
                                     }
 
                                     const garantirVisivelSemSnap = () => {
@@ -1631,7 +1652,7 @@
                                     try {
                                         if (padraoAlarme === 'BLOQUEAR' || padraoAlarme === 'SILENCIO') return;
                                         if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                                            chrome.runtime.sendMessage({
+                                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('produtividade', {
                                                 acao: 'TOCAR_BEEP_POMODORO',
                                                 intensidade,
                                                 padraoAlarme
@@ -1943,7 +1964,9 @@
                                     );
                                     if (!host.__jusgovModoOculto && !host.__jusgovHostDestruido) {
                                         if (!host.isConnected) {
-                                            (document.body || document.documentElement).appendChild(host);
+                                            /* UI-11 / UI-21: Injecao na raiz HTML (document.documentElement) + promocao a Top Layer */
+(document.documentElement || document.body).appendChild(host);
+promoverHostPomodoroTopLayer(host);
                                         }
                                         host.style.setProperty('display', 'block', 'important');
                                         host.style.setProperty('visibility', 'visible', 'important');
@@ -2396,7 +2419,7 @@
                                         }
                                         host.__jusgovUltSyncIpcTs = agoraSyncReq;
                                         host.__jusgovSyncEmVoo = true;
-                                        chrome.runtime.sendMessage({ acao: 'OBTER_STATUS_TRABALHO' }).then((resp) => {
+                                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('produtividade', { acao: 'OBTER_STATUS_TRABALHO' }).then((resp) => {
                                             host.__jusgovSyncEmVoo = false;
                                             if (resp && resp.ok && resp.resumoPomodoro && resp.cfgExib && host.isConnected && !host.__jusgovHostDestruido) {
                                                 const cfgComTs = Object.assign({}, resp.cfgExib, { agoraServidor: resp.agoraServidor || Date.now() });
@@ -2444,7 +2467,7 @@
                                     }
                                     try {
                                         if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-                                            chrome.runtime.sendMessage({
+                                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('produtividade', {
                                                 acao: 'PING_ATIVIDADE_TRABALHO',
                                                 tipoInteracao,
                                                 retornarSnapshot: true
@@ -2561,7 +2584,7 @@
                                         }
                                         try {
                                             if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-                                                chrome.runtime.sendMessage({ acao: 'SINCRONIZAR_GUIA_ATIVA_POMODORO' }).catch((err) => {
+                                                ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('produtividade', { acao: 'SINCRONIZAR_GUIA_ATIVA_POMODORO' }).catch((err) => {
                                                     if (iniciouComChromeRuntime && (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id || /context invalidated/i.test(String(err || '')))) {
                                                         destruirHost(host);
                                                     }
@@ -2581,6 +2604,8 @@
                                 document.addEventListener('mouseleave', onDocMouseLeavePos, { capture: false, passive: true });
                                 document.addEventListener('visibilitychange', onDocVisibilityChange, { capture: false, passive: true });
                                 const docsIframesVinculados = new WeakSet();
+                                /* PROD-02: Rastreia handlers anexados a subframes para limpeza deterministica em __jusgovCleanupListeners */
+                                const limpezasIframesVinculados = [];
                                 const vincularIframesMesmaOrigem = () => {
                                     try {
                                         const ifrs = document.querySelectorAll('iframe, frame');
@@ -2595,6 +2620,16 @@
                                                     dIf.addEventListener('mousemove', onDocMouseMovePos, { capture: true, passive: true });
                                                     dIf.addEventListener('wheel', onDocWheelPos, { capture: true, passive: true });
                                                     dIf.addEventListener('scroll', onDocWheelPos, { capture: true, passive: true });
+                                                    limpezasIframesVinculados.push(() => {
+                                                        try {
+                                                            dIf.removeEventListener('keydown', onDocInteracao, { capture: true });
+                                                            dIf.removeEventListener('mousedown', onDocInteracao, { capture: true });
+                                                            dIf.removeEventListener('pointerdown', onDocInteracao, { capture: true });
+                                                            dIf.removeEventListener('mousemove', onDocMouseMovePos, { capture: true });
+                                                            dIf.removeEventListener('wheel', onDocWheelPos, { capture: true });
+                                                            dIf.removeEventListener('scroll', onDocWheelPos, { capture: true });
+                                                        } catch (_) { }
+                                                    });
                                                 }
                                             } catch (_) { }
                                         }
@@ -2627,6 +2662,10 @@
                                 host.__jusgovCleanupListeners = () => {
                                     clearTimeout(timerIframeDeb);
                                     if (obsIframes) { try { obsIframes.disconnect(); } catch (_) { } obsIframes = null; }
+                                    while (limpezasIframesVinculados.length > 0) {
+                                        const fnL = limpezasIframesVinculados.pop();
+                                        try { fnL(); } catch (_) { }
+                                    }
                                     document.removeEventListener('keydown', onDocInteracao, { capture: true });
                                     document.removeEventListener('mousedown', onDocInteracao, { capture: true });
                                     document.removeEventListener('pointerdown', onDocInteracao, { capture: true });
@@ -2637,7 +2676,9 @@
                                     document.removeEventListener('visibilitychange', onDocVisibilityChange, { capture: false });
                                 };
 
-                                (document.body || document.documentElement).appendChild(host);
+                                /* UI-11 / UI-21: Injecao na raiz HTML (document.documentElement) + promocao a Top Layer */
+(document.documentElement || document.body).appendChild(host);
+promoverHostPomodoroTopLayer(host);
                             }
 
                             if (typeof host.__jusgovAplicarSnapshotExterno === 'function') {
@@ -2648,29 +2689,42 @@
     }
 
     Object.freeze(ProdutBarraInjecao.prototype);
-    return Object.freeze(ProdutBarraInjecao);
-
-    /* Frente 6: Deteccao global unificada de teclado e mouse em todo o navegador (abas, popups e tela de bloqueio) */
-    if (typeof window !== 'undefined' && !window.__JUSGOV_ATIVIDADE_GLOBAL_REGISTRADA__) {
+    /* Frente 6 / BUG-188: Deteccao global unificada de teclado e mouse (antes do return, usando IPC real PING_ATIVIDADE_TRABALHO) */
+    if (typeof window !== 'undefined' && !window.__TESTE_HEADLESS__ && !window.__JUSGOV_ATIVIDADE_GLOBAL_REGISTRADA__) {
         window.__JUSGOV_ATIVIDADE_GLOBAL_REGISTRADA__ = true;
-        let _ultEnvioAtividadeGlobalTs = 0;
-        const _reportarAtividadeGlobal = (tipoEv) => {
+        /* PROD-02: Mapeia eventos DOM para os tipos canonicos ('click_ou_tecla' vs 'movimento') aceitos por calcularProgressoDescanso, com throttles independentes */
+        let _ultEnvioClickGlobalTs = 0;
+        let _ultEnvioMovGlobalTs = 0;
+        const _reportarAtividadeGlobal = (evNome) => {
+            const tipoCanonico = (evNome === 'mousemove' || evNome === 'wheel') ? 'movimento' : 'click_ou_tecla';
             const agora = Date.now();
-            if ((agora - _ultEnvioAtividadeGlobalTs) < 4000) return;
-            _ultEnvioAtividadeGlobalTs = agora;
+            if (tipoCanonico === 'click_ou_tecla') {
+                if ((agora - _ultEnvioClickGlobalTs) < 250) return;
+                _ultEnvioClickGlobalTs = agora;
+            } else {
+                if ((agora - _ultEnvioMovGlobalTs) < 4000) return;
+                _ultEnvioMovGlobalTs = agora;
+            }
             try {
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    chrome.runtime.sendMessage({ acao: 'JUSGOV_ATIVIDADE_GLOBAL_NAVEGADOR', origem: tipoEv, ts: agora }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('produtividade', { acao: 'PING_ATIVIDADE_TRABALHO', tipoInteracao: tipoCanonico, retornarSnapshot: false, ts: agora }, () => { if (chrome.runtime) void chrome.runtime.lastError; });
                 }
             } catch (_) { }
         };
         ['keydown', 'mousedown', 'pointerdown', 'mousemove', 'wheel'].forEach((evNome) => {
-            try { window.addEventListener(evNome, () => _reportarAtividadeGlobal(evNome), { capture: true, passive: true }); } catch (_) { }
+            try {
+                window.addEventListener(evNome, (ev) => {
+                    if (evNome === 'keydown' && ev && ev.repeat) return;
+                    _reportarAtividadeGlobal(evNome);
+                }, { capture: true, passive: true });
+            } catch (_) { }
         });
     }
+
+    return Object.freeze(ProdutBarraInjecao);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-visual-flash.js
-- Hash: d0f81f620a78993759af081410450202
-- Sign: ca283bceaa5ef258e323f80756fc3f079c92847e4bc2b663a1137ddbbfd66b0c
+- Hash: f44f15b06e0ed7df9effd1733132d29f
+- Sign: 5ce9f014fc4a79449c5d13bf7a6257ab431e7df7a47f61a7d36278f62c81eed4
 - ============================================================================ */
 
 /*
@@ -189,7 +189,8 @@
          * Renderiza internamente as caixas / polígonos SVG do Flash Border a partir do #rangeAtivoFlash.
          * Chamado na criação e em cada atualização de rolagem (Scroll Sync - BUG-45).
          */
-        _p_renderizarGeometriaFlashNoContainer(container, rangeAlvo, corBorda) {
+        /* COP-05: Aplica efetivamente tipoContorno (solido, tracejado, sem_borda, ondulado, taxado) */
+        _p_renderizarGeometriaFlashNoContainer(container, rangeAlvo, corBorda, tipoContorno = 'solido') {
             if (!container || !rangeAlvo) return [];
             while (container.firstChild) {
                 container.removeChild(container.firstChild);
@@ -205,19 +206,37 @@
                     const box = document.createElement('div');
                     box.className = 'jusgov-flash-box';
                     box.setAttribute('data-jusgov-ignore', 'true');
+                    const tpBox = String(tipoContorno || 'solido');
+                    let cssBordaBox = `border:2px solid ${corBorda}`;
+                    let cssSombraBox = `box-shadow:0 0 0 1px rgba(255,255,255,0.45), 0 0 4px ${corBorda}`;
+                    if (tpBox === 'tracejado') {
+                        cssBordaBox = `border:2px dashed ${corBorda}`;
+                    } else if (tpBox === 'sem_borda') {
+                        cssBordaBox = 'border:none';
+                        cssSombraBox = `box-shadow:inset 0 0 0 100px ${corBorda}26`;
+                    } else if (tpBox === 'ondulado') {
+                        cssBordaBox = `border:none;border-bottom:2px wavy ${corBorda}`;
+                        cssSombraBox = 'box-shadow:none';
+                    } else if (tpBox === 'taxado') {
+                        cssBordaBox = 'border:none';
+                        cssSombraBox = 'box-shadow:none';
+                        const riscoF = document.createElement('div');
+                        riscoF.style.cssText = `position:absolute;left:0;right:0;top:50%;height:2px;background:${corBorda};pointer-events:none !important;`;
+                        box.appendChild(riscoF);
+                    }
                     box.style.cssText = [
                         'position:fixed',
                         `top:${Math.round(r.top - 1)}px`,
                         `left:${Math.round(r.left - 2)}px`,
                         `width:${Math.max(1, Math.round(r.right - r.left + 4))}px`,
                         `height:${Math.max(1, Math.round(r.bottom - r.top + 2))}px`,
-                        `border:2px solid ${corBorda}`,
+                        cssBordaBox,
                         'border-radius:3px',
                         'background:transparent',
                         'background-color:transparent',
                         'pointer-events:none !important',
                         'box-sizing:border-box',
-                        `box-shadow:0 0 0 1px rgba(255,255,255,0.45), 0 0 4px ${corBorda}`,
+                        cssSombraBox,
                         'margin:0',
                         'padding:0'
                     ].join(';') + ';';
@@ -260,14 +279,31 @@
                 halo.setAttribute('stroke', 'rgba(255,255,255,0.45)');
                 halo.setAttribute('stroke-width', '4');
                 halo.setAttribute('stroke-linejoin', 'round');
-                const traco = document.createElementNS(NS, 'path');
-                traco.setAttribute('d', d);
-                traco.setAttribute('fill', 'none');
-                traco.setAttribute('stroke', corBorda);
-                traco.setAttribute('stroke-width', '2');
-                traco.setAttribute('stroke-linejoin', 'round');
-                svg.appendChild(halo);
-                svg.appendChild(traco);
+                const tpSvg = String(tipoContorno || 'solido');
+                /* REV-01: Suporta tambem tpSvg === 'taxado' em selecoes multi-linha SVG desenhando traco central por linha */
+                if (tpSvg === 'taxado') {
+                    const dTax = linhas.map((lnSeg) => {
+                        const yMid = ((lnSeg.top + lnSeg.bottom) / 2).toFixed(1);
+                        return `M${(lnSeg.left - 2).toFixed(1)} ${yMid} L${(lnSeg.right + 2).toFixed(1)} ${yMid}`;
+                    }).join(' ');
+                    const tracoTax = document.createElementNS(NS, 'path');
+                    tracoTax.setAttribute('d', dTax);
+                    tracoTax.setAttribute('fill', 'none');
+                    tracoTax.setAttribute('stroke', corBorda);
+                    tracoTax.setAttribute('stroke-width', '2');
+                    svg.appendChild(tracoTax);
+                } else {
+                    const traco = document.createElementNS(NS, 'path');
+                    traco.setAttribute('d', d);
+                    traco.setAttribute('fill', tpSvg === 'sem_borda' ? `${corBorda}22` : 'none');
+                    traco.setAttribute('stroke', tpSvg === 'sem_borda' ? 'none' : corBorda);
+                    traco.setAttribute('stroke-width', tpSvg === 'sem_borda' ? '0' : '2');
+                    if (tpSvg === 'tracejado') traco.setAttribute('stroke-dasharray', '5 3');
+                    else if (tpSvg === 'ondulado') traco.setAttribute('stroke-dasharray', '2 2');
+                    traco.setAttribute('stroke-linejoin', 'round');
+                    if (tpSvg !== 'sem_borda') svg.appendChild(halo);
+                    svg.appendChild(traco);
+                }
                 container.appendChild(svg);
             }
             return segmentos;
@@ -277,7 +313,7 @@
             if (!this._p_aguardandoDesselecaoFlash || !this._p_rangeAtivoFlash) return;
             const container = document.getElementById('jusgov-flash-contour-container');
             if (!container) return;
-            const segmentos = this._p_renderizarGeometriaFlashNoContainer(container, this._p_rangeAtivoFlash, this._p_corAtivaFlash);
+            const segmentos = this._p_renderizarGeometriaFlashNoContainer(container, this._p_rangeAtivoFlash, this._p_corAtivaFlash, this._p_tipoContornoAtivoFlash || 'solido');
             this._p_segmentosAtuaisFlash = Array.isArray(segmentos) ? segmentos : [];
         }
 
@@ -327,9 +363,10 @@
                 container.setAttribute('data-jusgov-ignore', 'true');
                 container.setAttribute('data-jusgov-flash', 'true');
                 container.style.cssText = 'position:fixed;top:0;left:0;width:0;height:0;pointer-events:none !important;z-index:2147483646;border:none;margin:0;padding:0;overflow:visible;';
-                (document.body || document.documentElement).appendChild(container);
+                /* COP-05: Montagem obrigatoria na raiz HTML (documentElement) + repasse de tipoContornoFlash */
+                (document.documentElement || document.body).appendChild(container);
 
-                const segmentos = this._p_renderizarGeometriaFlashNoContainer(container, rangeClonado, corBorda);
+                const segmentos = this._p_renderizarGeometriaFlashNoContainer(container, rangeClonado, corBorda, tipoContornoFlash);
                 if (segmentos.length === 0) {
                     if (container.parentNode) container.parentNode.removeChild(container);
                     return false;
@@ -337,6 +374,7 @@
 
                 this._p_rangeAtivoFlash = rangeClonado;
                 this._p_corAtivaFlash = corBorda;
+                this._p_tipoContornoAtivoFlash = tipoContornoFlash;
                 this._p_duracaoAtivaFlash = duracaoMs;
                 this._p_aguardandoDesselecaoFlash = true;
                 const timestampInicio = (typeof performance !== 'undefined' && typeof performance.now === 'function')
@@ -354,7 +392,7 @@
                 const tratarKeyDownGlobalFlash = (e) => {
                     if (!e) return;
                     const tecla = (e.key || '');
-                    if (tecla === 'Insert' || e.keyCode === 45) return;
+                    if (tecla === 'Insert' || e.code === 'Insert') return;
                     if (tecla === 'Escape' || tecla === 'Enter') {
                         this.limparFlashBorderImediatamente();
                     }
@@ -421,7 +459,7 @@
                 window.addEventListener('mousedown', tratarMouseDownGlobalFlash, opts);
                 document.addEventListener('copy', tratarCopiaOuSelecaoGlobalFlash, opts);
                 document.addEventListener('selectstart', tratarCopiaOuSelecaoGlobalFlash, opts);
-                window.addEventListener('scroll', tratarScrollOuResizeFlash, opts);
+                /* CYC-05: Listener unico de scroll em document (capture ja cobre viewport e sub-containers) */
                 document.addEventListener('scroll', tratarScrollOuResizeFlash, opts);
                 window.addEventListener('resize', tratarScrollOuResizeFlash, opts);
                 document.addEventListener('transitionend', tratarScrollOuResizeFlash, opts);
@@ -433,7 +471,6 @@
                     window.removeEventListener('mousedown', tratarMouseDownGlobalFlash, opts);
                     document.removeEventListener('copy', tratarCopiaOuSelecaoGlobalFlash, opts);
                     document.removeEventListener('selectstart', tratarCopiaOuSelecaoGlobalFlash, opts);
-                    window.removeEventListener('scroll', tratarScrollOuResizeFlash, opts);
                     document.removeEventListener('scroll', tratarScrollOuResizeFlash, opts);
                     window.removeEventListener('resize', tratarScrollOuResizeFlash, opts);
                     document.removeEventListener('transitionend', tratarScrollOuResizeFlash, opts);
@@ -460,7 +497,7 @@
     return Object.freeze(CopiaVisualFlash);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

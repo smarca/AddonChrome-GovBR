@@ -1,50 +1,77 @@
 <!-- ============================================================================
 - Addon Chrome: JusGovBR - Selecao/Copia Inteligente
 - Modulo: Automacao Universal (Marca)
+- Autor/Contato: smarca@gmail.com
 - Origem: src/mod-automate/ajuda.html
+- Hash: bcd55794d831485c74de4ba77f229060
+- Sign: f8381d417180922150ab059cef3ef31b39495dfabf0e7cd3cbfc0de24d53b126
 - ============================================================================ -->
+<!--
+ * @MAPA-IA:
+ * - Arquivo: src/mod-automate/ajuda.html
+ * - Finalidade: Help completo da Linguagem Marca v2.5 (sintaxe basica, comentarios, ${...}, sigilos, mascaras de uso,
+ *   introspeccao de objetos/pais/filhos, autocompletar hierarquizado e arquitetura em 7 niveis).
+ -->
 <meta charset="UTF-8">
 <section class="cartao">
-    <h2>Arquitetura por Nivel / Camada da Linguagem Marca</h2>
+    <h2>Linguagem Marca v2.5 - Guia Básico Completo &amp; Máscaras de Uso</h2>
     <p class="subtitulo">
-        Visao funcional de todos os 7 niveis da linguagem Marca, desde a especificacao ate a execucao reativa e a interface.
+        Estilo Algoritmo Condensado + Blocos Pascal (<code>BEGIN ... END</code>) + Parâmetros C++ Multi-Parâmetro. Instruções sempre em inglês MAIÚSCULO, zero <code>{ }</code> de bloco, zero <code>;</code> final e zero <code>await</code>.
     </p>
     <div style="overflow-x: auto; margin-top: 10px;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
             <thead>
                 <tr style="text-align: left; border-bottom: 1px solid rgba(148,163,184,0.35);">
-                    <th style="padding: 8px;">Nivel / Camada</th>
-                    <th style="padding: 8px;">Finalidade e Status</th>
+                    <th style="padding: 7px;">Grupo</th>
+                    <th style="padding: 7px;">Sintaxe / Máscara de Uso</th>
+                    <th style="padding: 7px;">Exemplo Prático</th>
                 </tr>
             </thead>
             <tbody>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>0. Especificacao &amp; Definicao</strong></td>
-                    <td style="padding: 8px;">Sincronizado e completo (tipos, <code>objeto</code>, 26 dominios Pipe, <code>@_Objeto</code>, <code>#_Guia</code>, operadores).</td>
+                    <td style="padding: 7px;"><strong>Comentários &amp; OFF</strong></td>
+                    <td style="padding: 7px;"><code>// texto</code> (linha/inline) · <code># texto</code> (início) · <code>REM texto</code> (início) · <code>/* bloco */</code> · <code>OFF stmt/bloco</code><br><em>Espaço obrigatório após <code>//</code> e <code>#</code>; sigilos <code>#_</code>/<code>##_</code> protegidos.</em></td>
+                    <td style="padding: 7px;"><code>// Padrão IA externa<br># Nota inicial<br>REM Observação<br>OFF CLICK @_Teste</code></td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>1. Analise Lexica &amp; Sintatica</strong></td>
-                    <td style="padding: 8px;">Ativo (suporte a <code>;</code> opcional, <code>@_Objeto</code>, <code>#_Guia</code>, <code>%_Eventos</code>, <code>$_Variaveis</code>).</td>
+                    <td style="padding: 7px;"><strong>Expressões <code>${ ... }</code> &amp; Interpolação</strong></td>
+                    <td style="padding: 7px;"><code>`Texto ${expr}`</code> · <code>$"Texto ${expr}"</code> · <code>$"Texto {expr}"</code> · <code>${expr}</code> (agrupado no código; retrocompatível com <code>${Var}</code>)</td>
+                    <td style="padding: 7px;"><code>LET $__s = `Total: ${$__a + $__b}`<br>LET $__t = $"Proc ${$_Proc |&gt; text.trim}"<br>EXPR $__r = ${$__a + $__b} * 10</code></td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>2. Validacao Semantica &amp; IR</strong></td>
-                    <td style="padding: 8px;">Equalizado (operadores <code>+=</code>, <code>-=</code>, <code>&amp;=</code>, <code>*=</code>, <code>/=</code>, <code>%=</code>, <code>^=</code>, <code>**=</code>, <code>++</code>, <code>--</code> e pipes <code>|&gt;</code>).</td>
+                    <td style="padding: 7px;"><strong>Sigilos Canônicos</strong></td>
+                    <td style="padding: 7px;"><code>$_Ctx</code> · <code>$__Local</code> · <code>&amp;_Const</code> · <code>$$_Global</code> · <code>@_Obj</code> · <code>#_Subtela</code> · <code>%_Evento</code> · <code>@@_Dialogo</code> · <code>##_Tabela</code></td>
+                    <td style="padding: 7px;"><code>LET $__a = $_Proc<br>G.GET $$_Ativo -&gt; $__id<br>CLICK @_BtnOk</code></td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>3. Contratos de Integracao</strong></td>
-                    <td style="padding: 8px;">100% em paridade para operacoes de elementos da pagina e guias do navegador.</td>
+                    <td style="padding: 7px;"><strong>Variáveis &amp; Atalhos</strong></td>
+                    <td style="padding: 7px;"><code>LET $__a = 1, $__b = 2</code> · <code>CONST &amp;_K = 10s</code> · <code>EXPR $__x += 1</code> · <code>DEFAULT $__x = 0</code> · <code>SWAP $__a, $__b</code> · <code>INC</code>/<code>DEC</code>/<code>CLAMP</code> · <code>TOGGLE</code>/<code>ZERO</code>/<code>EMPTY</code> · <code>UNSET</code>/<code>DELETE</code></td>
+                    <td style="padding: 7px;"><code>LET [$__p, ...$__r] = $_Lst<br>INC $__cont, 2<br>TOGGLE $__ativo</code></td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>4. Execucao de Fluxo</strong></td>
-                    <td style="padding: 8px;">Ativo (leitura de estado, espera inteligente, busca em guias e controle de fluxo).</td>
+                    <td style="padding: 7px;"><strong>Listas &amp; Texto</strong></td>
+                    <td style="padding: 7px;"><code>PUSH $__l, v</code> · <code>UNSHIFT $__l, v</code> · <code>POP $__l -&gt; $__u</code> · <code>SHIFT $__l -&gt; $__p</code> · <code>COALESCE</code> · <code>CONCAT</code> · <code>JOIN</code> · List/Dict Comprehension</td>
+                    <td style="padding: 7px;"><code>POP $__fila -&gt; $__ult<br>EXPR $__d = [$__x * 2 FOR $__x IN 1..5]<br>EXPR $__m = { [$__k]: $__v FOR [$__k, $__v] IN $__p }</code></td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>5. Observacao Reativa &amp; Pipes</strong></td>
-                    <td style="padding: 8px;">Ativo (observacao por condicao, CSS, XPath, tema, carga, desaparecimento, disparo de <code>%_Evento</code> e 301 funcoes Pipe).</td>
+                    <td style="padding: 7px;"><strong>Operadores &amp; Literais</strong></td>
+                    <td style="padding: 7px;"><code>**</code> (direita) · <code>DIV</code>/<code>MOD</code> · <code>AND</code>/<code>OR</code>/<code>NOT</code>/<code>XOR</code> · <code>0 &lt; $__x &lt;= 100</code> · <code>[NOT] BETWEEN</code> · <code>[NOT] IN</code> · <code>IS [NOT]</code> · <code>~=</code>/<code>$=</code>/<code>~/</code> · <code>|&gt;</code> universal · <code>$__arr[-1]</code> · <code>0xFF</code>/<code>0b1010</code>/<code>500ms</code>/<code>2s</code>/<code>1d</code></td>
+                    <td style="padding: 7px;"><code>EXPR $__q = 17 DIV 5<br>EXPR $__s = "  ok " |&gt; text.trim |&gt; text.upper<br>EXPR $__f = "ABCDEF"[-3..-1]</code></td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 7px;"><strong>Fluxo, Laços &amp; Medição</strong></td>
+                    <td style="padding: 7px;"><code>IF ... THEN BEGIN ... END</code> (e inline <code>IF a THEN x ELSEIF b THEN y ELSE z</code>) · <code>GUARD</code>/<code>UNLESS</code> · <code>MATCH</code> (bloco/expr + <code>&lt;</code>/<code>&gt;=</code>/<code>$=</code>/<code>~/</code>/<code>..</code>) · <code>FOR</code> · <code>TIMES N [AS $__i]</code> · <code>REPEAT N TIMES</code> · <code>EVERY dur MAX=N</code> · <code>WHILE</code>/<code>UNTIL</code>/<code>LOOP</code> · <code>MEASURE -&gt; $__ms</code></td>
+                    <td style="padding: 7px;"><code>TIMES 3 AS $__i DO<br>  STATUS $"Etapa ${$__i}"<br>MEASURE "calc" -&gt; $__ms<br>  CALL processar</code></td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 7px;"><strong>Erros, Funções &amp; Classes</strong></td>
+                    <td style="padding: 7px;"><code>TRY ... CATCH ({ message: $__m }) ... FINALLY</code> · <code>FALLBACK/OR</code> · <code>RETRY/ONFAIL</code> · <code>REQUIRE</code>/<code>ASSERT</code>/<code>SILENT</code> · <code>DEFER</code> · <code>PARALLEL/BRANCH</code> · <code>LOCK</code> · <code>FUNCTION</code>/<code>=&gt;</code> · <code>CLASS EXTENDS STATIC GET SET</code></td>
+                    <td style="padding: 7px;"><code>TRY "envio"<br>  CLICK @_Enviar<br>CATCH ({ message: $__m })<br>  STATUS $__m</code></td>
                 </tr>
                 <tr>
-                    <td style="padding: 8px;"><strong>6. Integracao &amp; Interface</strong></td>
-                    <td style="padding: 8px;">Ativo (roteamento de guias, autocomplete no Studio, catalogo de blocos e pausa sincronizada online).</td>
+                    <td style="padding: 7px;"><strong>Introspecção (Objetos, Pais &amp; Filhos)</strong></td>
+                    <td style="padding: 7px;"><code>obj.attrs(alvo, "self"|"parents"|"children"|"all")</code> · <code>obj.methods(...)</code> · <code>obj.members(...)</code> · <code>obj.parents(alvo)</code> · <code>obj.children(alvo, prof)</code> · <code>obj.inspect(alvo)</code> <em>(alias <code>reflect.*</code>)</em></td>
+                    <td style="padding: 7px;"><code>LET $__m = obj.methods($__inst, "all")<br>LET $__pais = obj.parents($__inst)<br>LET $__info = $__inst |&gt; obj.inspect</code></td>
                 </tr>
             </tbody>
         </table>
@@ -52,45 +79,79 @@
 </section>
 
 <section class="cartao" style="margin-top: 14px;">
-    <h2>Modulos de Sistema (Infraestrutura, Saude e Monitoramento)</h2>
+    <h2>Autocompletar Hierarquizado no Studio (Máscaras com Tab-Stops)</h2>
     <p class="subtitulo">
-        Arquitetura de resiliencia e monitoramento continuo em tempo real.
+        Digite <code>Ctrl+Espaço</code> para listar todos os comandos básicos Marca v2.5, domínios raiz e 592 funções Pipe; digite <code>.</code> após qualquer domínio (<code>text.</code>, <code>obj.</code>, <code>web.</code>), entidade (<code>@_Objeto.</code>, <code>#_Subtela.</code>, <code>##_Tabela.</code>, <code>@@_Dialogo.</code>) ou <code>CLASS</code> para listar hierarquicamente atributos e funções <strong>Próprios</strong>, de seus <strong>Pais</strong> e de seus <strong>Filhos</strong>, inserindo a <strong>máscara de uso</strong> com navegação por <code>Tab</code>.
+    </p>
+</section>
+
+<section class="cartao" style="margin-top: 14px;">
+    <h2>Arquitetura por Nível / Camada da Linguagem Marca</h2>
+    <p class="subtitulo">
+        Visão funcional dos 7 níveis da linguagem Marca, da especificação formal até a execução reativa e interface.
     </p>
     <div style="overflow-x: auto; margin-top: 10px;">
         <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
             <thead>
                 <tr style="text-align: left; border-bottom: 1px solid rgba(148,163,184,0.35);">
-                    <th style="padding: 8px;">Modulo</th>
-                    <th style="padding: 8px;">Funcao Principal</th>
-                    <th style="padding: 8px;">Monitoramento</th>
+                    <th style="padding: 8px;">Nível / Camada</th>
+                    <th style="padding: 8px;">Finalidade e Status</th>
                 </tr>
             </thead>
             <tbody>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>Health Central</strong></td>
-                    <td style="padding: 8px;">Registro de erros, aborts e estado publico datado</td>
-                    <td style="padding: 8px;">Consulta direta e em tempo real</td>
+                    <td style="padding: 8px;"><strong>0. Especificação &amp; Definição</strong></td>
+                    <td style="padding: 8px;">Sincronizado v2.5 (EBNF formal, <code>objeto.metodo</code>, 60 itens básicos c/ máscaras, 592 funções Pipe, <code>${ ... }</code>, <code>@_Objeto</code>, <code>#_Subtela</code>, <code>obj.inspect</code>).</td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>Watchdog</strong></td>
-                    <td style="padding: 8px;">Monitora modulos ativos e inativos com data e hora</td>
-                    <td style="padding: 8px;">Consulta direta e em tempo real</td>
+                    <td style="padding: 8px;"><strong>1. Análise Léxica &amp; Sintática</strong></td>
+                    <td style="padding: 8px;">Ativo (comentários <code>// </code>, <code># </code>, <code>REM </code>, <code>/* */</code>, <code>${ expr }</code>, blocos <code>BEGIN...END</code>, precedência <code>**</code> à direita, <code>MATCH</code>/<code>IF</code> expressões).</td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>Comunicacao</strong></td>
-                    <td style="padding: 8px;">Ponte segura entre Studio, Painel Lateral, Minipopup e Guias</td>
-                    <td style="padding: 8px;">Transporte em memoria com failback</td>
+                    <td style="padding: 8px;"><strong>2. Validação Semântica, Otimizador &amp; IR</strong></td>
+                    <td style="padding: 8px;">Equalizado (49 nós AST, CFG/SSA/DFG, folding constante, proteção <code>SEM_DOM_SOMENTE_LEITURA</code> e verificação estática).</td>
                 </tr>
                 <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
-                    <td style="padding: 8px;"><strong>Observer</strong></td>
-                    <td style="padding: 8px;">Observacao reativa de elementos, CSS, XPath, temas e eventos</td>
-                    <td style="padding: 8px;">Reativo sem polling</td>
+                    <td style="padding: 8px;"><strong>3. Contratos WIT &amp; Introspecção</strong></td>
+                    <td style="padding: 8px;">100% em paridade para DOM, UI in-place 0ms, multi-guia, feriados, extenso PT-BR e <code>obj.attrs/methods/members/parents/children/inspect</code>.</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>4. Execução de Fluxo (Motor Único AST)</strong></td>
+                    <td style="padding: 8px;">Ativo (100% MV3-safe zero <code>eval</code>, escopos UUID por fibra, <code>DEFER</code> LIFO, <code>PARALLEL</code>, <code>LOCK</code> anti-deadlock).</td>
+                </tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);">
+                    <td style="padding: 8px;"><strong>5. Observação Reativa &amp; Pipes</strong></td>
+                    <td style="padding: 8px;">Ativo (observação sem polling, <code>SIGNAL</code>/<code>EFFECT</code>, disparo de <code>%_Evento</code> e Pipe <code>|&gt;</code> universal).</td>
                 </tr>
                 <tr>
-                    <td style="padding: 8px;"><strong>Monitor Global</strong></td>
-                    <td style="padding: 8px;">Telemetria de execucao, pausa online e painel lateral</td>
-                    <td style="padding: 8px;">Sincronizado entre todas as UIs</td>
+                    <td style="padding: 8px;"><strong>6. Integração &amp; Interface Studio</strong></td>
+                    <td style="padding: 8px;">Ativo (autocompletar hierarquizado com máscaras Tab-Stop, Explorador de Objetos/Pais/Filhos, Guia Marca e pausa sincronizada).</td>
                 </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="cartao" style="margin-top: 14px;">
+    <h2>Módulos de Sistema (Infraestrutura, Saúde e Monitoramento)</h2>
+    <p class="subtitulo">
+        Arquitetura de resiliência e monitoramento contínuo em tempo real.
+    </p>
+    <div style="overflow-x: auto; margin-top: 10px;">
+        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
+            <thead>
+                <tr style="text-align: left; border-bottom: 1px solid rgba(148,163,184,0.35);">
+                    <th style="padding: 8px;">Módulo</th>
+                    <th style="padding: 8px;">Função Principal</th>
+                    <th style="padding: 8px;">Monitoramento</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);"><td style="padding: 8px;"><strong>Health Central</strong></td><td style="padding: 8px;">Registro de erros, aborts e estado público datado</td><td style="padding: 8px;">Consulta direta e em tempo real</td></tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);"><td style="padding: 8px;"><strong>Watchdog</strong></td><td style="padding: 8px;">Monitora módulos ativos e inativos com data e hora</td><td style="padding: 8px;">Consulta direta e em tempo real</td></tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);"><td style="padding: 8px;"><strong>Comunicação</strong></td><td style="padding: 8px;">Ponte segura entre Studio, Painel Lateral, Minipopup e Guias</td><td style="padding: 8px;">Transporte em memória com failback</td></tr>
+                <tr style="border-bottom: 1px solid rgba(148,163,184,0.18);"><td style="padding: 8px;"><strong>Observer</strong></td><td style="padding: 8px;">Observação reativa de elementos, CSS, XPath, temas e eventos</td><td style="padding: 8px;">Reativo sem polling</td></tr>
+                <tr><td style="padding: 8px;"><strong>Monitor Global</strong></td><td style="padding: 8px;">Telemetria de execução, pausa online e painel lateral</td><td style="padding: 8px;">Sincronizado entre todas as UIs</td></tr>
             </tbody>
         </table>
     </div>

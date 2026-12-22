@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca de Verificadores Matemáticos
 - Origem: src/lib-verificadores/MODULO.md
-- Hash: fcf8380edb53f100bf091edce967a286
-- Sign: 6d221e5c6f010845c7c22a082ce795cd44880653fe05d5ae28a71d141a54f5cf
+- Hash: bae331ebda51821fb5396920b2142b0d
+- Sign: d5e82d571234cce1eed8947d205eba1cb7a515f87b4ad4ceed402be53834033d
 - ============================================================================ -->
 
 # MODULO / BIBLIOTECA: src/lib-verificadores
@@ -17,6 +17,6 @@ Validadores matematicos e documentais (CNJ, CPF, CNPJ, PIS, datas, boletos e cha
 ## Inventario Real de Arquivos (3)
 | Arquivo | Linhas | Exportacao / Papel |
 | :--- | ---: | :--- |
-| `lib-verificadores.js` | 447 | JusGovVerificadores (self.JusGovVerificadores / window.JusGovVerificadores) |
-| `lib-verificadores-boletos.js` | 491 | LibVerificadoresBoletos (self.JusGovLibVerificadoresBoletos) extends BaseModulo |
-| `lib-verificadores-docs.js` | 558 | LibVerificadoresDocs (self.JusGovLibVerificadoresDocs) extends BaseModulo |
+| `lib-verificadores.js` | 606 | JusGovVerificadores (self.JusGovVerificadores / window.JusGovVerificadores) |
+| `lib-verificadores-boletos.js` | 614 | LibVerificadoresBoletos (self.JusGovLibVerificadoresBoletos) extends BaseModulo |
+| `lib-verificadores-docs.js` | 681 | LibVerificadoresDocs (self.JusGovLibVerificadoresDocs) extends BaseModulo |

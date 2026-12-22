@@ -32,11 +32,11 @@
  * - Arquivo: src/mod-anti-ampulheta/eproc-anti-ampulheta.css
  * - Modulo: Anti-Ampulheta eproc (InfraPHP / TRF4 / TRF2 / TJSC / TJRS / TJTO)
  * - Regras CSS: Neutralizacao da mascara InfraPHP (#divInfraAviso, #divInfraAvisoFundo, .infraAviso, .blockUI); Preservacao estrita de lotes (#divInfraBarraLocalizacao, [id*="Progresso" i], [id*="Lote" i], [id*="Assinar" i])
- * - Compatibilidade: InfraPHP e jQuery BlockUI dos sistemas eproc
+ * - Compatibilidade: InfraPHP e BlockUI dos sistemas eproc
  * ========================================================================== */
 
 /* --------------------------------------------------------------------------
- * REGRA 1: NEUTRALIZACAO DA MASCARA INFRAPHP E JQUERY BLOCKUI
+ * REGRA 1: NEUTRALIZACAO DA MASCARA INFRAPHP E BLOCKUI
  * POR QUE: A arvore de documentos do Eproc injeta a mascara de fundo cinza
  * (infraAvisoFundo) mesmo quando os dados ja estao em prefetch.
  * -------------------------------------------------------------------------- */

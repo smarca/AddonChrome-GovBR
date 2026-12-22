@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Biblioteca Core
 - Origem: src/lib/lib-ui-tela.js
-- Hash: 9836e7efb4fbbeffb82557842c8f4ff4
-- Sign: e9ac92a4bbb3b2c650912679b649ac3433d98bc762d88f4c53c211127b440697
+- Hash: 083a96d72f7a8289a623e915898e88c8
+- Sign: cb3e3f5638f9f97b78b289f90725687418c877f2fdc0ff55527fdaec37284068
 - ============================================================================ */
 
 /*
@@ -58,7 +58,8 @@
      */
     function funcaoInjecaoNaTela(payload) {
         try {
-            if (!payload || typeof document === 'undefined' || !document.body) return false;
+            /* UI-08: Permite montagem na raiz HTML mesmo antes do body estar pronto */
+if (!payload || typeof document === 'undefined' || !(document.documentElement || document.body)) return false;
             const idHost = String(payload.idHost || 'jusgov-ui-tela-top-layer');
             const mensagem = String(payload.mensagem || '');
             if (!mensagem.trim()) return false;
@@ -76,8 +77,7 @@
                 }
                 host.style.cssText = 'position:fixed !important;top:0 !important;left:0 !important;width:0;height:0;border:none;padding:0;margin:0;background:transparent;overflow:visible;pointer-events:none;z-index:2147483647 !important;isolation:isolate !important;';
                 const shadow = host.attachShadow({ mode: 'closed' });
-                const style = document.createElement('style');
-                style.textContent = `
+                const cssToastTxt = `
                     .jusgov-tela-toast {
                         position: fixed;
                         z-index: 2147483647;
@@ -99,10 +99,17 @@
                         display: none;
                     }
                 `;
+                /* ENG-00.1 / NAT-07: Delega CSS do Shadow DOM a BaseModulo.aplicarCssNativo (Constructable Stylesheets) */
+                if (typeof JusGovBaseModulo !== 'undefined' && typeof JusGovBaseModulo.aplicarCssNativo === 'function') {
+                    JusGovBaseModulo.aplicarCssNativo(shadow, cssToastTxt, 'jusgov-tela-toast-css');
+                } else {
+                    const style = document.createElement('style');
+                    style.textContent = cssToastTxt;
+                    shadow.appendChild(style);
+                }
                 const caixa = document.createElement('div');
                 caixa.className = 'jusgov-tela-toast';
                 caixa.setAttribute('data-jusgov-ignore', 'true');
-                shadow.appendChild(style);
                 shadow.appendChild(caixa);
                 (document.documentElement || document.body).appendChild(host);
                 host.__jusgovUiTelaCaixa = caixa;
@@ -168,8 +175,9 @@
                     if (!e) return;
                     const agora = (typeof performance !== 'undefined' && typeof performance.now === 'function') ? performance.now() : Date.now();
                     const tecla = String(e.key || '').toLowerCase();
-                    if (tecla === 'insert' || e.keyCode === 45) return;
-                    if ((agora - tsInicio) < CARENCIA_MS && (tecla === 'escape' || tecla === 'esc' || e.keyCode === 27)) return;
+                    /* CYC-04: Substitui e.keyCode obsoleto por e.code padrao W3C */
+                    if (tecla === 'insert' || e.code === 'Insert') return;
+                    if ((agora - tsInicio) < CARENCIA_MS && (tecla === 'escape' || tecla === 'esc' || e.code === 'Escape')) return;
                     ocultarAgora();
                 };
                 const aoKeyUp = (e) => {
@@ -280,6 +288,28 @@
                     posicao: String((opcoes && opcoes.posicao) || 'topo_centro')
                 };
                 if (!payload.mensagem.trim()) return false;
+            /* ENG-17 / ADR-128: Roteia exibição visual prioritariamente pelo Módulo de Interface (`JusGovInterfaceUsuario`) */
+            try {
+                const uiMod = (typeof globalThis !== 'undefined' && globalThis.JusGovInterfaceUsuario)
+                    || (typeof self !== 'undefined' && self.JusGovInterfaceUsuario)
+                    || (typeof window !== 'undefined' && window.JusGovInterfaceUsuario)
+                    || null;
+                if (uiMod && typeof uiMod.obterCliente === 'function' && !(opcoes && opcoes._ignorarInterfaceCentral)) {
+                    const ownerUi = String((opcoes && (opcoes.owner || opcoes.moduloId)) || 'interface_usuario');
+                    const cliUi = uiMod.obterCliente(ownerUi);
+                    if (cliUi && typeof cliUi.notificar === 'function') {
+                        const corLow = String(payload.corBorda || '').toLowerCase();
+                        const tipoUi = (opcoes && opcoes.tipo) || (corLow.includes('ef4444') || corLow.includes('dc2626') ? 'erro' : (corLow.includes('f59e0b') ? 'aviso' : (corLow.includes('10b981') ? 'sucesso' : 'info')));
+                        const rUi = await cliUi.notificar({
+                            tipo: tipoUi,
+                            mensagem: payload.mensagem,
+                            duracaoMs: payload.duracaoMs > 0 ? payload.duracaoMs : undefined,
+                            origem: ownerUi
+                        });
+                        if (rUi && rUi.ok) return true;
+                    }
+                }
+            } catch (_) { }
                 await chrome.scripting.executeScript({
                     target: { tabId, frameIds: [0] },
                     func: funcaoInjecaoNaTela,
@@ -331,7 +361,7 @@
                     const resp = await new Promise((resolve) => {
                         let fim = false;
                         const timerIpcTela = setTimeout(() => { if (!fim) { fim = true; resolve(null); } }, 3500);
-                        chrome.runtime.sendMessage({ acao: 'EXIBIR_MENSAGEM_NA_TELA', payload }, (r) => {
+                        ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('interface_usuario', { acao: 'EXIBIR_MENSAGEM_NA_TELA', payload }, (r) => {
                             if (fim) return;
                             fim = true;
                             clearTimeout(timerIpcTela);
@@ -361,7 +391,7 @@
             const ehHeadless = (typeof window !== 'undefined' && Boolean(window.__TESTE_HEADLESS__));
             if (!ehHeadless && typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
                 try {
-                    chrome.runtime.sendMessage({ acao: 'OCULTAR_MENSAGEM_NA_TELA', idHost: alvoId }).catch(() => { });
+                    ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('interface_usuario', { acao: 'OCULTAR_MENSAGEM_NA_TELA', idHost: alvoId }).catch(() => { });
                 } catch (_) { }
             }
             try {
@@ -376,7 +406,7 @@
     return Object.freeze(GerenciadorUiTela);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

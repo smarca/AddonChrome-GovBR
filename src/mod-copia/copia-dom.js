@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-dom.js
-- Hash: 5e2ec6c7de08ead87f4e85596c26183c
-- Sign: 381aac63ef8972d8402108b2dc3b27de5d88f4cff8434c383661f5f66634ff86
+- Hash: d543793db3f0197e1f2045d505921ffd
+- Sign: 653293e0d3b814645cddb981c3bb58fecd249c71edf2b13911c296b95a222938
 - ============================================================================ */
 
 /*
@@ -75,7 +75,8 @@
             }
             try {
                 if (typeof document !== 'undefined') {
-                    document.querySelectorAll('#jusgov-modal-mapeamento-regra, .jusgov-dialog-input-rapido, #jusgov-hospedeiro-top-layer, #jusgov-inspetor-tempo-real, [data-jusgov-inspetor="true"]').forEach((el) => el.remove());
+                    /* SC-06: Remove tambem containers de Flash, Marcadores, Avisos e folhas de estilo orfas no teardown */
+                    document.querySelectorAll('#jusgov-modal-mapeamento-regra, .jusgov-dialog-input-rapido, #jusgov-hospedeiro-top-layer, #jusgov-inspetor-tempo-real, [data-jusgov-inspetor="true"], #jusgov-flash-contour-container, #jusgov-pasted-markers-container, #jusgov-validacao-flutuante, #jusgov-ui-tela-top-layer, #jusgov-style-selecao-amarela').forEach((el) => el.remove());
                 }
             } catch (_) { }
             if (typeof window !== 'undefined') {
@@ -177,7 +178,7 @@
             document.addEventListener('mouseup', p(d.aoMouseUpRedeSeguranca), { capture: true, passive: true, signal });
             window.addEventListener('blur', p(d.aoWindowBlur), { passive: true, signal });
             window.addEventListener('focus', p(d.restaurarSelecaoCampoEditavel), { passive: true, signal });
-            window.addEventListener('scroll', p(d.aoScrollGlobal), { capture: true, passive: true, signal });
+            /* SC-06: Escuta scroll apenas uma vez em document (capture ja cobre viewport e sub-containers rolaveis) */
             document.addEventListener('scroll', p(d.aoScrollGlobal), { capture: true, passive: true, signal });
             window.addEventListener('resize', p(d.aoScrollGlobal), { passive: true, signal });
 
@@ -189,7 +190,7 @@
     return Object.freeze(CopiaDomListeners);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

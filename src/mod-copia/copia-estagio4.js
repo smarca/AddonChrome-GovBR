@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-estagio4.js
-- Hash: 2dfbd773670bb8121461a71e14cd2483
-- Sign: 5a7b2621d8a12236a71fbba5371e7b9b9334556affee7d6c5e9e0169305c3289
+- Hash: 79615e7fdc4a9e045c803200339f7ad2
+- Sign: 7a074a9c8fa8dfcdfd42915cba4ab5b4f5f0d9961809d43f702cef01deeded76
 - ============================================================================ */
 
 /*
@@ -137,22 +137,30 @@
                         }
                     }
 
+                    /* SEL-06: Casamento exato por par de aspas (retas e tipograficas) evita fechar " em ' interno */
                     if (this.eCaractereAspas(ch)) {
-                        const antesEhEspacoOuInicio = (pos === 0 || this.eEspacoBranco(texto[pos - 1]) || this.eDelimitadorPar(texto[pos - 1]));
+                        const mapaAspasAbre = { '"': '"', "'": "'", '`': '`', '“': '”', '‘': '’', '«': '»' };
+                        const mapaAspasFecha = { '"': '"', "'": "'", '`': '`', '”': '“', '’': '‘', '»': '«' };
+                        const incluirAsp = incluirDelimitadoresExternos || (pos === idx);
+                        const ehAberturaExplicita = (ch === '“' || ch === '‘' || ch === '«');
+                        const ehFechamentoExplicito = (ch === '”' || ch === '’' || ch === '»');
+                        const antesEhEspacoOuInicio = ehAberturaExplicita || (!ehFechamentoExplicito && (pos === 0 || this.eEspacoBranco(texto[pos - 1]) || this.eDelimitadorPar(texto[pos - 1])));
                         if (antesEhEspacoOuInicio) {
+                            const parFecha = mapaAspasAbre[ch] || ch;
                             for (let i = pos + 1; i < texto.length; i++) {
                                 if (this.eQuebraDeLinha(texto[i])) break;
-                                if (this.eCaractereAspas(texto[i])) {
-                                    return incluirDelimitadoresExternos
+                                if (texto[i] === parFecha) {
+                                    return incluirAsp
                                         ? { inicio: pos, fim: i + 1 }
                                         : { inicio: pos + 1, fim: i };
                                 }
                             }
                         } else {
+                            const parAbre = mapaAspasFecha[ch] || ch;
                             for (let i = pos - 1; i >= 0; i--) {
                                 if (this.eQuebraDeLinha(texto[i])) break;
-                                if (this.eCaractereAspas(texto[i])) {
-                                    return incluirDelimitadoresExternos
+                                if (texto[i] === parAbre) {
+                                    return incluirAsp
                                         ? { inicio: i, fim: pos + 1 }
                                         : { inicio: i + 1, fim: pos };
                                 }
@@ -199,6 +207,64 @@
                 }
             }
 
+            /* SEL-06: Detecta tambem quando o clique ocorre NO INTERIOR de citacao entre aspas ("...", “...”, «...») */
+            const paresAspasInternas = [
+                ['"', '"'],
+                ['“', '”'],
+                ['«', '»'],
+                ["'", "'"],
+                ['‘', '’']
+            ];
+            let melhorAsp = null;
+            for (let pIdx = 0; pIdx < paresAspasInternas.length; pIdx++) {
+                const [chA, chF] = paresAspasInternas[pIdx];
+                const ehApostrofo = (posAp) => (
+                    chA === "'" && posAp > 0 && this.eAlfanumericoUnicode(texto[posAp - 1]) &&
+                    (posAp + 1 < texto.length) && this.eAlfanumericoUnicode(texto[posAp + 1])
+                );
+                let iniAsp = -1;
+                if (chA === chF) {
+                    /* EST-03: Paridade obrigatoria na linha atual (evita casar texto FORA entre duas citacoes distintas: "oi" e "tchau") */
+                    let qtdAntes = 0;
+                    for (let i = idx - 1; i >= 0; i--) {
+                        if (this.eQuebraDeLinha(texto[i])) break;
+                        if (texto[i] === chA && !ehApostrofo(i)) {
+                            if (iniAsp === -1) iniAsp = i;
+                            qtdAntes++;
+                        }
+                    }
+                    if ((qtdAntes % 2) !== 1) iniAsp = -1;
+                } else {
+                    for (let i = idx - 1; i >= 0; i--) {
+                        if (this.eQuebraDeLinha(texto[i])) break;
+                        if (texto[i] === chA) {
+                            iniAsp = i;
+                            break;
+                        }
+                        if (texto[i] === chF) break;
+                    }
+                }
+                if (iniAsp === -1) continue;
+                let fimAsp = -1;
+                for (let i = Math.max(idx, iniAsp + 1); i < texto.length; i++) {
+                    if (this.eQuebraDeLinha(texto[i])) break;
+                    if (texto[i] === chF) {
+                        if (chF === "'" && i > 0 && this.eAlfanumericoUnicode(texto[i - 1]) && (i + 1 < texto.length) && this.eAlfanumericoUnicode(texto[i + 1])) continue;
+                        fimAsp = i;
+                        break;
+                    }
+                }
+                if (fimAsp > iniAsp + 1 && idx >= iniAsp && idx <= fimAsp) {
+                    const cand = incluirDelimitadoresExternos
+                        ? { inicio: iniAsp, fim: fimAsp + 1 }
+                        : { inicio: iniAsp + 1, fim: fimAsp };
+                    if (!melhorAsp || (cand.fim - cand.inicio) < (melhorAsp.fim - melhorAsp.inicio)) {
+                        melhorAsp = cand;
+                    }
+                }
+            }
+            if (melhorAsp) return melhorAsp;
+
             return null;
         }
     }
@@ -207,7 +273,7 @@
     window.JusGovEstagioDelimitadores = Object.freeze(EstagioDelimitadores);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

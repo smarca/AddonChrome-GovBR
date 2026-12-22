@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-planos-inteligente.js
-- Hash: 4788b4fb88f2622854429abf87787024
-- Sign: 599324ffa969b33a00271e48a0a4fdba881f371f327b309bfabec3e4d71674f4
+- Hash: 599c06771b494c27628297f7cf3b45c0
+- Sign: 79e94c2f03704815633909fc515420ce1b0a20285ead3f7d8143f3265397f08f
 - ============================================================================ */
 
 /*
@@ -97,16 +97,18 @@
         /* Método: avaliar Decisao ERota Assincrona */
         avaliarDecisaoERotaAssincrona(planoId, resumoDia = {}, forcar = false) {
             const agora = Date.now();
-            if (!forcar && this.snapshotDecisaoAtiva && (agora - this._ultimaAvaliacaoTs) < 180000) {
+            const plano = this.obterPlano(planoId);
+            /* PROD-04: Invalida cache imediatamente se o usuario trocou de plano */
+            if (!forcar && this.snapshotDecisaoAtiva && this.snapshotDecisaoAtiva.planoId === plano.id && (agora - this._ultimaAvaliacaoTs) < 180000) {
                 return this.snapshotDecisaoAtiva;
             }
-            const plano = this.obterPlano(planoId);
             const t = (resumoDia && resumoDia.totaisDia) || {};
-            const ativoMin = Number(t.ativoMin) || 0;
-            const cliques = Number(t.cliques) || 0;
-            const mouseM = Number(t.mouseM) || 0;
-            const rolM = Number(t.rolagemM) || 0;
-            const trocas = Number(t.trocasGuia) || 0;
+            /* PROD-04: Clamp >= 0 evita NaN em Math.pow(negativo, plano.gamma fracionario) */
+            const ativoMin = Math.max(0, Number(t.ativoMin) || 0);
+            const cliques = Math.max(0, Number(t.cliques) || 0);
+            const mouseM = Math.max(0, Number(t.mouseM) || 0);
+            const rolM = Math.max(0, Number(t.rolagemM) || 0);
+            const trocas = Math.max(0, Number(t.trocasGuia) || 0);
 
             // Modelo bifasico continuo (PINT-05): Fadiga Pontual (5m) + Fadiga Diaria + Energia Homeostatica
             const cargaBio = ((cliques / 400) + (mouseM / 25) + (rolM / 18)) / Math.max(0.4, plano.sErg);
@@ -169,7 +171,7 @@
     return JusGovPomodoroInteligente;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

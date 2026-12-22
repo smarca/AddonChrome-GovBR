@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Anti-Ampulheta
 - Origem: src/mod-anti-ampulheta/popup.html
-- Hash: 55ec809bebeabad86ecfaf7f466f8084
-- Sign: b168644f07703987847a56023c47a8328b061b2d3a92c353ab0816341a06d097
+- Hash: eedf39d42c437feab8543f9c8e107d1a
+- Sign: fd8e1e43c1d1bca575f61f33883d1cef086207a153a48ab9141dd4ed42c07921
 - ============================================================================ -->
 
 <!--
@@ -39,18 +39,19 @@
             </div>
             <div class="grupo-corpo">
                 <div id="listaTemasPopup" style="display: none; flex-direction: column; gap: 4px;"></div>
-                <div id="relatorioTemasPopup" style="display: none; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #cbd5e1; user-select: text; -webkit-user-select: text;">
+                <!-- UI-13: Tokens adaptativos de tema (claro/escuro) evitam texto ilegivel no modo escuro -->
+                <div id="relatorioTemasPopup" style="display: none; flex-direction: column; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--borda-suave); user-select: text; -webkit-user-select: text;">
                     <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                        <span style="font-size:11px; font-weight:700; color:#0f172a;">Relatório Selecionável (Classes &amp; Objetos)</span>
+                        <span style="font-size:11px; font-weight:700; color:var(--texto-forte);">Relatório Selecionável (Classes &amp; Objetos)</span>
                         <div style="display:flex; gap:4px;">
                             <button type="button" id="btnCiclarObjetosTemaPopup" class="btn-mini-acao" style="font-size:10px; padding:2px 6px; cursor:pointer;" title="Destacar objetos e classes afetados na página usando o minipopup do inspetor">Destacar</button>
                             <button type="button" id="btnCopiarRelatorioTemaPopup" class="btn-mini-acao" style="font-size:10px; padding:2px 6px; cursor:pointer;" title="Copiar classes modificadoras e objetos afetados">Copiar</button>
                         </div>
                     </div>
-                    <div style="font-size:10.5px; font-weight:700; color:#1d4ed8;">Classes Modificadoras:</div>
-                    <div id="listaClassesModificadorasPopup" style="font-family:monospace; font-size:10.5px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px; max-height:95px; overflow:auto; user-select:text; -webkit-user-select:text; white-space:pre-wrap; word-break:break-all;"></div>
-                    <div style="font-size:10.5px; font-weight:700; color:#047857;">Objetos Afetados:</div>
-                    <div id="listaObjetosAfetadosPopup" style="font-family:monospace; font-size:10.5px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px; max-height:95px; overflow:auto; user-select:text; -webkit-user-select:text; white-space:pre-wrap; word-break:break-all;"></div>
+                    <div style="font-size:10.5px; font-weight:700; color:var(--cor-primaria);">Classes Modificadoras:</div>
+                    <div id="listaClassesModificadorasPopup" style="font-family:monospace; font-size:10.5px; background:var(--fundo-pagina); color:var(--texto-forte); border:1px solid var(--borda-suave); border-radius:4px; padding:5px; max-height:95px; overflow:auto; user-select:text; -webkit-user-select:text; white-space:pre-wrap; word-break:break-all;"></div>
+                    <div style="font-size:10.5px; font-weight:700; color:var(--cor-sucesso, #10b981);">Objetos Afetados:</div>
+                    <div id="listaObjetosAfetadosPopup" style="font-family:monospace; font-size:10.5px; background:var(--fundo-pagina); color:var(--texto-forte); border:1px solid var(--borda-suave); border-radius:4px; padding:5px; max-height:95px; overflow:auto; user-select:text; -webkit-user-select:text; white-space:pre-wrap; word-break:break-all;"></div>
                 </div>
             </div>
         </section>

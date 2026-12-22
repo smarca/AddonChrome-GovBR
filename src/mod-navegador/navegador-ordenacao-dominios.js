@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Gerenciador de Guias e Navegador
 - Origem: src/mod-navegador/navegador-ordenacao-dominios.js
-- Hash: 44ccb3f1f86bf5649ca179cf971e4a92
-- Sign: 06c511a9da22b2e69fae7d002a4214a6c2836cfa6f4d7618d5b4924488f8c0a1
+- Hash: 27b32af06ea04e3ce6ad3d0c9ff24bc2
+- Sign: 42a6516f340814efc3bb64e389890570046b3cdb72df29acb39e3d19ab3f93a3
 - ============================================================================ */
 
 /*
@@ -14,7 +14,7 @@
  * - Arquivo: src/mod-navegador/navegador-ordenacao-dominios.js
  * - Classe Exportada: NavegadorOrdenacaoDominios (self.JusGovNavegadorOrdenacaoDominios) extends BaseModulo
  * - Métodos Públicos: extrairDominio, extrairInfoDominio, compararAbasParaOrdenacao, registrarCriacaoAba, compararPorCriacaoCronologica, static instalarEm(proto)
- * - Regras / Seções: ENG-00 (POO: Herança extends BaseModulo, SRP), ARQ-10 (Seção 6.259)
+ * - Regras / Seções: ENG-00 (POO: Herança extends BaseModulo, SRP), ARQ-10 (Seção 6.259), ADR-187 (Parte 2.2 browser.publicSuffix), ADR-202, ROOT-22
  */
 
 (function (raiz, fabrica) {
@@ -36,10 +36,20 @@
             destruir() { return true; }
         };
 
+    const NULL_NAV_DOMINIOS = Object.freeze({
+        extrairDominio: () => 'desconhecido',
+        extrairInfoDominio: () => ({ baseDominio: '', subDominio: '', ehPuro: true, caminho: '', urlNormalizada: '' }),
+        compararAbasParaOrdenacao: () => 0,
+        registrarCriacaoAba: () => undefined,
+        compararPorCriacaoCronologica: () => 0
+    });
+
     class NavegadorOrdenacaoDominios extends Base {
         constructor() {
             super('NavegadorOrdenacaoDominios');
         }
+
+        static get NULL_OBJECT() { return NULL_NAV_DOMINIOS; }
 
         static instalarEm(proto) {
             if (!proto || typeof proto !== 'object') return false;
@@ -72,7 +82,8 @@
          * FUNÇÃO: extrairInfoDominio
          * OBJETIVO: Decompor uma URL em base de domínio (ex: 'trf1.jus.br'), subdomínio ('pje1g', 'www'),
          * flag indicando se é domínio puro/raiz (sem subdomínios adicionais) e o caminho completo.
-         * Suporta domínios públicos brasileiros (.jus.br, .gov.br, .leg.br, .mp.br, .com.br, etc.).
+         * Parte 2.2 (ADR-187 / ADR-202): delega eTLD+1 a JusGovStorageDbBridge.publicSuffix() quando disponível,
+         * preservando fallback local determinístico (ROOT-22 Safe-Delete) para domínios públicos brasileiros.
          * @param {string} urlStr
          * @returns {Object}
          */
@@ -90,7 +101,24 @@
                     return { baseDominio: host, subDominio: '', ehPuro: true, caminho, urlNormalizada: u.href.toLowerCase() };
                 }
 
-                // Detecta sufixos ccTLD/SLD comuns (.jus.br, .gov.br, .leg.br, .mp.br, .com.br, etc.)
+                /* Parte 2.2 (ADR-187 / ADR-202): Delegação unificada a browser.publicSuffix (eTLD+1) */
+                const SdbCls = (raiz && raiz.JusGovStorageDbBridge) || (typeof self !== 'undefined' ? self.JusGovStorageDbBridge : null);
+                if (SdbCls && typeof SdbCls.publicSuffix === 'function') {
+                    const ps = SdbCls.publicSuffix(urlStr);
+                    if (ps && ps.domain) {
+                        const baseDominio = String(ps.domain).toLowerCase();
+                        const subDominio = String(ps.subdomain || '').toLowerCase();
+                        return {
+                            baseDominio,
+                            subDominio,
+                            ehPuro: subDominio === '',
+                            caminho,
+                            urlNormalizada: u.href.toLowerCase()
+                        };
+                    }
+                }
+
+                /* Fallback local determinístico (ROOT-22 Safe-Delete) para sufixos ccTLD/SLD */
                 const rsOrd = (typeof JusGovCfgDefaults !== 'undefined' && typeof JusGovCfgDefaults.obterRegrasSistema === 'function')
                     ? JusGovCfgDefaults.obterRegrasSistema()
                     : (typeof self !== 'undefined' ? self.__JUSGOV_REGRAS_SISTEMA_JSON__ : null);
@@ -101,7 +129,7 @@
                 const penultima = partes[partes.length - 2];
                 const ultima = partes[partes.length - 1];
                 if (ultima.length === 2 && (penultima.length <= 3 || sufixosSld.includes(penultima))) {
-                    numSufixo = 2; // ex: jus.br
+                    numSufixo = 2;
                 }
 
                 const indiceBase = Math.max(0, partes.length - numSufixo - 1);
@@ -124,8 +152,6 @@
         /**
          * FUNÇÃO: compararAbasParaOrdenacao
          * OBJETIVO: Comparador determinístico avançado para reordenação de abas do navegador.
-         * Garante que em ordenação por domínio ou URL, o domínio puro/raiz venha sempre antes dos subdomínios,
-         * seguido do restante e do caminho completo quando aplicável.
          * @param {Object} a
          * @param {Object} b
          * @param {string} [criterio]
@@ -189,17 +215,14 @@
                 return (sentido === 'dir_esq') ? (tA - tB) : (tB - tA);
             }
 
-            // Critérios baseados em Domínio: 'dominio_criacao', 'url', 'dominio_titulo', 'dominio_acesso', 'dominio_ativacao'
             const infoA = this.extrairInfoDominio(urlA);
             const infoB = this.extrairInfoDominio(urlB);
 
-            // 1. Agrupamento pelo Base Domínio (ex: 'trf1.jus.br' agrupado)
             const cmpBase = infoA.baseDominio.localeCompare(infoB.baseDominio);
             if (cmpBase !== 0) {
                 return (sentido === 'dir_esq') ? -cmpBase : cmpBase;
             }
 
-            // 2. Sub-critérios subordinados ao Domínio:
             if (crit === 'dominio_titulo') {
                 const titA = (a.title || '').toLowerCase();
                 const titB = (b.title || '').toLowerCase();
@@ -224,7 +247,6 @@
                 return (sentido === 'dir_esq') ? (tA - tB) : (tB - tA);
             }
 
-            // 3. URL Completa: Domínio Puro antes dos subdomínios, seguido pelo caminho completo
             if (infoA.ehPuro && !infoB.ehPuro) return (sentido === 'dir_esq') ? 1 : -1;
             if (!infoA.ehPuro && infoB.ehPuro) return (sentido === 'dir_esq') ? -1 : 1;
 
@@ -289,7 +311,7 @@
     return Object.freeze(NavegadorOrdenacaoDominios);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {
@@ -345,7 +367,6 @@
                     eventHash,
                     eventoUid
                 }, (detalhes && typeof detalhes === 'object') ? detalhes : {});
-                /* ADR-126: Direto-First no Comunicador Local (zero latência no mesmo processo) + IPC como Failback/Cross-Contexto */
                 if (_despacharViaLocal(ehAbort, msg, payload)) {
                     return { ok: true, eventoUid, eventHash, transporte: 'direto_local' };
                 }

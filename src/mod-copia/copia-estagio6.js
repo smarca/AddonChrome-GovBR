@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-estagio6.js
-- Hash: a852ae48de10640c89c830d700013c24
-- Sign: 03f7d3de8155ecea249b489f767190cb2f9a1e3bcc8e9a9f81a1dbf90e3c25dc
+- Hash: 7ab030de0028be878fca73f2a4470686
+- Sign: 0ec4497998147c6b941e1ab5e7fe746506f384f52b6e8d37111ca0f1956911b6
 - ============================================================================ */
 
 /*
@@ -120,7 +120,8 @@
             if (!el) return null;
             const base = (el.nodeType === Node.TEXT_NODE) ? el.parentElement : el;
             if (!base) return null;
-            return (typeof base.closest === 'function') ? base.closest('tr, [role="row"]') : null;
+            /* EST-05: Alinha com tabelas RichFaces PJe 1.x */
+            return (typeof base.closest === 'function') ? base.closest('tr, [role="row"], .rich-table-row') : null;
         }
 
         /**
@@ -130,7 +131,8 @@
             if (!el) return null;
             const base = (el.nodeType === Node.TEXT_NODE) ? el.parentElement : el;
             if (!base) return null;
-            return (typeof base.closest === 'function') ? base.closest('td, th, [role="cell"], [role="gridcell"]') : null;
+            /* EST-05: Paridade integral com isCelulaTabelaDadosLeitura (.rich-table-cell) */
+            return (typeof base.closest === 'function') ? base.closest('td, th, [role="cell"], [role="gridcell"], .rich-table-cell') : null;
         }
 
         /**
@@ -148,7 +150,7 @@
     window.JusGovEstagioTabelas = Object.freeze(EstagioTabelas);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

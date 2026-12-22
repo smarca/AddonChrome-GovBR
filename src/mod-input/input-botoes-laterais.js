@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Teclado e Mouse
 - Origem: src/mod-input/input-botoes-laterais.js
-- Hash: d7983e936181bbcc6d01542b884150f4
-- Sign: 3635ea345f5b6eaa63b806379b7c1a0a7e1d04a22b26d46d51364be9638a9c3a
+- Hash: 7c2c99787999b0d04684756be4447100
+- Sign: 4d8d605bd31e8ab68548ae8db70d5a6d8d4f99d914d937eaa552d6d930e596a2
 - ============================================================================ */
 
 /*
@@ -94,12 +94,12 @@
          * @returns {boolean}
          */
         #ehBotao4Voltar(e) {
-            /* Passo 1.2: Checagem por teclado driver (BrowserBack), button (3), which (4) ou bitmask (8) */
+            /* Passo 1.2 / CI-08: Checagem padrao W3C (BrowserBack, button 3 ou bitmask 8 sem keyCode/which obsoletos) */
             if (!e) return false;
             if (e.type === 'keydown' || e.type === 'keyup') {
-                return e.key === 'BrowserBack' || e.keyCode === 166;
+                return e.key === 'BrowserBack' || e.code === 'BrowserBack';
             }
-            return e.button === 3 || e.which === 4 || (typeof e.buttons === 'number' && (e.buttons & 8) === 8);
+            return e.button === 3 || (typeof e.buttons === 'number' && (e.buttons & 8) === 8);
         }
 
         /**
@@ -108,12 +108,12 @@
          * @returns {boolean}
          */
         #ehBotao5Avancar(e) {
-            /* Passo 1.3: Checagem por teclado driver (BrowserForward), button (4), which (5) ou bitmask (16) */
+            /* Passo 1.3 / CI-08: Checagem padrao W3C (BrowserForward, button 4 ou bitmask 16 sem keyCode/which obsoletos) */
             if (!e) return false;
             if (e.type === 'keydown' || e.type === 'keyup') {
-                return e.key === 'BrowserForward' || e.keyCode === 167;
+                return e.key === 'BrowserForward' || e.code === 'BrowserForward';
             }
-            return e.button === 4 || e.which === 5 || (typeof e.buttons === 'number' && (e.buttons & 16) === 16);
+            return e.button === 4 || (typeof e.buttons === 'number' && (e.buttons & 16) === 16);
         }
 
         /**
@@ -164,7 +164,7 @@
             try {
                 if (typeof window !== 'undefined' && window.__JUSGOV_AUDITORIA_EM_CURSO__) return true;
                 if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.sendMessage === 'function') {
-                    const promessa = chrome.runtime.sendMessage(payload);
+                    const promessa = ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('input', payload);
                     if (promessa && typeof promessa.catch === 'function') {
                         promessa.catch(() => { });
                     }
@@ -192,7 +192,7 @@
     return Object.freeze(BotoesLateraisMouse);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

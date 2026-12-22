@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Automação de Tarefas (Beta)
 - Origem: src/mod-automate/automate-studio.css
-- Hash: 4cbd44a9a5f3be05acac6e584a32bc61
-- Sign: 0538ea91176e639455d92da1c4019e98df86f55adbbbd7bf778b0ec3ce5a48e9
+- Hash: 653ea1cd2b7c2195ed3e8ae828f80c74
+- Sign: 380688138a21c4a23097dde61a30f69a641d7f0e7b93c4140364b0e20f47c0e0
 - ============================================================================ */
 
 @charset "UTF-8";
@@ -12,7 +12,7 @@
  * @MAPA-IA:
  * - Arquivo: src/mod-automate/automate-studio.css
  * - Responsabilidade: Folha de estilos externa dedicada do Studio de Automação por Contextos
- *   (extraída do <style> inline de automate-studio.html — ADR-028 / ARQ-49).
+ *   (extraída do <style> inline de automate-studio.html - ADR-028 / ARQ-49).
  */
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -152,7 +152,7 @@ body.modo-embed .studio-palco-raiz {
 .jg-btn-switch-ciclico:hover {
     filter: brightness(1.12);
 }
-/* ADR-027: Polish Studio — focus rings, micro-interações e scrollbars discretas */
+/* ADR-027: Polish Studio - focus rings, micro-interações e scrollbars discretas */
 #containerAutomateComandosObjetos button {
     transition: filter 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
 }
@@ -227,7 +227,33 @@ body.modo-embed .studio-palco-raiz {
     text-align: center;
     flex-shrink: 0;
 }
+.studio-code-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    background: #020617;
+    overflow: hidden;
+}
+.studio-code-highlight-layer {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 10px;
+    font-family: Consolas, "Cascadia Code", monospace;
+    font-size: 12px;
+    line-height: 17.4px;
+    tab-size: 2;
+    white-space: pre;
+    overflow: hidden;
+    pointer-events: none;
+    color: #e2e8f0;
+    box-sizing: border-box;
+    z-index: 1;
+}
 .studio-code-textarea-live {
+    position: relative;
+    z-index: 2;
     flex: 1 1 auto;
     min-width: 0;
     border: none !important;
@@ -236,6 +262,32 @@ body.modo-embed .studio-palco-raiz {
     white-space: pre !important;
     overflow: auto;
 }
+.studio-code-textarea-live.has-highlight {
+    background: transparent !important;
+    color: transparent !important;
+    -webkit-text-fill-color: transparent;
+    caret-color: #f8fafc;
+}
+.studio-code-textarea-live.has-highlight::selection {
+    background: rgba(56, 189, 248, 0.32);
+    -webkit-text-fill-color: transparent;
+}
+/* ADR-233: Paleta Oficial de Realce Marca v2.5 */
+.mk-kw { color: #c084fc; font-weight: 700; }
+.mk-com { color: #64748b; font-style: italic; }
+.mk-com-err { color: #fca5a5; text-decoration: wavy underline #ef4444; font-style: italic; }
+.mk-off { color: #f59e0b; background: rgba(245, 158, 11, 0.16); border-radius: 2px; font-weight: 700; }
+.mk-str { color: #86efac; }
+.mk-interp { color: #f472b6; font-weight: 700; }
+.mk-var { color: #a3e635; }
+.mk-obj { color: #38bdf8; font-weight: 700; }
+.mk-win { color: #2dd4bf; font-weight: 700; }
+.mk-evt { color: #fb923c; font-weight: 700; }
+.mk-num { color: #fcd34d; }
+.mk-bool { color: #fb7185; font-weight: 700; }
+.mk-dom { color: #7dd3fc; }
+.mk-op { color: #93c5fd; }
+.mk-fn { color: #fde68a; }
 .studio-fluxo-bp-chip {
     display: inline-flex;
     align-items: center;
@@ -357,7 +409,7 @@ body.modo-embed .studio-palco-raiz {
     max-width: 200px;
 }
 
-/* ADR-086 (1b): Barra Categorizada de Snippets + Painel Expansível de Ajuda (Fonte Única definicao-linguagem-marca.json) */
+/* ADR-086 / ADR-229: Barra Categorizada de Snippets + Painel Expansível de Ajuda Marca v2.5 (Fonte Única catalogo-ssot.json) */
 .studio-help-panel {
     display: none;
     flex-direction: column;

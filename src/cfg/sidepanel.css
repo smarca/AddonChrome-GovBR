@@ -3,9 +3,11 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Núcleo Base (Painel Lateral Nativo Chrome Side Panel)
 - Origem: src/cfg/sidepanel.css
-- Hash: e17bcf4122c007e95d9c22b5d1b22b14
-- Sign: 30fbe7bafbaccfabfbe992bcbdaa8b24e865eaca54e0e9fed39b76d34bfe77b4
+- Hash: 02b205bdc5c13d2985dc9fa83c58ddd8
+- Sign: 0a78877bc20afc0cbae5a93b926f465633661edb1211af699cca8747679705f0
 - ============================================================================ */
+
+@charset "UTF-8";
 
 /*
  * @MAPA-IA:
@@ -17,6 +19,8 @@
 
 * { box-sizing: border-box; }
 html, body {
+    /* UI-12: Garante barras de rolagem e dropdowns nativos em modo escuro no Painel Lateral */
+    color-scheme: dark;
     margin: 0; padding: 0; height: 100%;
     background: #0b1120; color: #e2e8f0;
     font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -62,6 +66,17 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 }
 .sp-mode-btn:hover { color: #f8fafc; border-color: #334155; }
 .sp-mode-btn.ativa { background: #1d4ed8; border-color: #3b82f6; color: #ffffff; }
+.sp-ctx-bar {
+    display: flex; align-items: center; gap: 4px;
+    padding: 3px 7px; background: #09101f; border-bottom: 1px solid #1e293b;
+}
+.sp-ctx-bar.is-indefinido { background: rgba(245, 158, 11, 0.14); border-bottom-color: #f59e0b; }
+.sp-ctx-bar.is-indefinido .sp-ctx-select { border-color: #f59e0b; color: #fde68a; }
+.sp-ctx-ico { font-size: 11px; flex-shrink: 0; }
+.sp-ctx-select { flex: 1 1 auto; min-width: 0; padding: 2px 4px; font-size: 10px; }
+.sp-ctx-qtd { flex-shrink: 0; }
+html[data-densidade^="ultra"] .sp-ctx-bar { padding: 2px 5px; gap: 3px; }
+html[data-densidade$="_colado"] .sp-ctx-bar { padding: 1px 3px; gap: 2px; }
 
 .sp-stage { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .sp-pane {
@@ -163,7 +178,7 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 .sp-vars-details summary::-webkit-details-marker { display: none; }
 
 /* ============================================================================
- * DENSIDADE COMPACTA (data-densidade="compacto") — Rótulos curtos e margens enxutas
+ * DENSIDADE COMPACTA (data-densidade="compacto") - Rótulos curtos e margens enxutas
  * ============================================================================ */
 html[data-densidade^="compacto"] body { font-size: 10.5px; line-height: 1.2; }
 html[data-densidade^="compacto"] .sp-header { padding: 4px 7px; }
@@ -183,7 +198,7 @@ html[data-densidade^="compacto"] .sp-monitor-corpo { gap: 3px; }
 html[data-densidade^="compacto"] .sp-pre { padding: 3px 5px; max-height: 95px; }
 
 /* ============================================================================
- * DENSIDADE ULTRA-COMPACTA (data-densidade="ultra" — PADRÃO) — Máxima área útil!
+ * DENSIDADE ULTRA-COMPACTA (data-densidade="ultra" - PADRÃO) - Máxima área útil!
  * ============================================================================ */
 html[data-densidade^="ultra"] body { font-size: 10px; line-height: 1.15; }
 html[data-densidade^="ultra"] .sp-header { padding: 3px 6px; gap: 4px; }
@@ -999,3 +1014,116 @@ html[data-densidade^="ultra"] .sp-eng-tbl { font-size: 9.5px; }
 html[data-densidade^="ultra"] .sp-eng-tbl th, html[data-densidade^="ultra"] .sp-eng-tbl td { padding: 1.5px 4px; }
 html[data-densidade$="_colado"] .sp-eng-box { padding: 2px; gap: 2px; }
 html[data-densidade$="_colado"] .sp-eng-tbl th, html[data-densidade$="_colado"] .sp-eng-tbl td { padding: 1px 3px; }
+
+/* === UX-105 / UX-106 / UX-107: Resize Codigo, Console Baixa Prioridade, Profiler Moderno & Arvore Sessoes === */
+#spDbgCodeLinhas {
+    resize: vertical;
+    overflow-y: auto;
+    min-height: 54px;
+    max-height: 70vh;
+}
+.sp-console-baixa-prioridade {
+    flex: 0 1 auto !important;
+    min-height: 0 !important;
+}
+.sp-console-host {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    max-height: 150px;
+    resize: vertical;
+    overflow-y: auto;
+}
+.sp-prof-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 6px;
+}
+.sp-prof-kpi {
+    background: linear-gradient(135deg, rgba(15,23,42,0.92), rgba(30,41,59,0.75));
+    border: 1px solid rgba(56,189,248,0.22);
+    border-radius: 6px;
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.sp-prof-kpi-lbl {
+    font-size: 9px;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+.sp-prof-kpi-val {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #e2e8f0;
+    font-family: Consolas, monospace;
+}
+.sp-prof-host, .sp-dom-host, .sp-stack-host {
+    max-height: 220px !important;
+    resize: vertical;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+.sp-prof-bar-fill.is-fast { background: linear-gradient(90deg, #10b981, #34d399) !important; }
+.sp-prof-bar-fill.is-mid  { background: linear-gradient(90deg, #f59e0b, #fbbf24) !important; }
+.sp-prof-bar-fill.is-slow { background: linear-gradient(90deg, #ef4444, #f87171) !important; }
+.sp-dom-badge {
+    display: inline-block;
+    padding: 0 4px;
+    border-radius: 3px;
+    font-size: 9px;
+    font-weight: 700;
+    margin-right: 4px;
+    background: rgba(56,189,248,0.16);
+    color: #7dd3fc;
+    text-transform: uppercase;
+}
+.sp-dom-row.is-fail .sp-dom-badge {
+    background: rgba(239,68,68,0.22);
+    color: #fca5a5;
+}
+.sp-ses-tree-sessao {
+    border: 1px solid rgba(51,65,85,0.85);
+    border-radius: 6px;
+    background: rgba(15,23,42,0.72);
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin-bottom: 4px;
+}
+.sp-ses-tree-guia {
+    padding-left: 10px;
+    border-left: 2px solid rgba(56,189,248,0.45);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.sp-ses-tree-escopo {
+    padding-left: 12px;
+    font-size: 9.5px;
+    color: #94a3b8;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* ADR-233 (Fase 3): Realce de Sintaxe Marca v2.5 no Visor do Depurador do Painel Lateral */
+.mk-kw { color: #c084fc; font-weight: 700; }
+.mk-com { color: #64748b; font-style: italic; }
+.mk-com-err { color: #fca5a5; text-decoration: wavy underline #ef4444; font-style: italic; }
+.mk-off { color: #f59e0b; font-weight: 700; }
+.mk-str { color: #86efac; }
+.mk-interp { color: #f472b6; font-weight: 700; }
+.mk-var { color: #a3e635; }
+.mk-obj { color: #38bdf8; font-weight: 700; }
+.mk-win { color: #2dd4bf; font-weight: 700; }
+.mk-evt { color: #fb923c; font-weight: 700; }
+.mk-num { color: #fcd34d; }
+.mk-bool { color: #fb7185; font-weight: 700; }
+.mk-dom { color: #7dd3fc; }
+.mk-op { color: #93c5fd; }
+.mk-fn { color: #fde68a; }

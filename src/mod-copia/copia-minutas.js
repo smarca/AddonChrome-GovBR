@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Cópia e Seleção Inteligente
 - Origem: src/mod-copia/copia-minutas.js
-- Hash: 6bdbbf21bedef73684fcedf977c2cc8c
-- Sign: f2e9fa14acb796c7baa277b5f22e906b5cf3cf3132caa77558ae3c842b84a22b
+- Hash: c3cfb241638fda71e493e118264afc66
+- Sign: a3c85f7153e3a6fefedfb3d68a820c190e8a4845d125ed39c778606efa91aa90
 - ============================================================================ */
 
 /*
@@ -100,6 +100,8 @@
                 const regexCampo = new RegExp(rxFonte.source, 'gu');
                 let m;
                 while ((m = regexCampo.exec(texto)) !== null) {
+                    /* SEL-09: Guarda contra loop infinito em regex de largura zero */
+                    if (m[0].length === 0) { regexCampo.lastIndex++; continue; }
                     const ini = m.index;
                     const fim = ini + m[0].length;
                     if (idx >= ini && idx <= fim) {
@@ -159,6 +161,8 @@
                 if (!this.#ativo || (e && e.detail && e.detail > 1)) return false;
                 setTimeout(() => {
                     try {
+                        /* SEL-09: Garante que o textarea segue conectado e focado antes de alterar a selecao */
+                        if (!alvoTextarea.isConnected || docAlvoPre.activeElement !== alvoTextarea) return;
                         if (alvoTextarea.selectionStart !== alvoTextarea.selectionEnd) return;
                         const idx = alvoTextarea.selectionStart;
                         const valor = alvoTextarea.value || '';
@@ -281,7 +285,7 @@
     window.JusGovPlaceholdersMinutas = Object.freeze(PlaceholdersMinutas);
 })();
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

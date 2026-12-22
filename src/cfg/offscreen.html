@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Núcleo Base (Offscreen Unificado Modular)
 - Origem: src/cfg/offscreen.html
-- Hash: 45e3e1c29607a00ad2831819924b1fc1
-- Sign: 502760cdb91ebcff37185eaaae1d2db6bc0ea44e28a80e7f3ef7e20ddb5156ee
+- Hash: 5f77cd4c1efd02ff8e4285bdd75308c0
+- Sign: 858d9b94ccdcaee5c6971a7584d03616cd9d5de3e1ef155a207a1e20edf79e03
 - ============================================================================ -->
 
 <!DOCTYPE html>
@@ -23,6 +23,14 @@
 </head>
 <body>
     <canvas id="offscreen-canvas" style="display:none;"></canvas>
+    <script src="../lib/lib-concorrencia-assincrona.js"></script>
+    <script src="../lib/lib-base-modulo.js"></script>
+    <script src="../lib/lib-comunicador.js"></script>
+    <script src="../lib/lib-infra-nativa.js"></script>
+    <script src="../lib/lib-interface-usuario.js"></script>
+    <script src="../lib/lib-container-modulo.js"></script>
+    <script src="../lib/lib-nucleo-worker.js"></script>
+    <script src="../lib/lib-worker-nucleo-host.js"></script>
     <script src="offscreen.js"></script>
 </body>
 </html>

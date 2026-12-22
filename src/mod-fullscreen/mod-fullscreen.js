@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Modo Tela Cheia
 - Origem: src/mod-fullscreen/mod-fullscreen.js
-- Hash: bddcb3fff3efb8c8ac4ee01fbb528c03
-- Sign: 5ee177e3ca1d6f58c92f1ef37a406c42c34ca8985bc7da9820cb419ef84cd4fd
+- Hash: cc45b69ea65555a73e424aa07ff7ca07
+- Sign: eb78c6daaa363a48406aa98d5309611a152e87380b4626fec33475c40d535197
 - ============================================================================ */
 
 /*
@@ -89,6 +89,7 @@
             this.grupos = [];
             this._onKeyDown = null;
             this._onResize = null;
+            this._onFullscreenChange = null;
             this._onStorageChanged = null;
             this._timerAtualizar = null;
         }
@@ -109,11 +110,20 @@
         /* Método: destruir */
         destruir() {
             if (this._timerAtualizar) { clearInterval(this._timerAtualizar); this._timerAtualizar = null; }
-            if (this._onKeyDown) document.removeEventListener('keydown', this._onKeyDown, true);
-            if (this._onResize) window.removeEventListener('resize', this._onResize);
+            if (this._onKeyDown) { document.removeEventListener('keydown', this._onKeyDown, true); this._onKeyDown = null; }
+            if (this._onResize) { window.removeEventListener('resize', this._onResize); this._onResize = null; }
+            if (this._onFullscreenChange) { document.removeEventListener('fullscreenchange', this._onFullscreenChange); this._onFullscreenChange = null; }
+            /* NAV-06: Desregistra listener de storage.onChanged e libera ponteiro global para permitir reinicializacao limpa */
+            if (this._onStorageChanged && typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+                try { chrome.storage.onChanged.removeListener(this._onStorageChanged); } catch (_) { }
+                this._onStorageChanged = null;
+            }
             if (this.host && this.host.parentNode) this.host.remove();
             this.host = null;
             this.shadow = null;
+            if (typeof window !== 'undefined' && window.__jusgovFullscreenInstancia === this) {
+                delete window.__jusgovFullscreenInstancia;
+            }
             return true;
         }
 
@@ -153,6 +163,7 @@
         /* Método: vincular Eventos Globais */
         _vincularEventosGlobais() {
             this._onKeyDown = (ev) => {
+                if (!ev || ev.repeat) return;
                 const atalho = String(this.cfg.fsAtalhoAlternar || 'Alt+T').toLowerCase();
                 const partes = atalho.split('+').map((p) => p.trim());
                 const teclaAlvo = partes[partes.length - 1];
@@ -167,7 +178,9 @@
             document.addEventListener('keydown', this._onKeyDown, true);
 
             this._onResize = () => this._sincronizarInterface();
-            window.addEventListener('resize', this._onResize);
+            window.addEventListener('resize', this._onResize, { passive: true });
+            this._onFullscreenChange = () => this._sincronizarInterface();
+            document.addEventListener('fullscreenchange', this._onFullscreenChange, { passive: true });
 
             if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
                 this._onStorageChanged = (changes, area) => {
@@ -184,6 +197,7 @@
 
         /* Método: alternar Visibilidade */
         alternarVisibilidade() {
+            if (typeof this.registrarTrabalho === 'function') this.registrarTrabalho('alternar_fullscreen');
             this.visivelForcado = this.visivelForcado === true ? false : true;
             this._sincronizarInterface();
             return this.visivelForcado;
@@ -193,7 +207,7 @@
         _ipc(acao, payload = {}) {
             return new Promise((res) => {
                 if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.sendMessage) { res(null); return; }
-                chrome.runtime.sendMessage(Object.assign({ acao }, payload), (r) => {
+                ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('fullscreen', Object.assign({ acao }, payload), (r) => {
                     if (chrome.runtime && chrome.runtime.lastError) { res(null); return; }
                     res(r || null);
                 });
@@ -226,15 +240,24 @@
             this._atualizarDadosAbas();
         }
 
-        _garantirHost() {
-            if (this.host && document.documentElement.contains(this.host)) return;
-            this.host = document.createElement('div');
-            this.host.id = 'jusgov-fullscreen-barra-host';
-            this.host.setAttribute('data-jusgov-ignore', 'true');
+        _aplicarPosicaoHost() {
+            if (!this.host) return;
             const pos = this.cfg.fsPosicaoBarra || 'topo';
             const basePos = pos === 'base' ? 'bottom:0;left:0;right:0;' : (pos === 'esquerda' ? 'top:0;bottom:0;left:0;max-width:260px;' : (pos === 'direita' ? 'top:0;bottom:0;right:0;max-width:260px;' : 'top:0;left:0;right:0;'));
             this.host.style.cssText = 'position:fixed !important;' + basePos + 'z-index:2147483645 !important;pointer-events:auto !important;font-family:system-ui,-apple-system,sans-serif !important;';
-            this.shadow = this.host.attachShadow({ mode: 'open' });
+        }
+
+        _garantirHost() {
+            if (this.host && document.documentElement.contains(this.host)) {
+                /* NAV-06: Reaplica posicao se fsPosicaoBarra foi alterada nas Opcoes em tempo real */
+                this._aplicarPosicaoHost();
+                return;
+            }
+            this.host = document.createElement('div');
+            this.host.id = 'jusgov-fullscreen-barra-host';
+            this.host.setAttribute('data-jusgov-ignore', 'true');
+            this._aplicarPosicaoHost();
+            this.shadow = this.host.attachShadow({ mode: 'closed' });
             this.host.addEventListener('mouseenter', () => { this.expandidoHover = true; this._renderizarConteudo(); });
             this.host.addEventListener('mouseleave', () => { this.expandidoHover = false; this._renderizarConteudo(); });
             (document.documentElement || document.body).appendChild(this.host);
@@ -365,16 +388,16 @@
                             m.appendChild(b);
                         };
                         addOp('🤖 ▶ Iniciar Automação nesta Guia (+Filhas)', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'guia_mestre', iniciarAgora: true }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('fullscreen', { acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'guia_mestre', iniciarAgora: true }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                         }, '#5eead4');
                         addOp('🌐 Iniciar Automação Global (Browser)', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'global_browser', iniciarAgora: true }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('fullscreen', { acao: 'AUTOMATE_ATIVAR_SESSAO', tabId: aba.id, contextoId: '', escopoExecucao: 'global_browser', iniciarAgora: true }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                         }, '#93c5fd');
                         addOp('⏹ Parar Automação nesta Guia', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ENCERRAR_SESSAO', tabId: aba.id }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('fullscreen', { acao: 'AUTOMATE_ENCERRAR_SESSAO', tabId: aba.id }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                         }, '#fca5a5');
                         addOp('⚡ Abrir Studio de Automação', () => {
-                            chrome.runtime.sendMessage({ acao: 'AUTOMATE_ABRIR_STUDIO' }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
+                            ((typeof JusGovComunicador !== 'undefined' && JusGovComunicador.enviarRuntimeSegura) ? JusGovComunicador.enviarRuntimeSegura : (_o, ..._a) => chrome.runtime.sendMessage(..._a))('fullscreen', { acao: 'AUTOMATE_ABRIR_STUDIO' }, () => { if (typeof chrome !== 'undefined' && chrome.runtime) void chrome.runtime.lastError; });
                         }, '#e9d5ff');
                         addOp(aba.pinned ? '📌 Desafixar Guia' : '📌 Fixar Guia', () => this._ipc('FULLSCREEN_FIXAR_ABA', { tabId: aba.id, pinned: !aba.pinned }).then(() => this._atualizarDadosAbas()));
                         addOp('✕ Fechar Guia', () => this._ipc('FULLSCREEN_FECHAR_ABA', { tabId: aba.id }).then(() => this._atualizarDadosAbas()), '#f87171');
@@ -435,7 +458,7 @@
     return JusGovModuloFullscreen;
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

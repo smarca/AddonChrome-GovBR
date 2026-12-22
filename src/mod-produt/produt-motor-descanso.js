@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Produtividade e Pomodoro
 - Origem: src/mod-produt/produt-motor-descanso.js
-- Hash: 7b97053f5780f840dd8cb40151133ef0
-- Sign: 7d7626d2aeb572378e0c5f9d082dc02b2593b5c6782c54dc53c7787e14e79aca
+- Hash: af5bd413d7f59167d756d7cb6a5ec02e
+- Sign: e2d3aea628f1284be4eb50457dcf81aa65771c53bc7e590c2579c4410e9e572c
 - ============================================================================ */
 
 /*
@@ -294,7 +294,8 @@
             const fase = ['foco', 'alivio', 'pausa_maior'].includes(estado.pomodoroFase) ? estado.pomodoroFase : 'foco';
             const emDescanso = (fase === 'alivio' || fase === 'pausa_maior');
             const focoMin = Math.max(25, Number(config && config.pomodoroFocoMinutos || 45));
-            const proporcao = Number(config && config.pomodoroProporcao || 4.5);
+            /* PROD-05: Clamp >= 1 em proporcao evita divisao por zero ou valor negativo */
+            const proporcao = Math.max(1, Number(config && config.pomodoroProporcao || 4.5));
             const alivioMin = Math.max(1, Math.round(focoMin / proporcao));
             const ciclosMax = Math.max(2, Number(config && config.pomodoroCiclos || 4));
             const pausaMaiorMin = Math.max(1, Math.round(alivioMin * ciclosMax));
@@ -731,7 +732,7 @@
     return Object.freeze(ProdutMotorDescanso);
 }));
 
-/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH — ADR-121 / ADR-126) === */
+/* === SEÇÃO RESERVADA: ERROS, ABORTS E SINALIZAÇÃO ATIVA (WATCHDOG & HEALTH - ADR-121 / ADR-126) === */
 (function (rootRes) {
     'use strict';
     try {

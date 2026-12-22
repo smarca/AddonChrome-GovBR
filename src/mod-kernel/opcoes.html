@@ -1,0 +1,30 @@
+<!-- ============================================================================
+- Addon Chrome: JusGovBR - Seleção/Cópia Inteligente
+- Autor/Contato: smarca@gmail.com
+- Módulo: Núcleo do Sistema (mod-kernel)
+- Origem: src/mod-kernel/opcoes.html
+- Hash: 9688d8ccba426556494487823f479497
+- Sign: 572ffe74d347c7587e7f446602df0a21fb22010b4a4e1bb4f87ca9ad33341216
+- ============================================================================ -->
+
+<!--
+ * @MAPA-IA:
+ * - Arquivo: src/mod-kernel/opcoes.html
+ * - Finalidade: Fragmento modular dedicado da última aba ("Núcleo") em options.html.
+ * - Regras / Seções: ADR-250, ADR-253 (Kernel sempre na última aba de Opções), ARQ-14, ROOT-16.
+-->
+
+<meta charset="UTF-8">
+<section class="cartao" id="cartaoKernelSistemaOpcoes" style="border-left: 4px solid #0284c7;">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+        <h2 style="margin: 0; font-size: 15px;">🛡️ Núcleo do Sistema, Memória &amp; Tríade de Resiliência</h2>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <button type="button" id="btnAbrirMinistatusFlutuanteOpcoes" class="btn btn-secundario" style="padding: 3px 8px; font-size: 11px;" title="Abrir Monitor Destacado sem bordas na página (Kernel + Automação sob demanda)">🛡️ Monitor Flutuante</button>
+            <span id="badgeStatusKernelOpcoes" style="font-size: 11px; font-weight: 600; color: #10b981;">● Push Passivo Pronto</span>
+        </div>
+    </div>
+    <p class="subtitulo" style="margin: 0 0 8px; font-size: 11.5px;">
+        Monitoramento passivo em tempo real (sem refresh contínuo): esta aba anuncia abertura ao Núcleo via ponte sob demanda e recebe atualizações apenas quando houver eventos reais; clique em qualquer bolinha para consulta ativa imediata.
+    </p>
+    <div id="hostPainelKernelTriadeOpcoes" style="border-radius: 8px; overflow: hidden; background: #020617; border: 1px solid #334155;"></div>
+</section>
