@@ -3,8 +3,8 @@
 - Autor/Contato: smarca@gmail.com
 - Módulo: Configurações & Núcleo
 - Origem: src/cfg/popup.js
-- Hash: 206a1442c5d258297fef954feb1268c6
-- Sign: a5d669d7d3058d32ed0d101ec6253f2a0308a88b4c293a5d057c433522037183
+- Hash: 4abee876fc7723a73da95cbd18acf3b9
+- Sign: e9eee8f4efd56e4b5793f5a807e1e5be38b6902fd9a70aa5bafb894a5a20cd17
 - ============================================================================ */
 
 /*
@@ -541,8 +541,9 @@
         const contextosBrutos = (painel && Array.isArray(painel.contextos)) ? painel.contextos : [];
         /* Nas guias filhas nao exibir nenhuma automacao alem da atual que esta rodando */
         const rodandoLista = contextosBrutos.filter((c) => Boolean(c && (c.ativo || c.debugAtivo)));
+        /* Se a guia filha estiver em refresh transitorio sem estado ativo reportado, preserva contextosBrutos para nao ocultar o painel e virar robo */
         const contextos = ehGuiaFilhaPopup
-            ? rodandoLista
+            ? (rodandoLista.length > 0 ? rodandoLista : contextosBrutos)
             : (rodandoLista.length > 0
                 ? contextosBrutos.filter((c) => {
                     if (!c) return false;
@@ -957,8 +958,12 @@
                 if (espelhoFilha && espelhoFilha.numeroMestre) {
                     painelFinal.numeroMestre = Number(espelhoFilha.numeroMestre);
                 }
-                if (espelhoFilha && espelhoFilha.ehFilha && espelhoFilha.estadoPai) {
-                    const ep = espelhoFilha.estadoPai;
+                /* Reconstrutor de estadoPai a partir de todasGlobais se o espelho vier sem payload durante refresh transitorio */
+                const estadoPaiEfetivo = (espelhoFilha && espelhoFilha.ehFilha)
+                    ? (espelhoFilha.estadoPai || todasGlobais.find((tg) => tg && Number(tg.tabOrigemId) === Number(espelhoFilha.tabPaiId || 0)) || null)
+                    : null;
+                if (espelhoFilha && espelhoFilha.ehFilha && estadoPaiEfetivo) {
+                    const ep = estadoPaiEfetivo;
                     painelFinal.ehAbaFilha = true;
                     painelFinal.papelGuia = 'filha';
                     painelFinal.tabMestreId = Number(espelhoFilha.tabPaiId || ep.tabPaiId || 0);
